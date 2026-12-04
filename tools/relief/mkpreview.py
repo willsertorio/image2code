@@ -21,14 +21,20 @@ const scene = new THREE.Scene(); scene.background = new THREE.Color(0x2f62b0); c
 function fit() { const w = Math.min(innerWidth, innerHeight * cams.aspect); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(w, w / cams.aspect); } fit(); addEventListener('resize', fit);
 const L = new GLTFLoader(), TL = new THREE.TextureLoader(), kf = [];
 for (const k of cams.keyframes) { const g = await L.loadAsync(files[k.mesh]); const t = await TL.loadAsync(files[k.image]); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4;
-  const m = g.scene.children[0]; m.material = new THREE.MeshBasicMaterial({ map: t }); m.visible = false; m.frustumCulled = false; scene.add(m); kf.push({ t: k.t, m }); $('#msg').textContent = 'Loading ' + kf.length + ' / ' + cams.keyframes.length; }
+  const m = g.scene.children[0]; m.material = new THREE.MeshBasicMaterial({ map: t }); m.visible = false; m.frustumCulled = false; scene.add(m);
+  const m2 = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0 })); m2.position.copy(m.position); m2.scale.copy(m.scale); m2.visible = false; m2.frustumCulled = false; m2.renderOrder = 2; m2.onBeforeRender = (rr) => rr.clearDepth(); scene.add(m2);
+  kf.push({ t: k.t, m, m2 }); $('#msg').textContent = 'Loading ' + kf.length + ' / ' + cams.keyframes.length; }
 $('#msg').textContent = ''; const F = cams.frames, DUR = F[F.length - 1].t, V = (a) => new THREE.Vector3().fromArray(a); let yaw = 0, pitch = 0;
 function setTime(t) { t = Math.min(DUR, Math.max(0, t)); let i = 0; while (i < F.length - 2 && F[i + 1].t <= t) i++; const a = F[i], b = F[i + 1], u = Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t)));
   camera.position.copy(V(a.position).lerp(V(b.position), u)); const up = V(a.up).lerp(V(b.up), u).normalize(), fw = V(a.forward).lerp(V(b.forward), u).normalize();
   if (yaw || pitch) { const right = new THREE.Vector3().crossVectors(fw, up).normalize(); fw.applyAxisAngle(up, yaw).applyAxisAngle(right, pitch); }
   camera.up.copy(up); camera.lookAt(camera.position.clone().add(fw));
-  const o = [...kf].sort((p, q) => Math.abs(p.t - t) - Math.abs(q.t - t)); kf.forEach((k) => { k.m.visible = false; });
-  o.slice(0, 2).forEach((k, n) => { k.m.visible = true; k.m.renderOrder = 1 - n; k.m.onBeforeRender = n === 0 ? (rr) => rr.clearDepth() : () => {}; });
+  // the two keyframes around t: the nearer one is drawn solid over the other, and the other is dissolved in on top around the midpoint
+  let j = 0; while (j < kf.length - 2 && kf[j + 1].t <= t) j++; const A = kf[j], B = kf[j + 1], v = Math.min(1, Math.max(0, (t - A.t) / (B.t - A.t)));
+  const sm = (x) => { x = Math.min(1, Math.max(0, (x - 0.35) / 0.3)); return x * x * (3 - 2 * x); }, wB = sm(v), near = v < 0.5 ? A : B, far = v < 0.5 ? B : A, wFar = v < 0.5 ? wB : 1 - wB;
+  kf.forEach((k) => { k.m.visible = false; k.m2.visible = false; });
+  far.m.visible = true; far.m.renderOrder = 0; far.m.onBeforeRender = () => {}; near.m.visible = true; near.m.renderOrder = 1; near.m.onBeforeRender = (rr) => rr.clearDepth();
+  if (wFar > 0.002) { far.m2.visible = true; far.m2.material.opacity = wFar; }
   renderer.render(scene, camera); $('#sl').value = t / DUR; $('#tt').textContent = t.toFixed(1) + ' s'; }
 let playing = true, t = 0, last = performance.now();
 $('#pp').onclick = () => { playing = !playing; $('#pp').textContent = playing ? 'Pause' : 'Play'; last = performance.now(); };
