@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lighthouse Studio</title>
+<style>
+/* A quiet run console: the instruction and Neon's reply on the left, the live scene on the right. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1115);--panel:light-dark(#f5f6f8,#171a20);--line:light-dark(#e2e4e9,#2a2f38);
+--ink:light-dark(#15171c,#e9ebef);--mute:light-dark(#646b78,#97a0ae);--acc:light-dark(#2346ff,#6f86ff);
+--ok:light-dark(#11804a,#3ccf86);--warn:light-dark(#b26a00,#f0a93b);--bad:light-dark(#c62828,#ff6b6b)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Inter,sans-serif}
+header{display:flex;gap:12px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5;flex-wrap:wrap}
+header .brand b{font-size:16px}
+header .sp{flex:1}
+main{display:grid;grid-template-columns:minmax(380px,1fr) minmax(480px,1.25fr);gap:16px;padding:16px 18px}
+@media(max-width:1000px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;margin:0 0 8px;display:flex;gap:8px;align-items:center;color:var(--mute)}
+.card h2 .sp{flex:1}
+.sticky{position:sticky;top:64px}
+label{display:block;font-size:12px;color:var(--mute);margin:6px 0}
+input,textarea,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:100%}
+textarea{font:12.5px/1.45 ui-monospace,"JetBrains Mono",Menlo,monospace;resize:vertical}
+input[type=checkbox]{width:auto;margin:0 6px 0 0}
+.chk{display:flex;align-items:center;color:var(--ink);font-size:13px;margin:4px 12px 4px 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>label{flex:1;min-width:140px}
+button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:6px 12px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--acc)}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+button.danger{color:var(--bad)}
+pre,.mono{font:12px/1.45 ui-monospace,"JetBrains Mono",Menlo,monospace}
+pre{white-space:pre-wrap;word-break:break-word;margin:0;max-height:420px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px}
+pre:empty::before{content:attr(data-empty);color:var(--mute)}
+.muted{color:var(--mute)}.small{font-size:12px}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:1300px){.grid2{grid-template-columns:1fr}}
+#stage{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:6px;overflow:hidden}
+#frame{position:absolute;left:0;top:0;width:1280px;height:720px;border:0;transform-origin:0 0}
+#still{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tabs button{padding:3px 8px;font-size:12px}
+.tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+#log{max-height:220px;overflow:auto}
+#log div{padding:1px 0;border-bottom:1px dashed var(--line)}
+.hist{display:flex;flex-direction:column;gap:4px}
+.hist button{text-align:left;display:flex;gap:10px}
+.hist button.on{border-color:var(--acc)}
+.badge{font-size:11px;padding:1px 6px;border-radius:9px;border:1px solid currentColor}
+#reasoning{max-height:140px;color:var(--mute);margin-bottom:6px}
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:min(560px,94vw);padding:18px}
+dialog::backdrop{background:#0006}
+dialog h3{margin:0 0 8px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><b>Lighthouse Studio</b> <span class="muted small">Neon builds, Fable critiques, you export the run back to Claude</span></div>
+  <span class="sp"></span>
+  <span id="credit" class="small muted"></span>
+  <span id="spend" class="small muted"></span>
+  <button id="bSettings">Settings</button>
+  <button id="bExport">Export run</button>
+  <button id="bImport">Import run</button>
+  <input type="file" id="fImport" accept=".json,application/json" hidden>
+</header>
+<main>
+<section>
+  <div class="card">
+    <h2>Turn <span id="tN"></span><span class="sp"></span><span id="tState" class="small"></span></h2>
+    <div class="row">
+      <label>Piece<input id="tPiece" placeholder="e.g. main, sky, rocks"></label>
+      <label>File Neon writes<input id="tFile" placeholder="scene/src/main.js"></label>
+    </div>
+    <label>Images sent with the prompt</label><div class="row" id="tImgs"></div>
+    <label>Read-only context files</label><div class="row" id="tCtx"></div>
+    <label>Instruction (from Claude, the director)<textarea id="tInstr" rows="14"></textarea></label>
+    <div class="row">
+      <button class="primary" id="bSend">Send to Neon</button>
+      <button class="danger" id="bStop" disabled>Stop</button>
+      <label class="chk"><input type="checkbox" id="autoRender" checked>Render after Neon writes the file</label>
+      <label class="chk"><input type="checkbox" id="autoCritics" checked>Then run 2 critics</label>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Neon's reply <span class="sp"></span><span id="rMeta" class="small"></span></h2>
+    <pre id="reasoning" hidden></pre>
+    <pre id="reply" data-empty="Neon's reply streams here."></pre>
+  </div>
+  <div class="card">
+    <h2>Critics <span id="cModel" class="small"></span><span class="sp"></span><button id="bCritics">Run critics</button></h2>
+    <div class="grid2"><pre id="c0" data-empty="Critic 1"></pre><pre id="c1" data-empty="Critic 2"></pre></div>
+    <label>Director note (optional)<textarea id="dNote" rows="2"></textarea></label>
+    <div class="row">
+      <button class="primary" id="bAccept">Accept</button>
+      <button class="danger" id="bReject">Reject and revert the file</button>
+    </div>
+  </div>
+  <div class="card"><h2>History</h2><div id="hist" class="hist"><span class="muted small">No turns yet.</span></div></div>
+</section>
+<section>
+  <div class="card sticky">
+    <h2>Monitor <span id="mWhat" class="small"></span><span class="sp"></span>
+      <button id="bRender">Render now</button><button id="bOpen">Open scene in a new tab</button></h2>
+    <div class="tabs" id="tabs"></div>
+    <div id="stage" style="margin-top:8px"><iframe id="frame" title="Scene"></iframe><img id="still" alt="" hidden></div>
+    <div id="report" class="small" style="margin-top:8px"></div>
+  </div>
+  <div class="card"><h2>Files <span class="sp"></span><select id="fileSel" style="width:auto"></select></h2><pre id="fileView" data-empty="No scene files yet. Neon writes them."></pre></div>
+  <div class="card"><h2>Log</h2><div id="log" class="mono small"></div></div>
+</section>
+</main>
+<dialog id="dlg"></dialog>
+<script>const DATA = /*__DATA__*/null;</script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const nowISO = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+const pad3 = n => String(n).padStart(3, '0');
+const W = 1280, H = 720;
+const THREE_CDN = 'https://cdn.jsdelivr.net/npm/three@0.170.0/';
+
+/* ───────── settings (the key stays in this browser) ───────── */
+const DEF = {key:'', neon:'google/gemini-4-neon', critic:'anthropic/claude-fable-5.2', neonMax:60000, criticMax:4000, readyWait:90};
+const S = Object.assign({}, DEF);
+try { Object.assign(S, JSON.parse(localStorage.getItem('lhs.settings') || '{}')); } catch (e) {}
+const saveSettings = () => { try { localStorage.setItem('lhs.settings', JSON.stringify(S)); } catch (e) {} };
+
+/* ───────── state ───────── */
+const fresh = () => ({build: DATA.build, files: Object.assign({}, DATA.files), turns: [], lastRender: null, spent: 0});
+let ST = fresh();
+let viewN = null;          // turn shown in the panels
+let busy = false, abortCtl = null;
+
+const DB = {db:null,
+  async open() { try { this.db = await new Promise((res, rej) => { const r = indexedDB.open('lighthouse-studio', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); } catch (e) { this.db = null; } },
+  async get(k) { if (!this.db) return null; return new Promise(res => { const r = this.db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => res(r.result); r.onerror = () => res(null); }); },
+  async put(k, v) { if (!this.db) return; return new Promise(res => { const r = this.db.transaction('kv', 'readwrite').objectStore('kv').put(v, k); r.onsuccess = res; r.onerror = () => { log('Could not save progress in this browser: ' + r.error, true); res(); }; }); }
+};
+const save = () => DB.put('state', ST);
+
+function log(msg, bad) {
+  const d = document.createElement('div'); d.className = bad ? 'bad' : '';
+  d.textContent = new Date().toLocaleTimeString() + '  ' + msg; $('#log').prepend(d);
+}
+function dl(name, text, type = 'application/json') {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+
+/* ───────── OpenRouter ───────── */
+async function callOR({model, messages, max, onText, onReasoning, signal}) {
+  if (!S.key) throw new Error('Add your OpenRouter key in Settings first.');
+  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {method:'POST', signal,
+    headers:{'Authorization':'Bearer ' + S.key, 'Content-Type':'application/json', 'X-Title':'Lighthouse Studio'},
+    body: JSON.stringify({model, messages, max_tokens:max, stream:true, usage:{include:true}})});
+  if (!res.ok) {
+    let t = ''; try { t = await res.text(); } catch (e) {}
+    if (res.status === 402) throw new Error('OpenRouter says the credits have run out (402). Stop here and tell Claude.');
+    throw new Error(`OpenRouter ${res.status}: ${t.slice(0, 600)}`);
+  }
+  const rd = res.body.getReader(), dec = new TextDecoder();
+  let buf = '', text = '', reasoning = '', usage = null, finish = null, model_used = model;
+  for (;;) {
+    const {done, value} = await rd.read(); if (done) break;
+    buf += dec.decode(value, {stream:true});
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (!line.startsWith('data:')) continue;
+      const d = line.slice(5).trim(); if (!d || d === '[DONE]') continue;
+      let j; try { j = JSON.parse(d); } catch (e) { continue; }
+      if (j.error) throw new Error('OpenRouter: ' + (j.error.message || JSON.stringify(j.error)));
+      if (j.model) model_used = j.model;
+      const c = j.choices && j.choices[0];
+      if (c) {
+        const dl_ = c.delta || {};
+        if (dl_.content) { text += dl_.content; onText && onText(text); }
+        if (dl_.reasoning) { reasoning += dl_.reasoning; onReasoning && onReasoning(reasoning); }
+        if (c.finish_reason) finish = c.finish_reason;
+      }
+      if (j.usage) usage = j.usage;
+    }
+  }
+  if (usage && typeof usage.cost === 'number') { ST.spent += usage.cost; showSpend(); }
+  return {text, reasoning, usage, finish, model: model_used};
+}
+async function checkKey() {
+  if (!S.key) { $('#credit').innerHTML = '<span class="warn">No key yet: open Settings</span>'; return; }
+  try {
+    const r = await fetch('https://openrouter.ai/api/v1/key', {headers:{'Authorization':'Bearer ' + S.key}});
+    if (!r.ok) { $('#credit').innerHTML = `<span class="bad">Key refused (${r.status})</span>`; return; }
+    const d = (await r.json()).data || {};
+    const left = d.limit_remaining == null ? 'no limit set' : '$' + Number(d.limit_remaining).toFixed(2) + ' left';
+    $('#credit').innerHTML = `<span class="ok">Key OK</span> · $${Number(d.usage || 0).toFixed(2)} used · ${left}`;
+  } catch (e) { $('#credit').innerHTML = '<span class="bad">Could not reach openrouter.ai</span>'; }
+}
+const showSpend = () => { $('#spend').textContent = 'this run: $' + ST.spent.toFixed(3); };
+
+/* ───────── the scene in an iframe ───────── */
+// Runs inside the scene page before main.js: reports errors, keeps the drawing buffer for screenshots,
+// maps assets/... to the embedded files, and answers commands from the studio.
+function BOOT(ASSETS) {
+  const send = (t, d) => parent.postMessage(Object.assign({__lhs: 1, t}, d), '*');
+  const og = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type, attrs) {
+    if (/webgl/.test(type)) attrs = Object.assign({}, attrs, {preserveDrawingBuffer: true});
+    return og.call(this, type, attrs);
+  };
+  const fix = u => { if (typeof u !== 'string') return u; const m = u.match(/(?:^|\/)assets\/([^?#]+)/); return m && ASSETS[decodeURIComponent(m[1])] ? ASSETS[decodeURIComponent(m[1])] : u; };
+  const of = window.fetch;
+  window.fetch = function (i, o) { const u = typeof i === 'string' ? i : (i && i.url); const f = fix(u); return f !== u ? of.call(this, f, o) : of.call(this, i, o); };
+  const d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+  Object.defineProperty(HTMLImageElement.prototype, 'src', {configurable: true, get() { return d.get.call(this); }, set(v) { d.set.call(this, fix(v)); }});
+  const str = a => a.map(x => x instanceof Error ? (x.stack || x.message) : (typeof x === 'object' ? (() => { try { return JSON.stringify(x); } catch (e) { return String(x); } })() : String(x))).join(' ');
+  addEventListener('error', e => send('err', {msg: (e.error && e.error.stack) || e.message || 'Error loading ' + ((e.target && (e.target.src || e.target.href)) || 'a resource')}), true);
+  addEventListener('unhandledrejection', e => send('err', {msg: 'Unhandled rejection: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)}));
+  const ce = console.error; console.error = function (...a) { send('err', {msg: str(a)}); return ce.apply(this, a); };
+  const cw = console.warn; console.warn = function (...a) { send('warn', {msg: str(a)}); return cw.apply(this, a); };
+  const raf2 = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  let home = null;
+  const CMD = {
+    ready: () => !!(window.__scene && window.__scene.ready === true),
+    shot: async () => { await raf2(); const s = window.__scene; const c = (s && s.renderer && s.renderer.domElement) || document.querySelector('canvas'); return c ? c.toDataURL('image/png') : null; },
+    fps: () => new Promise(res => { let n = 0; const t0 = performance.now(); const f = () => { n++; (performance.now() - t0 < 3000) ? requestAnimationFrame(f) : res(Math.round(n / 3)); }; requestAnimationFrame(f); }),
+    ui: () => [...document.body.querySelectorAll('*')].filter(e => e.tagName !== 'CANVAS' && e.tagName !== 'SCRIPT' && e.offsetParent !== null && (e.innerText || '').trim() && e.children.length === 0).map(e => e.innerText.trim().slice(0, 60)).slice(0, 20),
+    orbit: async name => {
+      const {camera, controls} = window.__scene;
+      if (!home) home = {p: camera.position.clone(), t: controls.target.clone()};
+      camera.position.copy(home.p); controls.target.copy(home.t); controls.update();
+      const o = camera.position.clone().sub(controls.target);
+      let r = o.length(), theta = Math.atan2(o.x, o.z), phi = Math.acos(Math.max(-1, Math.min(1, o.y / r)));
+      const fin = (v, dd) => Number.isFinite(v) ? v : dd;
+      const lim = {minAz: fin(controls.minAzimuthAngle, theta - Math.PI), maxAz: fin(controls.maxAzimuthAngle, theta + Math.PI),
+        minPol: fin(controls.minPolarAngle, 0), maxPol: fin(controls.maxPolarAngle, Math.PI),
+        minDist: fin(controls.minDistance, 0), maxDist: fin(controls.maxDistance, r * 4), pan: controls.enablePan !== false, home: {r, theta, phi}};
+      if (name === 'left') theta = lim.minAz;
+      if (name === 'right') theta = lim.maxAz;
+      if (name === 'high') phi = Math.max(lim.minPol, 0.05);
+      if (name === 'low') phi = Math.min(lim.maxPol, Math.PI - 0.05);
+      if (name === 'far') r = lim.maxDist;
+      camera.position.set(controls.target.x + r * Math.sin(phi) * Math.sin(theta), controls.target.y + r * Math.cos(phi), controls.target.z + r * Math.sin(phi) * Math.cos(theta));
+      controls.update(); await raf2(); return lim;
+    },
+    home: async () => { if (!home) return; const {camera, controls} = window.__scene; camera.position.copy(home.p); controls.target.copy(home.t); controls.update(); await raf2(); }
+  };
+  addEventListener('message', async e => {
+    const m = e.data; if (!m || !m.__lhs || !m.cmd) return;
+    try { send('res', {id: m.id, r: await CMD[m.cmd](m.arg)}); } catch (err) { send('res', {id: m.id, error: String(err && err.stack || err)}); }
+  });
+}
+
+let assetURLs = null;
+function assetMap() {
+  if (assetURLs) return assetURLs;
+  assetURLs = {};
+  for (const [p, uri] of Object.entries(DATA.assets || {})) {
+    const [head, b64] = uri.split(','); const mime = (head.match(/data:([^;]+)/) || [])[1] || 'application/octet-stream';
+    const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    assetURLs[p] = URL.createObjectURL(new Blob([u8], {type: mime}));
+  }
+  return assetURLs;
+}
+const b64utf8 = s => { const b = new TextEncoder().encode(s); let o = ''; for (let i = 0; i < b.length; i += 0x8000) o += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(o); };
+const resolveRel = (from, spec) => new URL(spec, 'http://x/' + from).pathname.slice(1);
+const IMPORT_RE = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])(\.{1,2}\/[^'"\n]+)\2/g;
+let urlNames = [];
+function moduleURL(path, files, memo, stack) {
+  if (memo[path]) return memo[path];
+  if (stack.includes(path)) return null;
+  let src = files[path].replace(IMPORT_RE, (m, pre, q, spec) => {
+    const t = resolveRel(path, spec);
+    if (files[t] == null) return m;
+    const u = moduleURL(t, files, memo, stack.concat(path));
+    return u ? pre + q + u + q : m;
+  });
+  src += '\n//# sourceURL=' + path;
+  const u = 'data:text/javascript;base64,' + b64utf8(src);
+  memo[path] = u; urlNames.push([u, path]); return u;
+}
+function sceneHTML(files) {
+  const entry = 'scene/src/main.js';
+  if (files[entry] == null) return null;
+  urlNames = [];
+  const main = moduleURL(entry, files, {}, []);
+  const imap = {imports: {three: THREE_CDN + 'build/three.module.js', 'three/addons/': THREE_CDN + 'examples/jsm/'}};
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Lighthouse</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block}</style>
+<script>(${BOOT.toString()})(${JSON.stringify(assetMap())});<\/script>
+<script type="importmap">${JSON.stringify(imap)}<\/script>
+</head><body><script type="module" src="${main}"><\/script></body></html>`;
+}
+const cleanMsg = m => { let s = String(m); for (const [u, n] of urlNames) s = s.split(u).join(n); return s.replace(/data:text\/javascript;base64,[A-Za-z0-9+/=]+/g, '<module>').slice(0, 1500); };
+
+const frame = $('#frame');
+let rpcSeq = 0, rpcWait = {}, frameErrors = [];
+addEventListener('message', e => {
+  const m = e.data; if (!m || !m.__lhs || e.source !== frame.contentWindow) return;
+  if (m.t === 'err') { const s = cleanMsg(m.msg); frameErrors.push(s); log('Scene error: ' + s.split('\n')[0], true); }
+  if (m.t === 'warn') log('Scene warning: ' + cleanMsg(m.msg).split('\n')[0]);
+  if (m.t === 'res' && rpcWait[m.id]) { const w = rpcWait[m.id]; delete rpcWait[m.id]; m.error ? w.rej(new Error(cleanMsg(m.error))) : w.res(m.r); }
+});
+function rpc(cmd, arg, timeout = 20000) {
+  return new Promise((res, rej) => {
+    const id = ++rpcSeq; rpcWait[id] = {res, rej};
+    setTimeout(() => { if (rpcWait[id]) { delete rpcWait[id]; rej(new Error(cmd + ' timed out')); } }, timeout);
+    frame.contentWindow.postMessage({__lhs: 1, cmd, arg, id}, '*');
+  });
+}
+async function loadScene() {
+  frameErrors = [];
+  const html = sceneHTML(ST.files);
+  showTab('live');
+  if (!html) { frame.srcdoc = '<body style="background:#111;color:#888;font:14px system-ui;display:grid;place-items:center;height:100vh;margin:0">No scene/src/main.js yet</body>'; return false; }
+  await new Promise(r => { frame.onload = r; frame.srcdoc = html; });
+  return true;
+}
+function fitFrame() { const s = $('#stage').clientWidth / W; frame.style.transform = `scale(${s})`; }
+new ResizeObserver(fitFrame).observe($('#stage'));
+
+function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('image failed')); i.src = src; }); }
+function drawCover(ctx, img, x, y, w, h, alpha = 1) {
+  const s = Math.max(w / img.width, h / img.height), iw = img.width * s, ih = img.height * s;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  ctx.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih); ctx.restore();
+}
+async function canvasOf(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, w, h); await draw(x); return c.toDataURL('image/png'); }
+async function shot() { const u = await rpc('shot'); if (!u) throw new Error('no canvas on the page'); const im = await loadImg(u); return canvasOf(W, H, x => drawCover(x, im, 0, 0, W, H)); }
+
+// Same steps and outputs as harness/render.py.
+async function renderScene(tag) {
+  log(`Render ${tag}: loading the scene…`);
+  const report = {tag, console_errors: [], ready: false, rendered_at: nowISO()};
+  const shots = {};
+  if (!await loadScene()) { report.console_errors.push('scene/src/main.js does not exist'); return {tag, report, shots}; }
+  const t0 = Date.now();
+  while (Date.now() - t0 < S.readyWait * 1000) { try { if (await rpc('ready', null, 3000)) { report.ready = true; break; } } catch (e) {} await sleep(300); }
+  if (!report.ready) report.console_errors.push(`window.__scene.ready was not true after ${S.readyWait}s`);
+  report.load_seconds = +((Date.now() - t0) / 1000).toFixed(1);
+  try {
+    await sleep(1500); shots.default = await shot();
+    for (const i of [1, 2, 3]) { await sleep(1500); shots['motion_' + i] = await shot(); }
+    report.ui_text = await rpc('ui');
+    if (report.ready) {
+      log(`Render ${tag}: measuring fps and orbit limits…`);
+      report.fps_estimate = await rpc('fps', null, 10000);
+      for (const n of ['left', 'right', 'high', 'low', 'far']) { report.orbit_limits = await rpc('orbit', n); await sleep(400); shots['orbit_' + n] = await shot(); }
+      await rpc('home');
+    }
+  } catch (e) { report.console_errors.push('Studio could not capture the scene: ' + e.message); }
+  if (shots.default) {
+    const photo = await loadImg(DATA.photo), def = await loadImg(shots.default);
+    shots.overlay = await canvasOf(W, H, x => { drawCover(x, def, 0, 0, W, H); drawCover(x, photo, 0, 0, W, H, 0.5); });
+    shots.side_by_side = await canvasOf(W, H / 2, x => { drawCover(x, photo, 0, 0, W / 2, H / 2); drawCover(x, def, W / 2, 0, W / 2, H / 2); });
+  }
+  report.console_errors = report.console_errors.concat(frameErrors);
+  const r = {tag, report, shots};
+  ST.lastRender = r; await save();
+  const lim = report.orbit_limits || {};
+  log(`Render ${tag}: ready=${report.ready} errors=${report.console_errors.length} fps=${report.fps_estimate ?? '-'} pan=${lim.pan ?? '-'}`, !report.ready || report.console_errors.length > 0);
+  return r;
+}
+
+/* ───────── monitor ───────── */
+const TABS = [['live', 'Live'], ['default', 'Default'], ['overlay', 'Overlay'], ['side_by_side', 'Side by side'], ['motion_1', 'Motion 1'], ['motion_2', 'Motion 2'], ['motion_3', 'Motion 3'],
+  ['orbit_left', 'Orbit left'], ['orbit_right', 'Orbit right'], ['orbit_high', 'Orbit high'], ['orbit_low', 'Orbit low'], ['orbit_far', 'Orbit far']];
+let curTab = 'live';
+function shownRender() { const t = ST.turns.find(x => x.n === viewN); return (t && t.render) || ST.lastRender; }
+function showTab(k) {
+  curTab = k; const r = shownRender();
+  $('#tabs').innerHTML = TABS.map(([key, lab]) => key === 'live' || (r && r.shots[key]) ? `<button data-tab="${key}" class="${key === k ? 'on' : ''}">${lab}</button>` : '').join('');
+  const img = $('#still');
+  if (k === 'live' || !r || !r.shots[k]) { img.hidden = true; $('#mWhat').textContent = 'live scene, drag to orbit'; }
+  else { img.src = r.shots[k]; img.hidden = false; $('#mWhat').textContent = `${r.tag} · ${k}.png`; }
+  showReport(r);
+}
+function showReport(r) {
+  if (!r) { $('#report').innerHTML = '<span class="muted">No render yet.</span>'; return; }
+  const p = r.report, lim = p.orbit_limits || {};
+  const errs = p.console_errors || [];
+  $('#report').innerHTML = `<b>${esc(r.tag)}</b> · ready <span class="${p.ready ? 'ok' : 'bad'}">${p.ready}</span> · errors <span class="${errs.length ? 'bad' : 'ok'}">${errs.length}</span>`
+    + ` · fps ${p.fps_estimate ?? '-'} · pan <span class="${lim.pan ? 'bad' : 'ok'}">${lim.pan ?? '-'}</span> · UI text ${(p.ui_text || []).length}`
+    + (errs.length ? `<pre style="margin-top:6px;max-height:160px" class="bad">${esc(errs.join('\n\n'))}</pre>` : '');
+}
+$('#tabs').onclick = e => { const k = e.target.dataset.tab; if (k) showTab(k); };
+
+/* ───────── turn form ───────── */
+function nextNumber() { return Math.max(DATA.lastTurn || 0, ...ST.turns.map(t => t.n), 0) + 1; }
+function pendingQueued() { const done = new Set(ST.turns.map(t => t.n)); return DATA.queue.find(q => q.n > (DATA.lastTurn || 0) && !done.has(q.n)); }
+function openTurn() { const t = ST.turns[ST.turns.length - 1]; return t && t.accepted == null ? t : null; }
+function imageOptions() {
+  const o = [{id: 'photo', label: 'photo.png', path: 'reference/photo.png', url: DATA.photo}];
+  if (ST.lastRender && ST.lastRender.shots.default) o.push({id: 'default', label: 'default.png', path: `out/${ST.lastRender.tag}/default.png`, url: ST.lastRender.shots.default});
+  if (ST.lastRender && ST.lastRender.shots.overlay) o.push({id: 'overlay', label: 'overlay.png', path: `out/${ST.lastRender.tag}/overlay.png`, url: ST.lastRender.shots.overlay});
+  return o;
+}
+function fillForm() {
+  const q = pendingQueued(), n = q ? q.n : nextNumber();
+  $('#tN').textContent = pad3(n);
+  $('#tPiece').value = q ? q.piece : ($('#tPiece').value || '');
+  $('#tFile').value = q ? q.file : ($('#tFile').value || 'scene/src/main.js');
+  $('#tInstr').value = q ? (DATA.turnText[q.n] || '') : '';
+  $('#autoCritics').checked = q ? q.critics !== false : true;
+  renderChoices(q);
+}
+function renderChoices(q) {
+  const target = $('#tFile').value.trim();
+  $('#tImgs').innerHTML = imageOptions().map(o => `<label class="chk"><input type="checkbox" data-img="${o.id}" ${o.id === 'overlay' ? '' : 'checked'}>${esc(o.label)}</label>`).join('');
+  const ctxWanted = q && q.context ? q.context : ['scene/src/main.js'];
+  const files = Object.keys(ST.files).filter(f => f !== target).sort();
+  $('#tCtx').innerHTML = files.length ? files.map(f => `<label class="chk"><input type="checkbox" data-ctx="${esc(f)}" ${ctxWanted.includes(f) ? 'checked' : ''}>${esc(f)}</label>`).join('') : '<span class="muted small">none</span>';
+}
+$('#tFile').onchange = () => renderChoices(null);
+
+function setBusy(b) { busy = b; for (const id of ['#bSend', '#bRender', '#bCritics', '#bAccept', '#bReject', '#bImport']) $(id).disabled = b; $('#bStop').disabled = !b; refreshButtons(); }
+function refreshButtons() {
+  const t = openTurn();
+  $('#bAccept').disabled = busy || !t; $('#bReject').disabled = busy || !t;
+  $('#bCritics').disabled = busy || !(t && t.render);
+  $('#bSend').disabled = busy || !!t;
+  $('#tState').innerHTML = t ? `<span class="warn">Turn ${pad3(t.n)} is open: accept or reject it before the next one.</span>` : '';
+}
+
+const extractFile = reply => { const bl = [...reply.matchAll(/```[a-zA-Z0-9_+-]*[ \t]*\n([\s\S]*?)\n```/g)].map(m => m[1]); return bl.length ? bl.reduce((a, b) => b.length > a.length ? b : a) + '\n' : null; };
+
+async function sendTurn() {
+  const file = $('#tFile').value.trim(), piece = $('#tPiece').value.trim(), instruction = $('#tInstr').value;
+  if (!/^scene\/src\/[\w.-]+\.js$/.test(file)) return log('The file must be scene/src/<name>.js', true);
+  if (!instruction.trim()) return log('Write or paste the instruction first.', true);
+  const imgs = imageOptions().filter(o => document.querySelector(`[data-img="${o.id}"]`)?.checked);
+  const ctx = [...document.querySelectorAll('[data-ctx]')].filter(c => c.checked).map(c => c.dataset.ctx);
+  const n = +$('#tN').textContent;
+  const current = ST.files[file] || '';
+  const parts = [`FILE TO WRITE: ${file}\n`];
+  for (const c of ctx) parts.push(`READ-ONLY CONTEXT, ${c}:\n\`\`\`\n${ST.files[c]}\n\`\`\`\n`);
+  parts.push(current ? `CURRENT CONTENT of ${file}:\n\`\`\`\n${current}\n\`\`\`\n` : `${file} does not exist yet.\n`);
+  parts.push('INSTRUCTION:\n' + instruction);
+  const content = [];
+  imgs.forEach((im, i) => { content.push({type: 'text', text: `Image ${i + 1}: ${im.label}`}); content.push({type: 'image_url', image_url: {url: im.url}}); });
+  content.push({type: 'text', text: parts.join('\n')});
+  const t = {n, stage: 'html', piece, file, prompt: instruction, attachments: imgs.map(i => ({type: 'image', file: i.path})), context: ctx,
+    builder_model: S.neon, started_at: nowISO(), ended_at: null, model_reply: '', reasoning: '', finish_reason: null, usage: null,
+    file_written: false, prev_content: ST.files[file] ?? null, render: null, critics: [], accepted: null, note: ''};
+  ST.turns.push(t); viewN = n; await save();
+  showTurn(t); setBusy(true);
+  abortCtl = new AbortController();
+  log(`Turn ${pad3(n)}: sent to ${S.neon} (${imgs.length} image(s), ${ctx.length} context file(s)).`);
+  const started = performance.now();
+  const tick = setInterval(() => { $('#rMeta').textContent = `waiting… ${Math.round((performance.now() - started) / 1000)} s`; }, 1000);
+  try {
+    const r = await callOR({model: S.neon, max: +S.neonMax, signal: abortCtl.signal,
+      messages: [{role: 'system', content: DATA.neonSystem}, {role: 'user', content}],
+      onText: s => { $('#reply').textContent = s; $('#reply').scrollTop = 1e9; },
+      onReasoning: s => { const el = $('#reasoning'); el.hidden = false; el.textContent = s; el.scrollTop = 1e9; }});
+    Object.assign(t, {model_reply: r.text, reasoning: r.reasoning, finish_reason: r.finish, usage: r.usage, builder_model: r.model, ended_at: nowISO()});
+    const nf = extractFile(r.text);
+    t.file_written = !!nf && r.finish !== 'length';
+    if (t.file_written) { ST.files[file] = nf; log(`Turn ${pad3(n)}: wrote ${file} (${nf.length} chars, finish=${r.finish}).`); }
+    else log(`Turn ${pad3(n)}: NOT written, ${r.finish === 'length' ? 'the reply was cut off (finish_reason=length)' : 'the reply has no code block'}.`, true);
+    await save(); showTurn(t); refreshFiles();
+  } catch (e) {
+    t.ended_at = nowISO(); t.error = String(e.message || e); t.finish_reason = t.finish_reason || 'error';
+    log(`Turn ${pad3(n)}: ${t.error}`, true); await save(); showTurn(t);
+  } finally { clearInterval(tick); abortCtl = null; }
+  try {
+    if (t.file_written && $('#autoRender').checked) {
+      await renderTurn(t);
+      if ($('#autoCritics').checked && t.render.report.ready) await runCritics(t);
+    }
+  } finally { setBusy(false); }
+}
+async function renderTurn(t) {
+  const k = ST.turns.filter(x => x.piece === t.piece && x.n <= t.n).length;
+  const tag = t.piece === 'smoke' ? 'smoke' : `${t.piece || 'scene'}_r${k}`;
+  t.render = await renderScene(tag); t.screenshot = `out/${tag}/default.png`;
+  await save(); showTurn(t); showTab('default'); renderChoices(null);
+}
+
+/* ───────── critics ───────── */
+async function runCritics(t) {
+  const r = t.render; if (!r || !r.shots.default) return log('Render the scene before running critics.', true);
+  const piece = t.piece || 'scene';
+  const imgs = [['reference/photo.png', DATA.photo], ['out/latest/default.png', r.shots.default], ['out/latest/overlay.png', r.shots.overlay]];
+  if (/water|motion/.test(piece)) [1, 2, 3].forEach(i => imgs.push([`out/latest/motion_${i}.png`, r.shots['motion_' + i]]));
+  if (/orbit|final/.test(piece)) ['left', 'right', 'high', 'low', 'far'].forEach(o => r.shots['orbit_' + o] && imgs.push([`out/latest/orbit_${o}.png`, r.shots['orbit_' + o]]));
+  const content = [];
+  imgs.forEach(([p, u], i) => { if (!u) return; content.push({type: 'text', text: `Image ${i + 1}: ${p}`}); content.push({type: 'image_url', image_url: {url: u}}); });
+  if (/orbit|final/.test(piece)) content.push({type: 'text', text: 'out/latest/report.json:\n' + JSON.stringify(r.report, null, 1)});
+  if (/final/.test(piece)) content.push({type: 'text', text: 'rubric.md:\n' + DATA.rubric});
+  content.push({type: 'text', text: DATA.critic.split('{PIECE}').join(piece)});
+  log(`Turn ${pad3(t.n)}: 2 critics (${S.critic}) judging "${piece}"…`);
+  $('#c0').textContent = ''; $('#c1').textContent = '';
+  abortCtl = abortCtl || new AbortController();
+  const one = i => callOR({model: S.critic, max: +S.criticMax, signal: abortCtl.signal, messages: [{role: 'user', content}],
+      onText: s => { $('#c' + i).textContent = s; }})
+    .then(x => ({model: x.model, text: x.text, usage: x.usage, finish_reason: x.finish}))
+    .catch(e => ({model: S.critic, error: String(e.message || e), text: ''}));
+  t.critics = await Promise.all([one(0), one(1)]);
+  t.critics.forEach((c, i) => { if (c.error) log(`Critic ${i + 1}: ${c.error}`, true); });
+  const v = t.critics.map(c => (c.text.match(/VERDICT:\s*(pass|fail)/i) || [, '?'])[1].toLowerCase());
+  log(`Turn ${pad3(t.n)}: critics say ${v.join(' / ')}.`);
+  await save(); showTurn(t);
+}
+
+/* ───────── accept / reject ───────── */
+async function decide(ok) {
+  const t = openTurn(); if (!t) return;
+  t.accepted = ok; t.note = $('#dNote').value.trim(); t.decided_at = nowISO();
+  if (!ok && t.file_written) {
+    if (t.prev_content == null) delete ST.files[t.file]; else ST.files[t.file] = t.prev_content;
+    log(`Turn ${pad3(t.n)}: rejected, ${t.file} reverted.`);
+  } else log(`Turn ${pad3(t.n)}: ${ok ? 'accepted' : 'rejected'}.`);
+  await save(); refreshFiles(); renderHistory(); fillForm(); refreshButtons();
+  if (!ok) { setBusy(true); try { await loadScene(); } finally { setBusy(false); } }
+}
+
+/* ───────── panels ───────── */
+function showTurn(t) {
+  viewN = t ? t.n : null;
+  $('#reply').textContent = t ? (t.model_reply || (t.error ? 'Error: ' + t.error : '')) : '';
+  $('#reasoning').hidden = !(t && t.reasoning); $('#reasoning').textContent = (t && t.reasoning) || '';
+  if (t) {
+    const u = t.usage || {};
+    const cls = t.file_written ? 'ok' : (t.ended_at ? 'bad' : 'muted');
+    $('#rMeta').innerHTML = `${esc(t.builder_model)} · finish <span class="${t.finish_reason === 'stop' ? 'ok' : 'warn'}">${esc(t.finish_reason ?? '…')}</span>`
+      + ` · ${u.completion_tokens ?? '?'} out / ${u.prompt_tokens ?? '?'} in tokens` + (typeof u.cost === 'number' ? ` · $${u.cost.toFixed(3)}` : '')
+      + ` · <span class="${cls}">${t.file_written ? 'file written' : (t.ended_at ? 'not written' : 'running')}</span>`;
+  } else $('#rMeta').textContent = '';
+  const c = (t && t.critics) || [];
+  [0, 1].forEach(i => { $('#c' + i).textContent = c[i] ? (c[i].text || ('Error: ' + c[i].error)) : ''; });
+  $('#cModel').textContent = S.critic;
+  $('#dNote').value = (t && t.note) || '';
+  renderHistory(); refreshButtons(); showTab(curTab === 'live' ? 'live' : (t && t.render ? 'default' : 'live'));
+}
+function renderHistory() {
+  if (!ST.turns.length) { $('#hist').innerHTML = '<span class="muted small">No turns yet.</span>'; return; }
+  $('#hist').innerHTML = ST.turns.slice().reverse().map(t => {
+    const st = t.accepted === true ? '<span class="badge ok">accepted</span>' : t.accepted === false ? '<span class="badge bad">rejected</span>' : '<span class="badge warn">open</span>';
+    const v = (t.critics || []).map(c => (c.text.match(/VERDICT:\s*(pass|fail)/i) || [, '-'])[1]).join('/');
+    return `<button data-n="${t.n}" class="${t.n === viewN ? 'on' : ''}"><b>${pad3(t.n)}</b><span>${esc(t.piece || '-')}</span><span class="muted">${esc(t.file)}</span>${st}<span class="muted small">${t.render ? esc(t.render.tag) : ''} ${v}</span></button>`;
+  }).join('');
+}
+$('#hist').onclick = e => { const b = e.target.closest('[data-n]'); if (b) showTurn(ST.turns.find(t => t.n === +b.dataset.n)); };
+function refreshFiles() {
+  const sel = $('#fileSel'), keep = sel.value, names = Object.keys(ST.files).sort();
+  sel.innerHTML = names.map(f => `<option>${esc(f)}</option>`).join('');
+  if (names.includes(keep)) sel.value = keep;
+  $('#fileView').textContent = sel.value ? ST.files[sel.value] : '';
+}
+$('#fileSel').onchange = refreshFiles;
+
+/* ───────── dialogs, export, import ───────── */
+function settingsDialog() {
+  const d = $('#dlg');
+  d.innerHTML = `<form method="dialog"><h3>Settings</h3>
+    <label>OpenRouter API key<input id="sKey" type="password" autocomplete="off" placeholder="sk-or-..."></label>
+    <p class="small muted" style="margin:0">Stored only in this browser. Calls go straight from this page to openrouter.ai. The exported run never contains it.</p>
+    <div class="row"><label>Builder (Neon)<input id="sNeon"></label><label>Critics<input id="sCritic"></label></div>
+    <div class="row"><label>Neon max tokens<input id="sNeonMax" type="number" step="1000"></label><label>Critic max tokens<input id="sCriticMax" type="number" step="500"></label><label>Wait for ready (s)<input id="sWait" type="number"></label></div>
+    <div class="row" style="margin-top:12px"><button value="save" class="primary">Save</button><button value="cancel">Cancel</button><span class="sp" style="flex:1"></span><button value="reset" class="danger" type="submit">Reset studio progress</button></div></form>`;
+  d.querySelector('#sKey').value = S.key; d.querySelector('#sNeon').value = S.neon; d.querySelector('#sCritic').value = S.critic;
+  d.querySelector('#sNeonMax').value = S.neonMax; d.querySelector('#sCriticMax').value = S.criticMax; d.querySelector('#sWait').value = S.readyWait;
+  d.onclose = async () => {
+    if (d.returnValue === 'save') {
+      S.key = d.querySelector('#sKey').value.trim(); S.neon = d.querySelector('#sNeon').value.trim() || DEF.neon; S.critic = d.querySelector('#sCritic').value.trim() || DEF.critic;
+      S.neonMax = +d.querySelector('#sNeonMax').value || DEF.neonMax; S.criticMax = +d.querySelector('#sCriticMax').value || DEF.criticMax; S.readyWait = +d.querySelector('#sWait').value || DEF.readyWait;
+      saveSettings(); checkKey(); $('#cModel').textContent = S.critic;
+    }
+    if (d.returnValue === 'reset' && confirm('Forget every turn made in this browser and go back to the state this file was built with?')) { ST = fresh(); await save(); boot2(); }
+  };
+  d.showModal();
+}
+$('#bSettings').onclick = settingsDialog;
+$('#bExport').onclick = () => {
+  const out = {kind: 'lighthouse-studio-run', version: 1, build: ST.build, exported_at: nowISO(), settings: {neon: S.neon, critic: S.critic, neonMax: S.neonMax},
+    files: ST.files, last_render: ST.lastRender, turns: ST.turns, spent_usd: ST.spent};
+  dl('lighthouse-run-' + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '') + '.json', JSON.stringify(out));
+  log('Exported the run. Send the .json file to Claude.');
+};
+$('#bImport').onclick = () => $('#fImport').click();
+$('#fImport').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const j = JSON.parse(await f.text()); if (j.kind !== 'lighthouse-studio-run') throw new Error('not a Lighthouse Studio run');
+    if (!confirm(`Replace the progress in this browser with ${f.name} (${j.turns.length} turns)?`)) return;
+    ST = {build: j.build, files: j.files, turns: j.turns, lastRender: j.last_render, spent: j.spent_usd || 0}; await save(); boot2(); log('Imported ' + f.name);
+  } catch (err) { log('Import failed: ' + err.message, true); }
+};
+$('#bSend').onclick = () => sendTurn();
+$('#bStop').onclick = () => { if (abortCtl) abortCtl.abort(); log('Stopped.'); };
+$('#bRender').onclick = async () => {
+  setBusy(true);
+  try { const t = openTurn(); if (t && t.file_written) await renderTurn(t); else { await renderScene('manual_' + Date.now().toString(36)); showTab('default'); renderChoices(null); } }
+  finally { setBusy(false); }
+};
+$('#bCritics').onclick = async () => { const t = openTurn(); if (!t) return; setBusy(true); try { await runCritics(t); } finally { abortCtl = null; setBusy(false); } };
+$('#bAccept').onclick = () => decide(true);
+$('#bReject').onclick = () => decide(false);
+$('#bOpen').onclick = () => { const h = sceneHTML(ST.files); if (!h) return log('No scene/src/main.js yet.', true); window.open(URL.createObjectURL(new Blob([h], {type: 'text/html'})), '_blank'); };
+
+function boot2() {
+  showSpend(); refreshFiles(); fillForm();
+  const t = ST.turns[ST.turns.length - 1]; showTurn(t || null); if (!t) showTab('live');
+  loadScene();
+}
+(async () => {
+  await DB.open();
+  const saved = await DB.get('state');
+  if (saved && saved.build === DATA.build) ST = saved;
+  else if (saved && saved.turns && saved.turns.length) {
+    if (confirm(`This studio file (${DATA.build}) is newer than the progress saved in this browser (${saved.build}, ${saved.turns.length} turns). Start from the new file? Cancel keeps your saved progress.`)) { ST = fresh(); await save(); }
+    else ST = saved;
+  }
+  if (location.protocol !== 'file:' && !/localhost|127\.0\.0\.1/.test(location.host)) log('Tip: open this file from your computer (double-click it). Hosted previews may block calls to OpenRouter.');
+  checkKey(); boot2();
+  if (!S.key) log('Add your OpenRouter key in Settings to start.');
+  if (document.visibilityState) document.addEventListener('visibilitychange', () => { if (document.hidden && busy) log('Keep this tab visible while it renders: hidden tabs pause the scene.', true); });
+})();
+</script>
+</body>
+</html>

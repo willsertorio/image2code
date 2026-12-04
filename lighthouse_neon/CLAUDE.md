@@ -46,3 +46,9 @@ CC0 only (Poly Haven, ambientCG). Download to `scene/assets/`, keep files small 
 2. After piece 7: default view and orbit views.
 3. Final: rubric table with pass or fail per criterion.
 Also stop if OpenRouter reports the credits have run out.
+
+## Running in Will's browser (when this container has no OpenRouter key)
+`studio/lighthouse-studio.html` is one self-contained page that does steps 2 to 4 of the loop on Will's machine: he adds his key in Settings, it calls Neon, runs the scene, takes the same screenshots as `render.py`, and runs 2 critics (`anthropic/claude-fable-5.2`, images only, `critic_prompt.md`).
+- The Director's part does not change: write `turns/NNN.md`, add a row to `studio/queue.json` (n, piece, file, context, critics), run `python3 studio/build.py`, and send Will the page.
+- Will exports the run as a `.json`. Unpack it with `python3 harness/import_run.py <file>` (writes `scene/src/`, `turns/`, `trajectory/`, `out/`), look at the screenshots, then commit.
+- The page loads three.js r170 from jsDelivr instead of `scene/vendor/`. Files in `scene/assets/` are embedded at build time.
