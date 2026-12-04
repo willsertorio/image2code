@@ -146,9 +146,12 @@ const pad3 = n => String(n).padStart(3, '0');
 const W = 1280, H = 720;
 const THREE_CDN = 'https://cdn.jsdelivr.net/npm/three@0.170.0/';
 const VIDEO = DATA.mode === 'video';
+const BLENDER = DATA.mode === 'blender';   // Neon also writes blender/*.py; a bridge on this computer runs them in Blender
+const FILE_RE = BLENDER ? /^(scene\/src\/[\w.-]+\.js|blender\/[\w.-]+\.py)$/ : /^scene\/src\/[\w.-]+\.js$/;
+const BVIEWS = [['blender_photo', 'Blender', 'Blender render from PhotoCam'], ['blender_left', 'Blender left', 'Blender render from OrbitLeftCam'], ['blender_right', 'Blender right', 'Blender render from OrbitRightCam'], ['blender_high', 'Blender high', 'Blender render from HighCam']];
 
 /* ───────── settings (the key stays in this browser) ───────── */
-const DEF = {key:'', neon:'google/gemini-4-neon', critic:'anthropic/claude-fable-5.2', director:'anthropic/claude-fable-5.2', neonMax:60000, criticTokens:12000, directorTokens:32000, readyWait:90, apMax:40, apBudget:40};
+const DEF = {key:'', neon:'google/gemini-4-neon', critic:'anthropic/claude-fable-5.2', director:'anthropic/claude-fable-5.2', neonMax:60000, criticTokens:12000, directorTokens:32000, readyWait:90, apMax:40, apBudget:40, bridge:'http://127.0.0.1:8765', bridgeTok:''};
 const S = Object.assign({}, DEF);
 try { Object.assign(S, JSON.parse(localStorage.getItem('lhs.settings') || '{}')); } catch (e) {}
 const saveSettings = () => { try { localStorage.setItem('lhs.settings', JSON.stringify(S)); } catch (e) {} };
@@ -370,6 +373,34 @@ let wasHidden = false;
 document.addEventListener('visibilitychange', () => { if (document.hidden) wasHidden = true; });
 async function waitVisible() { if (!document.hidden) return; log('Waiting for this tab to be visible again: a hidden tab pauses the scene.', true); while (document.hidden) await sleep(500); await sleep(500); }
 // Same steps and outputs as harness/render.py. A render that the tab was hidden during is taken again.
+const MIME = {glb: 'model/gltf-binary', gltf: 'model/gltf+json', bin: 'application/octet-stream', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', json: 'application/json', hdr: 'application/octet-stream', exr: 'application/octet-stream'};
+function adoptExports(ex) { for (const [f, b64] of Object.entries(ex || {})) DATA.assets['baked/' + f] = `data:${MIME[f.split('.').pop().toLowerCase()] || 'application/octet-stream'};base64,${b64}`; assetURLs = null; }
+async function bridgeCheck() {
+  try { const r = await fetch(S.bridge, {headers: {'x-token': S.bridgeTok}}); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return 'Blender ' + j.blender; }
+  catch (e) { throw new Error(`the Blender bridge at ${S.bridge} did not answer (${e.message}). Start bridge.py with Blender and put its address and token in Settings.`); }
+}
+// Runs every blender/*.py file through the bridge: build.py, the check renders, then export.py. The result is reused while the scripts do not change.
+async function blenderRun(report, shots) {
+  const files = Object.fromEntries(Object.entries(ST.files).filter(([f]) => f.startsWith('blender/')).sort());
+  if (!Object.keys(files).length) return;
+  const key = JSON.stringify(files);
+  if (!ST.blender || ST.blender.key !== key) {
+    log(`Blender: running ${Object.keys(files).length} script(s) through the bridge…`);
+    let res;
+    try {
+      const r = await fetch(S.bridge, {method: 'POST', headers: {'content-type': 'application/json', 'x-token': S.bridgeTok},
+        body: JSON.stringify({files, run: ['build.py', 'export.py'], inputs: DATA.blenderInputs || {}, size: [W, H], max_samples: 96})});
+      res = await r.json(); if (!r.ok) throw new Error(res.error || r.status);
+    } catch (e) { report.console_errors.push(`Blender bridge at ${S.bridge} failed: ${e.message}. Is bridge.py running, and are its address and token in Settings?`); report.blender = {ok: false, bridge_down: true}; return; }
+    ST.blender = {key, res}; adoptExports(res.exports); await save();
+    log(`Blender ${res.blender}: ${res.ok ? 'ok' : 'FAILED'} in ${res.seconds} s, views ${res.cameras.join(', ') || 'none'}, exported ${Object.keys(res.exports).join(', ') || 'nothing'}.`, !res.ok);
+  }
+  const res = ST.blender.res;
+  report.blender = {ok: res.ok, version: res.blender, seconds: res.seconds, stats: res.stats, views: res.cameras,
+    exported: Object.fromEntries(Object.entries(res.exports).map(([f, b]) => ['assets/baked/' + f, Math.round(b.length * 0.75 / 1024) + ' KB'])), log_tail: res.log.slice(-2500)};
+  if (!res.ok) report.console_errors.push('Blender script error. End of the Blender log:\n' + res.log.slice(-3000));
+  const R = res.renders; shots.blender_photo = R.PhotoCam; shots.blender_left = R.OrbitLeftCam; shots.blender_right = R.OrbitRightCam; shots.blender_high = R.HighCam;
+}
 async function renderScene(tag) {
   for (let i = 0; ; i++) { await waitVisible(); wasHidden = false; const r = await renderOnce(tag); if (!wasHidden || i >= 3) return r; log(`Render ${tag}: the tab was hidden, rendering again.`); }
 }
@@ -377,8 +408,12 @@ async function renderOnce(tag) {
   log(`Render ${tag}: loading the scene…`);
   const report = {tag, console_errors: [], ready: false, rendered_at: nowISO()};
   const shots = {};
-  if (!await loadScene()) { report.console_errors.push('scene/src/main.js does not exist'); return {tag, report, shots}; }
+  if (BLENDER) await blenderRun(report, shots);
+  const hasScene = await loadScene();
+  if (!hasScene && !shots.blender_photo) { if (!BLENDER) report.console_errors.push('scene/src/main.js does not exist'); else if (!report.console_errors.length) report.console_errors.push('nothing to show yet: no blender/build.py and no scene/src/main.js'); const r0 = {tag, report, shots}; if (BLENDER) { ST.lastRender = r0; await save(); } return r0; }
+  if (!hasScene) { report.ready = !!(report.blender && report.blender.ok); report.blender_only = true; shots.default = shots.blender_photo; }
   const t0 = Date.now();
+  if (hasScene) {
   while (Date.now() - t0 < S.readyWait * 1000) { try { if (await rpc('ready', null, 3000)) { report.ready = true; break; } } catch (e) {} if (frameErrors.length && Date.now() - t0 > 12000) break; await sleep(300); }
   if (!report.ready) report.console_errors.push(`window.__scene.ready was not true after ${Math.round((Date.now() - t0) / 1000)}s`);
   report.load_seconds = +((Date.now() - t0) / 1000).toFixed(1);
@@ -404,13 +439,14 @@ async function renderOnce(tag) {
     }
     }
   } catch (e) { report.console_errors.push('Studio could not capture the scene: ' + e.message); }
+  }
   if (shots.default && !VIDEO) {
     const photo = await loadImg(DATA.photo), def = await loadImg(shots.default);
     const pw = Math.round(H * photo.width / photo.height), px = Math.round((W - pw) / 2);
     shots.overlay = await canvasOf(W, H, x => { drawCover(x, def, 0, 0, W, H); drawCover(x, photo, px, 0, pw, H, 0.5); });
     shots.side_by_side = await canvasOf(W, H / 2, x => { drawCover(x, photo, 0, 0, W / 2, H / 2); drawCover(x, def, W / 2, 0, W / 2, H / 2); });
   }
-  report.console_errors = report.console_errors.concat(frameErrors);
+  if (hasScene) report.console_errors = report.console_errors.concat(frameErrors);
   const r = {tag, report, shots};
   ST.lastRender = r; await save();
   const lim = report.orbit_limits || {};
@@ -421,6 +457,7 @@ async function renderOnce(tag) {
 /* ───────── monitor ───────── */
 const TABS = [['live', 'Live'], ['default', 'Default'], ['overlay', 'Overlay'], ['side_by_side', 'Side by side'], ['motion_1', 'Motion 1'], ['motion_2', 'Motion 2'], ['motion_3', 'Motion 3'],
   ['orbit_left', 'Orbit left'], ['orbit_right', 'Orbit right'], ['orbit_high', 'Orbit high'], ['orbit_low', 'Orbit low'], ['orbit_far', 'Orbit far']];
+if (BLENDER) TABS.push(...BVIEWS.map(([k, l]) => [k, l]));
 let curTab = 'live';
 function shownRender() { const t = ST.turns.find(x => x.n === viewN); return (t && t.render) || ST.lastRender; }
 function showTab(k) {
@@ -514,6 +551,8 @@ function imageOptions() {
   const o = [{id: 'photo', label: 'photo.png', path: 'reference/photo.png', url: DATA.photo}];
   if (ST.lastRender && ST.lastRender.shots.default) o.push({id: 'default', label: 'default.png', path: `out/${ST.lastRender.tag}/default.png`, url: ST.lastRender.shots.default});
   if (ST.lastRender && ST.lastRender.shots.overlay) o.push({id: 'overlay', label: 'overlay.png', path: `out/${ST.lastRender.tag}/overlay.png`, url: ST.lastRender.shots.overlay});
+  if (BLENDER) { if (DATA.expanded) o.push({id: 'expanded', label: 'reference/expanded.jpg (the photo widened by an image model: same viewpoint, more of the surroundings)', path: 'reference/expanded.jpg', url: DATA.expanded});
+    const sh = ST.lastRender ? ST.lastRender.shots : {}; for (const [k, , l] of BVIEWS) if (sh[k] && sh[k] !== sh.default) o.push({id: k, label: l, path: `out/${ST.lastRender.tag}/${k}.jpg`, url: sh[k]}); }
   return o;
 }
 function fillForm() {
@@ -550,7 +589,7 @@ const extractFile = reply => { const bl = [...reply.matchAll(/```[a-zA-Z0-9_+-]*
 
 async function sendTurn() {
   const file = $('#tFile').value.trim(), piece = $('#tPiece').value.trim(), instruction = $('#tInstr').value;
-  if (!/^scene\/src\/[\w.-]+\.js$/.test(file)) return log('The file must be scene/src/<name>.js', true);
+  if (!FILE_RE.test(file)) return log('The file must be scene/src/<name>.js' + (BLENDER ? ' or blender/<name>.py' : ''), true);
   if (!instruction.trim()) return log('Write or paste the instruction first.', true);
   if (VIDEO && !ST.ref) return log('Load the reference video first.', true);
   const imgs = VIDEO ? await videoImagesForNeon() : imageOptions().filter(o => document.querySelector(`[data-img="${o.id}"]`)?.checked);
@@ -609,7 +648,8 @@ async function runCritics(t) {
   const piece = t.critics_piece || t.piece || 'scene';
   const imgs = [];
   if (VIDEO) { for (const tm of (/final/.test(piece) ? spread(12) : pickTimes(t.critic_times, 5))) imgs.push([`t = ${tm} s: reference video (left), scene (right)`, await sideBySide(r, tm)]); }
-  else imgs.push(['reference/photo.png', DATA.photo], ['out/latest/default.png', r.shots.default], ['out/latest/overlay.png', r.shots.overlay]);
+  else imgs.push(['reference/photo.png', DATA.photo], [r.report.blender_only ? 'the Blender render from the photo camera (there is no three.js scene yet)' : 'out/latest/default.png', r.shots.default], ['out/latest/overlay.png', r.shots.overlay]);
+  if (BLENDER) { if (DATA.expanded) imgs.push(['reference/expanded.jpg: the photo widened by an image model, a guide only for what lies outside the photo', DATA.expanded]); for (const [k, , l] of BVIEWS) if (r.shots[k] && r.shots[k] !== r.shots.default) imgs.push([l, r.shots[k]]); }
   if (/water|motion/.test(piece)) [1, 2, 3].forEach(i => imgs.push([`out/latest/motion_${i}.png`, r.shots['motion_' + i]]));
   if (/orbit|final/.test(piece)) ['left', 'right', 'high', 'low', 'far'].forEach(o => r.shots['orbit_' + o] && imgs.push([`out/latest/orbit_${o}.png`, r.shots['orbit_' + o]]));
   const content = [];
@@ -688,13 +728,16 @@ function settingsDialog() {
     <p class="small muted" style="margin:0">Stored only in this browser. Calls go straight from this page to openrouter.ai. The exported run never contains it.</p>
     <div class="row"><label>Builder (Neon)<input id="sNeon"></label><label>Critics<input id="sCritic"></label><label>Director (autopilot)<input id="sDirector"></label></div>
     <div class="row"><label>Neon max tokens<input id="sNeonMax" type="number" step="1000"></label><label>Critic max tokens<input id="sCriticMax" type="number" step="500"></label><label>Director max tokens<input id="sDirMax" type="number" step="1000"></label><label>Wait for ready (s)<input id="sWait" type="number"></label></div>
+    ${BLENDER ? '<div class="row"><label>Blender bridge address<input id="sBridge"></label><label>Bridge token<input id="sTok" autocomplete="off"></label></div><p class="small muted" style="margin:0">Both are printed by bridge.py when you start it with Blender on this computer.</p>' : ''}
     <div class="row" style="margin-top:12px"><button value="save" class="primary">Save</button><button value="cancel">Cancel</button><span class="sp" style="flex:1"></span><button value="reset" class="danger" type="submit">Reset studio progress</button></div></form>`;
   d.querySelector('#sKey').value = S.key; d.querySelector('#sNeon').value = S.neon; d.querySelector('#sCritic').value = S.critic; d.querySelector('#sDirector').value = S.director;
+  if (BLENDER) { d.querySelector('#sBridge').value = S.bridge; d.querySelector('#sTok').value = S.bridgeTok; }
   d.querySelector('#sNeonMax').value = S.neonMax; d.querySelector('#sCriticMax').value = S.criticTokens; d.querySelector('#sDirMax').value = S.directorTokens; d.querySelector('#sWait').value = S.readyWait;
   d.onclose = async () => {
     if (d.returnValue === 'save') {
       S.key = d.querySelector('#sKey').value.trim(); S.neon = d.querySelector('#sNeon').value.trim() || DEF.neon; S.critic = d.querySelector('#sCritic').value.trim() || DEF.critic; S.director = d.querySelector('#sDirector').value.trim() || DEF.director;
       S.neonMax = +d.querySelector('#sNeonMax').value || DEF.neonMax; S.criticTokens = +d.querySelector('#sCriticMax').value || DEF.criticTokens; S.directorTokens = +d.querySelector('#sDirMax').value || DEF.directorTokens; S.readyWait = +d.querySelector('#sWait').value || DEF.readyWait;
+      if (BLENDER) { S.bridge = d.querySelector('#sBridge').value.trim().replace(/\/$/, '') || DEF.bridge; S.bridgeTok = d.querySelector('#sTok').value.trim(); bridgeCheck().then(v => log('Bridge: ' + v), e => log(e.message, true)); }
       saveSettings(); checkKey(); $('#cModel').textContent = S.critic; $('#apModel').textContent = 'director: ' + S.director;
     }
     if (d.returnValue === 'reset' && confirm('Forget every turn made in this browser and go back to the state this file was built with?')) { ST = fresh(); await save(); boot2(); }
@@ -743,6 +786,7 @@ function digest(t, full) {
   let s = `TURN ${pad3(t.n)} · piece ${t.piece} · ${t.review ? 'review only, no code change' : t.file} · `
     + (t.review ? 'REVIEW' : t.accepted === true ? 'ACCEPTED' : t.accepted === false ? (t.kept_for_fix ? 'NOT ACCEPTED, FILES KEPT FOR A FIX' : 'REJECTED') : 'OPEN') + (t.note ? ` (${t.note})` : '') + '\n';
   if (!t.review) s += `instruction: ${full ? t.prompt : clip(t.prompt, 400)}\nfile written: ${t.file_written} (finish_reason ${t.finish_reason}${t.error ? ', error: ' + t.error : ''})\n`;
+  if (r && r.blender) s += `blender: ok=${r.blender.ok}, ${r.blender.seconds ?? '-'} s, exported ${JSON.stringify(r.blender.exported || {})}${r.blender_only ? ' (no three.js scene yet: the render shown is the Blender one)' : ''}\n`;
   if (r) s += `render: ready=${r.ready}, console errors=${r.console_errors.length}, fps=${r.fps_estimate ?? '-'}, UI text=${JSON.stringify(r.ui_text || [])}, orbit limits=${JSON.stringify(r.orbit_limits || null)}\n`
     + (r.console_errors.length ? 'console errors:\n' + clip(r.console_errors.join('\n'), full ? 3000 : 300) + '\n' : '');
   else if (!t.review && t.file_written) s += 'render: none\n';
@@ -768,13 +812,15 @@ async function directorStep() {
   if (o && o.shots.default) { add(`default view after OPEN turn ${pad3(open.n)} (${o.tag})`, o.shots.default); add('overlay: the photo at 50% over that view, fitted to the frame height', o.shots.overlay); }
   else if (g) add('overlay: the photo at 50% over the accepted view, fitted to the frame height', g.shots.overlay);
   const ov = (o && o.shots.default) ? o : g;
+  if (BLENDER) { add('reference/expanded.jpg: the photo widened by an image model (same viewpoint, wider frame), used for what the photo does not show', DATA.expanded);
+    if (ov) for (const [k, , l] of BVIEWS) if (ov.shots[k] && ov.shots[k] !== ov.shots.default) add(`${l} (${ov.tag})`, ov.shots[k]); }
   if (ST.wantOrbit && ov) for (const n of ['left', 'right', 'high', 'low', 'far']) add(`orbit view "${n}" (${ov.tag})`, ov.shots['orbit_' + n]);
   }
   const decided = ST.turns.filter(t => t.accepted != null);
   let streak = 0; for (let i = decided.length - 1; i >= 0 && (decided[i].accepted !== true || decided[i].review); i--) if (!decided[i].review) streak++;
   const names = Object.keys(ST.files).sort(), total = names.reduce((a, f) => a + ST.files[f].length, 0);
   const lastFile = (ST.turns[ST.turns.length - 1] || {}).file;
-  const fileText = names.map(f => { const whole = total < 45000 || f === 'scene/src/main.js' || f === 'scene/src/camera.js' || f === lastFile;
+  const fileText = names.map(f => { const whole = total < 45000 || f === 'scene/src/main.js' || f === 'scene/src/camera.js' || f === 'blender/build.py' || f === lastFile;
     return `--- ${f} (${ST.files[f].length} chars${whole ? '' : ', first 60 lines shown'})\n\`\`\`js\n${whole ? ST.files[f] : ST.files[f].split('\n').slice(0, 60).join('\n') + '\n'}\`\`\``; }).join('\n');
   const text = [
     `PROGRESS: ${ST.turns.length} turn(s) so far, limit ${S.apMax}. Spent $${ST.spent.toFixed(2)} of $${S.apBudget}. ${streak} turn(s) in a row without an accept.`,
@@ -782,7 +828,8 @@ async function directorStep() {
     'HISTORY (oldest first):\n' + (decided.map((t, i) => digest(t, i >= decided.length - 2)).join('\n') || '(no decided turns yet)'),
     open ? 'OPEN TURN, waiting for your decision:\n' + digest(open, true) : 'There is no open turn: "decision" must be null.',
     `FILES AS THEY ARE NOW${open && open.file_written ? " (with the open turn's change)" : ''}:\n` + (fileText || '(none)'),
-    'Reply with the JSON object only.'].join('\n\n');
+    BLENDER ? 'BLENDER, last run: ' + JSON.stringify((((o && o.report) || (g && g.report) || {}).blender) || 'no Blender run yet') : '',
+    'Reply with the JSON object only.'].filter(Boolean).join('\n\n');
   content.push({type: 'text', text});
   log(`Director (${S.director}) is deciding…`);
   let j, r, err;
@@ -801,7 +848,7 @@ async function directorStep() {
 }
 
 async function autoTurn(j) {
-  if (!/^scene\/src\/[\w.-]+\.js$/.test(j.file || '') || !String(j.instruction || '').trim()) throw new Error('the director gave no usable file or instruction');
+  if (!FILE_RE.test(j.file || '') || !String(j.instruction || '').trim()) throw new Error('the director gave no usable file or instruction');
   fillForm(); neonTimes = j.neon_times || null; criticTimes = j.critic_times || null;
   $('#tPiece').value = j.piece || 'scene'; $('#tFile').value = j.file; $('#tCrit').value = j.critics_piece || j.piece || ''; $('#tInstr').value = j.instruction;
   renderChoices(null);
@@ -823,13 +870,14 @@ async function reviewTurn(j) {
 async function autopilot() {
   if (auto) return;
   if (!S.key) return log('Add your OpenRouter key in Settings first.', true);
+  if (BLENDER) { try { log('Bridge: ' + await bridgeCheck()); } catch (e) { return log('Autopilot not started: ' + e.message, true); } }
   if (VIDEO && !ST.ref) return log('Load the reference video first (the card at the top).', true);
   S.apMax = +$('#apMax').value || DEF.apMax; S.apBudget = +$('#apBudget').value || DEF.apBudget; saveSettings();
   auto = true; autoStop = false; ST.done = false; setBusy(false); showDirector();
   log('Autopilot started.');
   let fails = 0;
   try {
-    if (!ST.goodRender && ST.good['scene/src/main.js'] && !openTurn()) { setBusy(true); try { ST.goodRender = await renderScene('start'); await save(); } finally { setBusy(false); } }
+    if (!ST.goodRender && (ST.good['scene/src/main.js'] || (BLENDER && ST.good['blender/build.py'])) && !openTurn()) { setBusy(true); try { ST.goodRender = await renderScene('start'); await save(); } finally { setBusy(false); } }
     while (!autoStop) {
       if (ST.spent >= S.apBudget) { log(`Autopilot stopped: the budget of $${S.apBudget} is used up. Raise it and start again to continue.`, true); break; }
       let j;
@@ -869,6 +917,7 @@ $('#bScene').onclick = () => {
 $('#bOpen').onclick = () => { const h = sceneHTML(ST.files); if (!h) return log('No scene/src/main.js yet.', true); window.open(URL.createObjectURL(new Blob([h], {type: 'text/html'})), '_blank'); };
 
 function boot2() {
+  if (BLENDER && ST.blender) adoptExports(ST.blender.res.exports);
   if (DATA.title) { document.title = DATA.title + ' · Neon Studio'; $('#brand').textContent = DATA.title; }
   $('#refCard').hidden = !VIDEO; showRef();
   showSpend(); refreshFiles(); fillForm(); showDirector();

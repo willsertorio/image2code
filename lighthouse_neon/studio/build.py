@@ -24,7 +24,28 @@ def assets_of(d):
 
 
 def main():
-    if len(sys.argv) > 1:
+    if len(sys.argv) > 1 and sys.argv[1] == "--blender":
+        # the lighthouse built in Blender: Neon writes blender/*.py (run by ../lighthouse_blender/bridge.py on the user's computer) and scene/src/*.js
+        root = LH.parent / "lighthouse_blender"
+        neon = (HERE / "neon_system_blender.md").read_text()
+        rubric = (LH / "rubric.md").read_text()
+        judging = (HERE / "director.md").read_text()
+        judging = judging[judging.index("# Judging a turn"):].replace('"file": "scene/src/<name>.js",', '"file": "blender/<name>.py" or "scene/src/<name>.js",').replace('"context": ["scene/src/main.js"],', '"context": ["blender/build.py"],')
+        b64 = lambda q: base64.b64encode(q.read_bytes()).decode()
+        data = {
+            "id": "lighthouse-blender", "title": "Lighthouse Studio 4 (Blender)", "mode": "blender",
+            "photo": uri(LH / "reference" / "photo.png"), "expanded": uri(root / "reference" / "expanded.jpg"),
+            "neonSystem": neon, "critic": (LH / "harness" / "critic_prompt.md").read_text(), "rubric": rubric,
+            "director": (HERE / "director_blender.md").read_text().replace("{NEON_SYSTEM}", neon.strip()).replace("{RUBRIC}", rubric.strip()).replace("{JUDGING}", "\n" + judging),
+            "files": {**{f"blender/{q.name}": q.read_text() for q in sorted((root / "blender").glob("*.py"))},
+                      **{f"scene/src/{q.name}": q.read_text() for q in sorted((root / "scene" / "src").glob("*.js"))}},
+            "assets": {},
+            "blenderInputs": {"reference/photo.png": b64(LH / "reference" / "photo.png"), "reference/expanded.jpg": b64(root / "reference" / "expanded.jpg"),
+                              "reference/wide.jpg": b64(root / "reference" / "wide.jpg"), "reference/photo_relief.glb": b64(LH / "scene" / "assets" / "terrain" / "photo_relief.glb")},
+            "queue": [], "turnText": {}, "lastTurn": 300,
+        }
+        out = root / "lighthouse-blender-studio.html"
+    elif len(sys.argv) > 1:
         root = pathlib.Path(sys.argv[1]).resolve()
         cfg = json.loads((root / "sample.json").read_text())
         rubric = (root / "rubric.md").read_text()
