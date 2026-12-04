@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Splat viewer</title>
+<style>
+ html,body{margin:0;height:100%;background:#111;color:#eee;font:14px system-ui,sans-serif;overflow:hidden}
+ #bar{position:fixed;left:0;right:0;top:0;z-index:5;display:flex;gap:8px;align-items:center;padding:8px 12px;background:rgba(0,0,0,.6);flex-wrap:wrap}
+ button,label.b{background:#2a2a2a;color:#eee;border:1px solid #555;border-radius:6px;padding:6px 10px;cursor:pointer;font:inherit}
+ button:disabled{opacity:.4;cursor:default} #msg{opacity:.85} #view{position:fixed;inset:0}
+ #drop{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.6;pointer-events:none}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+"@sparkjsdev/spark":"https://cdn.jsdelivr.net/npm/@sparkjsdev/spark@2.4.0/dist/spark.module.js"}}</script>
+</head><body>
+<div id="bar">
+ <label class="b">Open splat file<input id="f" type="file" accept=".ply,.splat,.ksplat,.spz,.sog" hidden></label>
+ <button id="flip" disabled title="Many splat files are stored upside down">Flip upside down</button>
+ <button id="key" disabled title="Remember the current camera as the next point of the path">Add camera point</button>
+ <button id="play" disabled>Play path</button>
+ <button id="clear" disabled>Clear path</button>
+ <button id="save" disabled title="Download the camera path as a JSON file">Save path</button>
+ <span id="msg">No file loaded.</span>
+</div>
+<div id="view"></div>
+<div id="drop">Open a Gaussian splat file (.ply, .splat, .ksplat or .spz), or drop it here.<br>Drag to orbit, scroll to zoom, right-drag to pan.</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { SparkRenderer, SplatMesh } from '@sparkjsdev/spark';
+const $ = (s) => document.querySelector(s), msg = (t) => { $('#msg').textContent = t; };
+let file = null, flipped = false, keys = [], playing = null, mesh = null;
+const renderer = new THREE.WebGLRenderer({ antialias: false }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight); $('#view').appendChild(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.01, 2000); camera.position.set(0, 1, 6);
+scene.add(new SparkRenderer({ renderer }));
+const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
+const viewer = { camera, controls, renderer, scene }; window.__viewer = viewer;
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+renderer.setAnimationLoop(() => { if (!playing) controls.update(); renderer.render(scene, camera); });
+
+async function load() {
+  const ext = file.name.split('.').pop().toLowerCase();
+  if (!['ply', 'splat', 'ksplat', 'spz', 'sog'].includes(ext)) { msg('This file type is not supported: .' + ext); return; }
+  $('#drop').style.display = 'none'; msg('Loading ' + file.name + ' …');
+  try {
+    const m = new SplatMesh({ fileBytes: new Uint8Array(await file.arrayBuffer()), fileName: file.name }); await m.initialized;
+    if (mesh) { scene.remove(mesh); mesh.dispose && mesh.dispose(); }
+    mesh = m; mesh.quaternion.set(flipped ? 1 : 0, 0, 0, flipped ? 0 : 1); scene.add(mesh);
+    const n = (mesh.packedSplats && mesh.packedSplats.numSplats) || 0; window.__splats = n;
+    msg(file.name + ' · ' + (n ? n.toLocaleString() + ' splats' : 'loaded') + ' · ' + (file.size / 1e6).toFixed(1) + ' MB');
+    for (const id of ['#flip', '#key']) $(id).disabled = false;
+  } catch (e) { msg('Could not load ' + file.name + ': ' + (e && e.message || e)); }
+}
+function pick(f) { if (f) { file = f; flipped = false; keys = []; sync(); load(); } }
+function sync() { $('#play').disabled = $('#save').disabled = keys.length < 2; $('#clear').disabled = !keys.length; $('#key').textContent = 'Add camera point' + (keys.length ? ' (' + keys.length + ')' : ''); }
+$('#f').onchange = (e) => pick(e.target.files[0]);
+addEventListener('dragover', (e) => e.preventDefault());
+addEventListener('drop', (e) => { e.preventDefault(); pick(e.dataTransfer.files[0]); });
+$('#flip').onclick = () => { flipped = !flipped; mesh.quaternion.set(flipped ? 1 : 0, 0, 0, flipped ? 0 : 1); };
+$('#key').onclick = () => { const c = viewer.camera, t = viewer.controls.target; keys.push({ p: c.position.toArray(), t: t.toArray(), fov: c.fov }); sync(); };
+$('#clear').onclick = () => { keys = []; sync(); };
+$('#save').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ file: file.name, flipped, seconds_per_point: 2, points: keys }, null, 1)], { type: 'application/json' })); a.download = 'camera-path.json'; a.click(); };
+$('#play').onclick = () => {
+  if (playing) { cancelAnimationFrame(playing); playing = null; $('#play').textContent = 'Play path'; viewer.controls.enabled = true; return; }
+  const P = new THREE.CatmullRomCurve3(keys.map((k) => new THREE.Vector3(...k.p))), T = new THREE.CatmullRomCurve3(keys.map((k) => new THREE.Vector3(...k.t)));
+  const dur = (keys.length - 1) * 2000, t0 = performance.now(); viewer.controls.enabled = false; $('#play').textContent = 'Stop';
+  const step = () => { const u = Math.min(1, (performance.now() - t0) / dur), s = u * u * (3 - 2 * u);
+    viewer.camera.position.copy(P.getPoint(s)); viewer.controls.target.copy(T.getPoint(s)); viewer.camera.lookAt(viewer.controls.target);
+    if (u < 1) playing = requestAnimationFrame(step); else { playing = null; $('#play').textContent = 'Play path'; viewer.controls.enabled = true; } };
+  step();
+};
+</script></body></html>

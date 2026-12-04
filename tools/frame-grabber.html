@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Frame grabber</title>
+<style>
+ body{margin:0;background:#111;color:#eee;font:15px system-ui,sans-serif} main{max-width:760px;margin:40px auto;padding:0 20px;line-height:1.5}
+ button,label.b{background:#2a2a2a;color:#eee;border:1px solid #555;border-radius:6px;padding:8px 14px;cursor:pointer;font:inherit}
+ button:disabled{opacity:.4;cursor:default} select{font:inherit;padding:6px;background:#222;color:#eee;border:1px solid #555;border-radius:6px}
+ .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0} #strip{display:flex;flex-wrap:wrap;gap:4px;margin-top:14px} #strip img{height:54px}
+ progress{width:100%} video{display:none}
+</style></head><body><main>
+<h2>Frame grabber</h2>
+<p>Pick a video on this computer. The page takes still frames from it at a fixed interval and saves them as one file that you can send on. The video itself is not uploaded anywhere.</p>
+<div class="row"><label class="b">Choose video<input id="f" type="file" accept="video/*" hidden></label><span id="info">No video chosen.</span></div>
+<div class="row"><label>One frame every <select id="step"><option value="0.25">0.25 s</option><option value="0.5" selected>0.5 s</option><option value="1">1 s</option></select></label>
+ <label>Longest side <select id="size"><option value="1280">1280 px</option><option value="1920" selected>1920 px</option><option value="3840">full size (up to 3840 px)</option></select></label>
+ <button id="go" disabled>Grab frames</button></div>
+<progress id="pr" value="0" max="1" hidden></progress><div id="msg"></div><div id="strip"></div>
+<video id="v" muted playsinline preload="auto"></video>
+<script>
+const $ = (s) => document.querySelector(s); const v = $('#v'); let file = null;
+$('#f').onchange = (e) => { file = e.target.files[0]; if (!file) return; v.src = URL.createObjectURL(file);
+  v.onloadedmetadata = () => { $('#info').textContent = `${file.name} · ${v.videoWidth} x ${v.videoHeight} · ${v.duration.toFixed(1)} s`; $('#go').disabled = false; };
+  v.onerror = () => { $('#info').textContent = 'This browser cannot play that video file.'; }; };
+const seek = (t) => new Promise((ok, bad) => { const done = () => { v.removeEventListener('seeked', done); (v.requestVideoFrameCallback ? v.requestVideoFrameCallback(() => ok()) : setTimeout(ok, 60)); if (v.requestVideoFrameCallback) setTimeout(ok, 400); };
+  v.addEventListener('seeked', done); v.currentTime = t; setTimeout(() => bad(new Error('the video did not respond at ' + t + ' s')), 15000); });
+$('#go').onclick = async () => {
+  $('#go').disabled = true; $('#strip').innerHTML = ''; $('#pr').hidden = false;
+  const step = +$('#step').value, max = +$('#size').value, k = Math.min(1, max / Math.max(v.videoWidth, v.videoHeight));
+  const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k); const g = c.getContext('2d');
+  const times = []; for (let t = 0; t < v.duration - 0.02; t += step) times.push(+t.toFixed(3)); times.push(+Math.max(0, v.duration - 0.05).toFixed(3));
+  const frames = [];
+  try {
+    for (let i = 0; i < times.length; i++) { await seek(times[i]); g.drawImage(v, 0, 0, c.width, c.height); const d = c.toDataURL('image/jpeg', 0.93); frames.push({ t: times[i], jpeg: d });
+      const im = new Image(); im.src = d; im.title = times[i] + ' s'; $('#strip').appendChild(im); $('#pr').value = (i + 1) / times.length; $('#msg').textContent = `Frame ${i + 1} of ${times.length}`; }
+    const out = { kind: 'video-frames', name: file.name, duration: v.duration, video_width: v.videoWidth, video_height: v.videoHeight, width: c.width, height: c.height, frames };
+    const blob = new Blob([JSON.stringify(out)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = file.name.replace(/\.[^.]+$/, '').slice(0, 40) + '-frames.json'; a.click();
+    $('#msg').textContent = `Saved ${frames.length} frames (${(blob.size / 1e6).toFixed(1)} MB) as ${a.download}.`;
+  } catch (e) { $('#msg').textContent = 'Stopped: ' + e.message; }
+  $('#go').disabled = false;
+};
+</script></main></body></html>
