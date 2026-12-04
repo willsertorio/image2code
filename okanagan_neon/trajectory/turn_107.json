@@ -1,0 +1,67 @@
+{
+ "n": 107,
+ "stage": "html",
+ "piece": "bedrock base surface",
+ "started_at": "2026-12-04T16:32:47Z",
+ "ended_at": "2026-12-04T16:41:08Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scene/src/terrain.js",
+ "prompt": "Rework the RIDGE BEDROCK part of `scene/src/terrain.js` (the base surface under the scanned rock slabs that another module, rocks.js, lays on it). Change only what is listed. Do not touch any other file.\n\nWorld facts: units are metres. The camera always looks along -Z (yaw 0, pitch -5.5 deg, FOV 55), +X is frame right; it moves from (-5.5, 10, 17.1) at t = 0 to (5.9, 10.3, 30.1) at t = 17. The ridge is the pale rock mass in the centre-right of the frame, 40 to 90 m from the camera.\n\nWhat is wrong against the reference (left images):\n- The ridge is built from 6 to 8 fat, rounded, parallel ribs/terraces with deep troughs between them, like stacked logs or ploughed furrows. In the video the ridge is ONE continuous, gently domed sheet of bedrock, cut only by thin shallow fracture lines a few pixels apart.\n- The green on the ridge sits in long regular stripes along the troughs. In the video the moss and grass are small irregular scattered patches.\n- The rock surface is smooth and blurry with no fine detail.\n\nKEEP EXACTLY: all exports and their signatures (`heightAt`, `mixAt`, `zoneAt`, `LANDMARKS` with the same values, `build`, and any others), the mesh name `'terrain'`, the zone layout, the large shape of the ridge (its footprint, the height and position of its crest, its slope down to the right), the foreground soil/grass/brush slope, and everything far away. At every `LANDMARKS` position and along the ridge crest, `heightAt` may change by at most 0.4 m.\n\nCHANGES\n\n1. Flatten the ribs (geometry). In `heightAt`, find the term(s) that create the parallel terraces / ledges / ribs on the ridge and reduce their amplitude to at most 0.35 m from trough to top (roughly a quarter of what it is now). Shrink them toward their mean, so the average surface, the dome and the crest stay where they are. If the left end of the ridge has a near-vertical step or wall higher than 1.5 m (visible at t = 0 at x 28-38 %, y 40-65 % of the frame), spread it over at least 8 m horizontally so it becomes a slope. If the mesh normals or any baked shading are computed from the old terraces, make sure they follow the new heights.\n\n2. Rock material (colour). Keep the terrain material a `MeshStandardMaterial` (it must still receive shadows and environment light) and extend it with `onBeforeCompile` plus a `customProgramCacheKey`. Pass the world position and the world normal to the fragment shader, and pass the bedrock weight per vertex as a float attribute `aRock` filled from `mixAt(x, z).rock` (and a second attribute for the bottom-left outcrop zone `'knoll'` if it has its own weight). Where `aRock` > 0, blend to this rock look, by `smoothstep(0.25, 0.6, aRock)`:\n- Base colour: triplanar world-space mapping of `assets/rock_boulder_dry_diff_1k.jpg` (set `colorSpace = THREE.SRGBColorSpace`, `RepeatWrapping`, load with `TextureLoader.loadAsync` and await it in `build`) at two scales, one tile = 3.5 m and one tile = 17 m, mixed by a low-frequency noise so no tile grid shows. Multiply by `#cdbfa6` so the sunlit rock ends up a mid-tone tan-buff grey (about `#b9a58a` in sun, `#8d8474` in shade), not cream-white and not orange.\n- Large-scale variation: a world-space noise at about 9 m that shifts the colour by +-10 % between warm tan (`#d8c4a0`) and cool grey (`#c2c4c6`).\n- Normal detail: triplanar `assets/rock_boulder_dry_nor_1k.jpg` (OpenGL normal map, no colour space) at the 3.5 m scale, strength about 1.0, perturbing the surface normal.\n\n3. Strata lines (the fine fractures; this is what makes it read as layered bedrock). In the same shader, on the rock only:\n- Bedding coordinate `q = worldPos.y + 0.30 * worldPos.x + 0.5 * noise(worldPos.xz * 0.15)`. In the frame these lines run from upper left to lower right, as in the video.\n- Fine set: period 0.55 m with the period jittered +-30 % by a noise, line width about 0.07 m, darkening the colour by 30 %.\n- Coarse set: period 2.1 m, line width about 0.14 m, darkening by 45 %, and brightening a 0.25 m band just below each line by 8 % (a lit ledge edge).\n- Cross joints: `q2 = 0.9 * worldPos.x - 0.45 * worldPos.z + 0.8 * noise(worldPos.xz * 0.1)`, period 4.5 m, width 0.08 m, darkening by 25 %, broken up by a noise mask so only about half of each joint shows.\n- Line colour is dark grey-brown (`#4e4a44`), never pure black. Anti-alias the lines with `fwidth` and fade all three sets out between 90 m and 130 m from the camera.\n\n4. Moss and grass on the rock. Remove every green stripe that follows the terraces or troughs (any green tied to the terrace phase or to the height inside a rib). Replace it by irregular patches: a world-space fbm at about 2.5 m scale, thresholded so about 12 % of the rock area is covered, soft edges of about 0.3 m, colour muted olive `#6f7448` mixed 50 % with a dry straw `#8f8a62` by a second noise. No patch longer than about 5 m.\n\n5. Outcrop base (zone `'knoll'`, bottom-left of the frame from 8 s to 17 s): the same rock look as in 2 and 3, but tinted pale grey-white (multiply by `#e2e2de` instead of `#cdbfa6`) and with the cross joints at period 0.9 m and the fine set at 0.3 m, so it reads as rock broken into many small angular pieces with grass in the gaps (use the moss patches of step 4 at 25 % coverage here).\n\n6. Do not change the soil, grass and brush zones, the lights, the renderer, or the tone mapping. No UI, no console output, no new assets other than the two texture paths named above. Keep the file under 650 lines. Return the complete file.",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "reference/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/bedrock tuning_r1/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/bedrock tuning_r1/compare_0.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/bedrock tuning_r1/compare_12.jpg"
+  }
+ ],
+ "context": [
+  "scene/src/main.js"
+ ],
+ "model_reply": "I reworked the ridge bedrock geometry and shader in `scene/src/terrain.js`: flattened the parallel terrace ribs toward their mean to under 0.3 m trough-to-top, removed the slope-based green striping, and switched the terrain to a `MeshStandardMaterial` with `onBeforeCompile` driven by per-vertex `aRock` and `aKnoll` attributes. The bedrock now uses dual-scale (3.5 m / 17 m) triplanar rock diffuse and 3.5 m normal mapping with 9 m warm/cool variation, `fwidth`-anti-aliased fine/coarse strata lines with lit ledge edges and masked cross joints fading from 90–130 m, irregular olive/straw moss patches (~12% on the ridge), and the pale grey-white finely fractured `'knoll'` outcrop look (~25% moss).\n\n```javascript\nimport * as THREE from 'three';\n\nconst clamp = THREE.MathUtils.clamp;\n\nfunction ss(a, b, v) {\n  const u = clamp((v - a) / (b - a), 0, 1);\n  return u * u * (3 - 2 * u);\n}\n\nfunction hash2(ix, iz) {\n  let n = Math.imul(ix, 374761393) + Math.imul(iz, 668265263);\n  n = Math.imul(n ^ (n >>> 13), 1274126177);\n  n = (n ^ (n >>> 16)) >>> 0;\n  return n / 2147483647.5 - 1;\n}\n\nfunction vnoise(x, z) {\n  const ix = Math.floor(x);\n  const iz = Math.floor(z);\n  const fx = x - ix;\n  const fz = z - iz;\n  const ux = fx * fx * (3 - 2 * fx);\n  const uz = fz * fz * (3 - 2 * fz);\n\n  const a = hash2(ix, iz);\n  const b = hash2(ix + 1, iz);\n  const c = hash2(ix, iz + 1);\n  const d = hash2(ix + 1, iz + 1);\n\n  const ab = a + (b - a) * ux;\n  const cd = c + (d - c) * ux;\n  return ab + (cd - ab) * uz;\n}\n\nfunction fbm(x, z) {\n  const sum =\n    0.5 * vnoise(x, z) +\n    0.25 * vnoise(x * 2, z * 2) +\n    0.125 * vnoise(x * 4, z * 4);\n  return sum / 0.875;\n}\n\nfunction evalTerrain(x, z) {\n  let h = -0.06 * clamp(x, -80, 120);\n  const front = -12 + 0.9 * Math.min(0, x) + 0.3 * clamp(x, 0, 40);\n  const run = 30 + 0.3 * clamp(x, 0, 40);\n  const u = clamp((front - z) / run, 0, 1);\n  const faceFade = ss(-40, -15, x) * (1 - 0.8 * ss(40, 90, x));\n  const crestH = (15.6 + 0.05 * clamp(x, 0, 60)) * (1 + 0.06 * fbm(x * 0.07, 5.5));\n  const prof = 0.65 * u + 0.35 * u * u * (3 - 2 * u);\n  const base = crestH * prof;\n  const STEP = 4.5;\n  const n1 = fbm(x * 0.06, z * 0.06);\n  const s0 = base / STEP + 0.06 * x + 0.35 * n1;\n  const s = s0 + 0.3 * Math.sin(2.4 * s0 + 1.0);\n  const fl = Math.floor(s);\n  const stepped = fl + ss(0.45, 0.9, s - fl);\n  const TERR_MEAN = -0.175;\n  const TERR_SCALE = 0.20;\n  const terr = base + (TERR_MEAN + (stepped - s - TERR_MEAN) * TERR_SCALE) * STEP;\n  const k = 0.55 * ss(0.03, 0.2, u) * (1 - 0.6 * ss(0.85, 1.0, u));\n  h += (base + (terr - base) * k) * faceFade;\n  h += 2 * ss(-50, -72, z) * ss(20, 5, x);\n  h += 9 * ss(-10, -55, x) * ss(30, -20, z);\n  h += 6 * ss(-35, -70, z) * ss(-10, -35, x);\n  const shoulder = 5.5 * Math.exp(-(((x + 34) / 12) ** 2 + ((z + 52) / 14) ** 2));\n  h += shoulder;\n  const leftHill = 4 * Math.exp(-((x + 50) ** 2 + (z + 30) ** 2) / 400);\n  h += leftHill;\n  const kShape = Math.exp(-(((x + 9) / 5) ** 2 + ((z - 9) / 4) ** 2));\n  const knoll = 2.5 * kShape * (1 + 0.45 * fbm(x * 0.4 + 7.3, z * 0.4 - 3.1));\n  h += 0.45 * knoll;\n  const ledge = 1.0 * Math.exp(-(((x - 27) / 13) ** 2 + ((z + 6) / 3) ** 2));\n  h += ledge;\n  h -= 90 * ss(55, 110, x) * ss(-30, -160, z);\n  h += 0.30 * fbm(x * 0.12, z * 0.12)\n     + 0.12 * fbm(x * 0.45 + 31.7, z * 0.45 - 12.3) * (0.5 + Math.min(knoll, 1.5) + k * faceFade)\n     + 0.25 * fbm(x * 0.9 + 3.3, z * 0.9 + 8.1) * Math.min(knoll, 1);\n  return { h, u, faceFade, leftHill, knoll, ledge, shoulder, s, k, front };\n}\n\nfunction zoneFromTerms(x, z, terms) {\n  if (terms.knoll > 0.5) return 'knoll';\n  if (terms.ledge > 0.4) return 'ledge';\n  if (terms.u > 0.15 && terms.faceFade > 0.25 && x > -42 && terms.u < 1.02 - 0.5 * ss(-12, -33, x)) return 'rock';\n  if (terms.leftHill > 1.5) return 'lefthill';\n  if (x < -12) return 'leftslope';\n  if (z < 1) return 'brush';\n  return 'ground';\n}\n\nfunction mixFromTerms(x, z, t) {\n  const n = fbm(x * 0.18 + 11, z * 0.18 - 7);\n  const n2 = fbm(x * 0.6 + 3, z * 0.6 + 9);\n  const uu = t.u + 0.2 * n + 0.1 * n2;\n  const uMin = 0.15 - 0.12 * ss(-5, 12, x);\n  const uMax = 1.02 - 0.5 * ss(-12, -33, x);\n  let rock = ss(uMin, uMin + 0.08, uu) * (1 - ss(uMax - 0.06, uMax + 0.04, uu))\n           * ss(0.2, 0.4, t.faceFade + 0.35 * n) * ss(-80, -58, z);\n  const apron = ss(8, 22, x + 6 * n) * ss(t.front + 9, t.front + 4, z + 3 * n) * (1 - ss(0.25, 0.35, t.u));\n  rock = Math.max(rock, 0.95 * apron);\n  rock = Math.max(rock, ss(0.25, 0.55, t.ledge + 0.2 * n));\n  rock = Math.max(rock, ss(0.35, 0.75, t.knoll + 0.5 * n2) * ss(0.05, 0.3, t.knoll));\n  const outMask = ss(-15, 5, z) * (x < 0 ? ss(2.5, 5, z) : 1);\n  rock = Math.max(rock, 0.85 * ss(0.5, 0.7, fbm(x * 0.33 + 40, z * 0.33 + 17)) * outMask);\n  let g = 0.5 + 0.55 * fbm(x * 0.3 - 5, z * 0.3 + 13) + 0.25 * n2;\n  if (x > -12 && z < 1) g -= 0.25;\n  const grass = (1 - rock) * clamp(g, 0, 1);\n  return { rock, grass };\n}\n\nexport function heightAt(x, z) {\n  return evalTerrain(x, z).h;\n}\n\nexport function zoneAt(x, z) {\n  return zoneFromTerms(x, z, evalTerrain(x, z));\n}\n\nexport function mixAt(x, z) {\n  return mixFromTerms(x, z, evalTerrain(x, z));\n}\n\nexport const LANDMARKS = {\n  tallSnag: { x: 0, z: 0, height: 12.6 },\n  stump: { x: 0.5, z: 6.5, height: 5.5 },\n  snagA: { x: 15, z: 1.4, height: 12, leanDeg: 8 },\n  snagB: { x: 20, z: 2, height: 10.4 },\n  faceTrunk: { x: -4.5, z: -27.5, height: 6.5, leanDeg: -10 },\n  isolatedPine: { x: -5, z: -83, height: 13 },\n  leftConifers: [\n    { x: -44, z: -27, height: 10.5 },\n    { x: -41, z: -30, height: 9.5 },\n    { x: -46, z: -31, height: 9 },\n    { x: -38, z: -25, height: 7 },\n    { x: -49, z: -34, height: 8.5 },\n    { x: -36, z: -33, height: 6.5 },\n    { x: -52, z: -38, height: 8 },\n  ],\n  skylineConifers: [\n    { x: -38, z: -78, height: 9.5 },\n    { x: -34, z: -84, height: 11 },\n    { x: -30, z: -76, height: 8.5 },\n    { x: -26, z: -88, height: 10.5 },\n    { x: -",
+ "finish_reason": "length",
+ "usage": {
+  "prompt_tokens": 18726,
+  "completion_tokens": 60000,
+  "total_tokens": 78726,
+  "cost": 0.956178,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.956178,
+   "upstream_inference_prompt_cost": 0.056178,
+   "upstream_inference_completions_cost": 0.9
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 56998,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": false,
+ "screenshot": null,
+ "critic_notes": null,
+ "accepted": false,
+ "director_note": "The file was cut off (finish_reason length) and nothing was written, so the scene is unchanged. Retrying terrain.js as a much smaller edit with exact replacements, deleting the unused blockout code to shorten the file.",
+ "render_report": null,
+ "error": null,
+ "review": null,
+ "critics_piece": "bedrock of the ridge: base surface under the scanned slabs (parallel ribs/terraces flattened into one sheet, fine strata lines, rock colour, green stripes replaced by irregular moss patches); ignore trees, snags and brush, which are still placeholders",
+ "kept_for_fix": null,
+ "run_in": "studio/lighthouse-studio.html"
+}

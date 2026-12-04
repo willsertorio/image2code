@@ -113,7 +113,7 @@ function evalTerrain(x, z) {
   const stepped = fl + ss(0.45, 0.9, s - fl);
   const terr = base + (stepped - s) * STEP;
   const k = 0.55 * ss(0.03, 0.2, u) * (1 - 0.6 * ss(0.85, 1.0, u));
-  h += (base + (terr - base) * k) * faceFade;
+  h += (base + (terr - base) * k * 0.22 - 0.62 * k) * faceFade;
   h += 2 * ss(-50, -72, z) * ss(20, 5, x);
   h += 9 * ss(-10, -55, x) * ss(30, -20, z);
   h += 6 * ss(-35, -70, z) * ss(-10, -35, x);
@@ -280,7 +280,7 @@ vStrata = aStrata;`
         '#include <common>',
         `#include <common>
 const vec3 ROCK_TINT = vec3(1.20, 1.19, 1.15);
-const vec3 GRASS_TINT = vec3(0.85, 1.10, 0.55);
+const vec3 GRASS_TINT = vec3(0.80, 0.84, 0.60);
 const vec3 BURN_TINT = vec3(0.60, 0.55, 0.60);
 uniform sampler2D uRockDiff;
 uniform sampler2D uRockNorm;
@@ -310,19 +310,23 @@ vec4 nzB = texture2D(uNoise, vWPos.xz / 6.1 + 0.31);
 vec3 rockSmall = triplanarSample(uRockDiff, vWPos, bw, 5.0, 0.0);
 vec3 rockLarge = triplanarSample(uRockDiff, vWPos, bw, 19.0, 0.37);
 vec3 rockCol = mix(rockSmall, rockLarge, 0.4) * ROCK_TINT;
-rockCol = mix(vec3(dot(rockCol, vec3(0.3333))), rockCol, 0.45) * vec3(0.86, 0.86, 0.85);
-float st = sin(vStrata * 9.0 + 2.0 * sin(vWPos.x * 0.21));
+rockCol = mix(vec3(dot(rockCol, vec3(0.3333))), rockCol, 0.22) * vec3(1.16, 1.12, 1.05);
+float st = sin((vWPos.y + 0.30 * vWPos.x) * 1.3 + 2.0 * sin(vWPos.x * 0.21));
 rockCol *= mix(vec3(0.96, 0.97, 0.99), vec3(1.08, 1.01, 0.90), smoothstep(0.3, 0.95, st));
 rockCol *= 0.88 + 0.24 * nzA.g;
+rockCol *= vec3( 0.72, 0.74, 0.84 );
+rockCol *= mix( 0.60, 1.08, nzA.b );
 
 vec3 grassSmall = texture2D(uGrassDiff, vWPos.xz / 2.7).rgb;
 vec3 grassLarge = texture2D(uGrassDiff, vWPos.xz / 11.0 + 0.37).rgb;
 vec3 grassCol = mix(grassSmall, grassLarge, 0.4) * GRASS_TINT;
+grassCol = mix( vec3( dot( grassCol, vec3( 0.3333 ) ) ), grassCol, 0.55 ) * vec3( 0.78, 0.92, 0.74 );
 
 vec3 burnSmall = texture2D(uBurnDiff, vWPos.xz / 1.8).rgb;
 vec3 burnLarge = texture2D(uBurnDiff, vWPos.xz / 7.0 + 0.37).rgb;
 vec3 burnCol = mix(burnSmall, burnLarge, 0.4) * BURN_TINT;
 burnCol = mix(vec3(dot(burnCol, vec3(0.3333))), burnCol, 0.3) * vec3(0.80, 0.78, 0.84);
+burnCol = mix( vec3( dot( burnCol, vec3( 0.3333 ) ) ), burnCol, 0.55 ) * vec3( 1.9, 1.9, 1.85 );
 
 float detailVal = dot(burnSmall, vec3(0.2126, 0.7152, 0.0722)) - 0.3;
 float rw = smoothstep(0.38, 0.62, vMix.x + 0.5 * detailVal);
@@ -340,16 +344,25 @@ float crkBig = smoothstep(0.955, 0.985, 1.0 - abs(2.0 * nzA.b - 1.0)) * smoothst
 float crkSmall = smoothstep(0.93, 0.975, 1.0 - abs(2.0 * nzB.b - 1.0)) * smoothstep(0.4, 0.55, nzB.g);
 albedo *= mix(1.0, 0.42, max(crkBig, 0.75 * crkSmall) * rw);
 
-float sP = vStrata + 0.22 * (nzA.r - 0.5) + 0.08 * (nzB.g - 0.5);
-float f = fract(sP);
 float faceW = rw * (1.0 - loose);
-float crev = smoothstep(0.40, 0.44, f) * (1.0 - smoothstep(0.47, 0.53, f));
-albedo *= mix(1.0, 0.25, crev * faceW);
-float under = smoothstep(0.44, 0.50, f) * (1.0 - smoothstep(0.55, 0.85, f));
-albedo *= mix(1.0, 0.62, under * faceW);
-float f3 = fract(sP * 3.0 + 0.17);
-float fine = smoothstep(0.46, 0.49, f3) * (1.0 - smoothstep(0.51, 0.55, f3)) * smoothstep(0.42, 0.55, nzB.r);
-albedo *= mix(1.0, 0.7, fine * faceW);
+float lineFade = 1.0 - smoothstep(90.0, 130.0, distance(vWPos, cameraPosition));
+float q = vWPos.y + 0.30 * vWPos.x + 0.9 * (nzA.r - 0.5) + 0.25 * (nzB.g - 0.5);
+float qf = q / 0.8;
+float wF = max(fwidth(qf), 1e-4);
+float fineL = (1.0 - smoothstep(0.10, 0.10 + wF, abs(fract(qf) - 0.5))) * smoothstep(0.10, 0.35, nzB.r);
+float qc = q / 2.1;
+float wC = max(fwidth(qc), 1e-4);
+float fc = fract(qc);
+float coarseL = 1.0 - smoothstep(0.06, 0.06 + wC, abs(fc - 0.5));
+float litEdge = smoothstep(0.535, 0.56, fc) * (1.0 - smoothstep(0.60, 0.68, fc));
+float qj = (0.9 * vWPos.x - 0.45 * vWPos.z + 3.0 * (nzA.g - 0.5)) / 4.5;
+float wJ = max(fwidth(qj), 1e-4);
+float jointL = (1.0 - smoothstep(0.02, 0.02 + wJ, abs(fract(qj) - 0.5))) * smoothstep(0.45, 0.55, nzB.a);
+float lineK = faceW * lineFade;
+albedo *= 1.0 - 0.50 * fineL * lineK;
+albedo *= 1.0 - 0.70 * coarseL * lineK;
+albedo *= 1.0 + 0.18 * litEdge * lineK;
+albedo *= 1.0 - 0.42 * jointL * lineK;
 
 diffuseColor.rgb = albedo;`
       )
@@ -384,7 +397,6 @@ function buildTerrainMesh(textures) {
   const colors = new Float32Array(vertCount * 3);
   const aMix = new Float32Array(vertCount * 3);
   const aStrata = new Float32Array(vertCount);
-  const uArr = new Float32Array(vertCount);
 
   let p = 0;
   let vi = 0;
@@ -404,7 +416,6 @@ function buildTerrainMesh(textures) {
       aMix[p + 2] = terms.k * terms.faceFade;
 
       aStrata[vi] = terms.s;
-      uArr[vi] = terms.u;
 
       const macro = 1 + 0.13 * fbm(x * 0.05, z * 0.05);
       const warm = 0.04 * fbm(x * 0.03 + 50, z * 0.03);
@@ -444,185 +455,10 @@ function buildTerrainMesh(textures) {
   geometry.setIndex(new THREE.BufferAttribute(indices, 1));
   geometry.computeVertexNormals();
 
-  const normals = geometry.attributes.normal.array;
-  for (let i = 0; i < vertCount; i++) {
-    const ci = i * 3;
-    const strataStr = aMix[ci + 2];
-    if (strataStr > 0.3) {
-      const ny = normals[ci + 1];
-      if (ny > 0.93 && uArr[i] > 0.3) {
-        const x = positions[ci];
-        const z = positions[ci + 2];
-        if (fbm(x * 0.6 + 3, z * 0.6 + 9) > 0.15) {
-          const oldRock = aMix[ci];
-          aMix[ci] = oldRock * 0.4;
-          aMix[ci + 1] += oldRock * 0.6;
-        }
-      } else if (ny < 0.8 && aMix[ci] < 0.9) {
-        aMix[ci] = 0.9;
-        aMix[ci + 1] = Math.min(aMix[ci + 1], 0.1);
-      }
-    }
-  }
-  geometry.attributes.aMix.needsUpdate = true;
-
   const material = createTerrainMaterial(textures);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'terrain';
   return mesh;
-}
-
-function buildLandmarks() {
-  const group = new THREE.Group();
-  group.name = 'blockoutLandmarks';
-  const SINK = 0.3;
-
-  // tallSnag: lower 5 m charred, upper 7.6 m pale grey-white
-  {
-    const { x, z, height } = LANDMARKS.tallSnag;
-    const snagGroup = new THREE.Group();
-    snagGroup.name = 'tallSnag';
-    snagGroup.position.set(x, heightAt(x, z) - SINK, z);
-
-    const rBot = 0.18;
-    const rTop = 0.10;
-    const lowerH = 5;
-    const upperH = height - lowerH;
-    const rMid = rBot + (rTop - rBot) * (lowerH / height);
-
-    const lowerMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(rMid, rBot, lowerH, 10),
-      new THREE.MeshLambertMaterial({ color: '#4a3f38' })
-    );
-    lowerMesh.position.y = lowerH * 0.5;
-    snagGroup.add(lowerMesh);
-
-    const upperMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(rTop, rMid, upperH, 10),
-      new THREE.MeshLambertMaterial({ color: '#ece8e0' })
-    );
-    upperMesh.position.y = lowerH + upperH * 0.5;
-    snagGroup.add(upperMesh);
-
-    group.add(snagGroup);
-  }
-
-  // stump
-  {
-    const { x, z, height } = LANDMARKS.stump;
-    const geo = new THREE.CylinderGeometry(0.20, 0.20, height, 10);
-    geo.translate(0, height * 0.5, 0);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: '#8a5a40' }));
-    mesh.name = 'stump';
-    mesh.position.set(x, heightAt(x, z) - SINK, z);
-    group.add(mesh);
-  }
-
-  // snagA: leaning 8 degrees toward +X
-  {
-    const { x, z, height, leanDeg } = LANDMARKS.snagA;
-    const geo = new THREE.CylinderGeometry(0.07, 0.15, height, 10);
-    geo.translate(0, height * 0.5, 0);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: '#2a2624' }));
-    mesh.name = 'snagA';
-    mesh.position.set(x, heightAt(x, z) - SINK, z);
-    mesh.rotation.z = -leanDeg * THREE.MathUtils.DEG2RAD;
-    group.add(mesh);
-  }
-
-  // snagB: vertical
-  {
-    const { x, z, height } = LANDMARKS.snagB;
-    const geo = new THREE.CylinderGeometry(0.04, 0.08, height, 8);
-    geo.translate(0, height * 0.5, 0);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: '#2a2624' }));
-    mesh.name = 'snagB';
-    mesh.position.set(x, heightAt(x, z) - SINK, z);
-    group.add(mesh);
-  }
-
-  // faceTrunk: leaning 10 degrees toward -X
-  {
-    const { x, z, height, leanDeg } = LANDMARKS.faceTrunk;
-    const geo = new THREE.CylinderGeometry(0.22, 0.22, height, 10);
-    geo.translate(0, height * 0.5, 0);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: '#2e2622' }));
-    mesh.name = 'faceTrunk';
-    mesh.position.set(x, heightAt(x, z) - SINK, z);
-    mesh.rotation.z = -leanDeg * THREE.MathUtils.DEG2RAD;
-    group.add(mesh);
-  }
-
-  // isolatedPine: full-height bare trunk with foliage only on top 4.5 m
-  {
-    const { x, z, height } = LANDMARKS.isolatedPine;
-    const pineGroup = new THREE.Group();
-    pineGroup.name = 'isolatedPine';
-    pineGroup.position.set(x, heightAt(x, z) - SINK, z);
-
-    const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.25, 0.25, height, 10),
-      new THREE.MeshLambertMaterial({ color: '#4a3a2c' })
-    );
-    trunk.position.y = height * 0.5;
-    pineGroup.add(trunk);
-
-    const crownH = 4.5;
-    const crownRadius = 2.5;
-    const crown = new THREE.Mesh(
-      new THREE.SphereGeometry(crownRadius, 12, 10),
-      new THREE.MeshLambertMaterial({ color: '#2f5a2c' })
-    );
-    crown.scale.set(1, crownH / (crownRadius * 2), 1);
-    crown.position.y = height - crownH * 0.5;
-    pineGroup.add(crown);
-
-    group.add(pineGroup);
-  }
-
-  // leftConifers
-  {
-    const mat = new THREE.MeshLambertMaterial({ color: '#24482a' });
-    for (let i = 0; i < LANDMARKS.leftConifers.length; i++) {
-      const { x, z, height } = LANDMARKS.leftConifers[i];
-      const radius = 0.13 * height;
-      const geo = new THREE.ConeGeometry(radius, height, 8);
-      geo.translate(0, height * 0.5, 0);
-      const cone = new THREE.Mesh(geo, mat);
-      cone.name = `leftConifer_${i}`;
-      cone.position.set(x, heightAt(x, z) - SINK, z);
-      group.add(cone);
-    }
-  }
-
-  // skylineConifers
-  {
-    const mat = new THREE.MeshLambertMaterial({ color: '#2a4f2e' });
-    for (let i = 0; i < LANDMARKS.skylineConifers.length; i++) {
-      const { x, z, height } = LANDMARKS.skylineConifers[i];
-      const radius = 0.14 * height;
-      const geo = new THREE.ConeGeometry(radius, height, 8);
-      geo.translate(0, height * 0.5, 0);
-      const cone = new THREE.Mesh(geo, mat);
-      cone.name = `skylineConifer_${i}`;
-      cone.position.set(x, heightAt(x, z) - SINK, z);
-      group.add(cone);
-    }
-  }
-
-  // distantRidge
-  {
-    const { x, y, z, width, height, depth } = LANDMARKS.distantRidge;
-    const ridge = new THREE.Mesh(
-      new THREE.BoxGeometry(width, height, depth),
-      new THREE.MeshBasicMaterial({ color: '#566c8a' })
-    );
-    ridge.name = 'distantRidge';
-    ridge.position.set(x, y, z);
-    group.add(ridge);
-  }
-
-  return group;
 }
 
 async function loadTexture(ctx, path, isColor) {
@@ -647,7 +483,4 @@ export async function build(ctx) {
   const noiseTex = buildNoiseTexture();
 
   ctx.scene.add(buildTerrainMesh({ rockDiff, rockNorm, grassDiff, burnDiff, noiseTex }));
-  if (!ctx.skipBlockoutLandmarks) {
-    ctx.scene.add(buildLandmarks());
-  }
 }

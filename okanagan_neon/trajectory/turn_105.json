@@ -1,0 +1,134 @@
+{
+ "n": 105,
+ "stage": "html",
+ "piece": "bedrock wiring",
+ "started_at": "2026-12-04T16:21:04Z",
+ "ended_at": "2026-12-04T16:21:36Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scene/src/main.js",
+ "prompt": "Wire the new rocks module into `scene/src/main.js`. This is a two-line change. Do NOT change anything else in the file.\n\n1. Add the import after the terrain import:\n`import * as rocks from './rocks.js';`\n\n2. Change the modules list to exactly:\n`const modules = [terrain, rocks, snags, trees, brush, sky];`\n\n`rocks.js` (context, read-only) exports `async function build(ctx)`, which loads three glTF models and adds a group named `'rocks'` to `ctx.scene`. It has no `update`. The existing `init()` loop already awaits each `build` in order and sets `renderer.shadowMap.needsUpdate = true` after all builds, so the rocks will be in the shadow map. Keep that order: `ready = true` only after all builds and the first render.\n\nKeep everything else byte-for-byte: renderer setup, `addLights`, `makeInflatedDepthMaterial`, `addSelfLightToWhiteWood`, the `ctx` object, `renderAt`, `setTime`, `play`, `onResize`, `window.__scene`, `tick`, and the post-build tweaks of the 'terrain', 'sky' and 'snags' meshes. No UI, no console output, no new assets. Return the complete file.",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "reference/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/bedrock_r1/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/bedrock_r1/compare_0.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/bedrock_r1/compare_8.jpg"
+  }
+ ],
+ "context": [
+  "scene/src/rocks.js"
+ ],
+ "model_reply": "Imported the `rocks` module after `terrain` and added it to the `modules` list right after `terrain`. Everything else in `scene/src/main.js` is unchanged.\n\n```javascript\nimport * as THREE from 'three';\nimport { DURATION, FOV, NEAR, FAR, applyCamera } from './camera.js';\nimport * as terrain from './terrain.js';\nimport * as rocks from './rocks.js';\nimport * as snags from './snags.js';\nimport * as trees from './trees.js';\nimport * as brush from './brush.js';\nimport * as sky from './sky.js';\n\nconst modules = [terrain, rocks, snags, trees, brush, sky];\n\nfunction setupPageStyles() {\n  const rootStyle = document.documentElement.style;\n  rootStyle.margin = '0';\n  rootStyle.height = '100%';\n  rootStyle.overflow = 'hidden';\n  rootStyle.background = '#000';\n\n  const bodyStyle = document.body.style;\n  bodyStyle.margin = '0';\n  bodyStyle.height = '100%';\n  bodyStyle.overflow = 'hidden';\n  bodyStyle.background = '#000';\n}\n\nfunction createRenderer() {\n  const existingCanvas = document.querySelector('canvas');\n  const options = { antialias: true };\n  if (existingCanvas) {\n    options.canvas = existingCanvas;\n  }\n\n  const renderer = new THREE.WebGLRenderer(options);\n  renderer.setPixelRatio(1);\n  renderer.setSize(window.innerWidth, window.innerHeight, false);\n  renderer.outputColorSpace = THREE.SRGBColorSpace;\n  renderer.toneMapping = THREE.NoToneMapping;\n  renderer.shadowMap.enabled = true;\n  renderer.shadowMap.type = THREE.PCFSoftShadowMap;\n  renderer.shadowMap.autoUpdate = false;\n\n  const canvas = renderer.domElement;\n  canvas.style.display = 'block';\n  canvas.style.width = '100vw';\n  canvas.style.height = '100vh';\n\n  if (!existingCanvas) {\n    document.body.appendChild(canvas);\n  }\n\n  return renderer;\n}\n\nfunction addLights(scene) {\n  const hemi = new THREE.HemisphereLight('#cfe0ff', '#7a7468', 1.0);\n  hemi.name = 'hemiLight';\n  scene.add(hemi);\n\n  const sun = new THREE.DirectionalLight('#fff0d8', 2.7);\n  sun.name = 'sunLight';\n  sun.target.position.set(0, 6, -30);\n  sun.position.set(-60, 149, -110);\n  sun.castShadow = true;\n  sun.shadow.mapSize.set(4096, 4096);\n  sun.shadow.camera.left = -90;\n  sun.shadow.camera.right = 90;\n  sun.shadow.camera.top = 90;\n  sun.shadow.camera.bottom = -90;\n  sun.shadow.camera.near = 20;\n  sun.shadow.camera.far = 440;\n  sun.shadow.camera.updateProjectionMatrix();\n  sun.shadow.radius = 2;\n  sun.shadow.bias = -0.0005;\n  sun.shadow.normalBias = 0.05;\n  scene.add(sun);\n  scene.add(sun.target);\n  sun.target.updateMatrixWorld();\n}\n\nfunction makeInflatedDepthMaterial(amount) {\n  const mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });\n  mat.customProgramCacheKey = () => 'inflated-depth-' + amount.toFixed(3);\n  mat.onBeforeCompile = (shader) => {\n    shader.vertexShader = shader.vertexShader.replace(\n      '#include <begin_vertex>',\n      '#include <begin_vertex>\\n\\ttransformed += normalize( normal ) * ' + amount.toFixed(3) + ';'\n    );\n  };\n  return mat;\n}\n\nfunction addSelfLightToWhiteWood(material) {\n  material.customProgramCacheKey = () => 'wood-selflight-v1';\n  material.onBeforeCompile = (shader) => {\n    shader.fragmentShader = shader.fragmentShader.replace(\n      '#include <opaque_fragment>',\n      '#ifdef USE_COLOR\\n\\toutgoingLight += diffuseColor.rgb * 0.75 * smoothstep( 0.75, 1.05, vColor.g );\\n#endif\\n#include <opaque_fragment>'\n    );\n  };\n  material.needsUpdate = true;\n}\n\nsetupPageStyles();\n\nconst renderer = createRenderer();\nconst scene = new THREE.Scene();\nscene.background = new THREE.Color('#2f6fd0');\n\nconst initialAspect = window.innerWidth / Math.max(window.innerHeight, 1);\nconst camera = new THREE.PerspectiveCamera(FOV, initialAspect, NEAR, FAR);\napplyCamera(camera, 0);\n\naddLights(scene);\n\nconst ctx = {\n  scene,\n  camera,\n  renderer,\n  skipBlockoutLandmarks: true,\n  assets: {\n    textureLoader: new THREE.TextureLoader(),\n    textures: new Map(),\n  },\n};\n\nlet time = 0;\nlet playing = true;\nlet lastNow = null;\n\nfunction renderAt(t) {\n  applyCamera(camera, t);\n  for (let i = 0; i < modules.length; i++) {\n    const mod = modules[i];\n    if (typeof mod.update === 'function') {\n      mod.update(ctx, t);\n    }\n  }\n  renderer.render(scene, camera);\n}\n\nfunction setTime(t) {\n  playing = false;\n  time = THREE.MathUtils.clamp(Number(t) || 0, 0, DURATION);\n  renderAt(time);\n}\n\nfunction play() {\n  playing = true;\n  lastNow = null;\n}\n\nfunction onResize() {\n  const width = window.innerWidth;\n  const height = Math.max(window.innerHeight, 1);\n  renderer.setPixelRatio(1);\n  renderer.setSize(width, height, false);\n  camera.aspect = width / height;\n  camera.updateProjectionMatrix();\n  renderAt(time);\n}\n\nwindow.addEventListener('resize', onResize);\n\nwindow.__scene = {\n  camera,\n  renderer,\n  scene,\n  ready: false,\n  duration: DURATION,\n  setTime,\n  play,\n};\n\nfunction tick(now) {\n  if (playing) {\n    if (lastNow !== null) {\n      const dt = Math.min(Math.max((now - lastNow) * 0.001, 0), 0.1);\n      time += dt;\n      if (time >= DURATION) {\n        time = time % DURATION;\n      }\n    }\n    lastNow = now;\n    renderAt(time);\n  }\n  requestAnimationFrame(tick);\n}\n\nasync function init() {\n  for (let i = 0; i < modules.length; i++) {\n    const mod = modules[i];\n    if (typeof mod.build === 'function') {\n      await mod.build(ctx);\n    }\n  }\n\n  const terrainMesh = scene.getObjectByName('terrain');\n  if (terrainMesh) {\n    terrainMesh.receiveShadow = true;\n    terrainMesh.castShadow = false;\n  }\n  const skyMesh = scene.getObjectByName('sky');\n  if (skyMesh) {\n    skyMesh.castShadow = false;\n    skyMesh.receiveShadow = false;\n  }\n  const snagsMesh = scene.getObjectByName('snags');\n  if (snagsMesh) {\n    snagsMesh.castShadow = true;\n    snagsMesh.receiveShadow = false;   // the inflated caster would otherwise shade the trunks themselves\n    snagsMesh.customDepthMaterial = makeInflatedDepthMaterial(0.10);\n    addSelfLightToWhiteWood(snagsMesh.material);\n  }\n  renderer.shadowMap.needsUpdate = true;\n\n  time = 0;\n  renderAt(0);\n  window.__scene.ready = true;\n\n  playing = true;\n  lastNow = null;\n  requestAnimationFrame(tick);\n}\n\ninit();\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 14943,
+  "completion_tokens": 2426,
+  "total_tokens": 17369,
+  "cost": 0.081219,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.081219,
+   "upstream_inference_prompt_cost": 0.044829,
+   "upstream_inference_completions_cost": 0.03639
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 414,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": "out/bedrock wiring_r1/default.png",
+ "critic_notes": [
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nDIFFERENCES (most visible first, at most 6):\n1. t=8–17 s · bottom-left, 0–30% x, 75–100% y · the video shows a low, nearly flat outcrop flush with the ground: pale grey-white rock mottled with grey-green lichen, broken into small patches by grass and twigs, with no visible height. The scene shows a tall cluster of chunky boulders standing about 15–20% of frame height above the ground, cream-yellow, smooth and blurry, with dark crevices and a hard silhouette. It reads as a boulder pile, not flat bedrock.\n2. All times · ridge face, 30–100% x, 40–70% y · the video shows one continuous, gently convex bedrock sheet with dense, fine, parallel bedding lines dipping from upper left to lower right, in thin strata only a few pixels apart. The scene shows a stack of separate large slabs, each 10–20% of the frame wide, with smooth low-detail faces and no fine strata, so it reads as a jumble of blocks rather than layered bedrock.\n3. All times · under the slabs, e.g. t=0 at 45–50% x, 60–65% y; t=8 at 40–45% x, 58% y; t=12–17 at 35–40% x, 55% y · the video has only soft, shallow shadow in the cracks. The scene has near-black wedge-shaped voids under overhanging slabs, which make the slabs look perched or floating with open undersides.\n4. All times · ridge face colour and brightness · the video is mid-tone buff-tan and grey with muted grey-green lichen, at even, low contrast. The scene has cream-white faces that look blown out (t=0 at 42–50% x, 50–62% y) next to saturated orange-brown and dark grey slab tops, with saturated green moss between slabs. Overall it is too contrasty and too yellow-white.\n5. All times · ridge crest, 50–100% x, 38–45% y · the video has a smooth, rounded skyline of rock with thin grass. The scene has a stepped, jagged skyline of flat plate edges and dark grey slab tops poking up (t=0 at 68–80% x; t=17 at 52–62% x).\n6. All times · lower-right ridge flank, 60–100% x, 60–80% y · the video's rock face continues down to about 75–80% y and is still visible behind the brush. In the scene the rock ends at about 65–70% y and gives way to moss, brush and scattered small boulders, so rock coverage on the lower slope is too small.\n\nKEEP (what already matches and must not change):\n- The overall position and extent of the ridge: its left edge at about 28–30% x, its crest at about 38–42% y, and its rise to the right-centre.\n- The drift of the ridge and outcrop through the frame between 0 and 17 s, which tracks the video.\n- The outcrop's entry at bottom-left from about t=8 s, at roughly the right horizontal position.\n- The general warm tan hue family of the sunlit rock and the presence of green growth on the ledges.\n- The diagonal dip direction of the slabs on the left part of the ridge (upper left to lower right).",
+   "usage": {
+    "prompt_tokens": 3392,
+    "completion_tokens": 2112,
+    "total_tokens": 5504,
+    "cost": 0.111616,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.111616,
+     "upstream_inference_prompt_cost": 0.027136,
+     "upstream_inference_completions_cost": 0.08448
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 1056,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  },
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nDIFFERENCES (most visible first, at most 6):\n1. t = 8, 12, 17 s · bottom-left, x 0–35%, y 75–100% · The video shows a low, flat scatter of small pale grey-white fractured stones, flush with the ground and mixed with grass, at most a few % of frame height. The scene shows a pile of tall, bulky cream-tan boulders with rounded, smooth faces, each 10–15% of the frame wide and rising to y ≈ 70% at 17 s. They are far too big, too volumetric, too warm and too close to the camera.\n2. All times · ridge face, x 30–100%, y 40–70% · The video shows one continuous, tilted bedrock sheet with dense, fine parallel strata and many thin ledges and cracks. The scene reads as a heap of separate large smooth loaf-shaped slabs, each 10–20% of the frame wide, with few fine fractures and no continuous bedding direction.\n3. t = 0 s (x 45–55%, y 58–68%), t = 8 and 12 s (x 35–48%, y 55–63%) · The video has only thin, soft shadow lines under its ledges. The scene has large pure-black cavities under overhanging slabs, so the slabs look floating or open underneath.\n4. All times · ridge colour · The video is a fairly uniform warm tan-ochre with grey weathering, and its sunlit and shaded parts differ only moderately. The scene splits into near-white cream slabs with blown highlights on the left (x 30–50%) and cool bluish-grey smooth slabs on the right (x 60–100%). The contrast is too high and the warm orange-tan is missing.\n5. All times · ridge face, between the slabs · The video has small speckled patches of moss and lichen and thin grass strips following the ledges across the face. The scene has dark gaps or broad green-brown ground between slabs and flat green caps on top of the grey slabs at upper right (x 75–100%, y 38–50%). The face therefore looks broken up rather than a single rock surface.\n6. t = 0 s · left end of ridge, x 28–45%, y 40–65% · The video shows a stepped, ledged rock wall facing the camera. The scene shows a gully of tumbled pale angular blocks with a dark slot at x ≈ 30–35%, which reads as loose rubble rather than bedrock.\n\nKEEP (what already matches and must not change):\n- The overall footprint of the ridge rock, about x 28–100% and y 38–72%, and its domed crest reaching the skyline on the right.\n- The ridge sits correctly in frame as the camera drifts from 0 to 17 s.\n- The general light tan / grey palette family, and sunlight from the upper left with shadows falling to the right.\n- An outcrop is present in the bottom-left corner from 8 s onward; its position is right, only its size, height and colour are wrong.\n- Rock gives way to brush and ground along the base of the ridge at y ≈ 65–75%.",
+   "usage": {
+    "prompt_tokens": 3392,
+    "completion_tokens": 2016,
+    "total_tokens": 5408,
+    "cost": 0.107776,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.107776,
+     "upstream_inference_prompt_cost": 0.027136,
+     "upstream_inference_completions_cost": 0.08064
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 1011,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  }
+ ],
+ "accepted": true,
+ "director_note": "The wiring is correct, with no errors at 30 fps, and the ridge now shows real fractured rock instead of smooth terraces. The slabs are over-scaled and too thick (black cavities) and the outcrop is a tall boulder pile, so the next turn retunes rocks.js.",
+ "render_report": {
+  "tag": "bedrock wiring_r1",
+  "console_errors": [],
+  "ready": true,
+  "rendered_at": "2026-12-04T16:21:36Z",
+  "load_seconds": 10,
+  "scene_duration": 17,
+  "reference_duration": 20.03,
+  "fps_estimate": 30,
+  "ui_text": []
+ },
+ "error": null,
+ "review": null,
+ "critics_piece": "bedrock of the ridge and the bottom-left outcrop, now using scanned rock slabs and boulders (judge the rock only: fracture detail, colour, coverage, slabs floating or showing open backs; ignore trees, snags and brush, which are still placeholders)",
+ "kept_for_fix": null,
+ "run_in": "studio/lighthouse-studio.html"
+}

@@ -1,0 +1,134 @@
+{
+ "n": 101,
+ "stage": "html",
+ "piece": "sky",
+ "started_at": "2026-12-04T15:55:19Z",
+ "ended_at": "2026-12-04T15:56:58Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scene/src/sky.js",
+ "prompt": "Rewrite `scene/src/sky.js` so the sky is the real captured sky instead of the painted dome. Keep the exports `async function build(ctx)` (and `update(ctx, t)` if the file has one). `ctx` is `{ scene, camera, renderer, assets }`. The camera always looks along -Z (yaw 0, pitch -5.5 deg, vertical FOV 55), so +X is the right of the frame.\n\nREMOVE: the procedural sky dome mesh, its canvas/noise cloud textures and the painted clouds (all the fbm/noise cloud code). KEEP unchanged: anything in the current file that is NOT sky or clouds. In particular, if this file builds the low dark blue-grey distant mountain ridge that shows at the far right edge at 12-17 s, keep that geometry exactly where it is, as an opaque mesh.\n\nADD in `build(ctx)` (await both loads before returning):\n1. Visible sky: load `assets/sky/aristea_wreck_puresky_8k.jpg` with `THREE.TextureLoader` (use `loadAsync`). Set `mapping = THREE.EquirectangularReflectionMapping`, `colorSpace = THREE.SRGBColorSpace`, `generateMipmaps = false`, `minFilter = THREE.LinearFilter`, `magFilter = THREE.LinearFilter`. Assign it to `ctx.scene.background`. Set `ctx.scene.backgroundIntensity = 1.0`.\n2. Light from the sky: load `assets/sky/aristea_wreck_puresky_1k.hdr` with `RGBELoader` from `three/addons/loaders/RGBELoader.js` (`loadAsync`), set `mapping = THREE.EquirectangularReflectionMapping`, assign to `ctx.scene.environment`, set `ctx.scene.environmentIntensity = 1.0`.\n3. Rotation: declare ONE constant at the top of the file, `export const SKY_YAW_DEG = 0;`, and apply it to both: `scene.backgroundRotation.set(0, SKY_YAW_DEG * Math.PI / 180, 0)` and `scene.environmentRotation.set(0, SKY_YAW_DEG * Math.PI / 180, 0)`. Do not add any other rotation. (I will tune this number next turn from the rendered frames. The target is the reference: clear saturated blue on the left half, and the dense white and blue-grey cloud bank starting at about 50% of the frame width and covering the right half down to the ridge.)\n4. Tone mapping: set `ctx.renderer.toneMapping = THREE.ACESFilmicToneMapping` and `ctx.renderer.toneMappingExposure = 0.9` as a named constant `EXPOSURE` at the top of the file.\n5. Lights (they are created in main.js before build runs; do not create new ones): find `ctx.scene.getObjectByName('hemiLight')` and, if present, set its intensity to 0.35 (the HDR environment now supplies the sky fill). Find `ctx.scene.getObjectByName('sunLight')` and, if present, set its colour to `#fff3e0` and intensity to 3.2. Do not move the sun or change its shadow settings.\n\nNo object named 'sky' needs to exist any more (main.js tolerates that). No UI, no console errors. Use only the two asset paths quoted above.",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "reference/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/start/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/start/compare_0.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/start/compare_14.jpg"
+  }
+ ],
+ "context": [
+  "scene/src/main.js"
+ ],
+ "model_reply": "I replaced the procedural sky dome and noise cloud shader with the 8K equirectangular sky background (`aristea_wreck_puresky_8k.jpg`) and 1K HDR environment map (`aristea_wreck_puresky_1k.hdr`), rotated by `SKY_YAW_DEG`. I also enabled ACES Filmic tone mapping with `EXPOSURE = 0.9`, adjusted the existing `hemiLight` and `sunLight` intensities/colour, and preserved the distant blue-grey mountain ridge on the far right as an opaque mesh.\n\n```js\nimport * as THREE from 'three';\nimport { RGBELoader } from 'three/addons/loaders/RGBELoader.js';\n\nexport const SKY_YAW_DEG = 0;\nconst EXPOSURE = 0.9;\n\nfunction smoothstep(edge0, edge1, x) {\n  const t = THREE.MathUtils.clamp((x - edge0) / (edge1 - edge0), 0, 1);\n  return t * t * (3 - 2 * t);\n}\n\nfunction createDistantRidge(camera) {\n  const dist = Math.min(camera.far * 0.7, 700);\n  const origin = camera.position;\n\n  const segX = 64;\n  const segY = 4;\n  const pxMin = 0.35;\n  const pxMax = 1.35;\n  const botPy = -0.35;\n\n  const ridgeTopColor = new THREE.Color('#3f5271');\n  const ridgeLowColor = new THREE.Color('#5f7392');\n  const tmpColor = new THREE.Color();\n\n  const vertCount = (segX + 1) * (segY + 1);\n  const positions = new Float32Array(vertCount * 3);\n  const colors = new Float32Array(vertCount * 3);\n\n  let vi = 0;\n  for (let iy = 0; iy <= segY; iy++) {\n    const v = iy / segY;\n    for (let ix = 0; ix <= segX; ix++) {\n      const u = ix / segX;\n      const px = THREE.MathUtils.lerp(pxMin, pxMax, u);\n      const topPy =\n        THREE.MathUtils.lerp(-0.04, 0.05, smoothstep(0.50, 0.80, px)) +\n        0.003 * Math.sin(px * 19.0) +\n        0.0018 * Math.sin(px * 43.0 + 1.2);\n      const py = THREE.MathUtils.lerp(botPy, topPy, v);\n\n      const p = vi * 3;\n      positions[p] = origin.x + px * dist;\n      positions[p + 1] = origin.y + py * dist;\n      positions[p + 2] = origin.z - dist;\n\n      const blend = smoothstep(0.0, 0.25, topPy - py);\n      tmpColor.copy(ridgeTopColor).lerp(ridgeLowColor, blend);\n      colors[p] = tmpColor.r;\n      colors[p + 1] = tmpColor.g;\n      colors[p + 2] = tmpColor.b;\n      vi++;\n    }\n  }\n\n  const indices = [];\n  const stride = segX + 1;\n  for (let iy = 0; iy < segY; iy++) {\n    for (let ix = 0; ix < segX; ix++) {\n      const a = iy * stride + ix;\n      const b = a + 1;\n      const c = (iy + 1) * stride + ix;\n      const d = c + 1;\n      indices.push(a, b, d, a, d, c);\n    }\n  }\n\n  const geometry = new THREE.BufferGeometry();\n  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));\n  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));\n  geometry.setIndex(indices);\n  geometry.computeVertexNormals();\n\n  const material = new THREE.MeshBasicMaterial({\n    vertexColors: true,\n    fog: false,\n  });\n\n  const mesh = new THREE.Mesh(geometry, material);\n  mesh.name = 'distantRidge';\n  mesh.castShadow = false;\n  mesh.receiveShadow = false;\n  return mesh;\n}\n\nexport async function build(ctx) {\n  const { scene, camera, renderer } = ctx;\n\n  const textureLoader =\n    ctx.assets && ctx.assets.textureLoader\n      ? ctx.assets.textureLoader\n      : new THREE.TextureLoader();\n  const rgbeLoader = new RGBELoader();\n\n  const [skyTex, envTex] = await Promise.all([\n    textureLoader.loadAsync('assets/sky/aristea_wreck_puresky_8k.jpg'),\n    rgbeLoader.loadAsync('assets/sky/aristea_wreck_puresky_1k.hdr'),\n  ]);\n\n  skyTex.mapping = THREE.EquirectangularReflectionMapping;\n  skyTex.colorSpace = THREE.SRGBColorSpace;\n  skyTex.generateMipmaps = false;\n  skyTex.minFilter = THREE.LinearFilter;\n  skyTex.magFilter = THREE.LinearFilter;\n  skyTex.needsUpdate = true;\n\n  scene.background = skyTex;\n  scene.backgroundIntensity = 1.0;\n\n  envTex.mapping = THREE.EquirectangularReflectionMapping;\n  scene.environment = envTex;\n  scene.environmentIntensity = 1.0;\n\n  const skyYawRad = (SKY_YAW_DEG * Math.PI) / 180;\n  scene.backgroundRotation.set(0, skyYawRad, 0);\n  scene.environmentRotation.set(0, skyYawRad, 0);\n\n  renderer.toneMapping = THREE.ACESFilmicToneMapping;\n  renderer.toneMappingExposure = EXPOSURE;\n\n  const hemiLight = scene.getObjectByName('hemiLight');\n  if (hemiLight) {\n    hemiLight.intensity = 0.35;\n  }\n\n  const sunLight = scene.getObjectByName('sunLight');\n  if (sunLight) {\n    sunLight.color.set('#fff3e0');\n    sunLight.intensity = 3.2;\n  }\n\n  scene.add(createDistantRidge(camera));\n}\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 11381,
+  "completion_tokens": 8952,
+  "total_tokens": 20333,
+  "cost": 0.168423,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.168423,
+   "upstream_inference_prompt_cost": 0.034143,
+   "upstream_inference_completions_cost": 0.13428
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 7421,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": "out/sky_r1/default.png",
+ "critic_notes": [
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nDIFFERENCES (most visible first, at most 6):\n1. All times · whole sky (top ~30–35% of frame) · the video's sky is a bright, vivid, saturated azure, strongest at top-left and lightening to cyan-blue just above the treeline at 0–30% width · the scene's sky is a dark, desaturated navy/slate blue at roughly half the brightness, so it reads as dusk or a heavily polarised sky rather than sunny midday.\n2. All times · upper right, about 52–100% width and 0–30% height · the video has one large billowing cumulus mass with a bright white, soft, lumpy lit edge on its left (about 55–65% width) and a big flat grey-blue shadowed body filling the right side down to the ridge · the scene has only a few thin, faint horizontal streaks at 55–100% width and 1–10% height, with no volume, no bright rim and no grey underside.\n3. All times · right side just above the ridge, about 55–100% width and 20–30% height · the video shows the dark grey-blue cloud base meeting the ridge, with blue sky to its left · the scene shows a pale, whitish haze band that brightens toward the horizon, which is the opposite tonal relationship (light at the horizon instead of dark cloud).\n4. All times · top-left, about 23–47% width and 0–5% height · the video has a small, soft white wispy cloud patch against the blue · the scene has empty dark sky there.\n5. All times · overall exposure and contrast · the video is evenly and brightly exposed, with mid-tone ground, warm tan sunlit rock and open shadows · the scene is under-exposed and harsh, with near-black shadows and vegetation against chalky pale grey-white rock, so the sun seems weaker and the light cooler.\n6. All times · ground colour cast in the lower half · the video's light gives muted olive-green and grey-purple brush · the scene has saturated yellow-green patches on very dark ground, so the light does not match the sky's mood.\n\nKEEP (what already matches and must not change):\n- The sky occupies about the top third of the frame and the ridge line sits at a similar height at all three times.\n- The cloud interest is biased to the right half and the clearer blue to the left half.\n- The sun direction is roughly right: snag shadows fall toward the lower right at t = 8 s and t = 17 s, as in the video.\n- The sky stays stable between frames and drifts only slightly as the camera moves, as in the video.\n- The small distant blue hill sliver at the far right horizon at t = 17 s is present in both.",
+   "usage": {
+    "prompt_tokens": 2627,
+    "completion_tokens": 1944,
+    "total_tokens": 4571,
+    "cost": 0.098776,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.098776,
+     "upstream_inference_prompt_cost": 0.021016,
+     "upstream_inference_completions_cost": 0.07776
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 1089,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  },
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nDIFFERENCES (most visible first, at most 6):\n1. All times · whole sky · the video sky is a bright, saturated azure, deepest at top-left and lightening to clear cyan-blue near the horizon · the scene sky is a dark, desaturated navy/slate blue, roughly half the brightness, with a dusky look.\n2. All times · upper right, about 50–100% of frame width and 5–40% of sky height · the video has one large billowing cumulus mass with a bright white, crisp, lumpy lower-left edge (about 55–80% across) and a soft grey-blue shadowed body filling the top-right corner · the scene has only thin, flat, horizontal grey-white streaks hugging the horizon on the right half, and the top-right corner is empty dark blue.\n3. All times · top-left, about 25–48% across at the very top edge, plus a small puff near the horizon at about 33% across · the video has a wispy white cloud patch with soft, feathered edges and a small bright puff above the ridge · the scene has plain dark blue at top-left; its only faint wisps are at top-right, about 75–100% across.\n4. All times · horizon band on the right half · the video keeps blue sky or cloud right down to the ridge with strong white-against-blue contrast · the scene has a pale grey hazy band of low-contrast streaks, reading as overcast or twilight haze.\n5. All times · overall exposure and light · the video is a bright midday exposure, with warm sunlit ground and vegetation, open shadows, and conifers that stay green against the sky · the scene is darker and more contrasty, with near-black tree silhouettes and vegetation, heavy black shadows, and pale, cool, chalky lit surfaces.\n6. t = 17 s · right edge at the horizon · the video shows only a thin sliver of hazy blue distance (about 93–100% across) under cloud · the scene shows a larger, distinct blue-grey distant hill under a pale sky, and the sky above it is far lighter than the rest of the scene's sky, an inconsistent gradient.\n\nKEEP (what already matches and must not change):\n- The sky occupies about the same share of the frame (roughly the top 30–40%), with the horizon/ridge line at a similar height at each time.\n- The sky darkens toward the top and lightens toward the horizon; keep that direction, but it needs to be much brighter and bluer.\n- Cloud is concentrated on the right half and the left is clearer.\n- Sun direction is plausible: lit faces and shadow directions on the ground are roughly consistent with the video.\n- The hint of blue distance at the right horizon at t = 17 s.",
+   "usage": {
+    "prompt_tokens": 2627,
+    "completion_tokens": 1392,
+    "total_tokens": 4019,
+    "cost": 0.076696,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.076696,
+     "upstream_inference_prompt_cost": 0.021016,
+     "upstream_inference_completions_cost": 0.05568
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 512,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  }
+ ],
+ "accepted": true,
+ "director_note": "No errors, 30 fps, and the real sky, HDR environment and ACES pipeline are in place as groundwork. It looks worse than before (dark navy sky, no cloud bank, under-exposed), so the next turn fixes orientation and brightness.",
+ "render_report": {
+  "tag": "sky_r1",
+  "console_errors": [],
+  "ready": true,
+  "rendered_at": "2026-12-04T15:56:58Z",
+  "load_seconds": 5.6,
+  "scene_duration": 17,
+  "reference_duration": 20.03,
+  "fps_estimate": 30,
+  "ui_text": []
+ },
+ "error": null,
+ "review": null,
+ "critics_piece": "sky, clouds and overall light/exposure (ignore the rocks, trees and snags, which are still procedural placeholders)",
+ "kept_for_fix": null,
+ "run_in": "studio/lighthouse-studio.html"
+}

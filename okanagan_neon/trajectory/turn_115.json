@@ -1,0 +1,132 @@
+{
+ "n": 115,
+ "stage": "html",
+ "piece": "conifer tuning (dark saturated green, no pale fringe, spires, lone pine denser)",
+ "started_at": "2026-12-04T17:27:18Z",
+ "ended_at": "2026-12-04T17:28:22Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scene/src/trees.js",
+ "prompt": "Tune `scene/src/trees.js`. The cut-out conifers are in and their structure is right. KEEP the whole file as it is: the loaders, `placeConifers` (same seed 777, same regions, counts and positions), the crossed-quad geometry builder, the nine images, one `InstancedMesh` per image in the group named `'conifers'`, the depth materials, `export async function build(ctx)`. Change ONLY what is listed. Do not touch any other file. Keep your answer short: one sentence, then the complete file in one code block.\n\nWhat is wrong against the reference (left images):\n- Every tree is a pale, milky sage/mint green, lighter than the ground behind it, with a whitish fringe round the crown and no shadow side. In the video the conifers are the DARKEST things on the skyline: deep saturated green, lit side about `#3d5a36`, shadow side about `#1c2c20`, with crisp dark ragged edges.\n- Left cluster (t = 0, x 0-18 %): long thin bare trunks are visible and one or two oversized pale trees stand mid-slope at x 16-18 %. In the video this is a dense group of dark pointed spires with no bare trunks showing.\n- The skyline row (x 20-47 %) is an even picket of same-sized small trees. In the video it is uneven clumps, with one taller dark pair at about x 39 %.\n- The lone pine (t = 0 at x 50 %) is thin, wispy and pale, nearly lost against the cloud. In the video it is a dense dark-green crown on a bare trunk and the most prominent tree of the mid skyline.\n\nCHANGE 1: material (`createTreeMaterial`)\n- `color: '#7d9468'`, `alphaTest: 0.5`, `envMapIntensity: 0.3`.\n- Self-light line becomes `outgoingLight += diffuseColor.rgb * vec3(0.10, 0.12, 0.08);`\n- In the same `onBeforeCompile`, also replace `#include <map_fragment>` with:\n```\n#include <map_fragment>\nfloat cutA = diffuseColor.a;\nfloat cutL = dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) );\ndiffuseColor.rgb = max( mix( vec3( cutL ), diffuseColor.rgb, 1.35 ), vec3( 0.0 ) );\ndiffuseColor.rgb *= mix( 0.30, 1.0, smoothstep( 0.5, 0.95, cutA ) ) * mix( 0.70, 1.08, vMapUv.y );\n```\n(more saturation, edge texels darkened so no pale fringe, lower crown darker than the top).\n- Cache key `'conifer-cutout-v2'`.\n- Depth material `alphaTest: 0.5` too.\n\nCHANGE 2: normals in `buildCrossedQuadGeometry`\n- Use `nx = x * 2.2`, `ny = 0.45`, `nz = z * 2.2` (were 1.6, 0.75, 1.6), so the side facing the sun (left on screen) is lit and the other side is clearly darker.\n\nCHANGE 3: which image (`pickImageKey`) - spire crowns, almost no pines\n- height >= 8.5: 50 % `fir_a`, 42 % `fir_b`, 8 % one of the pines (was 40/35/25).\n- shorter: `firs_a`, `firs_b`, `firs_c` as now.\n- Any tree with world x < -25 never gets a pine image (use `fir_a` or `fir_b` instead).\n\nCHANGE 4: sizes (in the loop in `build`, after the image is picked; use `choiceRand` only)\n- Trees with x < -25 (left cluster): width multiplied by 0.85, and the base lowered by an extra `0.15 * h` (so `y = heightAt(x, z) - SINK - 0.15 * h`), which buries the bare lower trunk.\n- Trees with x < -25 AND z > -58 (the ones standing mid-slope nearest the camera): force a young fir image (`firs_a/b/c`, seeded) and set `h = Math.min(h, 5.0) * 0.9`, recomputing `w` from that image's aspect.\n- Trees with -25 <= x <= 4 (skyline row): multiply `h` by a seeded factor that is 0.55 to 0.9 for 60 % of them and 1.1 to 1.5 for the other 40 % (width follows `h`), so the row is uneven.\n- Per-instance tint range `#c9d1b9` to `#ffffff` (was `#d9dccb`).\n\nCHANGE 5: a taller dark pair on the skyline\n- After the loop add two extra trees: `fir_a` at (x -25.5, z -84), h 11.5 and `fir_b` at (x -28, z -82), h 9.5; width from the image aspect; base at `heightAt(x, z) - SINK`; colour `#e4ead8`; seeded yaw.\n\nCHANGE 6: lone pine (image `fir_c`, position unchanged at `LANDMARKS.isolatedPine`)\n- `isoH = iso.height * 1.5` (was 1.3), `w = isoH * isoAspect * 1.45` (a broader crown).\n- Push it TWICE into the `fir_c` bucket: the second copy with yaw + 0.52 rad and `w * 0.9`, same position, height and colour `#ffffff`, so the crown is dense rather than wispy.\n- Keep the rule that drops any other tree within 9 m of it, and keep the thinning for x > 4.\n\nEverything else stays the same: seeded RNG only (no `Math.random`), no UI, no console output, no new assets, `castShadow = true`, `receiveShadow = false`, `side: THREE.FrontSide`, `computeBoundingSphere()` and the `needsUpdate` calls. Return the complete file.",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "reference/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/living conifers (cut-out trees on crossed planes, including the lone pine)_r1/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/living conifers (cut-out trees on crossed planes, including the lone pine)_r1/compare_0.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/living conifers (cut-out trees on crossed planes, including the lone pine)_r1/compare_12.jpg"
+  }
+ ],
+ "context": [],
+ "model_reply": "Tuned the conifer cutout shading, normals, image selection, sizing/sinking rules, skyline pair, and doubled lone pine crown in `scene/src/trees.js` to match the dark silhouettes and varied skyline profile of the reference video.\n\n```js\nimport * as THREE from 'three';\nimport { heightAt, LANDMARKS } from './terrain.js';\n\nconst SINK = 0.4;\n\nconst TREE_ASSETS = {\n  fir_a: 'assets/trees/fir_a.png',\n  fir_b: 'assets/trees/fir_b.png',\n  fir_c: 'assets/trees/fir_c.png',\n  pine_a: 'assets/trees/pine_a.png',\n  pine_b: 'assets/trees/pine_b.png',\n  pine_c: 'assets/trees/pine_c.png',\n  firs_a: 'assets/trees/firs_a.png',\n  firs_b: 'assets/trees/firs_b.png',\n  firs_c: 'assets/trees/firs_c.png',\n};\n\nconst PINE_KEYS = ['pine_a', 'pine_b', 'pine_c'];\nconst YOUNG_FIR_KEYS = ['firs_a', 'firs_b', 'firs_c'];\n\nconst C_TINT_MIN = new THREE.Color('#c9d1b9');\nconst C_TINT_MAX = new THREE.Color('#ffffff');\n\nfunction createRng(seed) {\n  let a = seed >>> 0;\n  return function rand() {\n    a = (a + 0x6d2b79f5) >>> 0;\n    let t = Math.imul(a ^ (a >>> 15), 1 | a);\n    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;\n    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;\n  };\n}\n\nfunction range(rand, min, max) {\n  return min + (max - min) * rand();\n}\n\nfunction placeConifers(rand) {\n  const placed = [];\n  const records = [];\n  const landmarks = [...LANDMARKS.leftConifers, ...LANDMARKS.skylineConifers];\n\n  function canPlace(x, z) {\n    if (x >= -11 && x <= 1 && z < -60) return false;\n    for (let i = 0; i < placed.length; i++) {\n      const p = placed[i];\n      if (Math.hypot(x - p.x, z - p.z) < 1.6) return false;\n    }\n    return true;\n  }\n\n  for (let i = 0; i < landmarks.length; i++) {\n    const t = landmarks[i];\n    placed.push({ x: t.x, z: t.z });\n    records.push({ x: t.x, z: t.z, height: t.height, type: 'conifer' });\n  }\n\n  for (let i = 0; i < landmarks.length; i++) {\n    const t = landmarks[i];\n    const compCount = rand() < 0.5 ? 1 : 2;\n    for (let c = 0; c < compCount; c++) {\n      for (let tries = 0; tries < 40; tries++) {\n        const dist = range(rand, 1.8, 4.5);\n        const ang = range(rand, 0, Math.PI * 2);\n        const cx = t.x + Math.cos(ang) * dist;\n        const cz = t.z + Math.sin(ang) * dist;\n        if (canPlace(cx, cz)) {\n          placed.push({ x: cx, z: cz });\n          records.push({ x: cx, z: cz, height: t.height * range(rand, 0.45, 0.85), type: 'conifer' });\n          break;\n        }\n      }\n    }\n  }\n\n  const regions = [\n    { count: 14, xMin: -82, xMax: -42, zMin: -95, zMax: -45, hMin: 6, hMax: 12 },\n    { count: 8, xMin: -95, xMax: -56, zMin: -60, zMax: -18, hMin: 7, hMax: 12 },\n    { count: 6, xMin: 6, xMax: 45, zMin: -92, zMax: -64, hMin: 3, hMax: 5.5 },\n  ];\n\n  for (let r = 0; r < regions.length; r++) {\n    const reg = regions[r];\n    for (let n = 0; n < reg.count; n++) {\n      for (let tries = 0; tries < 40; tries++) {\n        const px = range(rand, reg.xMin, reg.xMax);\n        const pz = range(rand, reg.zMin, reg.zMax);\n        if (canPlace(px, pz)) {\n          placed.push({ x: px, z: pz });\n          records.push({ x: px, z: pz, height: range(rand, reg.hMin, reg.hMax), type: 'conifer' });\n          break;\n        }\n      }\n    }\n  }\n\n  return records;\n}\n\nfunction buildCrossedQuadGeometry() {\n  const angles = [0, Math.PI / 3, (2 * Math.PI) / 3];\n  const corners = [\n    [-0.5, 0, 0, 0],\n    [0.5, 0, 1, 0],\n    [0.5, 1, 1, 1],\n    [-0.5, 1, 0, 1],\n  ];\n\n  const positions = [];\n  const normals = [];\n  const uvs = [];\n  const indices = [];\n\n  let base = 0;\n  for (let a = 0; a < angles.length; a++) {\n    const cos = Math.cos(angles[a]);\n    const sin = Math.sin(angles[a]);\n\n    for (let pass = 0; pass < 2; pass++) {\n      for (let c = 0; c < 4; c++) {\n        const [x0, y0, u, v] = corners[c];\n        const x = x0 * cos;\n        const y = y0;\n        const z = -x0 * sin;\n        positions.push(x, y, z);\n\n        const nx = x * 2.2;\n        const ny = 0.45;\n        const nz = z * 2.2;\n        const invLen = 1 / Math.hypot(nx, ny, nz);\n        normals.push(nx * invLen, ny * invLen, nz * invLen);\n\n        uvs.push(u, v);\n      }\n\n      if (pass === 0) {\n        indices.push(base, base + 1, base + 2, base, base + 2, base + 3);\n      } else {\n        indices.push(base, base + 2, base + 1, base, base + 3, base + 2);\n      }\n      base += 4;\n    }\n  }\n\n  const geometry = new THREE.BufferGeometry();\n  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));\n  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));\n  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));\n  geometry.setIndex(indices);\n  geometry.computeBoundingSphere();\n  return geometry;\n}\n\nfunction createTreeMaterial(map) {\n  const material = new THREE.MeshStandardMaterial({\n    color: '#7d9468',\n    map,\n    alphaTest: 0.5,\n    roughness: 1,\n    metalness: 0,\n    side: THREE.FrontSide,\n    envMapIntensity: 0.3,\n  });\n  material.customProgramCacheKey = () => 'conifer-cutout-v2';\n  material.onBeforeCompile = (shader) => {\n    shader.fragmentShader = shader.fragmentShader\n      .replace(\n        '#include <map_fragment>',\n        `#include <map_fragment>\nfloat cutA = diffuseColor.a;\nfloat cutL = dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) );\ndiffuseColor.rgb = max( mix( vec3( cutL ), diffuseColor.rgb, 1.35 ), vec3( 0.0 ) );\ndiffuseColor.rgb *= mix( 0.30, 1.0, smoothstep( 0.5, 0.95, cutA ) ) * mix( 0.70, 1.08, vMapUv.y );`\n      )\n      .replace(\n        '#include <opaque_fragment>',\n        'outgoingLight += diffuseColor.rgb * vec3(0.10, 0.12, 0.08);\\n#include <opaque_fragment>'\n      );\n  };\n  return material;\n}\n\nfunction pickImageKey(record, rand) {\n  if (record.type === 'pine') {\n    if (record.x < -25) {\n      return rand() < 0.5 ? 'fir_a' : 'fir_b';\n    }\n    return PINE_KEYS[Math.floor(rand() * PINE_KEYS.length)];\n  }\n  if (record.height >= 8.5) {\n    const p = rand();\n    if (p < 0.5) return 'fir_a';\n    if (p < 0.92) return 'fir_b';\n    if (record.x < -25) return rand() < 0.5 ? 'fir_a' : 'fir_b';\n    return PINE_KEYS[Math.floor(rand() * PINE_KEYS.length)];\n  }\n  return YOUNG_FIR_KEYS[Math.floor(rand() * YOUNG_FIR_KEYS.length)];\n}\n\nexport async function build(ctx) {\n  const loader = new THREE.TextureLoader();\n  const keys = Object.keys(TREE_ASSETS);\n  const loaded = await Promise.all(\n    keys.map(async (key) => {\n      const tex = await loader.loadAsync(TREE_ASSETS[key]);\n      tex.colorSpace = THREE.SRGBColorSpace;\n      tex.anisotropy = 4;\n      return [key, tex];\n    })\n  );\n  const textures = Object.fromEntries(loaded);\n\n  const placeRand = createRng(777);\n  const records = placeConifers(placeRand);\n\n  const choiceRand = createRng(1337);\n  const iso = LANDMARKS.isolatedPine;\n\n  const buckets = Object.fromEntries(keys.map((k) => [k, []]));\n\n  for (let i = 0; i < records.length; i++) {\n    const rec = records[i];\n    if (Math.hypot(rec.x - iso.x, rec.z - iso.z) < 9) continue;\n    if (rec.x > 4 && choiceRand() >= 0.3) continue;\n\n    let key = pickImageKey(rec, choiceRand);\n    let tex = textures[key];\n    let aspect = tex.image && tex.image.height ? tex.image.width / tex.image.height : 0.5;\n    let h = rec.height * range(choiceRand, 0.95, 1.15);\n    const wJitter = range(choiceRand, 0.9, 1.15);\n    let w = h * aspect * wJitter;\n    let extraSink = 0;\n\n    if (rec.x < -25 && rec.z > -58) {\n      key = YOUNG_FIR_KEYS[Math.floor(choiceRand() * YOUNG_FIR_KEYS.length)];\n      tex = textures[key];\n      aspect = tex.image && tex.image.height ? tex.image.width / tex.image.height : 0.5;\n      h = Math.min(h, 5.0) * 0.9;\n      w = h * aspect * wJitter;\n    }\n\n    if (rec.x < -25) {\n      w *= 0.85;\n      extraSink = 0.15 * h;\n    } else if (rec.x <= 4) {\n      const factor = choiceRand() < 0.6 ? range(choiceRand, 0.55, 0.9) : range(choiceRand, 1.1, 1.5);\n      h *= factor;\n      w *= factor;\n    }\n\n    const yaw = range(choiceRand, 0, Math.PI * 2);\n    const tint = choiceRand();\n\n    buckets[key].push({\n      x: rec.x,\n      y: heightAt(rec.x, rec.z) - SINK - extraSink,\n      z: rec.z,\n      w,\n      h,\n      yaw,\n      color: new THREE.Color().copy(C_TINT_MIN).lerp(C_TINT_MAX, tint),\n    });\n  }\n\n  const skylinePair = [\n    { key: 'fir_a', x: -25.5, z: -84, h: 11.5 },\n    { key: 'fir_b', x: -28, z: -82, h: 9.5 },\n  ];\n  for (let i = 0; i < skylinePair.length; i++) {\n    const sp = skylinePair[i];\n    const tex = textures[sp.key];\n    const aspect = tex.image && tex.image.height ? tex.image.width / tex.image.height : 0.5;\n    buckets[sp.key].push({\n      x: sp.x,\n      y: heightAt(sp.x, sp.z) - SINK,\n      z: sp.z,\n      w: sp.h * aspect,\n      h: sp.h,\n      yaw: range(choiceRand, 0, Math.PI * 2),\n      color: new THREE.Color('#e4ead8'),\n    });\n  }\n\n  const isoTex = textures.fir_c;\n  const isoAspect = isoTex.image && isoTex.image.height ? isoTex.image.width / isoTex.image.height : 0.5;\n  const isoH = iso.height * 1.5;\n  const isoW = isoH * isoAspect * 1.45;\n  const isoY = heightAt(iso.x, iso.z) - SINK;\n  const isoYaw = range(choiceRand, 0, Math.PI * 2);\n  buckets.fir_c.push(\n    {\n      x: iso.x,\n      y: isoY,\n      z: iso.z,\n      w: isoW,\n      h: isoH,\n      yaw: isoYaw,\n      color: new THREE.Color('#ffffff'),\n    },\n    {\n      x: iso.x,\n      y: isoY,\n      z: iso.z,\n      w: isoW * 0.9,\n      h: isoH,\n      yaw: isoYaw + 0.52,\n      color: new THREE.Color('#ffffff'),\n    }\n  );\n\n  const sharedGeo = buildCrossedQuadGeometry();\n  const group = new THREE.Group();\n  group.name = 'conifers';\n\n  const dummy = new THREE.Object3D();\n\n  for (let k = 0; k < keys.length; k++) {\n    const key = keys[k];\n    const items = buckets[key];\n    if (items.length === 0) continue;\n\n    const tex = textures[key];\n    const mat = createTreeMaterial(tex);\n    const mesh = new THREE.InstancedMesh(sharedGeo, mat, items.length);\n    mesh.name = `conifers_${key}`;\n    mesh.castShadow = true;\n    mesh.receiveShadow = false;\n    mesh.customDepthMaterial = new THREE.MeshDepthMaterial({\n      depthPacking: THREE.RGBADepthPacking,\n      map: tex,\n      alphaTest: 0.5,\n    });\n\n    for (let i = 0; i < items.length; i++) {\n      const it = items[i];\n      dummy.position.set(it.x, it.y, it.z);\n      dummy.rotation.set(0, it.yaw, 0);\n      dummy.scale.set(it.w, it.h, it.w);\n      dummy.updateMatrix();\n      mesh.setMatrixAt(i, dummy.matrix);\n      mesh.setColorAt(i, it.color);\n    }\n\n    mesh.instanceMatrix.needsUpdate = true;\n    mesh.instanceColor.needsUpdate = true;\n    mesh.computeBoundingSphere();\n    group.add(mesh);\n  }\n\n  ctx.scene.add(group);\n}\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 10010,
+  "completion_tokens": 7408,
+  "total_tokens": 17418,
+  "cost": 0.14115,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.14115,
+   "upstream_inference_prompt_cost": 0.03003,
+   "upstream_inference_completions_cost": 0.11112
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 3282,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": "out/conifer tuning (dark saturated green, no pale fringe, spires, lone pine denser)_r1/default.png",
+ "critic_notes": [
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nDIFFERENCES (most visible first, at most 6):\n1. All times · far left, 0–12% across · the video has a tall living cluster of 4–6 dark green spires whose tops reach about 10–15% of frame height above the skyline, with thin bare trunks below the crowns; they are the tallest living trees in the frame · the scene has only bare grey snags at 0–10%. Its first living trees sit at 11–19% and are short, stubby blobs about half that height with no visible bare trunks.\n2. All times · lone pine near centre (about 50% across at 0 s, 45% at 17 s) · the video shows a dense, opaque, dark blue-green rounded-conical crown with a clearly darker shadow side on a thin bare trunk · the scene's crown is pale grey-sage and looks thin and see-through. At 8–12 s it reads as a drooping, umbrella-like tuft with a light halo against the sky, and it is brighter than the row trees rather than the darkest thing on the skyline.\n3. All times · skyline row, 25–47% across · the video is clumped and uneven: low small trees at 19–25%, a tight clump at 28–33%, a gap, then a taller dark pair at about 39–45% standing well above its neighbours · the scene is a fairly even picket of similar-height small trees spread across 25–47%. No taller pair stands out, and the gaps are filled with similar trees.\n4. All times · every living crown · the video crowns are deep saturated green with near-black shadow sides and crisp edges against the blue sky · the scene crowns are a duller olive-grey green with flat, uniform tone and no distinct lit and shadow sides. Their edges are soft and slightly hazy or light-fringed against the sky.\n5. All times · crown shapes in the row · the video shows narrow pointed spires with layered branch tiers · the scene shows shorter, rounder, blunt-topped blobs with few clear pointed tips.\n6. 0–17 s · left third · in the video the left cluster stays large and stays the tallest feature as the camera rises (still about 10% of frame height at 17 s) · the scene has no equivalent mass, so the left skyline is only snags and looks empty of living green.\n\nKEEP (what already matches and must not change):\n- The lone pine's horizontal position, and the way it drifts from about 50% to 45% across over 0–17 s, tracks the video.\n- The lone pine's overall height and its bare-trunk-with-crown-on-top proportions are about right.\n- The living trees sit on the ridge skyline at the correct height in the frame, and the row spans roughly the right range (about 20–47% across).\n- The row trees are already reasonably dark; they are not milky.",
+   "usage": {
+    "prompt_tokens": 4163,
+    "completion_tokens": 1859,
+    "total_tokens": 6022,
+    "cost": 0.107664,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.107664,
+     "upstream_inference_prompt_cost": 0.033304,
+     "upstream_inference_completions_cost": 0.07436
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 961,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  },
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nDIFFERENCES (most visible first, at most 6):\n1. All times · far left, 0–12% across, upper third · The video has a large cluster of tall living conifers, the tallest things in frame (about 20% of frame height at t=0, tips well above the skyline row), with dense dark green spire crowns and bare lower trunks showing. · The scene has only thin bare snag poles here. No living crowns rise above the ridge, so the left cluster is effectively absent.\n2. All times · lone pine at about 50% across (t=0) drifting to about 45% (t=17) · The video shows a dense, irregular, near-black-green crown about 6% of frame width, with a clear shadow side, on a slightly leaning bare trunk. · The scene's crown is smaller and paler grey-green (most obvious at t=0 and t=8). It reads as a soft umbrella or palm-like tuft with drooping edges on a ruler-straight thin trunk, with no dark shadow side.\n3. All times · skyline row, 10–47% across · The video's row is unevenly clumped, with gaps of bare sky and a distinctly taller dark pair at about 39% that stands roughly 1.5 times above its neighbours. · The scene has a fairly even picket of similar-height small trees (each about 6–8% of frame height). Nothing at 39% stands taller, and only the lone pine breaks the line.\n4. All times · skyline row crowns · The video's crowns are deep saturated green with an almost black shaded side and crisp silhouettes against the sky. · The scene's crowns are a flatter mid olive-green with little light and dark split. They look slightly hazy and lighter at the edges against the sky, so they read as soft blobs rather than solid crowns.\n5. All times · crown shape across the row · The video shows pointed spires mixed with a few rounded pine heads, and trunks visible beneath several crowns. · The scene's crowns are mostly short stubby cones or ovals of one shape, with foliage down to the ground line and few trunks showing.\n6. t=0–4 · about 63–65% across, on the skyline · The video has one or two small dark living conifers on the ridge right of the lone pine. · The scene has only bare snags there.\n\nKEEP (what already matches and must not change):\n- The lone pine's position (about 50% across at t=0) and its leftward drift over time track the video well.\n- The skyline row sits on the ridge line at the correct height and spans roughly the correct range, and it drifts consistently with the camera.\n- The row's overall hue is now dark green rather than milky sage; do not make it any lighter.\n- The small scale of the skyline trees relative to the ridge is about right.",
+   "usage": {
+    "prompt_tokens": 4163,
+    "completion_tokens": 1999,
+    "total_tokens": 6162,
+    "cost": 0.113264,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.113264,
+     "upstream_inference_prompt_cost": 0.033304,
+     "upstream_inference_completions_cost": 0.07996
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 1113,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  }
+ ],
+ "accepted": true,
+ "director_note": "No errors, ready, 30 fps. The conifers are now dark green instead of milky (both critics list this under KEEP), but my size rule shrank the far-left cluster away, so one short corrective turn restores it before moving on.",
+ "render_report": {
+  "tag": "conifer tuning (dark saturated green, no pale fringe, spires, lone pine denser)_r1",
+  "console_errors": [],
+  "ready": true,
+  "rendered_at": "2026-12-04T17:28:22Z",
+  "load_seconds": 4.2,
+  "scene_duration": 17,
+  "reference_duration": 20.03,
+  "fps_estimate": 30,
+  "ui_text": []
+ },
+ "error": null,
+ "review": null,
+ "critics_piece": "living conifers after colour tuning (judge the living trees only: deep saturated dark green with a darker shadow side vs pale milky sage, whitish fringes at crown edges, pointed spire crowns, left cluster size and visible bare trunks, uneven clumped skyline row with a taller dark pair at about 39% across, lone pine near the centre with a dense dark crown on a bare trunk; ignore snags, brush and rock colour)",
+ "kept_for_fix": null,
+ "run_in": "studio/lighthouse-studio.html"
+}

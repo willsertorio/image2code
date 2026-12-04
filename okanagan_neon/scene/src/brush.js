@@ -1,20 +1,17 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { heightAt, mixAt, LANDMARKS } from './terrain.js';
 
 const DEG2RAD = THREE.MathUtils.DEG2RAD;
 const clamp = THREE.MathUtils.clamp;
 
-const BUSH_COLORS = ['#4c4446', '#5e5558', '#70676a', '#7c7376', '#5c524c'];
-const BUSH_TIP_COLOR = '#93888c';
-const GRASS_COLORS = ['#69774a', '#7b8652', '#57663c', '#627041'];
-const GRASS_STRAW = '#9c9268';
-const TWIG_COLORS = ['#a39d93', '#8a847b', '#b8b2a7'];
-const TWIG_DARK = '#4a4340';
+const SHRUB_MODEL = 'assets/models/shrub_02/shrub_02_1k.gltf';
+const GRASS_MODEL = 'assets/models/grass_medium_02/grass_medium_02_1k.gltf';
 
-const BUSH_TINTS = [
-  [1.0, 0.98, 0.98],
-  [1.05, 0.98, 0.92],
-  [0.97, 0.99, 1.0],
+const SHRUB_TINTS = [
+  [1.0, 1.0, 1.0],
+  [1.0, 0.99, 0.97],
+  [1.02, 1.0, 0.96],
 ];
 
 function mulberry32(seed) {
@@ -52,164 +49,167 @@ function clump(x, z) {
   return ab + (cd - ab) * uz;
 }
 
-function buildAtlas(rand) {
-  const CELL = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 512;
-  const ctx2d = canvas.getContext('2d');
-  ctx2d.clearRect(0, 0, canvas.width, canvas.height);
-  ctx2d.lineCap = 'round';
-  ctx2d.lineJoin = 'round';
+function collectMeshes(root) {
+  root.updateMatrixWorld(true);
+  const meshes = [];
+  root.traverse((obj) => {
+    if (obj.isMesh && obj.geometry) meshes.push(obj);
+  });
+  return meshes;
+}
 
-  const randRange = (min, max) => min + (max - min) * rand();
-  const randInt = (min, max) => min + Math.floor(rand() * (max - min + 1));
-  const pick = (arr) => arr[Math.floor(rand() * arr.length)];
-
-  // Cells 0-3 (top row): four leafless scrub bushes
-  for (let col = 0; col < 4; col++) {
-    const ox = col * CELL;
-    const oy = 0;
-
-    const twig = (x, y, angle, length, width, depth) => {
-      let nx = x + Math.cos(angle) * length;
-      let ny = y + Math.sin(angle) * length;
-      const pad = 14 + width * 0.5;
-      const minB = pad;
-      const maxB = CELL - pad;
-
-      let clipped = false;
-      if (nx < minB || nx > maxB || ny < minB || ny > maxB) {
-        let scale = 1;
-        const dx = nx - x;
-        const dy = ny - y;
-        if (nx < minB && dx < 0) scale = Math.min(scale, (minB - x) / dx);
-        if (nx > maxB && dx > 0) scale = Math.min(scale, (maxB - x) / dx);
-        if (ny < minB && dy < 0) scale = Math.min(scale, (minB - y) / dy);
-        if (ny > maxB && dy > 0) scale = Math.min(scale, (maxB - y) / dy);
-        scale = clamp(scale, 0, 1) * randRange(0.45, 0.85);
-        if (scale < 0.15) return;
-        nx = x + dx * scale;
-        ny = y + dy * scale;
-        clipped = true;
-      }
-
-      const ex = (nx - 128) / 110;
-      const ey = (ny - 134) / 114;
-      if (ey < 0 && ex * ex + ey * ey > 1.04) {
-        const shrink = randRange(0.35, 0.72);
-        nx = x + (nx - x) * shrink;
-        ny = y + (ny - y) * shrink;
-        clipped = true;
-      }
-
-      ctx2d.strokeStyle =
-        depth >= 3 && rand() < 0.28 ? BUSH_TIP_COLOR : pick(BUSH_COLORS);
-      ctx2d.lineWidth = width;
-      ctx2d.beginPath();
-      ctx2d.moveTo(ox + x, oy + y);
-      ctx2d.lineTo(ox + nx, oy + ny);
-      ctx2d.stroke();
-
-      if (depth >= 3 || clipped) return;
-
-      const nextW = Math.max(1.2, width * 0.62);
-      const endCount = rand() < 0.55 ? 2 : 3;
-      for (let i = 0; i < endCount; i++) {
-        const sign = i === 0 ? -1 : i === 1 ? 1 : rand() < 0.5 ? -1 : 1;
-        let childAngle = angle + sign * randRange(0.25, 0.6);
-        childAngle += (-Math.PI * 0.5 - childAngle) * 0.15;
-        twig(nx, ny, childAngle, length * randRange(0.6, 0.75), nextW, depth + 1);
-      }
-
-      const midT = randRange(0.4, 0.6);
-      const mx = x + (nx - x) * midT;
-      const my = y + (ny - y) * midT;
-      const midSign = rand() < 0.5 ? -1 : 1;
-      let midAngle = angle + midSign * randRange(0.25, 0.6);
-      midAngle += (-Math.PI * 0.5 - midAngle) * 0.15;
-      twig(mx, my, midAngle, length * randRange(0.6, 0.75), nextW, depth + 1);
+function prepareSourceMeshes(srcMeshes) {
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  return srcMeshes.map((srcMesh) => {
+    const geo = srcMesh.geometry.clone();
+    geo.applyMatrix4(srcMesh.matrixWorld);
+    geo.computeBoundingBox();
+    const box = geo.boundingBox;
+    box.getSize(size);
+    box.getCenter(center);
+    geo.translate(-center.x, -box.min.y, -center.z);
+    const srcMat = Array.isArray(srcMesh.material) ? srcMesh.material[0] : srcMesh.material;
+    return {
+      geo,
+      map: srcMat ? srcMat.map : null,
+      sx: Math.max(size.x, 1e-4),
+      sy: Math.max(size.y, 1e-4),
+      sz: Math.max(size.z, 1e-4),
     };
+  });
+}
 
-    const stems = randInt(12, 16);
-    for (let i = 0; i < stems; i++) {
-      const t = stems > 1 ? i / (stems - 1) : 0.5;
-      const deg = -80 + 160 * t + randRange(-6, 6);
-      const angle = -Math.PI * 0.5 + deg * DEG2RAD;
-      const domeScale = 0.58 + 0.42 * Math.cos(deg * DEG2RAD);
-      const len = randRange(70, 105) * domeScale;
-      const rx = 128 + randRange(-10, 10);
-      const ry = 240 - randRange(0, 4);
-      twig(rx, ry, angle, len, 3, 0);
+function computeRowMean(renderer, rt, rowY, pixelBuf) {
+  renderer.readRenderTargetPixels(rt, 0, rowY, 2048, 512, pixelBuf);
+  let sum = 0;
+  let count = 0;
+  for (let i = 0; i < pixelBuf.length; i += 4) {
+    if (pixelBuf[i + 3] > 127) {
+      sum += pixelBuf[i] + pixelBuf[i + 1] + pixelBuf[i + 2];
+      count++;
     }
   }
+  if (count === 0) return 0.2;
+  return sum / (count * 3 * 255);
+}
 
-  // Cells 4-5 (bottom row, left): two grass tufts
-  for (let col = 0; col < 2; col++) {
-    const ox = col * CELL;
-    const oy = CELL;
-    for (let i = 0; i < 80; i++) {
-      const bx = 128 + randRange(-100, 100);
-      const by = 242 - randRange(0, 5);
-      const edgeFrac = Math.abs(bx - 128) / 100;
-      const maxH = 200 - 70 * edgeFrac * edgeFrac;
-      const h = randRange(70, Math.max(85, maxH));
-      const outward = ((bx - 128) / 100) * randRange(12, 42);
-      const bend = clamp(outward + randRange(-26, 26), -60, 60);
-      const tx = clamp(bx + bend, 16, 240);
-      const ty = clamp(by - h, 16, 236);
-      const cpx = clamp(bx + bend * 0.35, 16, 240);
-      const cpy = by - h * randRange(0.45, 0.7);
+function bakeAtlas(renderer, shrubMeshes, grassMeshes) {
+  const rt = new THREE.WebGLRenderTarget(2048, 1024, {
+    depthBuffer: true,
+    generateMipmaps: true,
+    minFilter: THREE.LinearMipmapLinearFilter,
+    magFilter: THREE.LinearFilter,
+  });
 
-      ctx2d.strokeStyle = i % 6 === 0 ? GRASS_STRAW : pick(GRASS_COLORS);
-      ctx2d.lineWidth = randRange(3, 4);
-      ctx2d.beginPath();
-      ctx2d.moveTo(ox + bx, oy + by);
-      ctx2d.quadraticCurveTo(ox + cpx, oy + cpy, ox + tx, oy + ty);
-      ctx2d.stroke();
+  const prevTarget = renderer.getRenderTarget();
+  const prevClearColor = new THREE.Color();
+  renderer.getClearColor(prevClearColor);
+  const prevClearAlpha = renderer.getClearAlpha();
+  const prevAutoClear = renderer.autoClear;
+  const prevToneMapping = renderer.toneMapping;
+
+  renderer.autoClear = false;
+  renderer.toneMapping = THREE.NoToneMapping;
+
+  const tempScene = new THREE.Scene();
+  const shrubBg = new THREE.Color('#6a5c5a');
+  const grassBg = new THREE.Color('#6f7440');
+  const aspects = new Float32Array(8);
+
+  const preparedShrubs = prepareSourceMeshes(shrubMeshes);
+  const preparedGrass = prepareSourceMeshes(grassMeshes);
+
+  const SHRUB_SCALES = [1.0, 0.92, 0.80, 0.95, 0.72];
+  const SHRUB_OFFSETS = [0, -0.12, 0.14, 0.06, -0.08];
+  const SHRUB_GREYS = [1.0, 0.82, 0.70, 0.90, 0.75];
+
+  const GRASS_SCALES = [1.0, 0.9, 0.8];
+  const GRASS_OFFSETS = [0, -0.5, 0.5];
+  const GRASS_GREYS = [1.0, 0.85, 0.75];
+
+  const bakeCell = (preparedList, c, copies, row, cellIndex, bg) => {
+    const isShrub = copies === 5;
+    const scales = isShrub ? SHRUB_SCALES : GRASS_SCALES;
+    const offsets = isShrub ? SHRUB_OFFSETS : GRASS_OFFSETS;
+    const greys = isShrub ? SHRUB_GREYS : GRASS_GREYS;
+
+    const H0 = preparedList[c % preparedList.length].sy;
+    let maxHalfW = 1e-4;
+    const tempMeshes = [];
+    const tempMats = [];
+
+    for (let k = 0; k < copies; k++) {
+      const src = preparedList[(c + k) % preparedList.length];
+      const s = (H0 / src.sy) * scales[k];
+      const px = offsets[k] * H0;
+      const rotDeg = isShrub ? k * 37 + c * 20 : k * 60;
+
+      const halfExtent = Math.abs(px) + s * 0.5 * Math.hypot(src.sx, src.sz);
+      if (halfExtent > maxHalfW) maxHalfW = halfExtent;
+
+      const mat = new THREE.MeshBasicMaterial({
+        map: src.map,
+        alphaTest: 0.5,
+        side: THREE.DoubleSide,
+        color: new THREE.Color().setScalar(greys[k]),
+      });
+      const tempMesh = new THREE.Mesh(src.geo, mat);
+      tempMesh.scale.setScalar(s);
+      tempMesh.rotation.y = rotDeg * DEG2RAD;
+      tempMesh.position.set(px, 0, 0);
+      tempScene.add(tempMesh);
+      tempMeshes.push(tempMesh);
+      tempMats.push(mat);
     }
+
+    const H = H0 * 1.04;
+    const W = 1.02 * 2 * maxHalfW;
+    aspects[cellIndex] = W / H;
+
+    const orthoCam = new THREE.OrthographicCamera(-W / 2, W / 2, H, 0, 0.1, 100);
+    orthoCam.position.set(0, 0, 50);
+    orthoCam.lookAt(0, 0, 0);
+    orthoCam.updateProjectionMatrix();
+    orthoCam.updateMatrixWorld(true);
+
+    rt.viewport.set(c * 512, row * 512, 512, 512);
+    rt.scissor.set(c * 512, row * 512, 512, 512);
+    rt.scissorTest = true;
+    renderer.setRenderTarget(rt);
+    renderer.setClearColor(bg, 0);
+    renderer.clear();
+    renderer.render(tempScene, orthoCam);
+
+    for (let k = 0; k < tempMeshes.length; k++) {
+      tempScene.remove(tempMeshes[k]);
+      tempMats[k].dispose();
+    }
+  };
+
+  for (let col = 0; col < 4; col++) {
+    bakeCell(preparedShrubs, col, 5, 1, col, shrubBg);
+  }
+  for (let col = 0; col < 4; col++) {
+    bakeCell(preparedGrass, col, 3, 0, 4 + col, grassBg);
   }
 
-  // Cells 6-7 (bottom row, right): two dead twig piles
-  for (let col = 2; col < 4; col++) {
-    const ox = col * CELL;
-    const oy = CELL;
-    for (let i = 0; i < 30; i++) {
-      const cx = randRange(54, 202);
-      const cy = randRange(154, 234);
-      const steep = rand() < 0.2;
-      const deg = steep
-        ? (rand() < 0.5 ? -1 : 1) * randRange(35, 68)
-        : randRange(-35, 35);
-      const ang = deg * DEG2RAD;
-      const halfLen = randRange(80, 220) * 0.5;
-      const dx = Math.cos(ang) * halfLen;
-      const dy = Math.sin(ang) * halfLen;
+  for (let i = 0; i < preparedShrubs.length; i++) preparedShrubs[i].geo.dispose();
+  for (let i = 0; i < preparedGrass.length; i++) preparedGrass[i].geo.dispose();
 
-      const x0 = clamp(cx - dx, 15, 241);
-      const y0 = clamp(cy - dy, 138, 241);
-      const x1 = clamp(cx + dx, 15, 241);
-      const y1 = clamp(cy + dy, 138, 241);
-      const mx = (x0 + x1) * 0.5 + randRange(-4, 4);
-      const my = (y0 + y1) * 0.5 + randRange(-4, 4);
+  rt.scissorTest = false;
+  rt.viewport.set(0, 0, 2048, 1024);
+  rt.scissor.set(0, 0, 2048, 1024);
+  renderer.setRenderTarget(prevTarget);
+  renderer.setClearColor(prevClearColor, prevClearAlpha);
+  renderer.autoClear = prevAutoClear;
+  renderer.toneMapping = prevToneMapping;
 
-      ctx2d.strokeStyle = rand() < 0.16 ? TWIG_DARK : pick(TWIG_COLORS);
-      ctx2d.lineWidth = randRange(2, 4);
-      ctx2d.beginPath();
-      ctx2d.moveTo(ox + x0, oy + y0);
-      ctx2d.quadraticCurveTo(ox + mx, oy + my, ox + x1, oy + y1);
-      ctx2d.stroke();
-    }
-  }
+  const pixelBuf = new Uint8Array(2048 * 512 * 4);
+  const shrubMean = computeRowMean(renderer, rt, 512, pixelBuf);
+  const grassMean = computeRowMean(renderer, rt, 0, pixelBuf);
 
-  const atlas = new THREE.CanvasTexture(canvas);
-  atlas.colorSpace = THREE.SRGBColorSpace;
-  atlas.generateMipmaps = true;
-  atlas.minFilter = THREE.LinearMipmapLinearFilter;
-  atlas.magFilter = THREE.LinearFilter;
-  atlas.anisotropy = 4;
-  atlas.needsUpdate = true;
-  return atlas;
+  return { rt, aspects, shrubMean, grassMean };
 }
 
 function nearLandmark(x, z) {
@@ -248,6 +248,7 @@ const TRUNK_SHADOWS = [
   { x0: TS.snagA.x, z0: TS.snagA.z, x1: TS.snagA.x + 6.7, z1: TS.snagA.z + 6.6, w0: 0.32, w1: 0.16 },
   { x0: TS.snagB.x, z0: TS.snagB.z, x1: TS.snagB.x + 4.4, z1: TS.snagB.z + 5.8, w0: 0.24, w1: 0.12 },
 ];
+
 function inTrunkShadow(x, z) {
   for (let i = 0; i < TRUNK_SHADOWS.length; i++) {
     const S = TRUNK_SHADOWS[i];
@@ -265,30 +266,43 @@ export async function build(ctx) {
   const randRange = (min, max) => min + (max - min) * rand();
   const pick = (arr) => arr[Math.floor(rand() * arr.length)];
 
-  const atlas = buildAtlas(rand);
+  const loader = new GLTFLoader();
+  const [shrubGltf, grassGltf] = await Promise.all([
+    loader.loadAsync(SHRUB_MODEL),
+    loader.loadAsync(GRASS_MODEL),
+  ]);
 
-  const MAX_CARDS = (560 + 900 + 150 + 200 + 420) * 3 + 4500 * 2 + 700 * 2 + 140 * 2;
+  const shrubMeshes = collectMeshes(shrubGltf.scene);
+  const grassMeshes = collectMeshes(grassGltf.scene);
+  const { rt, aspects, shrubMean, grassMean } = bakeAtlas(ctx.renderer, shrubMeshes, grassMeshes);
+
+  const GRASS_MAIN_TARGET = 9000;
+  const GRASS_LANE_TARGET = 1120;
+  const MAX_CARDS = (1300 + 1600 + 150 + 300 + 700) * 3 + (GRASS_MAIN_TARGET + GRASS_LANE_TARGET) * 2;
   const positions = new Float32Array(MAX_CARDS * 4 * 3);
   const normals = new Float32Array(MAX_CARDS * 4 * 3);
   const uvs = new Float32Array(MAX_CARDS * 4 * 2);
   const colors = new Float32Array(MAX_CARDS * 4 * 3);
   const indices = new Uint32Array(MAX_CARDS * 6);
 
+  const du = 1 / 2048;
+  const dv = 1 / 1024;
   let cardCount = 0;
 
-  function addCard(cx, cz, angle, width, height, tilt, cell, flipU, colBottom, colTop) {
+  function addCard(cx, cz, angle, height, tilt, cell, flipU, tint) {
     if (cardCount >= MAX_CARDS) return;
+    const width = height * aspects[cell];
     const ca = Math.cos(angle);
     const sa = Math.sin(angle);
     const hw = width * 0.5;
 
     const x0 = cx - ca * hw;
     const z0 = cz - sa * hw;
-    const y0 = heightAt(x0, z0) - 0.12;
+    const y0 = heightAt(x0, z0) - 0.08;
 
     const x1 = cx + ca * hw;
     const z1 = cz + sa * hw;
-    const y1 = heightAt(x1, z1) - 0.12;
+    const y1 = heightAt(x1, z1) - 0.08;
 
     const lean = height * Math.tan(tilt);
     const lx = -sa * lean;
@@ -302,6 +316,17 @@ export async function build(ctx) {
     const y3 = y1 + height;
     const z3 = z1 + lz;
 
+    const e1x = x1 - x0;
+    const e1y = y1 - y0;
+    const e1z = z1 - z0;
+    let nx = e1y * lz - e1z * height;
+    let ny = e1z * lx - e1x * lz;
+    let nz = e1x * height - e1y * lx;
+    const nLen = Math.hypot(nx, ny, nz) || 1;
+    nx /= nLen;
+    ny /= nLen;
+    nz /= nLen;
+
     const vBase = cardCount * 4;
     let p = vBase * 3;
     positions[p] = x0; positions[p + 1] = y0; positions[p + 2] = z0;
@@ -309,24 +334,24 @@ export async function build(ctx) {
     positions[p + 6] = x2; positions[p + 7] = y2; positions[p + 8] = z2;
     positions[p + 9] = x3; positions[p + 10] = y3; positions[p + 11] = z3;
 
-    normals[p] = 0; normals[p + 1] = 1; normals[p + 2] = 0;
-    normals[p + 3] = 0; normals[p + 4] = 1; normals[p + 5] = 0;
-    normals[p + 6] = 0; normals[p + 7] = 1; normals[p + 8] = 0;
-    normals[p + 9] = 0; normals[p + 10] = 1; normals[p + 11] = 0;
+    normals[p] = nx; normals[p + 1] = ny; normals[p + 2] = nz;
+    normals[p + 3] = nx; normals[p + 4] = ny; normals[p + 5] = nz;
+    normals[p + 6] = nx; normals[p + 7] = ny; normals[p + 8] = nz;
+    normals[p + 9] = nx; normals[p + 10] = ny; normals[p + 11] = nz;
 
-    colors[p] = colBottom[0]; colors[p + 1] = colBottom[1]; colors[p + 2] = colBottom[2];
-    colors[p + 3] = colBottom[0]; colors[p + 4] = colBottom[1]; colors[p + 5] = colBottom[2];
-    colors[p + 6] = colTop[0]; colors[p + 7] = colTop[1]; colors[p + 8] = colTop[2];
-    colors[p + 9] = colTop[0]; colors[p + 10] = colTop[1]; colors[p + 11] = colTop[2];
+    colors[p] = tint[0]; colors[p + 1] = tint[1]; colors[p + 2] = tint[2];
+    colors[p + 3] = tint[0]; colors[p + 4] = tint[1]; colors[p + 5] = tint[2];
+    colors[p + 6] = tint[0]; colors[p + 7] = tint[1]; colors[p + 8] = tint[2];
+    colors[p + 9] = tint[0]; colors[p + 10] = tint[1]; colors[p + 11] = tint[2];
 
     const col = cell & 3;
-    const row = cell >> 2;
-    const u0 = col * 0.25;
-    const u1 = u0 + 0.25;
+    const isShrub = cell < 4;
+    const u0 = col * 0.25 + du;
+    const u1 = (col + 1) * 0.25 - du;
     const uL = flipU ? u1 : u0;
     const uR = flipU ? u0 : u1;
-    const vBot = row === 0 ? 0.5 : 0.0;
-    const vTop = row === 0 ? 1.0 : 0.5;
+    const vBot = (isShrub ? 0.5 : 0.0) + dv;
+    const vTop = (isShrub ? 1.0 : 0.5) - dv;
 
     const uBase = vBase * 2;
     uvs[uBase] = uL; uvs[uBase + 1] = vBot;
@@ -345,13 +370,13 @@ export async function build(ctx) {
     cardCount++;
   }
 
-  // A) Scrub bushes
+  // A) Scrub bushes (3 crossed vertical planes at 0, 60, 120 deg)
   const bushRegions = [
-    { xMin: -35, xMax: 55, zMin: -16, zMax: 22, count: 560, hMin: 0.6, hMax: 1.4, rockFace: false, bright: 1.0 },
-    { xMin: -95, xMax: -10, zMin: -72, zMax: 10, count: 900, hMin: 0.8, hMax: 1.9, rockFace: false, bright: 1.25, cards: 2 },
-    { xMin: -15, xMax: 75, zMin: -62, zMax: -14, count: 150, hMin: 0.5, hMax: 1.1, rockFace: true, bright: 1.0 },
-    { xMin: -70, xMax: 60, zMin: -100, zMax: -62, count: 200, hMin: 0.8, hMax: 1.6, rockFace: false, bright: 1.1, cards: 2 },
-    { xMin: 4, xMax: 60, zMin: -14, zMax: 13, count: 420, hMin: 0.8, hMax: 1.7, rockFace: false, bright: 0.85, rockMax: 0.75, dense: true },
+    { xMin: -35, xMax: 55, zMin: -16, zMax: 22, count: 1300, hMin: 0.6, hMax: 1.5, rockFace: false, c0: 0.38 },
+    { xMin: -95, xMax: -10, zMin: -72, zMax: 10, count: 1600, hMin: 0.6, hMax: 1.5, rockFace: false, c0: 0.32 },
+    { xMin: -15, xMax: 75, zMin: -62, zMax: -14, count: 150, hMin: 0.5, hMax: 1.1, rockFace: true },
+    { xMin: -70, xMax: 60, zMin: -100, zMax: -62, count: 300, hMin: 0.8, hMax: 1.6, rockFace: false, c0: 0.35 },
+    { xMin: 4, xMax: 60, zMin: -14, zMax: 13, count: 700, hMin: 0.8, hMax: 1.7, rockFace: false, rockMax: 0.75, dense: true },
   ];
 
   for (let r = 0; r < bushRegions.length; r++) {
@@ -364,86 +389,100 @@ export async function build(ctx) {
     for (let attempt = 0; attempt < maxAttempts && placed < reg.count; attempt++) {
       const x = randRange(reg.xMin, reg.xMax);
       const z = randRange(reg.zMin, reg.zMax);
-      if (nearLandmark(x, z) || laneDistance(x, z) < 2.3) continue;
+      if (nearLandmark(x, z) || laneDistance(x, z) < 1.6) continue;
+      if (Math.hypot(x + 9, z - 9) < 5.5 && rand() < 0.85) continue;
 
       const m = mixAt(x, z);
       if (reg.rockFace) {
         if (m.rock >= 0.5 && rand() >= 0.05) continue;
       } else {
         if (m.rock > rockMax) continue;
-        const prob = dense
-          ? clamp(0.3 + 1.1 * clump(x, z), 0, 1) * (1 - 0.4 * m.grass)
-          : clamp(-0.1 + 1.5 * clump(x, z), 0, 1) * (1 - 0.7 * m.grass);
+        let prob;
+        if (dense) {
+          prob = clamp(0.3 + 1.1 * clump(x, z), 0, 1) * (1 - 0.4 * m.grass);
+        } else {
+          const u = clamp((clump(x, z) - reg.c0) / 0.26, 0, 1);
+          prob = u * u * (3 - 2 * u) * (1 - 0.5 * m.grass);
+        }
         if (rand() > prob) continue;
       }
 
-      const h = randRange(reg.hMin, reg.hMax);
+      const h = reg.hMin + (reg.hMax - reg.hMin) * Math.pow(rand(), 1.5);
       const a0 = randRange(0, Math.PI);
-      const b = randRange(0.7, 1.05) * (reg.rockFace ? 0.7 : 1.0) * reg.bright * 0.78;
-      const tint = pick(BUSH_TINTS);
-      const colTop = [tint[0] * b, tint[1] * b, tint[2] * b];
-      const colBottom = [colTop[0] * 0.4, colTop[1] * 0.4, colTop[2] * 0.4];
+      const b = randRange(0.82, 1.06);
+      const patch = 0.84 + 0.26 * clump(x * 0.35 + 40, z * 0.35 - 25);
+      const sh = clamp((x + 2) / 6, 0, 1) * clamp((z + 12) / 8, 0, 1);
+      const shade = 1 - 0.50 * sh;
+      const f = clamp((-25 - z) / 40, 0, 1);
+      const band = r === 4 ? [1.02, 0.99, 0.96] : [1, 1, 1];
+      const k = b * patch * shade * (1 - 0.06 * f);
+      const baseTint = pick(SHRUB_TINTS);
+      const tint = [
+        baseTint[0] * band[0] * k * (1 - 0.02 * f),
+        baseTint[1] * band[1] * k,
+        baseTint[2] * band[2] * k * (1 - 0.05 * f),
+      ];
+      const cell = Math.floor(rand() * 4);
 
       const angles = [
-        a0 + randRange(-12, 12) * DEG2RAD,
-        a0 + (60 + randRange(-12, 12)) * DEG2RAD,
-        a0 + (120 + randRange(-12, 12)) * DEG2RAD,
+        a0 + randRange(-8, 8) * DEG2RAD,
+        a0 + (60 + randRange(-8, 8)) * DEG2RAD,
+        a0 + (120 + randRange(-8, 8)) * DEG2RAD,
       ];
       const tilts = [
-        randRange(10, 25) * DEG2RAD,
-        -randRange(10, 25) * DEG2RAD,
-        randRange(5, 15) * DEG2RAD,
+        randRange(4, 12) * DEG2RAD,
+        -randRange(4, 12) * DEG2RAD,
+        randRange(2, 8) * DEG2RAD,
       ];
 
       for (let c = 0; c < 3; c++) {
-        const w = h * randRange(1.2, 1.5);
-        const cell = Math.floor(rand() * 4);
-        const flip = rand() < 0.5;
-        if (c < (reg.cards || 3)) addCard(x, z, angles[c], w, h, tilts[c], cell, flip, colBottom, colTop);
+        addCard(x, z, angles[c], h, tilts[c], cell, rand() < 0.5, tint);
       }
       placed++;
     }
   }
 
-  // B) Grass tufts
+  // B) Grass tufts (2 crossed planes)
   {
-    const target = 4500;
-    const maxAttempts = target * 30;
+    const maxAttempts = GRASS_MAIN_TARGET * 30;
     let placed = 0;
 
-    for (let attempt = 0; attempt < maxAttempts && placed < target; attempt++) {
+    for (let attempt = 0; attempt < maxAttempts && placed < GRASS_MAIN_TARGET; attempt++) {
       const x = randRange(-70, 55);
       const z = randRange(-60, 24);
       const m = mixAt(x, z);
-      if (m.grass <= 0.35 || m.rock >= 0.3) continue;
+      if (m.grass <= 0.25 || m.rock >= 0.3) continue;
       if (clump(x, z) > 0.6 && rand() < 0.6) continue;
+      if (z < -12 && rand() > 0.55) continue;
 
-      const h = randRange(0.4, 0.8);
-      const w = randRange(1.0, 1.7);
+      const h = randRange(0.30, 0.60);
       const a0 = randRange(0, Math.PI);
-      const b = randRange(0.6, 0.82);
-      const shift = randRange(-0.08, 0.08);
+      const b = randRange(0.78, 1.0);
+      const straw = rand() < 0.10;
+      const sh = clamp((x + 2) / 6, 0, 1) * clamp((z + 12) / 8, 0, 1);
+      const patch = 0.86 + 0.22 * clump(x * 0.35 + 40, z * 0.35 - 25);
       const shad = inTrunkShadow(x, z) ? 0.3 : 1.0;
-      const colTop = [
-        b * (1 + shift) * shad,
-        b * (1 + Math.abs(shift) * 0.25) * shad,
-        b * (1 - Math.max(0, shift) * 0.6) * shad,
+      const f = clamp((-12 - z) / 40, 0, 1);
+      const k = b * patch * (1 - 0.45 * sh) * shad * (1 - 0.15 * f);
+      const tint = [
+        (straw ? 1.08 : 1.0) * k,
+        (straw ? 1.02 : 1.0) * k,
+        (straw ? 0.88 : 1.0) * k,
       ];
-      const colBottom = [colTop[0] * 0.7, colTop[1] * 0.7, colTop[2] * 0.7];
+      const cell = 4 + Math.floor(rand() * 4);
 
-      addCard(x, z, a0, w, h, 8 * DEG2RAD, rand() < 0.5 ? 4 : 5, rand() < 0.5, colBottom, colTop);
-      addCard(x, z, a0 + Math.PI * 0.5, w, h, -8 * DEG2RAD, rand() < 0.5 ? 4 : 5, rand() < 0.5, colBottom, colTop);
+      addCard(x, z, a0, h, 8 * DEG2RAD, cell, rand() < 0.5, tint);
+      addCard(x, z, a0 + Math.PI * 0.5, h, -8 * DEG2RAD, cell, rand() < 0.5, tint);
       placed++;
     }
   }
 
-  // B2) Short lane grass
+  // B2) Short lane grass (2 crossed planes)
   {
-    const target = 700;
-    const maxAttempts = target * 30;
+    const maxAttempts = GRASS_LANE_TARGET * 30;
     let placed = 0;
 
-    for (let attempt = 0; attempt < maxAttempts && placed < target; attempt++) {
+    for (let attempt = 0; attempt < maxAttempts && placed < GRASS_LANE_TARGET; attempt++) {
       const L = pick(SHADOW_LANES);
       const t = randRange(-1.0, L.len + 1.0);
       const s = randRange(-2.4, 2.4);
@@ -452,46 +491,22 @@ export async function build(ctx) {
       if (mixAt(x, z).rock >= 0.3 || nearLandmark(x, z)) continue;
 
       const h = randRange(0.22, 0.38);
-      const w = randRange(0.6, 1.0);
       const a0 = randRange(0, Math.PI);
-      const b = randRange(0.85, 1.02);
-      const shift = randRange(-0.08, 0.08);
+      const b = randRange(0.78, 1.0);
+      const straw = rand() < 0.10;
+      const sh = clamp((x + 2) / 6, 0, 1) * clamp((z + 12) / 8, 0, 1);
+      const patch = 0.86 + 0.22 * clump(x * 0.35 + 40, z * 0.35 - 25);
       const shad = inTrunkShadow(x, z) ? 0.3 : 1.0;
-      const colTop = [
-        b * (1 + shift) * shad,
-        b * (1 + Math.abs(shift) * 0.25) * shad,
-        b * (1 - Math.max(0, shift) * 0.6) * shad,
+      const k = b * patch * (1 - 0.45 * sh) * shad;
+      const tint = [
+        (straw ? 1.08 : 1.0) * k,
+        (straw ? 1.02 : 1.0) * k,
+        (straw ? 0.88 : 1.0) * k,
       ];
-      const colBottom = [colTop[0] * 0.8, colTop[1] * 0.8, colTop[2] * 0.8];
+      const cell = 4 + Math.floor(rand() * 4);
 
-      addCard(x, z, a0, w, h, 8 * DEG2RAD, rand() < 0.5 ? 4 : 5, rand() < 0.5, colBottom, colTop);
-      addCard(x, z, a0 + Math.PI * 0.5, w, h, -8 * DEG2RAD, rand() < 0.5 ? 4 : 5, rand() < 0.5, colBottom, colTop);
-      placed++;
-    }
-  }
-
-  // C) Dead twig piles
-  {
-    const target = 140;
-    const maxAttempts = target * 30;
-    let placed = 0;
-
-    for (let attempt = 0; attempt < maxAttempts && placed < target; attempt++) {
-      const x = randRange(-32, 40);
-      const z = randRange(-14, 20);
-      if (laneDistance(x, z) < 2.3) continue;
-      const m = mixAt(x, z);
-      if (m.rock >= 0.6) continue;
-
-      const h = randRange(0.5, 0.9);
-      const w = randRange(1.8, 3.2);
-      const a0 = randRange(0, Math.PI);
-      const g = randRange(0.7, 0.9);
-      const colTop = [g, g, g];
-      const colBottom = [g * 0.85, g * 0.85, g * 0.85];
-
-      addCard(x, z, a0, w, h, 20 * DEG2RAD, rand() < 0.5 ? 6 : 7, rand() < 0.5, colBottom, colTop);
-      addCard(x, z, a0 + Math.PI * 0.5, w, h, -20 * DEG2RAD, rand() < 0.5 ? 6 : 7, rand() < 0.5, colBottom, colTop);
+      addCard(x, z, a0, h, 8 * DEG2RAD, cell, rand() < 0.5, tint);
+      addCard(x, z, a0 + Math.PI * 0.5, h, -8 * DEG2RAD, cell, rand() < 0.5, tint);
       placed++;
     }
   }
@@ -504,19 +519,59 @@ export async function build(ctx) {
   geometry.setAttribute('color', new THREE.BufferAttribute(colors.subarray(0, vCount * 3), 3));
   geometry.setIndex(new THREE.BufferAttribute(indices.subarray(0, cardCount * 6), 1));
 
-  const material = new THREE.MeshLambertMaterial({
-    map: atlas,
+  const shrubTargetColor = new THREE.Color('#6a6161');
+  const grassTargetColor = new THREE.Color('#7a8656');
+  const shrubTarget = new THREE.Vector3(shrubTargetColor.r, shrubTargetColor.g, shrubTargetColor.b);
+  const grassTarget = new THREE.Vector3(grassTargetColor.r, grassTargetColor.g, grassTargetColor.b);
+
+  const material = new THREE.MeshStandardMaterial({
+    map: rt.texture,
     vertexColors: true,
-    alphaTest: 0.22,
-    alphaToCoverage: true,
+    roughness: 1,
+    metalness: 0,
     side: THREE.DoubleSide,
   });
-  material.customProgramCacheKey = () => 'brush-upnormal';
+  material.customProgramCacheKey = () => 'brush-baked-v6';
   material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <normal_fragment_maps>',
-      'normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);'
-    );
+    shader.uniforms.uShrubMean = { value: shrubMean };
+    shader.uniforms.uGrassMean = { value: grassMean };
+    shader.uniforms.uShrubTarget = { value: shrubTarget };
+    shader.uniforms.uGrassTarget = { value: grassTarget };
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform float uShrubMean;\nuniform float uGrassMean;\nuniform vec3 uShrubTarget;\nuniform vec3 uGrassTarget;'
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#ifdef USE_MAP
+          vec4 texel = texture2D( map, vMapUv, 0.0 );
+          float distToCam = length( vViewPosition );
+          float isShrub = step( 0.5, vMapUv.y );
+          float cardV = clamp( ( vMapUv.y - isShrub * 0.5 ) * 2.0, 0.0, 1.0 );
+          float cellU = fract( vMapUv.x * 4.0 );
+          float far = smoothstep( 25.0, 70.0, distToCam );
+          float dome = 1.0 - smoothstep( 0.70, 1.0, length( vec2( ( cellU - 0.5 ) * 2.0, cardV ) ) );
+          float a = texel.a * mix( 1.15, 2.8, smoothstep( 10.0, 60.0, distToCam ) ) * mix( 1.0, dome, far );
+          if ( a < 0.34 ) discard;
+          float rowMean = mix( uGrassMean, uShrubMean, isShrub );
+          vec3 rowTarget = mix( uGrassTarget, uShrubTarget, isShrub );
+          float rel = clamp( dot( texel.rgb, vec3( 0.3333 ) ) / max( rowMean, 0.001 ), 0.70, 1.25 );
+          vec3 alb = rowTarget * rel;
+          diffuseColor.rgb *= alb * mix( 0.62, 1.10, cardV );
+          diffuseColor.a = 1.0;
+        #endif`
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        vec3 brushUp = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );
+        normal = normalize( brushUp * 0.8 + normal * 0.2 );`
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        'outgoingLight = diffuseColor.rgb;\n#include <opaque_fragment>'
+      );
   };
 
   const mesh = new THREE.Mesh(geometry, material);
@@ -526,8 +581,8 @@ export async function build(ctx) {
   mesh.frustumCulled = false;
   mesh.customDepthMaterial = new THREE.MeshDepthMaterial({
     depthPacking: THREE.RGBADepthPacking,
-    map: atlas,
-    alphaTest: 0.22,
+    map: rt.texture,
+    alphaTest: 0.5,
     side: THREE.DoubleSide,
   });
 
@@ -553,7 +608,6 @@ export async function build(ctx) {
       const cx = x0 + dx * t;
       const cz = z0 + dz * t;
       const hw = 2.0 * (w0 + (w1 - w0) * t);
-
       const lx = cx - px * hw;
       const lz = cz - pz * hw;
       const rx = cx + px * hw;
@@ -585,22 +639,21 @@ export async function build(ctx) {
   shadowGeo.setAttribute('uv', new THREE.Float32BufferAttribute(sUv, 2));
   shadowGeo.setIndex(sIdx);
 
-  const shadowCanvas = document.createElement('canvas');
-  shadowCanvas.width = 64;
-  shadowCanvas.height = 4;
-  const sCtx = shadowCanvas.getContext('2d');
-  const grad = sCtx.createLinearGradient(0, 0, 64, 0);
-  grad.addColorStop(0, 'rgba(15,18,12,0)');
-  grad.addColorStop(0.36, 'rgba(15,18,12,1)');
-  grad.addColorStop(0.64, 'rgba(15,18,12,1)');
-  grad.addColorStop(1, 'rgba(15,18,12,0)');
-  sCtx.fillStyle = grad;
-  sCtx.fillRect(0, 0, 64, 4);
-
-  const shadowTex = new THREE.CanvasTexture(shadowCanvas);
+  const sData = new Uint8Array(64 * 4);
+  for (let i = 0; i < 64; i++) {
+    const u = i / 63;
+    const alpha = u < 0.36 ? u / 0.36 : u > 0.64 ? (1 - u) / 0.36 : 1;
+    sData[i * 4] = 15;
+    sData[i * 4 + 1] = 18;
+    sData[i * 4 + 2] = 12;
+    sData[i * 4 + 3] = Math.round(alpha * 255);
+  }
+  const shadowTex = new THREE.DataTexture(sData, 64, 1, THREE.RGBAFormat);
   shadowTex.colorSpace = THREE.SRGBColorSpace;
   shadowTex.wrapS = THREE.ClampToEdgeWrapping;
   shadowTex.wrapT = THREE.ClampToEdgeWrapping;
+  shadowTex.magFilter = THREE.LinearFilter;
+  shadowTex.minFilter = THREE.LinearFilter;
   shadowTex.needsUpdate = true;
 
   const shadowMat = new THREE.MeshBasicMaterial({

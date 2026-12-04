@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { DURATION, FOV, NEAR, FAR, applyCamera } from './camera.js';
 import * as terrain from './terrain.js';
+import * as rocks from './rocks.js';
 import * as snags from './snags.js';
 import * as trees from './trees.js';
+import * as deadfall from './deadfall.js';
 import * as brush from './brush.js';
 import * as sky from './sky.js';
 
-const modules = [terrain, snags, trees, brush, sky];
+const modules = [terrain, rocks, snags, trees, deadfall, brush, sky];
 
 function setupPageStyles() {
   const rootStyle = document.documentElement.style;
@@ -74,29 +76,6 @@ function addLights(scene) {
   scene.add(sun);
   scene.add(sun.target);
   sun.target.updateMatrixWorld();
-}
-
-function makeInflatedDepthMaterial(amount) {
-  const mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-  mat.customProgramCacheKey = () => 'inflated-depth-' + amount.toFixed(3);
-  mat.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      '#include <begin_vertex>\n\ttransformed += normalize( normal ) * ' + amount.toFixed(3) + ';'
-    );
-  };
-  return mat;
-}
-
-function addSelfLightToWhiteWood(material) {
-  material.customProgramCacheKey = () => 'wood-selflight-v1';
-  material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      '#ifdef USE_COLOR\n\toutgoingLight += diffuseColor.rgb * 0.75 * smoothstep( 0.75, 1.05, vColor.g );\n#endif\n#include <opaque_fragment>'
-    );
-  };
-  material.needsUpdate = true;
 }
 
 setupPageStyles();
@@ -202,13 +181,6 @@ async function init() {
   if (skyMesh) {
     skyMesh.castShadow = false;
     skyMesh.receiveShadow = false;
-  }
-  const snagsMesh = scene.getObjectByName('snags');
-  if (snagsMesh) {
-    snagsMesh.castShadow = true;
-    snagsMesh.receiveShadow = false;   // the inflated caster would otherwise shade the trunks themselves
-    snagsMesh.customDepthMaterial = makeInflatedDepthMaterial(0.10);
-    addSelfLightToWhiteWood(snagsMesh.material);
   }
   renderer.shadowMap.needsUpdate = true;
 

@@ -1,17 +1,25 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { heightAt, LANDMARKS } from './terrain.js';
 
-const DEG2RAD = THREE.MathUtils.DEG2RAD;
-const clamp = THREE.MathUtils.clamp;
-const UP = new THREE.Vector3(0, 1, 0);
-const ONE = new THREE.Vector3(1, 1, 1);
 const SINK = 0.4;
 
-function smoothstep(a, b, v) {
-  const u = clamp((v - a) / (b - a), 0, 1);
-  return u * u * (3 - 2 * u);
-}
+const TREE_ASSETS = {
+  fir_a: 'assets/trees/fir_a.png',
+  fir_b: 'assets/trees/fir_b.png',
+  fir_c: 'assets/trees/fir_c.png',
+  pine_a: 'assets/trees/pine_a.png',
+  pine_b: 'assets/trees/pine_b.png',
+  pine_c: 'assets/trees/pine_c.png',
+  firs_a: 'assets/trees/firs_a.png',
+  firs_b: 'assets/trees/firs_b.png',
+  firs_c: 'assets/trees/firs_c.png',
+};
+
+const PINE_KEYS = ['pine_a', 'pine_b', 'pine_c'];
+const YOUNG_FIR_KEYS = ['firs_a', 'firs_b', 'firs_c'];
+
+const C_TINT_MIN = new THREE.Color('#c9d1b9');
+const C_TINT_MAX = new THREE.Color('#ffffff');
 
 function createRng(seed) {
   let a = seed >>> 0;
@@ -27,121 +35,9 @@ function range(rand, min, max) {
   return min + (max - min) * rand();
 }
 
-function setUniformColor(geo, color) {
-  const count = geo.attributes.position.count;
-  const arr = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) {
-    const j = i * 3;
-    arr[j] = color.r;
-    arr[j + 1] = color.g;
-    arr[j + 2] = color.b;
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-}
-
-const C_CONIFER_TRUNK = new THREE.Color('#43382e');
-const C_CONIFER_APEX = new THREE.Color('#1c2f20');
-const C_CONIFER_RIM = new THREE.Color('#3b5a36');
-const C_CONIFER_CAP = new THREE.Color('#152418');
-
-const C_PINE_TRUNK_LOW = new THREE.Color('#4b3d31');
-const C_PINE_TRUNK_HIGH = new THREE.Color('#5a4a3a');
-const C_PINE_FOL_LOW = new THREE.Color('#18281b');
-const C_PINE_FOL_HIGH = new THREE.Color('#3a5a33');
-
-function buildConifer(x, z, height, rand, out) {
-  const baseY = heightAt(x, z) - SINK;
-
-  const trunkH = height * 0.9;
-  const rTop = 0.03 + 0.006 * height;
-  const rBot = 0.06 + 0.014 * height;
-  const trunkGeo = new THREE.CylinderGeometry(rTop, rBot, trunkH, 6, 1);
-  trunkGeo.translate(x, baseY + trunkH * 0.5, z);
-  setUniformColor(trunkGeo, C_CONIFER_TRUNK);
-  out.push(trunkGeo);
-
-  const crownBase = height * range(rand, 0.16, 0.28);
-  const crownH = height - crownBase;
-  const maxR = height * range(rand, 0.15, 0.20);
-  const tierCount = clamp(Math.round(height * 0.9), 8, 11);
-
-  const brightness = range(rand, 0.85, 1.15);
-  const isOlive = rand() < 0.25;
-  const tr = brightness * (isOlive ? 1.08 : 1.0);
-  const tg = brightness;
-  const tb = brightness * (isOlive ? 0.8 : 1.0);
-
-  const apexCol = new THREE.Color(C_CONIFER_APEX.r * tr, C_CONIFER_APEX.g * tg, C_CONIFER_APEX.b * tb);
-  const rimCol = new THREE.Color(C_CONIFER_RIM.r * tr, C_CONIFER_RIM.g * tg, C_CONIFER_RIM.b * tb);
-  const capCol = new THREE.Color(C_CONIFER_CAP.r * tr, C_CONIFER_CAP.g * tg, C_CONIFER_CAP.b * tb);
-
-  for (let i = 0; i < tierCount; i++) {
-    const f = i / tierCount;
-    const y0 = crownBase + f * crownH;
-    const yApex = i === tierCount - 1 ? height : Math.min(height, y0 + (2.1 * crownH) / tierCount);
-    const tierH = Math.max(0.25, yApex - y0);
-
-    let radius = maxR * Math.pow(1 - f, 0.8) * range(rand, 0.78, 1.18);
-    if (i === 0) radius *= 0.8;
-    radius = Math.max(0.18, radius);
-
-    const tierGeo = new THREE.ConeGeometry(radius, tierH, 9, 1);
-    const pos = tierGeo.attributes.position;
-    const colors = new Float32Array(pos.count * 3);
-
-    const p1 = range(rand, 0, Math.PI * 2);
-    const p2 = range(rand, 0, Math.PI * 2);
-    const p3 = range(rand, 0, Math.PI * 2);
-    const p4 = range(rand, 0, Math.PI * 2);
-
-    for (let v = 0; v < pos.count; v++) {
-      let vx = pos.getX(v);
-      let vy = pos.getY(v);
-      let vz = pos.getZ(v);
-      const r = Math.hypot(vx, vz);
-      let col;
-
-      if (vy > 0) {
-        col = apexCol;
-      } else if (r > 1e-4) {
-        const ang = Math.atan2(vz, vx);
-        const radScale =
-          1 +
-          0.32 * Math.sin(2 * ang + p1) +
-          0.22 * Math.sin(3 * ang + p2) +
-          0.18 * Math.sin(4 * ang + p3);
-        vx *= radScale;
-        vz *= radScale;
-        vy -= tierH * (0.15 + 0.2 * Math.sin(3 * ang + p4));
-        pos.setXYZ(v, vx, vy, vz);
-        col = rimCol;
-      } else {
-        col = capCol;
-      }
-
-      const j = v * 3;
-      colors[j] = col.r;
-      colors[j + 1] = col.g;
-      colors[j + 2] = col.b;
-    }
-
-    tierGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-
-    const rotY = range(rand, 0, Math.PI * 2);
-    const shiftDist = rand() * 0.12 * radius;
-    const shiftAng = range(rand, 0, Math.PI * 2);
-    const sx = Math.cos(shiftAng) * shiftDist;
-    const sz = Math.sin(shiftAng) * shiftDist;
-
-    tierGeo.rotateY(rotY);
-    tierGeo.translate(x + sx, baseY + y0 + tierH * 0.5, z + sz);
-    tierGeo.computeVertexNormals();
-    out.push(tierGeo);
-  }
-}
-
-function placeConifers(rand, out) {
+function placeConifers(rand) {
   const placed = [];
+  const records = [];
   const landmarks = [...LANDMARKS.leftConifers, ...LANDMARKS.skylineConifers];
 
   function canPlace(x, z) {
@@ -156,7 +52,7 @@ function placeConifers(rand, out) {
   for (let i = 0; i < landmarks.length; i++) {
     const t = landmarks[i];
     placed.push({ x: t.x, z: t.z });
-    buildConifer(t.x, t.z, t.height, rand, out);
+    records.push({ x: t.x, z: t.z, height: t.height, type: 'conifer' });
   }
 
   for (let i = 0; i < landmarks.length; i++) {
@@ -170,7 +66,7 @@ function placeConifers(rand, out) {
         const cz = t.z + Math.sin(ang) * dist;
         if (canPlace(cx, cz)) {
           placed.push({ x: cx, z: cz });
-          buildConifer(cx, cz, t.height * range(rand, 0.45, 0.85), rand, out);
+          records.push({ x: cx, z: cz, height: t.height * range(rand, 0.45, 0.85), type: 'conifer' });
           break;
         }
       }
@@ -191,192 +87,285 @@ function placeConifers(rand, out) {
         const pz = range(rand, reg.zMin, reg.zMax);
         if (canPlace(px, pz)) {
           placed.push({ x: px, z: pz });
-          buildConifer(px, pz, range(rand, reg.hMin, reg.hMax), rand, out);
+          records.push({ x: px, z: pz, height: range(rand, reg.hMin, reg.hMax), type: 'conifer' });
           break;
         }
       }
     }
   }
+
+  return records;
 }
 
-function buildIsolatedPine(rand, out) {
-  const { x, z, height } = LANDMARKS.isolatedPine;
-  const baseY = heightAt(x, z) - SINK;
-  const leanSlope = Math.tan(3 * DEG2RAD);
-
-  function trunkCenter(localY) {
-    const frac = clamp(localY / height, 0, 1);
-    return {
-      cx: localY * leanSlope + 0.32 * Math.sin(frac * Math.PI * 2),
-      cz: 0.14 * Math.sin(frac * Math.PI * 1.5),
-    };
-  }
-
-  const trunkGeo = new THREE.CylinderGeometry(0.11, 0.24, height, 8, 8);
-  trunkGeo.translate(0, height * 0.5, 0);
-  const tPos = trunkGeo.attributes.position;
-  const tCols = new Float32Array(tPos.count * 3);
-  const tmpCol = new THREE.Color();
-
-  for (let i = 0; i < tPos.count; i++) {
-    const vx = tPos.getX(i);
-    const vy = tPos.getY(i);
-    const vz = tPos.getZ(i);
-    const { cx, cz } = trunkCenter(vy);
-    tPos.setXYZ(i, x + vx + cx, baseY + vy, z + vz + cz);
-
-    const frac = clamp(vy / height, 0, 1);
-    tmpCol.copy(C_PINE_TRUNK_LOW).lerp(C_PINE_TRUNK_HIGH, frac);
-    const j = i * 3;
-    tCols[j] = tmpCol.r;
-    tCols[j + 1] = tmpCol.g;
-    tCols[j + 2] = tmpCol.b;
-  }
-  trunkGeo.setAttribute('color', new THREE.BufferAttribute(tCols, 3));
-  trunkGeo.computeVertexNormals();
-  out.push(trunkGeo);
-
-  const upperAzBase = range(rand, 0, Math.PI * 2);
-  const lowerAzBase = upperAzBase + Math.PI / 3 + range(rand, -0.3, 0.3);
-
-  const clumpSpecs = [
-    {
-      localY: height - 0.6,
-      dist: range(rand, 0.0, 0.3),
-      az: range(rand, 0, Math.PI * 2),
-      sx: range(rand, 1.5, 1.9),
-      sy: range(rand, 0.75, 0.85),
-      sz: range(rand, 1.5, 1.9),
-      hasBranch: false,
-    },
+function buildCrossedQuadGeometry() {
+  const angles = [0, Math.PI / 3, (2 * Math.PI) / 3];
+  const corners = [
+    [-0.5, 0, 0, 0],
+    [0.5, 0, 1, 0],
+    [0.5, 1, 1, 1],
+    [-0.5, 1, 0, 1],
   ];
 
-  for (let i = 0; i < 3; i++) {
-    clumpSpecs.push({
-      localY: height * range(rand, 0.84, 0.88),
-      dist: range(rand, 1.2, 2.0),
-      az: upperAzBase + (i * Math.PI * 2) / 3 + range(rand, -0.38, 0.38),
-      sx: range(rand, 1.5, 2.1),
-      sy: range(rand, 0.78, 1.05),
-      sz: range(rand, 1.5, 2.1),
-      hasBranch: i === 0,
-    });
-  }
+  const positions = [];
+  const normals = [];
+  const uvs = [];
+  const indices = [];
 
-  for (let i = 0; i < 3; i++) {
-    clumpSpecs.push({
-      localY: height * range(rand, 0.74, 0.76),
-      dist: range(rand, 1.5, 2.3),
-      az: lowerAzBase + (i * Math.PI * 2) / 3 + range(rand, -0.38, 0.38),
-      sx: range(rand, 1.5, 2.1),
-      sy: range(rand, 0.75, 0.92),
-      sz: range(rand, 1.5, 2.1),
-      hasBranch: true,
-    });
-  }
+  let base = 0;
+  for (let a = 0; a < angles.length; a++) {
+    const cos = Math.cos(angles[a]);
+    const sin = Math.sin(angles[a]);
 
-  const minFolY = baseY + 0.66 * height;
-  const maxFolY = baseY + height + 0.3;
-  const quat = new THREE.Quaternion();
-  const mat = new THREE.Matrix4();
-  const dir = new THREE.Vector3();
-  const mid = new THREE.Vector3();
-  const startPt = new THREE.Vector3();
-  const endPt = new THREE.Vector3();
+    for (let pass = 0; pass < 2; pass++) {
+      for (let c = 0; c < 4; c++) {
+        const [x0, y0, u, v] = corners[c];
+        const x = x0 * cos;
+        const y = y0;
+        const z = -x0 * sin;
+        positions.push(x, y, z);
 
-  for (let c = 0; c < clumpSpecs.length; c++) {
-    const sp = clumpSpecs[c];
-    const { cx, cz } = trunkCenter(sp.localY);
-    const wx = x + cx + Math.cos(sp.az) * sp.dist;
-    const wy = baseY + sp.localY;
-    const wz = z + cz + Math.sin(sp.az) * sp.dist;
+        const nx = x * 2.2;
+        const ny = 0.45;
+        const nz = z * 2.2;
+        const invLen = 1 / Math.hypot(nx, ny, nz);
+        normals.push(nx * invLen, ny * invLen, nz * invLen);
 
-    const geo = new THREE.SphereGeometry(1, 8, 6);
-    const pos = geo.attributes.position;
-    const cols = new Float32Array(pos.count * 3);
-
-    const p1 = range(rand, 0, Math.PI * 2);
-    const p2 = range(rand, 0, Math.PI * 2);
-    const p3 = range(rand, 0, Math.PI * 2);
-
-    for (let i = 0; i < pos.count; i++) {
-      const vx = pos.getX(i);
-      const vy = pos.getY(i);
-      const vz = pos.getZ(i);
-      const invLen = 1 / (Math.hypot(vx, vy, vz) || 1);
-      const dx = vx * invLen;
-      const dy = vy * invLen;
-      const dz = vz * invLen;
-
-      const disp =
-        0.25 * (Math.sin(3 * dx + p1) + Math.sin(4 * dy + p2) + Math.sin(3 * dz + p3)) / 3;
-      const r = 1 + disp;
-
-      const px = wx + dx * r * sp.sx;
-      const py = clamp(wy + dy * r * sp.sy, minFolY, maxFolY);
-      const pz = wz + dz * r * sp.sz;
-      pos.setXYZ(i, px, py, pz);
-
-      const blend = smoothstep(-0.65, 0.65, dy);
-      tmpCol.copy(C_PINE_FOL_LOW).lerp(C_PINE_FOL_HIGH, blend);
-      const j = i * 3;
-      cols[j] = tmpCol.r;
-      cols[j + 1] = tmpCol.g;
-      cols[j + 2] = tmpCol.b;
-    }
-
-    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-    geo.computeVertexNormals();
-    out.push(geo);
-
-    if (sp.hasBranch) {
-      const yAttach = clamp(sp.localY - range(rand, 0.45, 0.85), 0.68 * height, 0.85 * height);
-      const tc = trunkCenter(yAttach);
-      startPt.set(x + tc.cx, baseY + yAttach, z + tc.cz);
-      endPt.set(wx, wy - 0.15, wz);
-      dir.subVectors(endPt, startPt);
-      const len = dir.length();
-      if (len > 0.2) {
-        dir.divideScalar(len);
-        mid.addVectors(startPt, endPt).multiplyScalar(0.5);
-
-        const bGeo = new THREE.CylinderGeometry(0.02, 0.05, len, 5, 1);
-        setUniformColor(bGeo, C_PINE_TRUNK_LOW);
-        quat.setFromUnitVectors(UP, dir);
-        mat.compose(mid, quat, ONE);
-        bGeo.applyMatrix4(mat);
-        out.push(bGeo);
+        uvs.push(u, v);
       }
+
+      if (pass === 0) {
+        indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      } else {
+        indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
+      }
+      base += 4;
     }
   }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeBoundingSphere();
+  return geometry;
 }
 
-function buildMergedMesh(geoms, material, name) {
-  const merged = mergeGeometries(geoms, false);
-  for (let i = 0; i < geoms.length; i++) {
-    geoms[i].dispose();
+function createTreeMaterial(map) {
+  const material = new THREE.MeshStandardMaterial({
+    color: '#7d9468',
+    map,
+    alphaTest: 0.5,
+    roughness: 1,
+    metalness: 0,
+    side: THREE.FrontSide,
+    envMapIntensity: 0.3,
+  });
+  material.customProgramCacheKey = () => 'conifer-cutout-v2';
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+float cutA = diffuseColor.a;
+float cutL = dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) );
+diffuseColor.rgb = max( mix( vec3( cutL ), diffuseColor.rgb, 1.35 ), vec3( 0.0 ) );
+diffuseColor.rgb *= mix( 0.30, 1.0, smoothstep( 0.5, 0.95, cutA ) ) * mix( 0.70, 1.08, vMapUv.y );`
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        'outgoingLight += diffuseColor.rgb * vec3(0.10, 0.12, 0.08);\n#include <opaque_fragment>'
+      );
+  };
+  return material;
+}
+
+function pickImageKey(record, rand) {
+  if (record.type === 'pine') {
+    if (record.x < -25) {
+      return rand() < 0.5 ? 'fir_a' : 'fir_b';
+    }
+    return PINE_KEYS[Math.floor(rand() * PINE_KEYS.length)];
   }
-  const mesh = new THREE.Mesh(merged, material);
-  mesh.name = name;
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
+  if (record.height >= 8.5) {
+    const p = rand();
+    if (p < 0.5) return 'fir_a';
+    if (p < 0.92) return 'fir_b';
+    if (record.x < -25) return rand() < 0.5 ? 'fir_a' : 'fir_b';
+    return PINE_KEYS[Math.floor(rand() * PINE_KEYS.length)];
+  }
+  return YOUNG_FIR_KEYS[Math.floor(rand() * YOUNG_FIR_KEYS.length)];
 }
 
 export async function build(ctx) {
-  const rand = createRng(777);
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const loader = new THREE.TextureLoader();
+  const keys = Object.keys(TREE_ASSETS);
+  const loaded = await Promise.all(
+    keys.map(async (key) => {
+      const tex = await loader.loadAsync(TREE_ASSETS[key]);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      return [key, tex];
+    })
+  );
+  const textures = Object.fromEntries(loaded);
 
-  const coniferGeoms = [];
-  const pineGeoms = [];
+  const placeRand = createRng(777);
+  const records = placeConifers(placeRand);
 
-  placeConifers(rand, coniferGeoms);
-  buildIsolatedPine(rand, pineGeoms);
+  const choiceRand = createRng(1337);
+  const iso = LANDMARKS.isolatedPine;
 
-  if (coniferGeoms.length > 0) {
-    ctx.scene.add(buildMergedMesh(coniferGeoms, material, 'conifers'));
+  const buckets = Object.fromEntries(keys.map((k) => [k, []]));
+
+  for (let i = 0; i < records.length; i++) {
+    const rec = records[i];
+    if (Math.hypot(rec.x - iso.x, rec.z - iso.z) < 9) continue;
+    if (rec.x > 4 && choiceRand() >= 0.3) continue;
+
+    let key = pickImageKey(rec, choiceRand);
+    let tex = textures[key];
+    let aspect = tex.image && tex.image.height ? tex.image.width / tex.image.height : 0.5;
+    let h = rec.height * range(choiceRand, 0.95, 1.15);
+    const wJitter = range(choiceRand, 0.9, 1.15);
+    let w = h * aspect * wJitter;
+    let extraSink = 0;
+
+    if (rec.x < -25 && rec.z > -58) {
+      const u0 = 0.5 + (rec.x + 5.5) / ((17.1 - rec.z) * 1.851); // horizontal screen position at t = 0, 0 = left edge
+      if (u0 < 0.13) {
+        key = choiceRand() < 0.5 ? 'fir_a' : 'fir_b';
+        tex = textures[key];
+        aspect = tex.image && tex.image.height ? tex.image.width / tex.image.height : 0.5;
+        h = Math.max(rec.height, 9.5) * range(choiceRand, 0.80, 0.95);
+        w = h * aspect * wJitter;
+      } else {
+        key = YOUNG_FIR_KEYS[Math.floor(choiceRand() * YOUNG_FIR_KEYS.length)];
+        tex = textures[key];
+        aspect = tex.image && tex.image.height ? tex.image.width / tex.image.height : 0.5;
+        h = Math.min(h, 5.0) * 0.9;
+        w = h * aspect * wJitter;
+      }
+    }
+
+    if (rec.x < -25) {
+      w *= 0.85;
+      extraSink = 0.15 * h;
+    } else if (rec.x <= 4) {
+      const factor = choiceRand() < 0.75 ? range(choiceRand, 0.5, 0.8) : range(choiceRand, 0.95, 1.15);
+      h *= factor;
+      w *= factor;
+    }
+
+    const yaw = range(choiceRand, 0, Math.PI * 2);
+    const tint = choiceRand();
+
+    buckets[key].push({
+      x: rec.x,
+      y: heightAt(rec.x, rec.z) - SINK - extraSink,
+      z: rec.z,
+      w,
+      h,
+      yaw,
+      color: new THREE.Color().copy(C_TINT_MIN).lerp(C_TINT_MAX, tint),
+    });
   }
-  if (pineGeoms.length > 0) {
-    ctx.scene.add(buildMergedMesh(pineGeoms, material, 'isolatedPine'));
+
+  const skylinePair = [
+    { key: 'fir_a', x: -25.5, z: -84, h: 15.5 },
+    { key: 'fir_b', x: -28, z: -82, h: 13 },
+    { key: 'firs_a', x: 19, z: -82, h: 4.5 },
+    { key: 'firs_b', x: 22, z: -80, h: 3.6 },
+  ];
+  for (let i = 0; i < skylinePair.length; i++) {
+    const sp = skylinePair[i];
+    const tex = textures[sp.key];
+    const aspect = tex.image && tex.image.height ? tex.image.width / tex.image.height : 0.5;
+    buckets[sp.key].push({
+      x: sp.x,
+      y: heightAt(sp.x, sp.z) - SINK,
+      z: sp.z,
+      w: sp.h * aspect,
+      h: sp.h,
+      yaw: range(choiceRand, 0, Math.PI * 2),
+      color: new THREE.Color('#c4cfb4'),
+    });
   }
+
+  const isoTex = textures.fir_c;
+  const isoAspect = isoTex.image && isoTex.image.height ? isoTex.image.width / isoTex.image.height : 0.5;
+  const isoH = iso.height * 1.5;
+  const isoW = isoH * isoAspect * 1.15;
+  const isoY = heightAt(iso.x, iso.z) - SINK;
+  const isoYaw = range(choiceRand, 0, Math.PI * 2);
+  buckets.fir_c.push(
+    {
+      x: iso.x,
+      y: isoY,
+      z: iso.z,
+      w: isoW,
+      h: isoH,
+      yaw: isoYaw,
+      color: new THREE.Color('#a9b796'),
+    },
+    {
+      x: iso.x,
+      y: isoY,
+      z: iso.z,
+      w: isoW * 0.9,
+      h: isoH,
+      yaw: isoYaw + 0.52,
+      color: new THREE.Color('#a9b796'),
+    },
+    {
+      x: iso.x,
+      y: isoY,
+      z: iso.z,
+      w: isoW * 0.8,
+      h: isoH,
+      yaw: isoYaw + 1.05,
+      color: new THREE.Color('#a9b796'),
+    }
+  );
+
+  const sharedGeo = buildCrossedQuadGeometry();
+  const group = new THREE.Group();
+  group.name = 'conifers';
+
+  const dummy = new THREE.Object3D();
+
+  for (let k = 0; k < keys.length; k++) {
+    const key = keys[k];
+    const items = buckets[key];
+    if (items.length === 0) continue;
+
+    const tex = textures[key];
+    const mat = createTreeMaterial(tex);
+    const mesh = new THREE.InstancedMesh(sharedGeo, mat, items.length);
+    mesh.name = `conifers_${key}`;
+    mesh.castShadow = true;
+    mesh.receiveShadow = false;
+    mesh.customDepthMaterial = new THREE.MeshDepthMaterial({
+      depthPacking: THREE.RGBADepthPacking,
+      map: tex,
+      alphaTest: 0.5,
+    });
+
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      dummy.position.set(it.x, it.y, it.z);
+      dummy.rotation.set(0, it.yaw, 0);
+      dummy.scale.set(it.w, it.h, it.w);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      mesh.setColorAt(i, it.color);
+    }
+
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
+    group.add(mesh);
+  }
+
+  ctx.scene.add(group);
 }

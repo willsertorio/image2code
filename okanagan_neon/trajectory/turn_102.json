@@ -1,0 +1,134 @@
+{
+ "n": 102,
+ "stage": "html",
+ "piece": "sky",
+ "started_at": "2026-12-04T16:01:48Z",
+ "ended_at": "2026-12-04T16:04:21Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scene/src/sky.js",
+ "prompt": "Rework `scene/src/sky.js`. The real sky image is loaded, but the frame shows the wrong part of it: a dark navy, cloudless part with a pale haze band. The reference has a bright saturated azure sky on the left half and one big white and blue-grey cumulus bank covering the right half down to the ridge. The whole scene is also under-exposed. Fix both in this file.\n\nKEEP exactly as is: `createDistantRidge` and its `scene.add`, the two asset loads (`assets/sky/aristea_wreck_puresky_8k.jpg` via TextureLoader, `assets/sky/aristea_wreck_puresky_1k.hdr` via RGBELoader, both awaited), the HDR as `scene.environment`, ACES tone mapping. Use no other assets.\n\nFacts: the camera always looks along -Z (yaw 0, pitch -5.5 deg, vertical FOV 55, horizontal FOV about 86 deg), +X is frame right. Visible sky spans elevations of about 5 to 22 deg above the horizon. main.js calls `build(ctx)` once and `update(ctx, t)` every frame if exported.\n\nCHANGES\n\n1. Replace `scene.background = skyTex` with a sky dome so the mapping is explicit.\n- Set `scene.background = null`.\n- Mesh named `'sky'`: `SphereGeometry(5000, 48, 24)`, `THREE.ShaderMaterial` with `side: BackSide, depthWrite: false, depthTest: true, fog: false, toneMapped: false`; `frustumCulled = false`, `renderOrder = -10`, no shadows.\n- Export `update(ctx, t)` that only does `skyMesh.position.copy(ctx.camera.position)`.\n- Vertex shader: pass `vDir = position` (local position, unrotated).\n- Fragment shader, with `d = normalize(vDir)`:\n  - `elev = asin(clamp(d.y, -1., 1.)) + uElevShift;`\n  - `u = fract(atan(d.z, d.x) / 6.28318530718 + 0.5 + uShift);`\n  - `v = clamp(elev / 3.14159265 + 0.5, 0.001, 0.999);`\n  - Sample `texture2D(uMap, vec2(u, v))`. Keep the texture at `colorSpace = SRGBColorSpace`, `flipY` default, `generateMipmaps = false`, Linear min/mag filters, `wrapS = RepeatWrapping`, so the sample is linear and there is no seam.\n  - Grade in linear: `col *= uGain; float l = dot(col, vec3(0.2126, 0.7152, 0.0722)); col = mix(vec3(l), col, uSaturation); col = clamp(col, 0., 1.);`\n  - `gl_FragColor = vec4(col, 1.0);` then `#include <colorspace_fragment>`. No tone mapping on the sky.\n- With this formula the frame centre (-Z) shows image u = 0.25 + uShift, and u increases toward frame right.\n\n2. Find the cloud bank automatically in `build`, after the jpg has loaded.\n- Draw `skyTex.image` scaled into a 1024 x 512 2D canvas and read it with `getImageData`. Row for elevation e (deg) is `(0.5 - e / 180) * 512`.\n- For each column i (u = (i + 0.5) / 1024), compute `cloud[i]` = fraction of pixels between elevations 8 and 22 deg that are cloud. A pixel is cloud when `(max(r,g,b) - min(r,g,b)) / max(r,g,b) < 0.28` (white or grey, not saturated blue).\n- With `half = 122` columns (43 deg), for every candidate centre column k compute `score[k] = mean(cloud[k+1 .. k+half]) - mean(cloud[k-half .. k-1])`, indices wrapping modulo 1024. Take the k with the highest score: cloud fills the right half, clear blue the left half. `uCenter = (k + 0.5) / 1024`.\n- Declare `const U_CENTER_OVERRIDE = null;` at the top. If it is a number, use it instead of the computed value.\n- Set `uShift = uCenter - 0.25`.\n- Also measure the clear blue: the mean LINEAR luminance (convert sRGB bytes to linear) of non-cloud pixels in columns k-half .. k-1 at elevations 8 to 22 deg. Set `uGain = clamp(0.21 / thatLuminance, 1.0, 2.6)`, so the clear sky lands near the reference azure (about #2f7fe0 mid-sky, lighter cyan-blue near the treeline).\n- Top-of-file constants: `SKY_SATURATION = 1.25` (uSaturation) and `ELEV_SHIFT_DEG = 0` (uElevShift, converted to radians).\n\n3. Rotate the environment light to match: `scene.environmentRotation.set(0, (uCenter - 0.25) * 2 * Math.PI, 0)`. Remove the old `SKY_YAW_DEG` constant and the `backgroundRotation` call.\n\n4. Exposure and fill. Shadows and vegetation are near-black and the light is cool; the video is a bright, warm midday exposure with open shadows.\n- `EXPOSURE = 1.25`.\n- `scene.environmentIntensity = 1.7`.\n- `hemiLight` intensity 0.55.\n- `sunLight` colour `#ffe9c8`, intensity 3.0.\n- Do not move the sun or touch shadow settings.\n\nNo UI, no console output that is an error, no other files. Return the complete file.",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "reference/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/sky_r1/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/sky_r1/compare_0.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/sky_r1/compare_17.jpg"
+  }
+ ],
+ "context": [
+  "scene/src/main.js"
+ ],
+ "model_reply": "Reworked `scene/src/sky.js` to replace the scene background with an explicit sky dome (`'sky'`) driven by a custom shader and automatic cloud-bank alignment. Added canvas-based analysis of the loaded sky panorama to position the cumulus bank on the right half and clear blue sky on the left while normalizing clear-sky gain, matched the HDR environment rotation to the computed azimuth, and raised overall exposure and warm fill lighting.\n\n```js\nimport * as THREE from 'three';\nimport { RGBELoader } from 'three/addons/loaders/RGBELoader.js';\n\nconst U_CENTER_OVERRIDE = null;\nconst EXPOSURE = 1.25;\nconst SKY_SATURATION = 1.25;\nconst ELEV_SHIFT_DEG = 0;\n\nlet skyMesh = null;\n\nfunction smoothstep(edge0, edge1, x) {\n  const t = THREE.MathUtils.clamp((x - edge0) / (edge1 - edge0), 0, 1);\n  return t * t * (3 - 2 * t);\n}\n\nfunction srgbByteToLinear(c) {\n  const x = c / 255;\n  return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);\n}\n\nfunction analyzeSky(image) {\n  const W = 1024;\n  const H = 512;\n  const canvas = document.createElement('canvas');\n  canvas.width = W;\n  canvas.height = H;\n  const ctx2d = canvas.getContext('2d');\n  ctx2d.drawImage(image, 0, 0, W, H);\n  const { data } = ctx2d.getImageData(0, 0, W, H);\n\n  const rowTop = Math.max(0, Math.round((0.5 - 22 / 180) * H));\n  const rowBot = Math.min(H - 1, Math.round((0.5 - 8 / 180) * H));\n  const rowCount = rowBot - rowTop + 1;\n\n  const cloud = new Float32Array(W);\n  const clearLumSumCol = new Float32Array(W);\n  const clearCountCol = new Int32Array(W);\n\n  for (let i = 0; i < W; i++) {\n    let cloudPixels = 0;\n    let lumSum = 0;\n    let clearPixels = 0;\n    for (let y = rowTop; y <= rowBot; y++) {\n      const idx = (y * W + i) * 4;\n      const r = data[idx];\n      const g = data[idx + 1];\n      const b = data[idx + 2];\n      const mx = Math.max(r, g, b);\n      const mn = Math.min(r, g, b);\n      const sat = mx > 0 ? (mx - mn) / mx : 0;\n      if (sat < 0.28) {\n        cloudPixels++;\n      } else {\n        const lr = srgbByteToLinear(r);\n        const lg = srgbByteToLinear(g);\n        const lb = srgbByteToLinear(b);\n        lumSum += 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;\n        clearPixels++;\n      }\n    }\n    cloud[i] = cloudPixels / rowCount;\n    clearLumSumCol[i] = lumSum;\n    clearCountCol[i] = clearPixels;\n  }\n\n  const half = 122;\n  let bestK = 0;\n  let bestScore = -Infinity;\n  for (let k = 0; k < W; k++) {\n    let rightSum = 0;\n    let leftSum = 0;\n    for (let d = 1; d <= half; d++) {\n      rightSum += cloud[(k + d) % W];\n      leftSum += cloud[(k - d + W) % W];\n    }\n    const score = (rightSum - leftSum) / half;\n    if (score > bestScore) {\n      bestScore = score;\n      bestK = k;\n    }\n  }\n\n  const uCenter =\n    typeof U_CENTER_OVERRIDE === 'number'\n      ? U_CENTER_OVERRIDE\n      : (bestK + 0.5) / W;\n\n  const centerK =\n    typeof U_CENTER_OVERRIDE === 'number'\n      ? ((Math.floor(uCenter * W) % W) + W) % W\n      : bestK;\n\n  let clearLumTotal = 0;\n  let clearCountTotal = 0;\n  for (let d = 1; d <= half; d++) {\n    const col = (centerK - d + W) % W;\n    clearLumTotal += clearLumSumCol[col];\n    clearCountTotal += clearCountCol[col];\n  }\n\n  const clearLum = clearCountTotal > 0 ? clearLumTotal / clearCountTotal : 0.21;\n  const uGain = THREE.MathUtils.clamp(0.21 / Math.max(clearLum, 1e-4), 1.0, 2.6);\n\n  return { uCenter, uGain };\n}\n\nfunction createSkyDome(skyTex, uShift, uGain) {\n  const geometry = new THREE.SphereGeometry(5000, 48, 24);\n  const material = new THREE.ShaderMaterial({\n    uniforms: {\n      uMap: { value: skyTex },\n      uShift: { value: uShift },\n      uElevShift: { value: THREE.MathUtils.degToRad(ELEV_SHIFT_DEG) },\n      uGain: { value: uGain },\n      uSaturation: { value: SKY_SATURATION },\n    },\n    vertexShader: `\n      varying vec3 vDir;\n      void main() {\n        vDir = position;\n        vec4 clip = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n        gl_Position = clip.xyww;\n      }\n    `,\n    fragmentShader: `\n      uniform sampler2D uMap;\n      uniform float uShift;\n      uniform float uElevShift;\n      uniform float uGain;\n      uniform float uSaturation;\n      varying vec3 vDir;\n\n      void main() {\n        vec3 d = normalize(vDir);\n        float elev = asin(clamp(d.y, -1.0, 1.0)) + uElevShift;\n        float u = fract(atan(d.z, d.x) / 6.28318530718 + 0.5 + uShift);\n        float v = clamp(elev / 3.14159265 + 0.5, 0.001, 0.999);\n        vec3 col = texture2D(uMap, vec2(u, v)).rgb;\n        col *= uGain;\n        float l = dot(col, vec3(0.2126, 0.7152, 0.0722));\n        col = mix(vec3(l), col, uSaturation);\n        col = clamp(col, 0.0, 1.0);\n        gl_FragColor = vec4(col, 1.0);\n        #include <colorspace_fragment>\n      }\n    `,\n    side: THREE.BackSide,\n    depthWrite: false,\n    depthTest: true,\n    depthFunc: THREE.LessEqualDepth,\n    fog: false,\n    toneMapped: false,\n  });\n\n  const mesh = new THREE.Mesh(geometry, material);\n  mesh.name = 'sky';\n  mesh.frustumCulled = false;\n  mesh.renderOrder = -10;\n  mesh.castShadow = false;\n  mesh.receiveShadow = false;\n  return mesh;\n}\n\nfunction createDistantRidge(camera) {\n  const dist = Math.min(camera.far * 0.7, 700);\n  const origin = camera.position;\n\n  const segX = 64;\n  const segY = 4;\n  const pxMin = 0.35;\n  const pxMax = 1.35;\n  const botPy = -0.35;\n\n  const ridgeTopColor = new THREE.Color('#3f5271');\n  const ridgeLowColor = new THREE.Color('#5f7392');\n  const tmpColor = new THREE.Color();\n\n  const vertCount = (segX + 1) * (segY + 1);\n  const positions = new Float32Array(vertCount * 3);\n  const colors = new Float32Array(vertCount * 3);\n\n  let vi = 0;\n  for (let iy = 0; iy <= segY; iy++) {\n    const v = iy / segY;\n    for (let ix = 0; ix <= segX; ix++) {\n      const u = ix / segX;\n      const px = THREE.MathUtils.lerp(pxMin, pxMax, u);\n      const topPy =\n        THREE.MathUtils.lerp(-0.04, 0.05, smoothstep(0.50, 0.80, px)) +\n        0.003 * Math.sin(px * 19.0) +\n        0.0018 * Math.sin(px * 43.0 + 1.2);\n      const py = THREE.MathUtils.lerp(botPy, topPy, v);\n\n      const p = vi * 3;\n      positions[p] = origin.x + px * dist;\n      positions[p + 1] = origin.y + py * dist;\n      positions[p + 2] = origin.z - dist;\n\n      const blend = smoothstep(0.0, 0.25, topPy - py);\n      tmpColor.copy(ridgeTopColor).lerp(ridgeLowColor, blend);\n      colors[p] = tmpColor.r;\n      colors[p + 1] = tmpColor.g;\n      colors[p + 2] = tmpColor.b;\n      vi++;\n    }\n  }\n\n  const indices = [];\n  const stride = segX + 1;\n  for (let iy = 0; iy < segY; iy++) {\n    for (let ix = 0; ix < segX; ix++) {\n      const a = iy * stride + ix;\n      const b = a + 1;\n      const c = (iy + 1) * stride + ix;\n      const d = c + 1;\n      indices.push(a, b, d, a, d, c);\n    }\n  }\n\n  const geometry = new THREE.BufferGeometry();\n  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));\n  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));\n  geometry.setIndex(indices);\n  geometry.computeVertexNormals();\n\n  const material = new THREE.MeshBasicMaterial({\n    vertexColors: true,\n    fog: false,\n  });\n\n  const mesh = new THREE.Mesh(geometry, material);\n  mesh.name = 'distantRidge';\n  mesh.castShadow = false;\n  mesh.receiveShadow = false;\n  return mesh;\n}\n\nexport async function build(ctx) {\n  const { scene, camera, renderer } = ctx;\n\n  const textureLoader =\n    ctx.assets && ctx.assets.textureLoader\n      ? ctx.assets.textureLoader\n      : new THREE.TextureLoader();\n  const rgbeLoader = new RGBELoader();\n\n  const [skyTex, envTex] = await Promise.all([\n    textureLoader.loadAsync('assets/sky/aristea_wreck_puresky_8k.jpg'),\n    rgbeLoader.loadAsync('assets/sky/aristea_wreck_puresky_1k.hdr'),\n  ]);\n\n  skyTex.colorSpace = THREE.SRGBColorSpace;\n  skyTex.generateMipmaps = false;\n  skyTex.minFilter = THREE.LinearFilter;\n  skyTex.magFilter = THREE.LinearFilter;\n  skyTex.wrapS = THREE.RepeatWrapping;\n  skyTex.needsUpdate = true;\n\n  const { uCenter, uGain } = analyzeSky(skyTex.image);\n  const uShift = uCenter - 0.25;\n\n  scene.background = null;\n\n  skyMesh = createSkyDome(skyTex, uShift, uGain);\n  skyMesh.position.copy(camera.position);\n  scene.add(skyMesh);\n\n  envTex.mapping = THREE.EquirectangularReflectionMapping;\n  scene.environment = envTex;\n  scene.environmentIntensity = 1.7;\n  scene.environmentRotation.set(0, (uCenter - 0.25) * 2 * Math.PI, 0);\n\n  renderer.toneMapping = THREE.ACESFilmicToneMapping;\n  renderer.toneMappingExposure = EXPOSURE;\n\n  const hemiLight = scene.getObjectByName('hemiLight');\n  if (hemiLight) {\n    hemiLight.intensity = 0.55;\n  }\n\n  const sunLight = scene.getObjectByName('sunLight');\n  if (sunLight) {\n    sunLight.color.set('#ffe9c8');\n    sunLight.intensity = 3.0;\n  }\n\n  scene.add(createDistantRidge(camera));\n}\n\nexport function update(ctx, t) {\n  if (skyMesh) {\n    skyMesh.position.copy(ctx.camera.position);\n  }\n}\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 10110,
+  "completion_tokens": 16468,
+  "total_tokens": 26578,
+  "cost": 0.27735,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.27735,
+   "upstream_inference_prompt_cost": 0.03033,
+   "upstream_inference_completions_cost": 0.24702
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 13211,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": "out/sky_r2/default.png",
+ "critic_notes": [
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nDIFFERENCES (most visible first, at most 6):\n1. All times · right 50–100% of frame, top to horizon · the video's cloud bank is a mid-to-dark blue-grey mass with only a thin bright white rim along its upper-left edge (about 55–70% across, 15–35% down) · the scene's cloud bank is almost uniformly bright white and near blown-out, with no grey-blue shaded body, so it reads as a high-key haze sheet rather than a heavy cumulus bank.\n2. All times · left 0–50% of sky · the video has deep, saturated cobalt blue that stays strong almost down to the treeline · the scene has a paler, greyer, lower-saturation blue that fades to a whitish haze band above the horizon, especially at 55–75% across just above the ridge.\n3. All times · cloud bank's left edge · the video shows a defined, lumpy cumulus outline with a clear billow near 55–60% across and blue sky cut cleanly against it · the scene shows a soft, feathered, diffuse edge with no billow shapes, and starts slightly further left (about 47–50% across).\n4. All times · upper-left sky · the video has one small soft cloud tuft at the top edge (about 25–45% across) and a small white puff low near the trees (about 33% across, 30% down) · the scene has several long thin diagonal cirrus streaks spanning about 10–40% across that are absent in the video, and lacks the low white puff.\n5. All times · overall exposure and light · the video is contrasty, with cool, dark, shaded foreground and a moderately bright ridge under a darker sky · the scene is brighter and flatter overall, with warm yellow-green fill on the ground, lifted shadows and a sky brighter than the terrain, so the tonal relationship is inverted (the video's cloud is darker than the lit rock; the scene's cloud is brighter than it).\n6. 8 s and 17 s · right edge of sky near the horizon · the video's cloud stays dark grey-blue right down to the ridge line · the scene's sky turns bright white-grey at the ridge, giving the horizon a glowing, hazy look.\n\nKEEP (what already matches and must not change):\n- The general layout: clear blue on the left half, cloud bank filling the right half and reaching the top-right corner.\n- The cloud bank holds its position in the frame across 0–17 s, consistent with the video's slow camera move.\n- The horizon/sky boundary height (about 35–40% down the frame) and the slight extra sky revealed at the right by 17 s, including the sliver of distant blue hills at the far right edge.\n- Blue hue family of the clear sky (it needs to be deeper and more saturated, not a different hue).",
+   "usage": {
+    "prompt_tokens": 2630,
+    "completion_tokens": 1536,
+    "total_tokens": 4166,
+    "cost": 0.08248,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.08248,
+     "upstream_inference_prompt_cost": 0.02104,
+     "upstream_inference_completions_cost": 0.06144
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 629,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  },
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nDIFFERENCES (most visible first, at most 6):\n1. All times · right half of the sky (x 50–100%, y 0–40%) · the video's cloud bank is a dark slate blue-grey mass with soft internal shading, and only a thin bright white rim along its upper-left edge · the scene's bank is almost uniformly bright white to pale grey and looks blown out, with no dark body and no distinct lit rim.\n2. All times · open sky on the left (x 0–55%, y 0–35%) · the video is a deep, saturated cobalt blue that darkens toward the top · the scene is a paler, washed-out mid blue with a milky haze toward the horizon, clearly lighter and less saturated.\n3. All times · cloud bank outline · the video's bank has a defined, puffy cumulus edge running diagonally from about x 55% at y 10% down to the ridge at about x 50%, with clear blue above it on the left · the scene's bank spreads as a diffuse sheet into the top-right corner with a feathered edge that starts near x 45%, so it reads as high overcast rather than a single cloud mass.\n4. All times · upper centre-left (x 5–35%, y 5–25%) · the video has one small soft wisp at the top (x 25–45%, y 2–8%) and one small white puff near the horizon at about x 33% · the scene has several long, thin diagonal cirrus streaks across this area that the video does not have.\n5. All times · overall exposure and contrast · the video is contrasty, with dark, deep shadows on the ground and a dark cloud that give a moody look against the saturated sky · the scene is brighter and flatter overall, with lifted shadows and yellow-lime ground tones, as if exposed roughly a stop higher.\n6. All times · horizon band just above the ridge (y 30–40%) · the video keeps saturated blue or dark cloud right down to the ridge line · the scene has a bright whitish haze band along the horizon, which lowers the contrast between sky and ridge.\n\nKEEP (what already matches and must not change):\n- The cloud bank is on the right half of the frame and clear blue is on the left, at all three times.\n- The cloud stays nearly fixed in the frame as the camera drifts, as it does in the video.\n- The small strip of distant blue at the far right horizon at t = 17 s (x about 95%, y about 45%) is present in both.\n- The sun direction is consistent: the slope is lit from the front and upper left, and the brighter side of the cloud faces left.",
+   "usage": {
+    "prompt_tokens": 2630,
+    "completion_tokens": 1612,
+    "total_tokens": 4242,
+    "cost": 0.08552,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.08552,
+     "upstream_inference_prompt_cost": 0.02104,
+     "upstream_inference_completions_cost": 0.06448
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 777,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  }
+ ],
+ "accepted": true,
+ "director_note": "No errors, 30 fps. The cloud bank now fills the right half with clear blue on the left and the exposure is no longer dusk-dark, which is clear progress on RF-02. The cloud is blown out white and the blue is pale, so one last sky turn fixes the tones.",
+ "render_report": {
+  "tag": "sky_r2",
+  "console_errors": [],
+  "ready": true,
+  "rendered_at": "2026-12-04T16:04:21Z",
+  "load_seconds": 1.3,
+  "scene_duration": 17,
+  "reference_duration": 20.03,
+  "fps_estimate": 30,
+  "ui_text": []
+ },
+ "error": null,
+ "review": null,
+ "critics_piece": "sky, cloud bank position and overall light/exposure (ignore the rocks, trees and snags, which are still procedural placeholders)",
+ "kept_for_fix": null,
+ "run_in": "studio/lighthouse-studio.html"
+}
