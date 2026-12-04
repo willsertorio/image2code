@@ -1,0 +1,72 @@
+{
+ "n": 1,
+ "stage": "html",
+ "piece": "smoke",
+ "started_at": "2026-12-04T10:32:31Z",
+ "ended_at": "2026-12-04T10:32:52Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scene/src/main.js",
+ "prompt": "Smoke test. Write a minimal `scene/src/main.js` that proves the pipeline works. Nothing else.\n\n- WebGLRenderer (antialias), full window, pixel ratio capped at 2, resizes with the window.\n- Scene background: flat mid grey (#8a8a8a).\n- PerspectiveCamera, fov 40, at (0, 3, 12), looking at (0, 1, 0).\n- OrbitControls from `three/addons/controls/OrbitControls.js`, target (0, 1, 0), enablePan = false, enableDamping = true.\n- One hemisphere light and one directional light.\n- One light grey box (2 x 2 x 2) at (0, 1, 0), slowly rotating about Y in the render loop.\n- The contract: `window.__scene = { camera, controls, renderer, scene, ready: false }`, then set `window.__scene.ready = true` after the first frame has been rendered.\n- No piece modules yet, no assets, no UI.\n\nBefore the code block, in one sentence, describe what you see in Image 1 (the reference photo), so I can confirm you received it.\n",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "reference/photo.png"
+  }
+ ],
+ "context": [],
+ "model_reply": "Image 1 shows a white octagonal lighthouse with a red lantern room (and two people standing near its base) perched atop sweeping, fractured coastal granite rocks bathed in warm sunset light beneath a clear peach-to-lavender sky, with a glimpse of dark ocean surf in the bottom right.\n\n```js\nimport * as THREE from 'three';\nimport { OrbitControls } from 'three/addons/controls/OrbitControls.js';\n\nconst renderer = new THREE.WebGLRenderer({ antialias: true });\nrenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));\nrenderer.setSize(window.innerWidth, window.innerHeight);\nrenderer.domElement.style.display = 'block';\ndocument.body.appendChild(renderer.domElement);\n\nconst scene = new THREE.Scene();\nscene.background = new THREE.Color('#8a8a8a');\n\nconst camera = new THREE.PerspectiveCamera(\n  40,\n  window.innerWidth / window.innerHeight,\n  0.1,\n  1000\n);\ncamera.position.set(0, 3, 12);\ncamera.lookAt(0, 1, 0);\n\nconst controls = new OrbitControls(camera, renderer.domElement);\ncontrols.target.set(0, 1, 0);\ncontrols.enablePan = false;\ncontrols.enableDamping = true;\ncontrols.update();\n\nconst hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 1.0);\nscene.add(hemiLight);\n\nconst dirLight = new THREE.DirectionalLight(0xffffff, 1.5);\ndirLight.position.set(5, 10, 7);\nscene.add(dirLight);\n\nconst box = new THREE.Mesh(\n  new THREE.BoxGeometry(2, 2, 2),\n  new THREE.MeshStandardMaterial({ color: 0xc8c8c8, roughness: 0.7, metalness: 0.1 })\n);\nbox.position.set(0, 1, 0);\nscene.add(box);\n\nwindow.__scene = { camera, controls, renderer, scene, ready: false };\n\nwindow.addEventListener('resize', () => {\n  camera.aspect = window.innerWidth / window.innerHeight;\n  camera.updateProjectionMatrix();\n  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));\n  renderer.setSize(window.innerWidth, window.innerHeight);\n});\n\nconst clock = new THREE.Clock();\n\nfunction animate() {\n  requestAnimationFrame(animate);\n  const delta = clock.getDelta();\n  box.rotation.y += delta * 0.5;\n  controls.update();\n  renderer.render(scene, camera);\n  if (!window.__scene.ready) {\n    window.__scene.ready = true;\n  }\n}\n\nanimate();\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 1964,
+  "completion_tokens": 1963,
+  "total_tokens": 3927,
+  "cost": 0.035337,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.035337,
+   "upstream_inference_prompt_cost": 0.005892,
+   "upstream_inference_completions_cost": 0.029445
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 1293,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": "out/smoke/default.png",
+ "critic_notes": null,
+ "accepted": true,
+ "director_note": null,
+ "render_report": {
+  "tag": "smoke",
+  "console_errors": [],
+  "ready": true,
+  "rendered_at": "2026-12-04T10:32:52Z",
+  "load_seconds": 0,
+  "ui_text": [],
+  "fps_estimate": 60,
+  "orbit_limits": {
+   "minAz": -3.141592653589793,
+   "maxAz": 3.141592653589793,
+   "minPol": 0,
+   "maxPol": 3.141592653589793,
+   "minDist": 0,
+   "maxDist": 48.662100242385755,
+   "pan": false,
+   "home": {
+    "r": 12.165525060596439,
+    "theta": 0,
+    "phi": 1.4056476493802696
+   }
+  }
+ },
+ "error": null,
+ "run_in": "studio/lighthouse-studio.html"
+}
