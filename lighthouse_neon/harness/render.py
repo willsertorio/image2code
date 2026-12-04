@@ -10,7 +10,7 @@ side_by_side.png, motion_1..3.png (opening view, 1.5 s apart), orbit_left/right/
 
 Needs: python3 -m pip install playwright && python3 -m playwright install chromium
 """
-import argparse, datetime, functools, http.server, json, pathlib, shutil, socketserver, sys, threading
+import argparse, os, datetime, functools, http.server, json, pathlib, shutil, socketserver, sys, threading
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 W, H = 1280, 720  # the viewport the rubric is checked at (the photo is 3:2, so the overlay crops it top and bottom)
@@ -95,7 +95,8 @@ def main():
     flags = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] if a.software_gl \
         else ["--use-angle=default", "--enable-gpu", "--ignore-gpu-blocklist"]
     with sync_playwright() as p:
-        b = p.chromium.launch(args=flags)
+        exe = os.environ.get("CHROMIUM_PATH") or ("/opt/pw-browsers/chromium" if pathlib.Path("/opt/pw-browsers/chromium").exists() else None)
+        b = p.chromium.launch(args=flags, executable_path=exe)
         pg = b.new_page(viewport={"width": W, "height": H})
         pg.on("pageerror", lambda e: report["console_errors"].append(str(e)[:400]))
         pg.on("console", lambda m: report["console_errors"].append(m.text[:400]) if m.type == "error" else None)
