@@ -1,0 +1,21 @@
+{
+ "id": "okanagan-relief",
+ "title": "Okanagan Mountain 3 (video reliefs)",
+ "mode": "video",
+ "video_url": "https://upload.wikimedia.org/wikipedia/commons/4/41/Forests_Recover_from_2003_Fire_on_a_Spring_Morning_on_Okanagan_Mountain.webm",
+ "duration": 19.98,
+ "times": [
+  0,
+  0.5,
+  2.5,
+  4.5,
+  6.5,
+  8.5,
+  10.5,
+  12.5,
+  14.5,
+  16.5,
+  18.5,
+  19.98
+ ]
+}

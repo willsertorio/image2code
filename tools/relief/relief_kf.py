@@ -1,6 +1,6 @@
 import numpy as np, json, struct, sys, os
 from PIL import Image
-from scipy.ndimage import median_filter
+from scipy.ndimage import median_filter, minimum_filter
 zdir, imgdir, out, every = sys.argv[1], sys.argv[2], sys.argv[3], float(sys.argv[4]); GW = int(sys.argv[5]) if len(sys.argv) > 5 else 240
 os.makedirs(out, exist_ok=True); m = json.load(open(zdir + '/meta.json')); W, H, f, cx, cy = m['w'], m['h'], m['f'], m['cx'], m['cy']; GH = round(GW * H / W)
 S = np.diag([1., -1., -1.]); FAR = 900.0; DROP = float(os.environ.get('DROP', '1e9'))
@@ -13,7 +13,9 @@ for fr in m['frames']:
     R = np.array(fr['R']); Cc = np.array(fr['C']); fwd = S @ R.T @ [0, 0, 1]; up = S @ R.T @ [0, -1, 0]; P = S @ Cc
     cams['frames'].append({'t': fr['t'], 'position': P.round(4).tolist(), 'forward': fwd.round(5).tolist(), 'up': up.round(5).tolist()})
     if abs(fr['t'] / every - round(fr['t'] / every)) > 1e-6 and fr is not m['frames'][-1]: continue
-    z = np.minimum(median_filter(np.load(f"{zdir}/{fr['name'][:-4]}.npy"), 3), FAR)[vi, ui].astype(np.float64)
+    zfull = np.minimum(median_filter(np.load(f"{zdir}/{fr['name'][:-4]}.npy"), 3), FAR)
+    # nearest surface within each grid cell wins, so thin foreground trunks keep their own depth
+    z = minimum_filter(zfull, size=(int(np.ceil(H / GH)) | 1, int(np.ceil(W / GW)) | 1))[vi, ui].astype(np.float64)
     cam = np.stack([(uu - cx) / f * z, (vv - cy) / f * z, z], -1); Xw = (cam - np.array(fr['tr'])) @ R      # R^T (x - t)
     pos = (Xw @ S).reshape(-1, 3).astype(np.float32); zf = z.reshape(-1)
     def ok(*q): zz = np.stack([zf[i] for i in q]); return zz.max(0) / zz.min(0) < DROP
