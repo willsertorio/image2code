@@ -1,0 +1,5 @@
+- `assets/rock_boulder_dry_diff_1k.jpg` and `assets/rock_boulder_dry_nor_1k.jpg`: pale weathered grey-white rock with mottling (colour map and OpenGL normal map, 1024 px, tileable). Suits the pale lower slope; darkened and browned it can also serve the rock columns.
+- `assets/cliff_side_diff_1k.jpg` and `assets/cliff_side_nor_1k.jpg`: layered, blocky cliff rock (colour and normal, 1024 px, tileable). Its colour is a saturated orange-red, so for the grey-brown columns it must be strongly desaturated and darkened, or only its normal map used.
+- `assets/dry_ground_rocks_diff_1k.jpg` and `assets/dry_ground_rocks_nor_1k.jpg`: dry yellowish-tan dirt with small stones (colour and normal, 1024 px, tileable). Suits the valley floor.
+- `assets/asphalt_02_diff_1k.jpg` and `assets/asphalt_02_nor_1k.jpg`: fine-grained grey asphalt with a few cracks (colour and normal, 1024 px, tileable). Suits the road; the rubric wants it dark grey-brown, so tint it.
+Paths are relative to the page. Any tiled texture must be hidden by triplanar or noise-blended mapping at mixed scales, so no grid of repeating tiles shows.

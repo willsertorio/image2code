@@ -60,7 +60,7 @@ dialog h3{margin:0 0 8px}
 </head>
 <body>
 <header>
-  <div class="brand"><b>Lighthouse Studio</b> <span class="muted small">Neon builds, Fable critiques, you export the run back to Claude</span></div>
+  <div class="brand"><b id="brand">Lighthouse Studio</b> <span class="muted small">Neon builds, Fable critiques, you export the run back to Claude</span></div>
   <span class="sp"></span>
   <span id="credit" class="small muted"></span>
   <span id="spend" class="small muted"></span>
@@ -72,6 +72,12 @@ dialog h3{margin:0 0 8px}
 </header>
 <main>
 <section>
+  <div class="card" id="refCard" hidden>
+    <h2>Reference video <span class="sp"></span><span id="refState" class="small"></span></h2>
+    <div class="row"><button class="primary" id="bRefUrl">Load from Wikimedia</button><button id="bRefFile">Choose a downloaded file…</button><input type="file" id="fRef" accept="video/*,.webm" hidden></div>
+    <p class="small muted" style="margin:6px 0 0">The video stays in your browser. The page keeps one frame at each time the rubric checks and compares the scene with those.</p>
+    <div id="refStrip" style="display:flex;gap:6px;overflow:auto;margin-top:8px"></div>
+  </div>
   <div class="card" id="apCard">
     <h2>Autopilot <span id="apModel" class="small"></span><span class="sp"></span><span id="apState" class="small muted">off</span></h2>
     <div class="row">
@@ -139,6 +145,7 @@ const nowISO = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
 const pad3 = n => String(n).padStart(3, '0');
 const W = 1280, H = 720;
 const THREE_CDN = 'https://cdn.jsdelivr.net/npm/three@0.170.0/';
+const VIDEO = DATA.mode === 'video';
 
 /* ───────── settings (the key stays in this browser) ───────── */
 const DEF = {key:'', neon:'google/gemini-4-neon', critic:'anthropic/claude-fable-5.2', director:'anthropic/claude-fable-5.2', neonMax:60000, criticTokens:12000, directorTokens:32000, readyWait:90, apMax:40, apBudget:40};
@@ -147,13 +154,13 @@ try { Object.assign(S, JSON.parse(localStorage.getItem('lhs.settings') || '{}'))
 const saveSettings = () => { try { localStorage.setItem('lhs.settings', JSON.stringify(S)); } catch (e) {} };
 
 /* ───────── state ───────── */
-const fresh = () => ({build: DATA.build, files: Object.assign({}, DATA.files), good: Object.assign({}, DATA.files), goodRender: null, turns: [], lastRender: null, spent: 0, memory: '', wantOrbit: false, directorLog: [], done: false});
+const fresh = () => ({ref: null, watchTimes: null, build: DATA.build, files: Object.assign({}, DATA.files), good: Object.assign({}, DATA.files), goodRender: null, turns: [], lastRender: null, spent: 0, memory: '', wantOrbit: false, directorLog: [], done: false});
 let ST = fresh();
 let viewN = null;          // turn shown in the panels
 let busy = false, abortCtl = null, auto = false, autoStop = false;
 
 const DB = {db:null,
-  async open() { try { this.db = await new Promise((res, rej) => { const r = indexedDB.open('lighthouse-studio', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); } catch (e) { this.db = null; } },
+  async open() { try { this.db = await new Promise((res, rej) => { const r = indexedDB.open(DATA.id ? 'neon-studio-' + DATA.id : 'lighthouse-studio', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); } catch (e) { this.db = null; } },
   async get(k) { if (!this.db) return null; return new Promise(res => { const r = this.db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => res(r.result); r.onerror = () => res(null); }); },
   async put(k, v) { if (!this.db) return; return new Promise(res => { const r = this.db.transaction('kv', 'readwrite').objectStore('kv').put(v, k); r.onsuccess = res; r.onerror = () => { log('Could not save progress in this browser: ' + r.error, true); res(); }; }); }
 };
@@ -241,6 +248,9 @@ function BOOT(ASSETS) {
   let home = null;
   const CMD = {
     ready: () => !!(window.__scene && window.__scene.ready === true),
+    setTime: async t => { const s = window.__scene; if (!s || typeof s.setTime !== 'function') throw new Error('window.__scene.setTime(t) is missing'); s.setTime(t); await raf2(); },
+    play: () => { const s = window.__scene; if (!s || typeof s.play !== 'function') throw new Error('window.__scene.play() is missing'); s.play(); },
+    duration: () => window.__scene && window.__scene.duration,
     shot: async () => { await raf2(); const s = window.__scene; const c = (s && s.renderer && s.renderer.domElement) || document.querySelector('canvas'); return c ? c.toDataURL('image/png') : null; },
     fps: () => new Promise(res => { let n = 0; const t0 = performance.now(); const f = () => { n++; (performance.now() - t0 < 3000) ? requestAnimationFrame(f) : res(Math.round(n / 3)); }; requestAnimationFrame(f); }),
     ui: () => [...document.body.querySelectorAll('*')].filter(e => e.tagName !== 'CANVAS' && e.tagName !== 'SCRIPT' && e.offsetParent !== null && (e.innerText || '').trim() && e.children.length === 0).map(e => e.innerText.trim().slice(0, 60)).slice(0, 20),
@@ -312,7 +322,7 @@ function sceneHTML(files, standalone) {
   urlNames = [];
   const main = moduleURL(entry, files, {}, []);
   const imap = {imports: {three: THREE_CDN + 'build/three.module.js', 'three/addons/': THREE_CDN + 'examples/jsm/'}};
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Lighthouse</title>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(DATA.title || 'Lighthouse')}</title>
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block}</style>
 <script>(${(standalone ? STANDALONE_BOOT : BOOT).toString()})(${JSON.stringify(standalone ? (DATA.assets || {}) : assetMap())});<\/script>
 <script type="importmap">${JSON.stringify(imap)}<\/script>
@@ -348,7 +358,7 @@ new ResizeObserver(fitFrame).observe($('#stage'));
 
 function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('image failed')); i.src = src; }); }
 function drawCover(ctx, img, x, y, w, h, alpha = 1) {
-  const s = Math.max(w / img.width, h / img.height), iw = img.width * s, ih = img.height * s;
+  const nw = img.videoWidth || img.width, nh = img.videoHeight || img.height, s = Math.max(w / nw, h / nh), iw = nw * s, ih = nh * s;
   ctx.save(); ctx.globalAlpha = alpha; ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
   ctx.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih); ctx.restore();
 }
@@ -372,6 +382,16 @@ async function renderOnce(tag) {
   if (!report.ready) report.console_errors.push(`window.__scene.ready was not true after ${Math.round((Date.now() - t0) / 1000)}s`);
   report.load_seconds = +((Date.now() - t0) / 1000).toFixed(1);
   try {
+    if (VIDEO) {
+      if (report.ready) {
+        log(`Render ${tag}: taking a frame at each of ${refTimes().length} times…`);
+        for (const t of refTimes()) { await rpc('setTime', t); shots['t_' + t] = await shot(); }
+        shots.default = shots['t_' + refTimes()[0]];
+        report.scene_duration = await rpc('duration'); report.reference_duration = +ST.ref.duration.toFixed(2);
+        await rpc('setTime', 0); await rpc('play'); report.fps_estimate = await rpc('fps', null, 10000);
+      } else { await sleep(800); shots.default = await shot(); }
+      report.ui_text = await rpc('ui');
+    } else {
     await sleep(1500); shots.default = await shot();
     for (const i of [1, 2, 3]) { await sleep(1500); shots['motion_' + i] = await shot(); }
     report.ui_text = await rpc('ui');
@@ -381,8 +401,9 @@ async function renderOnce(tag) {
       for (const n of ['left', 'right', 'high', 'low', 'far']) { report.orbit_limits = await rpc('orbit', n); await sleep(400); shots['orbit_' + n] = await shot(); }
       await rpc('home');
     }
+    }
   } catch (e) { report.console_errors.push('Studio could not capture the scene: ' + e.message); }
-  if (shots.default) {
+  if (shots.default && !VIDEO) {
     const photo = await loadImg(DATA.photo), def = await loadImg(shots.default);
     const pw = Math.round(H * photo.width / photo.height), px = Math.round((W - pw) / 2);
     shots.overlay = await canvasOf(W, H, x => { drawCover(x, def, 0, 0, W, H); drawCover(x, photo, px, 0, pw, H, 0.5); });
@@ -403,6 +424,15 @@ let curTab = 'live';
 function shownRender() { const t = ST.turns.find(x => x.n === viewN); return (t && t.render) || ST.lastRender; }
 function showTab(k) {
   curTab = k; const r = shownRender();
+  if (VIDEO) {
+    const T = refTimes().filter(t => r && r.shots['t_' + t]);
+    if (k !== 'live' && k !== 'sheet' && !T.includes(+k.slice(2))) k = curTab = T.length ? 't_' + T[0] : 'live';
+    $('#tabs').innerHTML = [['live', 'Live']].concat(T.length ? [['sheet', 'All frames']] : [], T.map(t => ['t_' + t, t + ' s'])).map(([key, lab]) => `<button data-tab="${key}" class="${key === k ? 'on' : ''}">${lab}</button>`).join('');
+    const img = $('#still');
+    if (k === 'live') { img.hidden = true; $('#mWhat').textContent = 'live scene, playing'; }
+    else { (k === 'sheet' ? sheet(sceneFrames(r)) : sideBySide(r, +k.slice(2))).then(u => { if (curTab === k) { img.src = u; img.hidden = false; } }); $('#mWhat').textContent = `${r.tag} · ${k === 'sheet' ? 'scene at every sample time' : 'reference (left) and scene (right)'}`; }
+    showReport(r); return;
+  }
   $('#tabs').innerHTML = TABS.map(([key, lab]) => key === 'live' || (r && r.shots[key]) ? `<button data-tab="${key}" class="${key === k ? 'on' : ''}">${lab}</button>` : '').join('');
   const img = $('#still');
   if (k === 'live' || !r || !r.shots[k]) { img.hidden = true; $('#mWhat').textContent = 'live scene, drag to orbit'; }
@@ -418,6 +448,62 @@ function showReport(r) {
     + (errs.length ? `<pre style="margin-top:6px;max-height:160px" class="bad">${esc(errs.join('\n\n'))}</pre>` : '');
 }
 $('#tabs').onclick = e => { const k = e.target.dataset.tab; if (k) showTab(k); };
+
+/* ───────── video samples: reference frames at fixed times ───────── */
+const refTimes = () => ST.ref ? Object.keys(ST.ref.frames).map(Number).sort((a, b) => a - b) : [];
+const spread = (n, from) => { const T = from || refTimes(); if (T.length <= n) return T.slice(); const o = []; for (let i = 0; i < n; i++) o.push(T[Math.round(i * (T.length - 1) / (n - 1))]); return [...new Set(o)]; };
+const pickTimes = (want, n) => { const T = refTimes(); const o = (Array.isArray(want) ? want : []).map(Number).map(w => T.reduce((a, b) => Math.abs(b - w) < Math.abs(a - w) ? b : a, T[0])).filter(x => x != null); const u = [...new Set(o)].sort((a, b) => a - b).slice(0, n); return u.length ? u : spread(n); };
+function showRef() {
+  if (!VIDEO) return;
+  const T = refTimes();
+  $('#refState').innerHTML = ST.ref ? `<span class="ok">loaded</span> · ${ST.ref.duration.toFixed(1)} s · ${ST.ref.w} x ${ST.ref.h} · ${T.length} frames` : '<span class="warn">not loaded yet: needed before anything else</span>';
+  $('#refStrip').innerHTML = T.map(t => `<figure style="margin:0;flex:0 0 auto"><img src="${ST.ref.frames[t]}" style="height:72px;display:block;border-radius:4px" alt=""><figcaption class="small muted">${t} s</figcaption></figure>`).join('');
+}
+async function loadReference(src, cors) {
+  $('#refState').innerHTML = '<span class="warn">loading the video…</span>';
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; if (cors) v.crossOrigin = 'anonymous';
+  try {
+    await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('the video could not be loaded' + (cors ? ' from the link (download it and use "Choose a downloaded file")' : ''))); v.src = src; });
+    const dur = v.duration, frames = {};
+    for (const t of DATA.times) {
+      if (t > dur + 0.5) continue;
+      $('#refState').innerHTML = `<span class="warn">reading the frame at ${t} s…</span>`;
+      await new Promise((res, rej) => { v.onseeked = res; v.onerror = () => rej(new Error('seeking failed at ' + t + ' s')); v.currentTime = Math.max(0, Math.min(t, dur - 0.08)); });
+      await sleep(60);
+      frames[t] = await canvasOf(W, H, x => drawCover(x, v, 0, 0, W, H));
+    }
+    ST.ref = {duration: dur, w: v.videoWidth, h: v.videoHeight, frames}; await save(); showRef(); showTab(curTab);
+    log(`Reference video loaded: ${dur.toFixed(1)} s, ${Object.keys(frames).length} frames kept.`);
+  } catch (e) { log('Reference video: ' + (e.message || e), true); showRef(); }
+  finally { v.removeAttribute('src'); v.load(); }
+}
+// One moment: the reference frame on the left, the scene on the right, the time above.
+async function sideBySide(render, t) {
+  const ref = await loadImg(ST.ref.frames[t]), sc = render && render.shots['t_' + t] ? await loadImg(render.shots['t_' + t]) : null;
+  return canvasOf(W, 396, x => {
+    x.fillStyle = '#fff'; x.font = '600 20px system-ui, sans-serif'; x.textBaseline = 'middle';
+    x.fillText(`t = ${t} s`, 12, 18); x.fillText('reference video', 250, 18); x.fillText(sc ? 'scene' : 'scene: no frame', 890, 18);
+    drawCover(x, ref, 0, 36, 640, 360); if (sc) drawCover(x, sc, 640, 36, 640, 360);
+  });
+}
+// A contact sheet of frames, 4 per row, each labelled with its time.
+async function sheet(frames) {
+  const T = Object.keys(frames).map(Number).sort((a, b) => a - b), cols = 4, cw = 320, ch = 180, rows = Math.ceil(T.length / cols);
+  const ims = await Promise.all(T.map(t => loadImg(frames[t])));
+  return canvasOf(cols * cw, rows * (ch + 22), x => { x.font = '600 14px system-ui, sans-serif'; x.textBaseline = 'middle';
+    T.forEach((t, i) => { const cx = (i % cols) * cw, cy = Math.floor(i / cols) * (ch + 22); x.fillStyle = '#fff'; x.fillText(`t = ${t} s`, cx + 6, cy + 11); drawCover(x, ims[i], cx, cy + 22, cw - 2, ch); }); });
+}
+const sceneFrames = r => Object.fromEntries(refTimes().filter(t => r && r.shots['t_' + t]).map(t => [t, r.shots['t_' + t]]));
+let neonTimes = null, criticTimes = null;
+async function videoImagesForNeon() {
+  const o = [{label: 'reference_sheet.jpg: frames of the reference video, each labelled with its time', path: 'reference/sheet.jpg', url: await sheet(ST.ref.frames)}];
+  const r = ST.lastRender;
+  if (r && Object.keys(sceneFrames(r)).length) {
+    o.push({label: 'scene_sheet.jpg: the current scene at the same times', path: `out/${r.tag}/sheet.jpg`, url: await sheet(sceneFrames(r))});
+    for (const t of pickTimes(neonTimes, 3)) o.push({label: `t = ${t} s: reference video frame (left) and the current scene (right)`, path: `out/${r.tag}/compare_${t}.jpg`, url: await sideBySide(r, t)});
+  } else for (const t of pickTimes(neonTimes, 3)) o.push({label: `reference video frame at t = ${t} s`, path: `reference/frame_${t}.jpg`, url: ST.ref.frames[t]});
+  return o;
+}
 
 /* ───────── turn form ───────── */
 function nextNumber() { return Math.max(DATA.lastTurn || 0, ...ST.turns.map(t => t.n), 0) + 1; }
@@ -440,7 +526,8 @@ function fillForm() {
 }
 function renderChoices(q) {
   const target = $('#tFile').value.trim();
-  $('#tImgs').innerHTML = imageOptions().map(o => `<label class="chk"><input type="checkbox" data-img="${o.id}" ${o.id === 'overlay' ? '' : 'checked'}>${esc(o.label)}</label>`).join('');
+  if (VIDEO) $('#tImgs').innerHTML = '<span class="small muted">reference contact sheet, scene contact sheet, and side-by-side frames at up to 3 times</span>';
+  else $('#tImgs').innerHTML = imageOptions().map(o => `<label class="chk"><input type="checkbox" data-img="${o.id}" ${o.id === 'overlay' ? '' : 'checked'}>${esc(o.label)}</label>`).join('');
   const ctxWanted = q && q.context ? q.context : ['scene/src/main.js'];
   const files = Object.keys(ST.files).filter(f => f !== target).sort();
   $('#tCtx').innerHTML = files.length ? files.map(f => `<label class="chk"><input type="checkbox" data-ctx="${esc(f)}" ${ctxWanted.includes(f) ? 'checked' : ''}>${esc(f)}</label>`).join('') : '<span class="muted small">none</span>';
@@ -464,7 +551,8 @@ async function sendTurn() {
   const file = $('#tFile').value.trim(), piece = $('#tPiece').value.trim(), instruction = $('#tInstr').value;
   if (!/^scene\/src\/[\w.-]+\.js$/.test(file)) return log('The file must be scene/src/<name>.js', true);
   if (!instruction.trim()) return log('Write or paste the instruction first.', true);
-  const imgs = imageOptions().filter(o => document.querySelector(`[data-img="${o.id}"]`)?.checked);
+  if (VIDEO && !ST.ref) return log('Load the reference video first.', true);
+  const imgs = VIDEO ? await videoImagesForNeon() : imageOptions().filter(o => document.querySelector(`[data-img="${o.id}"]`)?.checked);
   const ctx = [...document.querySelectorAll('[data-ctx]')].filter(c => c.checked).map(c => c.dataset.ctx);
   const n = +$('#tN').textContent;
   const current = ST.files[file] || '';
@@ -475,7 +563,7 @@ async function sendTurn() {
   const content = [];
   imgs.forEach((im, i) => { content.push({type: 'text', text: `Image ${i + 1}: ${im.label}`}); content.push({type: 'image_url', image_url: {url: im.url}}); });
   content.push({type: 'text', text: parts.join('\n')});
-  const t = {n, stage: 'html', piece, critics_piece: $('#tCrit').value.trim() || piece, file, prompt: instruction, attachments: imgs.map(i => ({type: 'image', file: i.path})), context: ctx,
+  const t = {n, stage: 'html', piece, critics_piece: $('#tCrit').value.trim() || piece, critic_times: criticTimes, file, prompt: instruction, attachments: imgs.map(i => ({type: 'image', file: i.path})), context: ctx,
     builder_model: S.neon, started_at: nowISO(), ended_at: null, model_reply: '', reasoning: '', finish_reason: null, usage: null,
     file_written: false, prev_content: ST.files[file] ?? null, render: null, critics: [], accepted: null, note: ''};
   ST.turns.push(t); viewN = n; await save();
@@ -518,13 +606,15 @@ async function renderTurn(t) {
 async function runCritics(t) {
   const r = t.render; if (!r || !r.shots.default) return log('Render the scene before running critics.', true);
   const piece = t.critics_piece || t.piece || 'scene';
-  const imgs = [['reference/photo.png', DATA.photo], ['out/latest/default.png', r.shots.default], ['out/latest/overlay.png', r.shots.overlay]];
+  const imgs = [];
+  if (VIDEO) { for (const tm of (/final/.test(piece) ? spread(12) : pickTimes(t.critic_times, 5))) imgs.push([`t = ${tm} s: reference video (left), scene (right)`, await sideBySide(r, tm)]); }
+  else imgs.push(['reference/photo.png', DATA.photo], ['out/latest/default.png', r.shots.default], ['out/latest/overlay.png', r.shots.overlay]);
   if (/water|motion/.test(piece)) [1, 2, 3].forEach(i => imgs.push([`out/latest/motion_${i}.png`, r.shots['motion_' + i]]));
   if (/orbit|final/.test(piece)) ['left', 'right', 'high', 'low', 'far'].forEach(o => r.shots['orbit_' + o] && imgs.push([`out/latest/orbit_${o}.png`, r.shots['orbit_' + o]]));
   const content = [];
   imgs.forEach(([p, u], i) => { if (!u) return; content.push({type: 'text', text: `Image ${i + 1}: ${p}`}); content.push({type: 'image_url', image_url: {url: u}}); });
-  if (/orbit|final/.test(piece)) content.push({type: 'text', text: 'out/latest/report.json:\n' + JSON.stringify(r.report, null, 1)});
-  if (/final/.test(piece)) content.push({type: 'text', text: 'rubric.md:\n' + DATA.rubric});
+  if (/orbit|final/.test(piece)) content.push({type: 'text', text: (VIDEO ? 'Report:\n' : 'out/latest/report.json:\n') + JSON.stringify(r.report, null, 1)});
+  if (/final/.test(piece)) content.push({type: 'text', text: (VIDEO ? 'Rubric:\n' : 'rubric.md:\n') + DATA.rubric});
   content.push({type: 'text', text: DATA.critic.split('{PIECE}').join(piece)});
   log(`Turn ${pad3(t.n)}: 2 critics (${S.critic}) judging "${piece}"…`);
   $('#c0').textContent = ''; $('#c1').textContent = '';
@@ -549,7 +639,7 @@ async function decide(ok, note, fix) {
   if (ok) { ST.good = Object.assign({}, ST.files); if (t.render) ST.goodRender = t.render; log(`Turn ${pad3(t.n)}: accepted.`); }
   else if (fix) { t.kept_for_fix = true; log(`Turn ${pad3(t.n)}: not accepted, files kept so the next turn can fix them.`); }
   else { ST.files = Object.assign({}, ST.good); ST.lastRender = ST.goodRender; log(`Turn ${pad3(t.n)}: rejected, files are back at the last accepted state.`); }
-  if (!ok) for (const k of Object.keys((t.render || {}).shots || {})) if (!['default', 'overlay'].includes(k)) delete t.render.shots[k];
+  if (!ok && !VIDEO) for (const k of Object.keys((t.render || {}).shots || {})) if (!['default', 'overlay'].includes(k)) delete t.render.shots[k];
   await save(); refreshFiles(); renderHistory(); fillForm(); refreshButtons();
   if (!ok && !fix && !auto) { setBusy(true); try { await loadScene(); } finally { setBusy(false); } }
 }
@@ -612,10 +702,10 @@ function settingsDialog() {
 }
 $('#bSettings').onclick = settingsDialog;
 $('#bExport').onclick = () => {
-  const out = {kind: 'lighthouse-studio-run', version: 1, build: ST.build, exported_at: nowISO(), settings: {neon: S.neon, critic: S.critic, neonMax: S.neonMax},
-    files: ST.files, accepted_files: ST.good, last_render: ST.lastRender, accepted_render: ST.goodRender, spent_usd: ST.spent, director_log: ST.directorLog, director_notes: ST.memory, done: ST.done,
-    turns: ST.turns.map(t => Object.assign({}, t, {render: t.render && {tag: t.render.tag, report: t.render.report, shots: Object.fromEntries(Object.entries(t.render.shots).filter(([k]) => k === 'default' || k === 'overlay'))}}))};
-  dl('lighthouse-run-' + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '') + '.json', JSON.stringify(out));
+  const out = {kind: 'lighthouse-studio-run', sample: DATA.id || 'lighthouse', version: 1, build: ST.build, exported_at: nowISO(), settings: {neon: S.neon, critic: S.critic, neonMax: S.neonMax},
+    files: ST.files, accepted_files: ST.good, last_render: (ST.lastRender && ST.goodRender && ST.lastRender.tag === ST.goodRender.tag) ? null : ST.lastRender, accepted_render: ST.goodRender, spent_usd: ST.spent, director_log: ST.directorLog, director_notes: ST.memory, done: ST.done,
+    turns: ST.turns.map(t => Object.assign({}, t, {render: t.render && {tag: t.render.tag, report: t.render.report, shots: Object.fromEntries(Object.entries(t.render.shots).filter(([k]) => k === 'default' || k === 'overlay' || (VIDEO && spread(3).some(x => k === 't_' + x))))}}))};
+  dl((DATA.id || 'lighthouse') + '-run-' + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '') + '.json', JSON.stringify(out));
   log('Exported the run. Send the .json file to Claude.');
 };
 $('#bImport').onclick = () => $('#fImport').click();
@@ -624,7 +714,7 @@ $('#fImport').onchange = async e => {
   try {
     const j = JSON.parse(await f.text()); if (j.kind !== 'lighthouse-studio-run') throw new Error('not a Lighthouse Studio run');
     if (!confirm(`Replace the progress in this browser with ${f.name} (${j.turns.length} turns)?`)) return;
-    ST = Object.assign(fresh(), {build: j.build, files: j.files, good: j.accepted_files || j.files, goodRender: j.accepted_render || null, turns: j.turns, lastRender: j.last_render, spent: j.spent_usd || 0, directorLog: j.director_log || [], memory: j.director_notes || '', done: !!j.done}); await save(); boot2(); log('Imported ' + f.name);
+    ST = Object.assign(fresh(), {build: j.build, files: j.files, good: j.accepted_files || j.files, goodRender: j.accepted_render || null, turns: j.turns, lastRender: j.last_render || j.accepted_render || null, spent: j.spent_usd || 0, directorLog: j.director_log || [], memory: j.director_notes || '', done: !!j.done}); await save(); boot2(); log('Imported ' + f.name);
   } catch (err) { log('Import failed: ' + err.message, true); }
 };
 $('#bSend').onclick = () => sendTurn();
@@ -664,13 +754,21 @@ async function directorStep() {
   const open = openTurn();
   const content = []; let k = 0;
   const add = (label, url) => { if (!url) return; content.push({type: 'text', text: `Image ${++k}: ${label}`}); content.push({type: 'image_url', image_url: {url}}); };
-  add('reference/photo.png, the target', DATA.photo);
   const g = ST.goodRender, o = open && open.render;
+  if (VIDEO) {
+    const cur = (o && o.shots.default) ? o : g, W6 = pickTimes(ST.watchTimes, 6);
+    if (cur && Object.keys(sceneFrames(cur)).length) {
+      for (const t of W6) add(`t = ${t} s: reference video (left) and the ${cur === o ? 'scene after OPEN turn ' + pad3(open.n) : 'last ACCEPTED scene'} (right)`, await sideBySide(cur, t));
+      if (cur === o && g && Object.keys(sceneFrames(g)).length) add('contact sheet of the last ACCEPTED scene, for before and after', await sheet(sceneFrames(g)));
+    } else { add('contact sheet of the reference video, every sample time', await sheet(ST.ref.frames)); for (const t of spread(8)) add(`reference video frame at t = ${t} s`, ST.ref.frames[t]); }
+  } else {
+  add('reference/photo.png, the target', DATA.photo);
   if (g) add(`default view of the last ACCEPTED scene (${g.tag})`, g.shots.default);
   if (o && o.shots.default) { add(`default view after OPEN turn ${pad3(open.n)} (${o.tag})`, o.shots.default); add('overlay: the photo at 50% over that view, fitted to the frame height', o.shots.overlay); }
   else if (g) add('overlay: the photo at 50% over the accepted view, fitted to the frame height', g.shots.overlay);
   const ov = (o && o.shots.default) ? o : g;
   if (ST.wantOrbit && ov) for (const n of ['left', 'right', 'high', 'low', 'far']) add(`orbit view "${n}" (${ov.tag})`, ov.shots['orbit_' + n]);
+  }
   const decided = ST.turns.filter(t => t.accepted != null);
   let streak = 0; for (let i = decided.length - 1; i >= 0 && (decided[i].accepted !== true || decided[i].review); i--) if (!decided[i].review) streak++;
   const names = Object.keys(ST.files).sort(), total = names.reduce((a, f) => a + ST.files[f].length, 0);
@@ -695,7 +793,7 @@ async function directorStep() {
     try { j = parseJSON(r.text); } catch (e) { err = `${e.message}; finish_reason ${r.finish}, ${r.text.length} characters of text, ${(r.usage || {}).completion_tokens ?? '?'} output tokens`; log('Director reply unusable: ' + err + (r.finish === 'length' ? '. It ran out of tokens: raise "Director max tokens" in Settings.' : ''), true); }
   }
   if (!j) throw new Error('the director did not return valid JSON: ' + err);
-  ST.memory = String(j.notes || ST.memory || ''); ST.wantOrbit = !!j.want_orbit_views;
+  ST.memory = String(j.notes || ST.memory || ''); ST.wantOrbit = !!j.want_orbit_views; if (Array.isArray(j.watch_times)) ST.watchTimes = j.watch_times;
   ST.directorLog.push({at: nowISO(), on: open ? open.n : null, decision: open ? j.decision : null, decision_note: j.decision_note || '', action: j.action, piece: j.piece || '', file: j.file || '', summary: j.summary || '', notes: ST.memory, usage: r.usage, model: r.model});
   await save(); showDirector();
   return j;
@@ -703,7 +801,7 @@ async function directorStep() {
 
 async function autoTurn(j) {
   if (!/^scene\/src\/[\w.-]+\.js$/.test(j.file || '') || !String(j.instruction || '').trim()) throw new Error('the director gave no usable file or instruction');
-  fillForm();
+  fillForm(); neonTimes = j.neon_times || null; criticTimes = j.critic_times || null;
   $('#tPiece').value = j.piece || 'scene'; $('#tFile').value = j.file; $('#tCrit').value = j.critics_piece || j.piece || ''; $('#tInstr').value = j.instruction;
   renderChoices(null);
   const want = Array.isArray(j.context) ? j.context : ['scene/src/main.js'];
@@ -715,7 +813,7 @@ async function autoTurn(j) {
 }
 async function reviewTurn(j) {
   const n = nextNumber(), piece = j.critics_piece || 'final';
-  const t = {n, stage: 'html', review: true, piece: j.piece || piece, critics_piece: piece, file: '', prompt: `(review only: critics judge "${piece}")`, attachments: [], context: [],
+  const t = {n, stage: 'html', review: true, piece: j.piece || piece, critics_piece: piece, critic_times: j.critic_times || null, file: '', prompt: `(review only: critics judge "${piece}")`, attachments: [], context: [],
     builder_model: null, started_at: nowISO(), ended_at: null, model_reply: '', finish_reason: null, usage: null, file_written: false, render: null, critics: [], accepted: null, note: ''};
   ST.turns.push(t); viewN = n; setBusy(true);
   try { abortCtl = new AbortController(); t.render = await renderScene(`${piece}_review_${n}`); t.screenshot = `out/${t.render.tag}/default.png`; if (t.render.shots.default) await runCritics(t); }
@@ -724,6 +822,7 @@ async function reviewTurn(j) {
 async function autopilot() {
   if (auto) return;
   if (!S.key) return log('Add your OpenRouter key in Settings first.', true);
+  if (VIDEO && !ST.ref) return log('Load the reference video first (the card at the top).', true);
   S.apMax = +$('#apMax').value || DEF.apMax; S.apBudget = +$('#apBudget').value || DEF.apBudget; saveSettings();
   auto = true; autoStop = false; ST.done = false; setBusy(false); showDirector();
   log('Autopilot started.');
@@ -740,7 +839,7 @@ async function autopilot() {
       if (open) {
         const rep = open.render && open.render.report, broken = !rep || !rep.ready || rep.console_errors.length > 0;
         let d = j.decision;
-        if (!open.file_written) d = 'reject'; else if (d === 'accept' && broken) d = 'fix';
+        if (!open.file_written) d = 'reject'; else if (broken && ST.files['scene/src/main.js'] == null) d = 'fix'; else if (d === 'accept' && broken) d = 'fix';
         if (!['accept', 'reject', 'fix'].includes(d)) d = 'reject';
         await decide(d === 'accept', j.decision_note || '', d === 'fix');
       }
@@ -756,16 +855,21 @@ async function autopilot() {
   } finally { auto = false; autoStop = false; setBusy(false); showDirector(); log('Autopilot is off.'); }
 }
 $('#bAuto').onclick = () => autopilot();
+$('#bRefUrl').onclick = () => loadReference(DATA.videoUrl, true);
+$('#bRefFile').onclick = () => $('#fRef').click();
+$('#fRef').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadReference(URL.createObjectURL(f), false); };
 $('#bAutoStop').onclick = () => { autoStop = true; $('#apState').innerHTML = '<span class="warn">stopping after this step</span>'; };
 $('#bScene').onclick = () => {
   const keep = urlNames, h = sceneHTML(ST.good, true); urlNames = keep;
   if (!h) return log('No accepted scene/src/main.js yet.', true);
-  dl('lighthouse-scene.html', h, 'text/html'); log('Downloaded the accepted scene as one HTML file (it loads three.js from jsDelivr, so it needs internet).');
+  dl((DATA.id || 'lighthouse') + '-scene.html', h, 'text/html'); log('Downloaded the accepted scene as one HTML file (it loads three.js from jsDelivr, so it needs internet).');
 };
 
 $('#bOpen').onclick = () => { const h = sceneHTML(ST.files); if (!h) return log('No scene/src/main.js yet.', true); window.open(URL.createObjectURL(new Blob([h], {type: 'text/html'})), '_blank'); };
 
 function boot2() {
+  if (DATA.title) { document.title = DATA.title + ' · Neon Studio'; $('#brand').textContent = DATA.title; }
+  $('#refCard').hidden = !VIDEO; showRef();
   showSpend(); refreshFiles(); fillForm(); showDirector();
   $('#apMax').value = S.apMax; $('#apBudget').value = S.apBudget; $('#apModel').textContent = 'director: ' + S.director;
   const t = ST.turns[ST.turns.length - 1]; showTurn(t || null); if (!t) showTab('live');

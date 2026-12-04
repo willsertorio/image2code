@@ -1,0 +1,5 @@
+- `assets/rock_boulder_dry_diff_1k.jpg` and `assets/rock_boulder_dry_nor_1k.jpg`: pale weathered grey rock with mottling (colour map and OpenGL normal map, 1024 px, tileable). Suits the pale bedrock of the ridge and the outcrops.
+- `assets/burned_ground_01_diff_1k.jpg` and `assets/burned_ground_01_nor_1k.jpg`: dark burnt soil with ash and pale dry straw (colour and normal, 1024 px, tileable). Suits bare ground between the grass.
+- `assets/grass_ground_diff_1k.jpg` and `assets/grass_ground_nor_1k.jpg`: muted olive-green short grass with brownish patches (colour and normal, 1024 px, tileable). Suits the grassy parts of the slope.
+- `assets/pine_bark_diff_1k.jpg` and `assets/pine_bark_nor_1k.jpg`: plated pine bark, grey with red-brown gaps (colour and normal, 1024 px, tileable). Suits living trunks; dead snags are pale grey-white above and charred below, so tint or replace it there.
+Paths are relative to the page. Any tiled texture must be hidden by triplanar or noise-blended mapping at mixed scales, so no grid of repeating tiles shows.
