@@ -1,0 +1,138 @@
+{
+ "n": 119,
+ "stage": "html",
+ "piece": "vegetation",
+ "started_at": "2026-12-04T15:06:02Z",
+ "ended_at": "2026-12-04T15:07:29Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scene/src/vegetation.js",
+ "prompt": "Create a NEW file `scene/src/vegetation.js`. It adds small clumps of dry grass and dark turf on the rock, as in the photo. main.js will import it in the NEXT turn and call `build(ctx)` after `scanrocks` and before `lighthouse` (main.js is given read-only so you can see how modules are called; do not change it). No UI, no helpers, no console errors, no asset files (everything here is procedural geometry). Keep the file under 260 lines.\n\n## What the photo shows (small, but it sells the realism)\n- A thin fringe of dry straw-coloured grass tufts standing on the rock skyline at the left, dark olive-brown against the bright sky, with paler straw tips.\n- A low dark olive-brown band of turf with a few tufts along the ridge left of the dome.\n- Dark olive-brown grass and turf sitting in the hollows and joints of the pale dome face, below and slightly left of the lighthouse.\nEverything is small: the camera is about 100 m away, so 1 m is roughly 18 px and a 0.6 m tuft is about 10 px tall.\n\n## Exports\n`export async function build(ctx)` only (`ctx` is `{ scene, camera, renderer, controls, assets }`). No `update` is needed.\n\n## Finding the rock surface\n- `import { heightAt } from './rocks.js';` gives the procedural base terrain height at world (x, z).\n- Scanned rock lies on top of that terrain. Those meshes are already in the scene when `build` runs: every one is named `scanrock` and has `userData.zone` equal to one of `foreground`, `dome`, `slopes`, `shore`, `ridge`.\n- At the start of `build`, call `ctx.scene.updateMatrixWorld(true)` and collect `targets` = all meshes with `name === 'scanrock'` and `userData.zone` of `dome`, `slopes` or `ridge`.\n- `surfaceY(x, z)`: start with `y = heightAt(x, z)`. If `targets` is not empty, cast ONE `THREE.Raycaster` ray from `(x, 60, z)` straight down against `targets` (`intersectObjects(targets, false)`); if there is a hit, `y = Math.max(y, hits[0].point.y)`. Return `y`. Reuse one Raycaster and its vectors. Call `surfaceY` only once per clump candidate (about 500 rays in total), never once per blade.\n\n## Geometry: one merged mesh of thin blades\nBuild ONE `THREE.BufferGeometry` (position, normal, color, index) holding all blades of all clumps, and ONE mesh named `vegetation` added to `ctx.scene`. Use a deterministic random generator (mulberry32, seed 9917), not `Math.random`.\n\nA blade has 5 vertices and 3 triangles:\n- root `(bx, by - 0.12, bz)`, sunk 0.12 m into the rock so it never floats;\n- height `H`, base width `w` (0.05 to 0.08 m), a random lean direction `(lx, lz)` on the ground plane and a lean amount `k` of 0.15 to 0.45;\n- centre line `c(t) = root + (0, H * t, 0) + (lx, 0, lz) * k * H * t * t` for t = 0, 0.5, 1;\n- width axis `(cos a, 0, sin a)` with `a` random in -0.7 to 0.7 radians (blades face the camera, which looks along -z);\n- vertices: `c(0) -/+ axis * w/2`, `c(0.5) -/+ axis * 0.3 * w`, and the tip `c(1)`; triangles (0,1,3), (0,3,2), (2,3,4);\n- normals for all 5 vertices: `normalize(0.3 * lx, 1.0, 0.3 * lz + 0.3)` (soft, mostly upward, so the clump shades evenly);\n- vertex colours: `baseColour` at t = 0, a mix at t = 0.5, `tipColour` at the tip, each blade multiplied by a random brightness of 0.8 to 1.15.\n\nA clump has a centre `(cx, cz)`, radius `R`, blade count `N` and a height range. `yc = surfaceY(cx, cz)`. Each blade root is a random point inside the disc of radius `R`; its `by = yc + clamp(heightAt(bx, bz) - heightAt(cx, cz), -0.3, 0.3)`.\n\nTwo clump types:\n- `tuft` (tall dry grass): R 0.35 m, N 26, H 0.45 to 0.85 m, baseColour `#4e4128`, tipColour `#93794a`.\n- `turf` (low dark mat): R 0.6 m, N 40, H 0.15 to 0.35 m, baseColour `#3f3822`, tipColour `#6a5c38`.\n\n## Where the clumps go (world coordinates; the camera is at (-14, 4, 106) looking toward -z, so +x is right on screen and smaller z is further away)\nPut this in a small data table. Positions are random inside each rectangle, with the deterministic generator.\n1. Left skyline fringe: 45 tufts, x -41 to -34.5, z 0 to 5.\n2. Far-left skyline: 12 tufts, x -52 to -42, z 0 to 5.\n3. Ridge band left of the dome: 70 turf clumps and 25 tufts with H scaled by 0.8, x -31 to -19, z 0 to 9.\n4. Dome face hollows: 45 turf clumps with H 0.2 to 0.45 m, and 12 tufts with H scaled by 0.7, x -5.5 to 0.5, z 14 to 25. For every clump in this zone, draw 6 candidate centres within 1.3 m of the random point, take `surfaceY` for each and keep the LOWEST one, so the vegetation gathers in the joints and hollows between the rock lobes instead of on their tops.\n5. Small patch beside the lighthouse pad: 10 turf clumps with H at most 0.3 m, x -9.5 to -6.5, z 3 to 7.\nNothing may be placed closer than 6 m to the world origin (the lighthouse stands at x = 0, z = 0 on a flat pad of radius 4.5 m at y = 12), and nothing in the water corner (x > -12 and z > 55).\n\n## Material and flags\n- `new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1.0, metalness: 0 })`. Set the colour attribute in linear space (convert the hex colours with `new THREE.Color(hex)` and use its r, g, b).\n- `mesh.castShadow = false; mesh.receiveShadow = true; mesh.frustumCulled = false;`\n- Total about 7,000 blades, about 21,000 triangles.\n\n## Expected once wired in (default view, 1280 x 720)\n- A fine, slightly ragged dark-olive grass fringe about 8 to 14 px tall on the left skyline at frame x 13 to 21%, y 56 to 58%, and sparser at x 0 to 11%.\n- A low dark olive-brown band with a few tufts at x 30 to 43%, y 56 to 60%.\n- Dark olive-brown patches in the joints of the dome face at x 65 to 74%, y 60 to 70%.\n- The lighthouse base, annex, door and the two people remain fully visible; no grass in front of them.",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "reference/photo.png"
+  },
+  {
+   "type": "image",
+   "file": "out/water foam and drift fix_r1/default.png"
+  }
+ ],
+ "context": [
+  "scene/src/main.js"
+ ],
+ "model_reply": "Created `scene/src/vegetation.js` to generate procedural clumps of dry grass tufts and dark olive-brown turf across the skyline fringes, ridge band, dome face hollows, and beside the lighthouse pad. It raycasts once per clump candidate against the `dome`, `slopes`, and `ridge` scanrock meshes (falling back to `heightAt`), places dome-face clumps into local hollows by keeping the lowest of 6 nearby samples, and merges all blades into a single vertex-coloured `BufferGeometry` mesh.\n\n```js\nimport * as THREE from 'three';\nimport { heightAt } from './rocks.js';\n\nconst SCANROCK_ZONES = new Set(['dome', 'slopes', 'ridge']);\n\nconst CLUMP_TYPES = {\n  tuft: {\n    radius: 0.35,\n    count: 26,\n    hMin: 0.45,\n    hMax: 0.85,\n    baseColor: new THREE.Color('#4e4128'),\n    tipColor: new THREE.Color('#93794a'),\n  },\n  turf: {\n    radius: 0.6,\n    count: 40,\n    hMin: 0.15,\n    hMax: 0.35,\n    baseColor: new THREE.Color('#3f3822'),\n    tipColor: new THREE.Color('#6a5c38'),\n  },\n};\n\nconst PLACEMENT_ZONES = [\n  // 1. Left skyline fringe\n  { type: 'tuft', clumps: 45, xMin: -41, xMax: -34.5, zMin: 0, zMax: 5 },\n  // 2. Far-left skyline\n  { type: 'tuft', clumps: 12, xMin: -52, xMax: -42, zMin: 0, zMax: 5 },\n  // 3. Ridge band left of the dome\n  { type: 'turf', clumps: 70, xMin: -31, xMax: -19, zMin: 0, zMax: 9 },\n  { type: 'tuft', clumps: 25, xMin: -31, xMax: -19, zMin: 0, zMax: 9, hScale: 0.8 },\n  // 4. Dome face hollows\n  { type: 'turf', clumps: 45, xMin: -5.5, xMax: 0.5, zMin: 14, zMax: 25, hMin: 0.2, hMax: 0.45, hollows: true },\n  { type: 'tuft', clumps: 12, xMin: -5.5, xMax: 0.5, zMin: 14, zMax: 25, hScale: 0.7, hollows: true },\n  // 5. Small patch beside the lighthouse pad\n  { type: 'turf', clumps: 10, xMin: -9.5, xMax: -6.5, zMin: 3, zMax: 7, hMax: 0.3 },\n];\n\nfunction mulberry32(seed) {\n  let a = seed >>> 0;\n  return function () {\n    a |= 0;\n    a = (a + 0x6d2b79f5) | 0;\n    let t = Math.imul(a ^ (a >>> 15), 1 | a);\n    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;\n    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;\n  };\n}\n\nfunction randRange(rand, min, max) {\n  return min + rand() * (max - min);\n}\n\nfunction isAllowed(x, z) {\n  if (x * x + z * z < 36) return false;\n  if (x > -12 && z > 55) return false;\n  return true;\n}\n\nexport async function build(ctx) {\n  const rand = mulberry32(9917);\n\n  ctx.scene.updateMatrixWorld(true);\n  const targets = [];\n  ctx.scene.traverse((obj) => {\n    if (obj.isMesh && obj.name === 'scanrock' && SCANROCK_ZONES.has(obj.userData?.zone)) {\n      targets.push(obj);\n    }\n  });\n\n  const raycaster = new THREE.Raycaster();\n  const rayOrigin = new THREE.Vector3();\n  const rayDir = new THREE.Vector3(0, -1, 0);\n\n  function surfaceY(x, z) {\n    let y = heightAt(x, z);\n    if (targets.length > 0) {\n      rayOrigin.set(x, 60, z);\n      raycaster.set(rayOrigin, rayDir);\n      const hits = raycaster.intersectObjects(targets, false);\n      if (hits.length > 0 && hits[0].point.y > y) {\n        y = hits[0].point.y;\n      }\n    }\n    return y;\n  }\n\n  const clumps = [];\n  let totalBlades = 0;\n\n  for (const zone of PLACEMENT_ZONES) {\n    const type = CLUMP_TYPES[zone.type];\n    const scale = zone.hScale ?? 1;\n    const hMin = (zone.hMin ?? type.hMin) * scale;\n    const hMax = (zone.hMax ?? type.hMax) * scale;\n\n    for (let i = 0; i < zone.clumps; i++) {\n      const rx = randRange(rand, zone.xMin, zone.xMax);\n      const rz = randRange(rand, zone.zMin, zone.zMax);\n\n      let cx = rx;\n      let cz = rz;\n      let yc = Infinity;\n\n      if (zone.hollows) {\n        for (let c = 0; c < 6; c++) {\n          const dist = Math.sqrt(rand()) * 1.3;\n          const ang = rand() * Math.PI * 2;\n          const tx = rx + Math.cos(ang) * dist;\n          const tz = rz + Math.sin(ang) * dist;\n          if (!isAllowed(tx, tz)) continue;\n          const ty = surfaceY(tx, tz);\n          if (ty < yc) {\n            yc = ty;\n            cx = tx;\n            cz = tz;\n          }\n        }\n        if (yc === Infinity) continue;\n      } else {\n        if (!isAllowed(cx, cz)) continue;\n        yc = surfaceY(cx, cz);\n      }\n\n      clumps.push({ cx, cz, yc, type, hMin, hMax });\n      totalBlades += type.count;\n    }\n  }\n\n  const positions = new Float32Array(totalBlades * 5 * 3);\n  const normals = new Float32Array(totalBlades * 5 * 3);\n  const colors = new Float32Array(totalBlades * 5 * 3);\n  const indices = new Uint32Array(totalBlades * 3 * 3);\n\n  let vCursor = 0;\n  let iCursor = 0;\n\n  for (const clump of clumps) {\n    const { cx, cz, yc, type, hMin, hMax } = clump;\n    const centerBaseY = heightAt(cx, cz);\n    const { baseColor, tipColor, radius, count } = type;\n    const mr = 0.5 * (baseColor.r + tipColor.r);\n    const mg = 0.5 * (baseColor.g + tipColor.g);\n    const mb = 0.5 * (baseColor.b + tipColor.b);\n\n    for (let b = 0; b < count; b++) {\n      const dist = Math.sqrt(rand()) * radius;\n      const ang = rand() * Math.PI * 2;\n      const bx = cx + Math.cos(ang) * dist;\n      const bz = cz + Math.sin(ang) * dist;\n      const dy = THREE.MathUtils.clamp(heightAt(bx, bz) - centerBaseY, -0.3, 0.3);\n      const ry = yc + dy - 0.12;\n\n      const h = randRange(rand, hMin, hMax);\n      const w = randRange(rand, 0.05, 0.08);\n      const leanAng = rand() * Math.PI * 2;\n      const lx = Math.cos(leanAng);\n      const lz = Math.sin(leanAng);\n      const k = randRange(rand, 0.15, 0.45);\n      const a = randRange(rand, -0.7, 0.7);\n      const ax = Math.cos(a);\n      const az = Math.sin(a);\n\n      const hw0 = w * 0.5;\n      const hw1 = w * 0.3;\n\n      const c1x = bx + lx * k * h * 0.25;\n      const c1y = ry + h * 0.5;\n      const c1z = bz + lz * k * h * 0.25;\n\n      const c2x = bx + lx * k * h;\n      const c2y = ry + h;\n      const c2z = bz + lz * k * h;\n\n      let nx = 0.3 * lx;\n      let ny = 1.0;\n      let nz = 0.3 * lz + 0.3;\n      const nLen = Math.hypot(nx, ny, nz);\n      nx /= nLen;\n      ny /= nLen;\n      nz /= nLen;\n\n      const bright = randRange(rand, 0.8, 1.15);\n      const br = baseColor.r * bright;\n      const bg = baseColor.g * bright;\n      const bb = baseColor.b * bright;\n      const midR = mr * bright;\n      const midG = mg * bright;\n      const midB = mb * bright;\n      const tr = tipColor.r * bright;\n      const tg = tipColor.g * bright;\n      const tb = tipColor.b * bright;\n\n      const v0 = vCursor;\n      let p = v0 * 3;\n\n      // v0: base left\n      positions[p] = bx - ax * hw0;\n      positions[p + 1] = ry;\n      positions[p + 2] = bz - az * hw0;\n      normals[p] = nx; normals[p + 1] = ny; normals[p + 2] = nz;\n      colors[p] = br; colors[p + 1] = bg; colors[p + 2] = bb;\n\n      // v1: base right\n      p += 3;\n      positions[p] = bx + ax * hw0;\n      positions[p + 1] = ry;\n      positions[p + 2] = bz + az * hw0;\n      normals[p] = nx; normals[p + 1] = ny; normals[p + 2] = nz;\n      colors[p] = br; colors[p + 1] = bg; colors[p + 2] = bb;\n\n      // v2: mid left\n      p += 3;\n      positions[p] = c1x - ax * hw1;\n      positions[p + 1] = c1y;\n      positions[p + 2] = c1z - az * hw1;\n      normals[p] = nx; normals[p + 1] = ny; normals[p + 2] = nz;\n      colors[p] = midR; colors[p + 1] = midG; colors[p + 2] = midB;\n\n      // v3: mid right\n      p += 3;\n      positions[p] = c1x + ax * hw1;\n      positions[p + 1] = c1y;\n      positions[p + 2] = c1z + az * hw1;\n      normals[p] = nx; normals[p + 1] = ny; normals[p + 2] = nz;\n      colors[p] = midR; colors[p + 1] = midG; colors[p + 2] = midB;\n\n      // v4: tip\n      p += 3;\n      positions[p] = c2x;\n      positions[p + 1] = c2y;\n      positions[p + 2] = c2z;\n      normals[p] = nx; normals[p + 1] = ny; normals[p + 2] = nz;\n      colors[p] = tr; colors[p + 1] = tg; colors[p + 2] = tb;\n\n      indices[iCursor++] = v0;\n      indices[iCursor++] = v0 + 1;\n      indices[iCursor++] = v0 + 3;\n      indices[iCursor++] = v0;\n      indices[iCursor++] = v0 + 3;\n      indices[iCursor++] = v0 + 2;\n      indices[iCursor++] = v0 + 2;\n      indices[iCursor++] = v0 + 3;\n      indices[iCursor++] = v0 + 4;\n\n      vCursor += 5;\n    }\n  }\n\n  const geometry = new THREE.BufferGeometry();\n  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));\n  geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));\n  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));\n  geometry.setIndex(new THREE.BufferAttribute(indices, 1));\n  geometry.computeBoundingSphere();\n\n  const material = new THREE.MeshStandardMaterial({\n    vertexColors: true,\n    side: THREE.DoubleSide,\n    roughness: 1.0,\n    metalness: 0,\n  });\n\n  const mesh = new THREE.Mesh(geometry, material);\n  mesh.name = 'vegetation';\n  mesh.castShadow = false;\n  mesh.receiveShadow = true;\n  mesh.frustumCulled = false;\n\n  ctx.scene.add(mesh);\n}\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 6058,
+  "completion_tokens": 9636,
+  "total_tokens": 15694,
+  "cost": 0.162714,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.162714,
+   "upstream_inference_prompt_cost": 0.018174,
+   "upstream_inference_completions_cost": 0.14454
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 6227,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": "out/vegetation_r1/default.png",
+ "critic_notes": [
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nNo vegetation is visible anywhere in the scene, which is what this round expects. I was not given an image of the previous state, so I cannot confirm regressions directly; nothing in the opening view looks broken or out of place.\n\nDIFFERENCES (most visible first, at most 6):\n1. Horizon ridge, left-centre (scene x≈300–550, y≈405–435) · the photo shows a low, thin band of dull olive-brown grass along the skyline and just below it, with a soft, fuzzy top edge · the scene shows bare tan rock with a clean, hard skyline.\n2. Horizon, far left of the photo area (scene x≈180–260, y≈398–414) · the photo shows a few wispy dry-grass tufts sticking up against the sky, straw-brown and feathery · the scene shows a smooth rock silhouette with no tufts.\n3. Face of the lighthouse dome, below the tower (scene x≈840–960, y≈450–510) · the photo shows dark olive-green and brown moss patches sitting in the cracks and ledges, darker than the surrounding rock · the scene shows uniform pale beige rock with no dark green patches.\n4. Top of the dome, just right of the lighthouse base (scene x≈890–960, y≈385–405) · the photo shows a small dark brown-green stain or scrubby growth along the lip · the scene shows a clean pale rock edge.\n5. Mid-ground crevices (scene x≈560–700, y≈420–450) · the photo shows faint dark, mossy accents in the joints between slabs · the scene shows the joints as plain shadow with no green-brown tint.\n\nKEEP (what already matches and must not change):\n- The lighthouse position, size and colours, the two figures at its base, and the small shed with its brown door all line up with the photo in the overlay.\n- The dome silhouette and skyline height match the photo; the small boulders on the horizon (scene x≈520–600, y≈400) sit where the photo has them.\n- The sky gradient (grey-mauve at top to peach at the horizon) and the warm orange rock tone match.\n- Vegetation in the photo is sparse, low and muted olive-straw, never lush or saturated green; the bare-rock dominance of the scene is right and should stay.",
+   "usage": {
+    "prompt_tokens": 3838,
+    "completion_tokens": 1527,
+    "total_tokens": 5365,
+    "cost": 0.091784,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.091784,
+     "upstream_inference_prompt_cost": 0.030704,
+     "upstream_inference_completions_cost": 0.06108
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 772,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  },
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nNo vegetation is visible in the scene, so this piece cannot yet be mistaken for the photo. I was not given a previous-state image, so I cannot compare for regressions directly; nothing in the opening view looks broken or out of place.\n\nDIFFERENCES (most visible first, at most 6):\n1. Horizon ridge, left-centre (overlay x≈300–550, y≈410–435) · the photo shows a low, continuous strip of dry olive-brown grass along the skyline, darker and softer-edged than the rock · the scene shows bare pale-tan rock with a hard, clean skyline edge.\n2. Horizon ridge, far left (overlay x≈180–260, y≈398–410) · the photo shows a few thin, wispy straw-coloured grass tufts breaking the skyline with a feathery edge · the scene shows a smooth rock silhouette with no tufts.\n3. Crevices on the big dome below the lighthouse (overlay x≈840–970, y≈450–505) · the photo shows dark olive-brown moss or grass patches in the cracks, with irregular, mottled edges · the scene shows uniform light-beige rock with no dark vegetated patches.\n4. Top of the dome, just right of and below the lighthouse base (overlay x≈900–955, y≈388–422) · the photo shows a small, dull yellow-green scrubby patch running down a crack · the scene shows clean rock with only a thin shadow line.\n5. Mid-ground ledges left of the dome (overlay x≈300–520, y≈415–440) · the photo shows a faint greenish-brown tint and soft fuzzy texture where grass sits in hollows between slabs · the scene shows the same warm orange-tan as the surrounding rock, with no colour or texture break.\n\nKEEP (what already matches and must not change):\n- The lighthouse position, size, white tower, red lantern and the two figures at its base line up with the photo in the overlay.\n- The skyline height and the outline of the dome under the lighthouse.\n- The small boulders on the horizon at overlay x≈520–600.\n- The sky gradient, from grey-mauve at the top to peach-orange at the horizon.\n- The warm, low-sun rock colouring and the dark foreground boulders.\n- The water sliver at bottom right.",
+   "usage": {
+    "prompt_tokens": 3838,
+    "completion_tokens": 1333,
+    "total_tokens": 5171,
+    "cost": 0.084024,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.084024,
+     "upstream_inference_prompt_cost": 0.030704,
+     "upstream_inference_completions_cost": 0.05332
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 568,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  }
+ ],
+ "accepted": true,
+ "director_note": "vegetation.js was written completely and to spec, with no console errors and ready=true. No visible change was expected because main.js does not import it yet.",
+ "render_report": {
+  "tag": "vegetation_r1",
+  "console_errors": [],
+  "ready": true,
+  "rendered_at": "2026-12-04T15:07:29Z",
+  "load_seconds": 4,
+  "ui_text": [],
+  "fps_estimate": 20,
+  "orbit_limits": {
+   "minAz": -0.24434609527920614,
+   "maxAz": 0.6108652381980153,
+   "minPol": 1.6057029118347832,
+   "maxPol": 1.6510814723866356,
+   "minDist": 96,
+   "maxDist": 118,
+   "pan": false,
+   "home": {
+    "r": 106.30145812734649,
+    "theta": 0,
+    "phi": 1.6461252176232366
+   }
+  }
+ },
+ "error": null,
+ "review": null,
+ "critics_piece": "vegetation (the new file scene/src/vegetation.js is not wired into main.js until the next turn, so no visible change is expected this round; report only regressions against the previous state)",
+ "kept_for_fix": null,
+ "run_in": "studio/lighthouse-studio.html"
+}

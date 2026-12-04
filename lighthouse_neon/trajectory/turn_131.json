@@ -1,0 +1,105 @@
+{
+ "n": 131,
+ "stage": "html",
+ "piece": "final",
+ "started_at": "2026-12-04T16:15:03Z",
+ "ended_at": "2026-12-04T16:17:06Z",
+ "builder_model": null,
+ "file": "",
+ "prompt": "(review only: critics judge \"final\")",
+ "attachments": [],
+ "context": [],
+ "model_reply": "",
+ "finish_reason": null,
+ "usage": null,
+ "file_written": false,
+ "screenshot": "out/final_review_131/default.png",
+ "critic_notes": [
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nThe framing matches the photo closely, but the rock surfaces read as computer-generated at a glance. The four motion criteria could not be judged because no motion frames were supplied for this piece.\n\nDIFFERENCES (most visible first, at most 6):\n1. Midground slope, centre to right (x 300–1280, y 420–620) · The photo shows sheeted granite: long smooth slabs with crisp, thin dark cracks sweeping diagonally from upper-left to lower-right, and deep black crevices. · The scene shows a field of similar-sized, pillow-like lumps with soft, blurry surfaces, almost no sharp crack lines and shallow, mid-brown gaps.\n2. Foreground boulders, lower-left and bottom-centre (x 0–760, y 430–720) · The photo's boulders are smooth and rounded with fine speckle, a few hairline cracks, and a clean lit-left / shadowed-right split. · The scene's bottom-centre boulder is crumbly and bumpy like clay or sandstone. The big left mound is one featureless blurred dome, without the photo's horizontal crack lines or blocky, dark-creviced base.\n3. Dome under the lighthouse (x 600–1280, y 360–500) · The photo shows strong rounded buttresses with deep shadowed clefts, many intersecting joints and a warm sandy-grey glow. · The scene shows a flatter, cooler, uniform grey mass with a few broad shadows, two or three ochre blotches (near x 915, y 408) and little fine jointing.\n4. Water, bottom-right (x 790–1280, y 668–720) · The photo shows dark steel-grey water with soft, diffuse white foam, meeting irregular near-black wet rocks. · The scene shows purplish-grey water with high-contrast white streaks, meeting the rocks along a nearly straight, hard horizontal edge. In orbit_far the streaks cover a large area and look like stretched marbling.\n5. Orbit-left view, centre (x 460–1015, y 415–640) · The photo has nothing comparable; its foreground boulders are smooth. · The scene shows a large, saturated orange, blobby mass with a melted, noise-dimpled surface. It is far more orange than any neighbouring rock and has a dark empty band beneath it at left (x 0–520, y 600–660).\n6. Lighthouse tower and figures (x 835–935, y 105–357) · The photo's tower has a warm, cream-pink sunlit tint with softly shaded right faces, and the couple is a single dark embracing shape. · The scene's tower is cooler white with a grey right face and a heavier dark gallery railing. The figures are two stiff, side-by-side suited shapes with pale faces.\n\nKEEP (what already matches and must not change):\n- Lighthouse position and size: in the overlay the lantern, tower, annex and figures land almost exactly on the photo's.\n- Sky gradient: muted lavender-grey at upper-left to golden-peach at lower-right, smooth with no banding.\n- Skyline shape: low left ridge with an olive vegetation strip, rising to the dome under the lighthouse and falling away at right.\n- Annex on the left of the base with its pinkish door, the small handrail left of it (x≈750, y≈352), and the red lantern with finial.\n- The grey dome against warm tan-brown lower slopes and dark rocks at the waterline.\n- Water confined to the bottom-right corner.\n- A large boulder at bottom-centre cropped by the bottom edge, and a large mound cropped by the left edge.\n\nRUBRIC (pass / fail, one line of evidence each):\n- RF-04 · pass · The default sky runs from grey-lavender at top-left to golden-peach at the lower-right horizon, clearly not uniform.\n- RF-05 · pass · The dome is pale cool grey in every orbit view, the lower slopes are tan-brown, and dark brown to near-black rocks border the water in default, low, far and right. No shoreline is in frame in orbit_left or orbit_high.\n- RF-07 · pass · The single-storey annex projects from the left of the base (x 802–850, y 305–357).\n- RF-08 · pass · Two dark figures stand together at x≈885–900, y≈323–355, on the rock in front of the front wall, directly under the lowest window.\n- SF-09 · pass (marginal) · Figures are about 32 px against a 254 px lighthouse, roughly 13%. They are upright with pale heads and dark bodies, but at this size the legs are not clearly separable from the torsos.\n- SF-10 · pass · The headland is broken into many rounded lumps by shadowed recesses in all views, and a dark boulder stands in the water at x≈880, y≈705.\n- C-02 · pass · Finial tip at y≈103 to base at y≈357 is about 35% of viewport height.\n- C-03 · pass · The rock/sky line is continuous from the left edge (y≈405, 56%) through the dome top (y≈358, 50%) to the right edge (y≈400, 56%).\n- C-05 · pass · There are at least five separate boulders at lower-left and bottom-centre, cropped by the left and bottom edges, though the largest left one is a single smooth mound.\n- C-06 · pass · Water appears only at x≥790, y≥668, inside the rightmost 45% and bottom 25%.\n- MO-01 · not verifiable · No motion frames were supplied; a rippled still does not show animation.\n- MO-02 · not verifiable · Same reason; the streaks lie laterally in the stills, but direction of travel cannot be seen.\n- MO-03 · not verifiable · No timing evidence.\n- MO-04 · not verifiable · No 15-second evidence. The report gives about 20 fps, which may make motion look choppy.\n- R-01 · pass · No tile seams, grid or parallel groove rows on the rock, and the water streaks are irregular in width and spacing. The orbit_far water is the closest to a banded look.\n- R-04 · pass · The figures stand clear of the wall in all views, no rock crosses the annex door, and rock meets the walls only at their base.\n\nReport: no console errors, ready is true, no UI text. The polar orbit range is very narrow, so orbit_low is nearly identical to the default view.",
+   "usage": {
+    "prompt_tokens": 11811,
+    "completion_tokens": 7587,
+    "total_tokens": 19398,
+    "cost": 0.397968,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.397968,
+     "upstream_inference_prompt_cost": 0.094488,
+     "upstream_inference_completions_cost": 0.30348
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 5470,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  },
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nLayout, lighthouse and palette match the photo closely, but the rock surfaces still read as sculpted and rendered rather than photographed. The rubric is in better shape: 12 criteria pass and the 4 motion criteria could not be judged because no motion frames were supplied for this piece.\n\nDIFFERENCES (most visible first, at most 6):\n1. Midground, centre to right, between the foreground boulders and the dome · the photo shows long sweeping slabs running diagonally up toward the dome, smooth-faced and cut by thin crisp dark cracks · the scene shows a field of similar-sized, pillow-like rounded blocks with soft shadowed gaps and no long slab lines.\n2. Lower-left and bottom-centre foreground boulders · the photo shows smooth golden-tan granite with a few fine fracture lines and a clean lit-to-shaded turn · the scene shows pinker brown rock with a noisy, pitted, chiselled surface and no crisp cracks; the large left mound is one soft-edged blob.\n3. Dome under the lighthouse and its right flank · the photo shows a warm pale grey-tan dome densely veined with dark cracks, dropping on the right into tall rounded buttresses with deep shadow · the scene shows a flatter, cooler grey dome with large plain faces, a few wide grooves and moss patches, ending on the right in a low pale shelf.\n4. Bottom-right corner, water and shore · the photo shows a small sliver of pale grey-blue water with soft foam under a broad band of near-black wet rock · the scene shows a wider strip of dark purple-grey water with hard white dashes, and only a thin dark-brown rock band above it.\n5. Sky, upper third · the photo is a light neutral grey-lavender fading gently to peach · the scene is darker and more mauve at the top with a pinker middle band, so the gradient is stronger than the photo's.\n6. Lighthouse gallery and lantern · the photo shows a thin, light railing and a faint green lamp glow · the scene shows a heavier, black, wider railing ring and no green glow; the two figures are slightly smaller and merge into one dark shape.\n\nRUBRIC:\n- **RF-04 pass** · Default view runs from golden-peach at the lower-right horizon to clearly darker lavender-grey at upper left.\n- **RF-05 pass (at risk)** · The dome is pale grey against tan-brown slopes and dark brown shore rock in default, low, far and right views. In orbit_left the left slabs are almost as pale as the dome, and neither orbit_left nor orbit_high has water or dark shore rock in frame.\n- **RF-07 pass** · The small annex with a pink door projects from the left of the tower base.\n- **RF-08 pass** · Two dark figures stand together at the front wall base, directly under the lowest window.\n- **SF-09 pass (at risk)** · The figures are upright with visible heads and are about 29 px tall against a tower of about 252 px (roughly 11–12%). At this size the legs read as one dark lower column rather than separate legs.\n- **SF-10 pass** · Every view shows the headland broken by shadowed gaps into rounded domes and blocks, and a dark rock sits in the water in default, low and far views. orbit_left and orbit_high show no waterline at all.\n- **C-02 pass** · The tower runs from about y=355 at the base to y=103 at the finial, which is about 35% of the frame height.\n- **C-03 pass** · The rock skyline is continuous from about y=405 at the left, through y=358 at the dome, to y=400 at the right (50–56% down).\n- **C-05 pass** · A large mound is cropped by the left edge, a separate central boulder by the bottom edge, and smaller separate rocks sit at bottom left.\n- **C-06 pass** · Water appears only at bottom right, from about x=790 to 1280 and y=668 to 720.\n- **MO-01 not judged** · No motion frames were supplied. The streak pattern differs between default, low and far views, which is consistent with animation but does not prove it.\n- **MO-02 not judged** · The direction of travel cannot be seen in stills.\n- **MO-03 not judged** · Cycle pace cannot be seen in stills.\n- **MO-04 not judged** · Continuity over 15 seconds cannot be seen in stills. The report gives an estimate of 20 fps, which is low enough that motion may look choppy.\n- **R-01 pass (at risk)** · There is no tiling or grid on the rock. In orbit_far the white water streaks all share one diagonal direction; they are short and broken, not long bands. The stacked horizontal ledges at the left of orbit_left are irregular.\n- **R-04 pass** · The annex door is fully visible in every view, the rock stops at the wall bases, and the figures stand clear of the wall. The two figures touch side by side, so clipping between them cannot be ruled out at this size.\n\nKEEP (what already matches and must not change):\n- Lighthouse position, height, taper, white body, red lantern and finial, three stacked windows, and annex on the left; the overlay lines up almost exactly.\n- Figures' placement under the lowest window, and the small handrail to the left of the annex.\n- Skyline shape: low on the left with grass tufts, rising to the dome, with the tower standing clear on top.\n- Foreground arrangement: big mound cropped at left, separate central boulder cropped at bottom, water confined to the bottom-right corner.\n- Tonal scheme: pale grey dome, warm tan-brown lower slopes, darker rock at the water, low warm light from the left.\n- Peach-gold horizon glow and cooler upper sky.",
+   "usage": {
+    "prompt_tokens": 11811,
+    "completion_tokens": 6568,
+    "total_tokens": 18379,
+    "cost": 0.357208,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.357208,
+     "upstream_inference_prompt_cost": 0.094488,
+     "upstream_inference_completions_cost": 0.26272
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 4660,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  }
+ ],
+ "accepted": true,
+ "director_note": "review",
+ "render_report": {
+  "tag": "final_review_131",
+  "console_errors": [],
+  "ready": true,
+  "rendered_at": "2026-12-04T16:15:03Z",
+  "load_seconds": 3.8,
+  "ui_text": [],
+  "fps_estimate": 20,
+  "orbit_limits": {
+   "minAz": -0.24434609527920614,
+   "maxAz": 0.6108652381980153,
+   "minPol": 1.6057029118347832,
+   "maxPol": 1.6510814723866356,
+   "minDist": 96,
+   "maxDist": 118,
+   "pan": false,
+   "home": {
+    "r": 106.30145812734649,
+    "theta": 0,
+    "phi": 1.6461252176232366
+   }
+  }
+ },
+ "error": null,
+ "review": true,
+ "critics_piece": "final",
+ "kept_for_fix": null,
+ "run_in": "studio/lighthouse-studio.html"
+}

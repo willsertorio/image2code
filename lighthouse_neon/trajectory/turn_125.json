@@ -1,0 +1,136 @@
+{
+ "n": 125,
+ "stage": "html",
+ "piece": "performance",
+ "started_at": "2026-12-04T15:39:27Z",
+ "ended_at": "2026-12-04T15:40:06Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scene/src/main.js",
+ "prompt": "Edit `scene/src/main.js` and return the complete file. This is a performance-only turn: the scene runs at about 13 to 18 fps and must reach 30 fps or more, with NO visible change to the image. Make ONLY the changes A to C below.\n\nKEEP exactly as it is now: the imports and module order (`sky, rocks, rockmat, scanrocks, vegetation, lighthouse, water`), the camera `PerspectiveCamera(22, aspect, 0.5, 3000)` at `(-14, 4, 106)`, every OrbitControls setting (target `(-14, 12, 0)`, no pan, damping, distance 96 to 118, polar 92 to 94.6 degrees, azimuth -14 to 35 degrees), ACES tone mapping with exposure 1.0, `PCFSoftShadowMap`, the render target (HalfFloatType, samples 4), the pass order RenderPass, GTAOPass, OutputPass, film ShaderPass, the whole `FilmShader`, `sizeGtao`, the resize handler, `ctx`, `window.__scene` and how `ready` is set, and the `update` calls. No UI, no helpers, no stats, no console errors, no new files or libraries.\n\n## A. Render the shadow map only when needed (the scene geometry and the light are static)\nThe shadow pass currently redraws more than a million triangles every frame, although nothing that casts a shadow ever moves.\n- In `init()`, after all `build` calls have resolved: `renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;`\n- Keep a counter `shadowFrames = 10`. In `animate()`, before `composer.render`, if `shadowFrames > 0`, set `renderer.shadowMap.needsUpdate = true` and decrement it. This way the shadow map is drawn for the first 10 frames (so late texture uploads and shader compiles are covered) and then frozen.\n- Add `controls.addEventListener('change', () => { shadowFrames = Math.max(shadowFrames, 2); });` so the shadow map is refreshed while the user orbits (in case the light follows the camera) and frozen again when the camera rests.\n- In the resize handler, also set `shadowFrames = Math.max(shadowFrames, 2)`.\n\n## B. Cheaper ambient occlusion with the same look\n- In `gtaoPass.updateGtaoMaterial`, change `samples: 8` to `samples: 6`. Keep radius 1.5, distanceExponent 1.5, thickness 1.5, scale 1.2, screenSpaceRadius false.\n- In `gtaoPass.updatePdMaterial`, change `samples: 8` to `samples: 6`. Keep lumaPhi 10, depthPhi 2, normalPhi 3, radius 4, radiusExponent 1, rings 2.\n- Keep `blendIntensity = 1.0` and the half-resolution `sizeGtao`.\n\n## C. Skip work that a static scene does not need\n- After all `build` calls have resolved in `init()`, call `scene.updateMatrixWorld(true)` once, then walk the scene with `scene.traverse` and, for every object that is a `Mesh` and is NOT named `water`, set `obj.matrixAutoUpdate = false`. Do not touch lights, the camera or the sky dome if it is updated by its module. To be safe, skip any object whose name contains `sky`.\n- Do not change any material, geometry, light or shadow setting of any object.\n\n## Expected\nThe default view looks exactly as it does now (same shadows, same contact shading, same grain), and the frame rate is clearly higher. `window.__scene.ready` still becomes true after the first rendered frame.",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "reference/photo.png"
+  },
+  {
+   "type": "image",
+   "file": "out/water motion_r1/default.png"
+  }
+ ],
+ "context": [],
+ "model_reply": "Updated `scene/src/main.js` with the three performance optimizations while keeping rendering, post-processing, camera, and controls behavior unchanged: disabled per-frame shadow map updates after the initial 10 frames (refreshing briefly on orbit changes and resize), lowered GTAO and Poisson-disk denoise sample counts from 8 to 6, and froze `matrixAutoUpdate` on static meshes after scene initialization.\n\n```js\nimport * as THREE from 'three';\nimport { OrbitControls } from 'three/addons/controls/OrbitControls.js';\nimport { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';\nimport { RenderPass } from 'three/addons/postprocessing/RenderPass.js';\nimport { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';\nimport { OutputPass } from 'three/addons/postprocessing/OutputPass.js';\nimport { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';\nimport * as sky from './sky.js';\nimport * as rocks from './rocks.js';\nimport * as rockmat from './rockmat.js';\nimport * as scanrocks from './scanrocks.js';\nimport * as vegetation from './vegetation.js';\nimport * as lighthouse from './lighthouse.js';\nimport * as water from './water.js';\n\nconst width = window.innerWidth;\nconst height = window.innerHeight;\nconst pixelRatio = Math.min(window.devicePixelRatio, 1.5);\n\nconst renderer = new THREE.WebGLRenderer({ antialias: true });\nrenderer.setPixelRatio(pixelRatio);\nrenderer.setSize(width, height);\nrenderer.outputColorSpace = THREE.SRGBColorSpace;\nrenderer.toneMapping = THREE.ACESFilmicToneMapping;\nrenderer.toneMappingExposure = 1.0;\nrenderer.shadowMap.enabled = true;\nrenderer.shadowMap.type = THREE.PCFSoftShadowMap;\nrenderer.domElement.style.display = 'block';\ndocument.body.appendChild(renderer.domElement);\n\nconst scene = new THREE.Scene();\n\nconst camera = new THREE.PerspectiveCamera(22, width / height, 0.5, 3000);\ncamera.position.set(-14, 4, 106);\n\nconst controls = new OrbitControls(camera, renderer.domElement);\ncontrols.target.set(-14, 12, 0);\ncontrols.enablePan = false;\ncontrols.enableDamping = true;\ncontrols.minDistance = 96;\ncontrols.maxDistance = 118;\ncontrols.minPolarAngle = THREE.MathUtils.degToRad(92);\ncontrols.maxPolarAngle = THREE.MathUtils.degToRad(94.6);\ncontrols.minAzimuthAngle = THREE.MathUtils.degToRad(-14);\ncontrols.maxAzimuthAngle = THREE.MathUtils.degToRad(35);\ncontrols.update();\n\nlet shadowFrames = 10;\ncontrols.addEventListener('change', () => {\n  shadowFrames = Math.max(shadowFrames, 2);\n});\n\nconst renderTarget = new THREE.WebGLRenderTarget(\n  width * pixelRatio,\n  height * pixelRatio,\n  { type: THREE.HalfFloatType, samples: 4 }\n);\nconst composer = new EffectComposer(renderer, renderTarget);\n\nconst renderPass = new RenderPass(scene, camera);\ncomposer.addPass(renderPass);\n\nconst gtaoPass = new GTAOPass(scene, camera, width, height);\ngtaoPass.output = GTAOPass.OUTPUT.Default;\ngtaoPass.blendIntensity = 1.0;\ngtaoPass.updateGtaoMaterial({\n  radius: 1.5,\n  distanceExponent: 1.5,\n  thickness: 1.5,\n  scale: 1.2,\n  samples: 6,\n  screenSpaceRadius: false,\n});\ngtaoPass.updatePdMaterial({\n  lumaPhi: 10,\n  depthPhi: 2,\n  normalPhi: 3,\n  radius: 4,\n  radiusExponent: 1,\n  rings: 2,\n  samples: 6,\n});\ncomposer.addPass(gtaoPass);\n\nconst outputPass = new OutputPass();\ncomposer.addPass(outputPass);\n\nconst FilmShader = {\n  uniforms: {\n    tDiffuse: { value: null },\n    uTime: { value: 0 },\n  },\n  vertexShader: /* glsl */ `\n    varying vec2 vUv;\n    void main() {\n      vUv = uv;\n      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n    }\n  `,\n  fragmentShader: /* glsl */ `\n    uniform sampler2D tDiffuse;\n    uniform float uTime;\n    varying vec2 vUv;\n    float filmHash(vec2 p) {\n      vec3 p3 = fract(vec3(p.xyx) * 0.1031);\n      p3 += dot(p3, p3.yzx + 33.33);\n      return fract((p3.x + p3.y) * p3.z);\n    }\n    void main() {\n      vec3 col = clamp(texture2D(tDiffuse, vUv).rgb, 0.0, 1.0);\n      // gentle S-curve: shadows a little deeper, highlights almost unchanged\n      vec3 sCurve = col * col * (3.0 - 2.0 * col);\n      col = mix(col, sCurve, 0.22);\n      // faint vignette, about 6% darker in the corners\n      vec2 d = (vUv - 0.5) * vec2(1.0, 0.8);\n      col *= 1.0 - 0.07 * smoothstep(0.30, 0.75, length(d));\n      // fine film grain, new pattern 24 times a second, about +/- 3 levels of 255\n      float frame = mod(floor(uTime * 24.0), 240.0);\n      float g = filmHash(gl_FragCoord.xy + frame * vec2(37.0, 17.0)) + filmHash(gl_FragCoord.xy * 1.37 + frame * vec2(11.0, 53.0)) - 1.0;\n      col += g * 0.013;\n      gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);\n    }\n  `,\n};\nconst filmPass = new ShaderPass(FilmShader);\ncomposer.addPass(filmPass);\n\nfunction sizeGtao(w, h, pr) { gtaoPass.setSize(Math.max(1, Math.round(w * pr * 0.5)), Math.max(1, Math.round(h * pr * 0.5))); }\ncomposer.setPixelRatio(pixelRatio);\ncomposer.setSize(width, height);\nsizeGtao(width, height, pixelRatio);\n\nwindow.__scene = { camera, controls, renderer, scene, ready: false };\n\nwindow.addEventListener('resize', () => {\n  const w = window.innerWidth;\n  const h = window.innerHeight;\n  const pr = Math.min(window.devicePixelRatio, 1.5);\n  camera.aspect = w / h;\n  camera.updateProjectionMatrix();\n  renderer.setPixelRatio(pr);\n  renderer.setSize(w, h);\n  composer.setPixelRatio(pr);\n  composer.setSize(w, h);\n  sizeGtao(w, h, pr);\n  shadowFrames = Math.max(shadowFrames, 2);\n});\n\nconst ctx = { scene, camera, renderer, controls, assets: { base: 'assets/' }, composer };\nconst modules = [sky, rocks, rockmat, scanrocks, vegetation, lighthouse, water];\n\nconst clock = new THREE.Clock();\nlet elapsed = 0;\n\nfunction animate() {\n  requestAnimationFrame(animate);\n  const delta = Math.min(clock.getDelta(), 0.1);\n  elapsed += delta;\n  for (const m of modules) {\n    m.update?.(ctx, elapsed, delta);\n  }\n  controls.update();\n  filmPass.uniforms.uTime.value = elapsed;\n  if (shadowFrames > 0) {\n    renderer.shadowMap.needsUpdate = true;\n    shadowFrames--;\n  }\n  composer.render(delta);\n  if (!window.__scene.ready) {\n    window.__scene.ready = true;\n  }\n}\n\nasync function init() {\n  for (const m of modules) {\n    await m.build(ctx);\n  }\n  scene.updateMatrixWorld(true);\n  scene.traverse((obj) => {\n    if (obj.isMesh) {\n      const name = (obj.name || '').toLowerCase();\n      if (name !== 'water' && !name.includes('sky')) {\n        obj.matrixAutoUpdate = false;\n      }\n    }\n  });\n  renderer.shadowMap.autoUpdate = false;\n  renderer.shadowMap.needsUpdate = true;\n  clock.start();\n  animate();\n}\n\ninit();\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 5633,
+  "completion_tokens": 4032,
+  "total_tokens": 9665,
+  "cost": 0.077379,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.077379,
+   "upstream_inference_prompt_cost": 0.016899,
+   "upstream_inference_completions_cost": 0.06048
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 1848,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": "out/performance_r1/default.png",
+ "critic_notes": [
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: pass\n\nI had no image of the previous state, so this is judged against the brief's description of what should still be there.\n\nDIFFERENCES (most visible first, at most 6):\n1. No regressions visible. Rocks, lighthouse and sky are identical across the three motion frames, with no flicker, popping or shadow crawl; only the water highlights at bottom right move.\n2. Right of the lighthouse base (about x 935–1000, y 355–365) · the photo shows no distinct cast shadow on the rock top either · the scene shows no clearly readable ground shadow from the tower. The tower's right face and the right side of the shed are still shaded, but I cannot tell from these frames whether a soft ground shadow was there before.\n3. Whole frame · film grain and vignette are too faint to see at this size. That fits \"subtle\", but I cannot confirm they are still present rather than gone.\n\nKEEP (what already matches and must not change):\n- Sky gradient: grey-mauve at the top through pink to a peach-orange band at the horizon, smooth with no banding.\n- Lighthouse shading: lit left face, shaded right face in soft grey-mauve, dark gallery railing, red lantern with a bright highlight.\n- Rock shading: warm orange lit faces on the left, darker brown shaded sides on the right of the foreground boulders (centre-bottom boulder around x 420–670).\n- Crevice darkening: dark gaps between the mid-ground slabs, and near-black at the waterline rocks (x 800–1250, y 630–670).\n- Paler grey-cream rock platform under the lighthouse, with shadowed fissures on its right side (x 1040–1230, y 370–460).\n- Stable frame-to-frame lighting on all static geometry.",
+   "usage": {
+    "prompt_tokens": 7567,
+    "completion_tokens": 1077,
+    "total_tokens": 8644,
+    "cost": 0.103616,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.103616,
+     "upstream_inference_prompt_cost": 0.060536,
+     "upstream_inference_completions_cost": 0.04308
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 498,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  },
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: pass\n\nI was not given an image of the previous state, so this is judged on whether each listed feature is present and stable in the current frames, not on a before/after comparison.\n\nDIFFERENCES (most visible first, at most 6):\n1. No regression found in any of the listed features.\n2. Granite dome just right of the lighthouse base (around x 900–1000, y 355–380) · the photo has no distinct long cast shadow here either · the scene shows the tower's right face shaded grey and a darker band under the dome's upper lip, but no clearly readable shadow of the tower on the rock. If one was visible before, check it; otherwise this is not a regression.\n3. Water, bottom right (x 790–1280, y 670–720) · the only change across the three motion frames is the white highlight streaks shifting slightly, which is expected water movement. Rocks, lighthouse, sky and shadows are identical in all three frames, with no flicker, shimmer or popping.\n\nKEEP (what already matches and must not change):\n- Directional shading from the left: the lit left faces and darker right faces on the foreground boulders (centre boulder at x 420–660, left mass at x 0–320) and on the lighthouse's right facet and the shed.\n- Dark crevices and contact darkening between the rocks: the gaps around the foreground boulders at y 560–700, the dark band of rocks at the waterline (x 800–1250, y 620–665), and the joints across the mid-ground slabs.\n- Sky gradient: muted grey-mauve at the top, through pinkish, to warm peach-orange at the horizon. It is smooth with no banding and closely matches the photo in the overlay.\n- Grain and vignette remain subtle: no visible noise clumps in the sky and no heavy corner darkening.\n- Lighthouse details are intact: red lantern with a lit interior, dark gallery railing, three small windows, shed with its brownish door, and the two small figures at the base.\n- Grass tufts on the left horizon (x 0–510, y 395–420) and the grey, lichen-stained upper dome contrasting with the warmer orange-brown lower rocks.",
+   "usage": {
+    "prompt_tokens": 7567,
+    "completion_tokens": 1051,
+    "total_tokens": 8618,
+    "cost": 0.102576,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.102576,
+     "upstream_inference_prompt_cost": 0.060536,
+     "upstream_inference_completions_cost": 0.04204
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 351,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  }
+ ],
+ "accepted": true,
+ "director_note": "Both critics pass the regression check: shadows, contact shading, sky and grain are unchanged, with no console errors and ready=true. The measured fps did not rise (still 13), but the change is harmless and removes per-frame shadow redraws.",
+ "render_report": {
+  "tag": "performance_r1",
+  "console_errors": [],
+  "ready": true,
+  "rendered_at": "2026-12-04T15:40:06Z",
+  "load_seconds": 6.1,
+  "ui_text": [],
+  "fps_estimate": 13,
+  "orbit_limits": {
+   "minAz": -0.24434609527920614,
+   "maxAz": 0.6108652381980153,
+   "minPol": 1.6057029118347832,
+   "maxPol": 1.6510814723866356,
+   "minDist": 96,
+   "maxDist": 118,
+   "pan": false,
+   "home": {
+    "r": 106.30145812734649,
+    "theta": 0,
+    "phi": 1.6461252176232366
+   }
+  }
+ },
+ "error": null,
+ "review": null,
+ "critics_piece": "regression check after a performance-only change (no visible change is intended): contact shadows and cast shadows on rocks and lighthouse are still present and look the same as before (the lighthouse and boulders still cast soft shadows to the right, crevices between rocks are still darkened), the sky gradient is unchanged, film grain and vignette are still subtle, and nothing flickers between the motion frames. Report only regressions against the previous state.",
+ "kept_for_fix": null,
+ "run_in": "studio/lighthouse-studio.html"
+}

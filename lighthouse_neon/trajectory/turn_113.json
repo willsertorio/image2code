@@ -1,0 +1,138 @@
+{
+ "n": 113,
+ "stage": "html",
+ "piece": "terrain material",
+ "started_at": "2026-12-04T14:32:39Z",
+ "ended_at": "2026-12-04T14:33:30Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scene/src/rockmat.js",
+ "prompt": "Rewrite `scene/src/rockmat.js` IN PLACE as a much simpler and cheaper material. Return the complete file (about 150 lines). Do not touch any other file. No UI, no helpers, no console errors. `build(ctx)` must still await its texture loads.\n\n## What this file does and why it changes\n`rockmat.js` builds ONE material and assigns it to every mesh named `terrain` or `boulder` (the procedural base terrain from rocks.js and a few leftover procedural boulders). Most of the terrain is now covered by scanned rock patches from another file, so this material only shows in the gaps between them, beyond them, and at the shoreline.\n\nWhat is wrong now:\n- It paints the dome area chalk white. This shows as three pure-white blobs on the skyline left of the dome (frame x 40 to 47%, y 54 to 56%), as a white sliver on the dome's right flank (x 89%, y 63%), and as white patches in the orbit views.\n- It draws thin procedural Voronoi crack lines that look painted on.\n- It bakes fake sun shading into the colour.\n- It is expensive (Voronoi and many texture lookups per pixel), and the scene runs at 14 fps.\n\nThe new material must match the scanned rock next to it: muted warm tan on the slopes, warm pale grey in the dome area, near-black where wet at the waterline, with real texture grain. No procedural cracks, no baked lighting.\n\n## Keep\n- `computeLinearAverage(tex, fallbackHex)` as it is.\n- `export async function build(ctx)`.\n- The final `ctx.scene.traverse` that sets `obj.material = material` on meshes named `terrain` or `boulder`.\n- The `VERT_COMMON` and `VERT_BEGIN` strings (varyings `vRockPos`, `vRockNrm`).\n\n## Textures\nLoad only these four, with `THREE.TextureLoader().loadAsync` (paths relative to the page):\n- `assets/rock_boulder_dry_diff_1k.jpg` (pale weathered grey rock with lichen-like mottling, 1024 px colour map)\n- `assets/rock_boulder_dry_nor_1k.jpg` (its OpenGL normal map)\n- `assets/rock_boulder_cracked_diff_1k.jpg` (rock with fine cracks, 1024 px colour map; only its brightness is used)\n- `assets/rock_boulder_cracked_nor_1k.jpg` (its OpenGL normal map)\n\nDo NOT load the `dark_rock` textures any more.\n\nFor all four: `wrapS = wrapT = THREE.RepeatWrapping`, anisotropy `Math.min(8, renderer.capabilities.getMaxAnisotropy())`. Set `colorSpace = THREE.SRGBColorSpace` on the two colour maps only.\n\nCompute `dryAvg = computeLinearAverage(dryDiff, '#9a968e')` (a Vector3) and `crkAvg = computeLinearAverage(crkDiff, '#b08a62')`. Pass `uCrkAvg` as ONE float: `(crkAvg.x + crkAvg.y + crkAvg.z) / 3`.\n\n## Material\n`new THREE.MeshStandardMaterial({ vertexColors: false, roughness: 0.92, metalness: 0 })`. The vertex colours on the geometry are no longer used.\n\n`material.customProgramCacheKey = () => 'rockmat-v5'`.\n\nUniforms set in `onBeforeCompile`:\n- `uDryD`, `uDryN`, `uCrkD`, `uCrkN`: the four textures\n- `uDryAvg`: Vector3\n- `uCrkAvg`: float\n- `uColDome = new THREE.Color('#a99889')`\n- `uColHigh = new THREE.Color('#a69384')`\n- `uColLow = new THREE.Color('#705849')`\n- `uColWet = new THREE.Color('#2a2420')`\n\nVertex shader: the same two replacements as now (`#include <common>` -> VERT_COMMON, `#include <begin_vertex>` -> VERT_BEGIN).\n\nFragment shader: four replacements with exactly these strings.\n\n`#include <common>` ->\n```glsl\n#include <common>\nvarying vec3 vRockPos;\nvarying vec3 vRockNrm;\nuniform sampler2D uDryD;\nuniform sampler2D uDryN;\nuniform sampler2D uCrkD;\nuniform sampler2D uCrkN;\nuniform vec3 uDryAvg;\nuniform float uCrkAvg;\nuniform vec3 uColDome;\nuniform vec3 uColHigh;\nuniform vec3 uColLow;\nuniform vec3 uColWet;\nvec3 gRp;\nvec3 gTw;\nfloat gWet;\nfloat rockHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }\nfloat rockNoise(vec2 p) {            // value noise, -1..1\n  vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);\n  return mix(mix(rockHash(i), rockHash(i + vec2(1.0, 0.0)), u.x), mix(rockHash(i + vec2(0.0, 1.0)), rockHash(i + vec2(1.0, 1.0)), u.x), u.y) * 2.0 - 1.0;\n}\nvec3 triDiff(sampler2D t, vec3 p, vec3 w, float s) {\n  return texture2D(t, p.zy * s).rgb * w.x + texture2D(t, p.xz * s).rgb * w.y + texture2D(t, p.xy * s).rgb * w.z;\n}\nvec3 triNormal(sampler2D t, vec3 p, vec3 n, vec3 w, float s, float strength) {   // whiteout blend, returns a WORLD normal\n  vec3 tx = texture2D(t, p.zy * s).xyz * 2.0 - 1.0;\n  vec3 ty = texture2D(t, p.xz * s).xyz * 2.0 - 1.0;\n  vec3 tz = texture2D(t, p.xy * s).xyz * 2.0 - 1.0;\n  tx.xy *= strength; ty.xy *= strength; tz.xy *= strength;\n  tx = vec3(tx.xy + n.zy, abs(tx.z) * n.x);\n  ty = vec3(ty.xy + n.xz, abs(ty.z) * n.y);\n  tz = vec3(tz.xy + n.xy, abs(tz.z) * n.z);\n  return normalize(tx.zyx * w.x + ty.xzy * w.y + tz.xyz * w.z);\n}\n```\n(The old `rockHash2`, `rockCells`, `rockJoint`, `gZone`, `uDrkD`, `uDrkN`, `uDrkAvg` are deleted.)\n\n`#include <color_fragment>` ->\n```glsl\n#include <color_fragment>\nvec3 rkN = normalize(vRockNrm);\nvec3 rkTw = pow(abs(rkN), vec3(4.0)); rkTw /= (rkTw.x + rkTw.y + rkTw.z);\nfloat rkNa = rockNoise(vRockPos.xz * 0.11 + 3.3);\nfloat rkNb = rockNoise(vRockPos.xz * 0.11 + 27.1);\nvec3 rkP = vRockPos; rkP.xz += 0.9 * vec2(rkNa, rkNb);          // bend the tiling so no straight grid shows\ngRp = rkP; gTw = rkTw;\nvec3 rkDry = triDiff(uDryD, rkP, rkTw, 1.0 / 4.5) / uDryAvg;     // grain and mottling, 4.5 m tile\nrkDry = mix(vec3(1.0), vec3(dot(rkDry, vec3(0.3333))), 0.55);    // brightness only, softened\nfloat rkCrk = dot(triDiff(uCrkD, rkP + vec3(-31.0, 2.1, 17.0), rkTw, 1.0 / 8.0), vec3(0.3333)) / uCrkAvg;   // real crack lines, 8 m tile\nvec3 rkDetail = clamp(rkDry * mix(1.0, clamp(rkCrk, 0.45, 1.10), 0.5), 0.35, 1.5);\n// zones by world position: dome (warm pale grey) around and right of the lighthouse, tan slopes elsewhere, browner low down\nfloat rkFootZ = 15.0 + 9.0 * smoothstep(-9.0, 5.0, vRockPos.x);\nfloat rkDome = smoothstep(-19.0, -15.0, vRockPos.x + 2.0 * rkNa) * (1.0 - smoothstep(-2.5, 2.5, vRockPos.z + 3.0 * rkNb - rkFootZ));\nvec3 rkSlope = mix(uColLow, uColHigh, smoothstep(0.8, 7.5, vRockPos.y));\nvec3 rkAlbedo = mix(rkSlope, uColDome, rkDome) * rkDetail;\nrkAlbedo *= 1.0 + 0.10 * rockNoise(vRockPos.xz * 0.07 + 5.0);    // broad patches\nrkAlbedo *= mix(0.72, 1.0, smoothstep(0.35, 0.80, rkN.y));       // steep crevice walls a little darker\nfloat rkNw = rockNoise(vRockPos.xz * 0.9);\n// near-black ground between the foreground boulders near the camera\nfloat rkPit = (1.0 - smoothstep(1.7, 2.8, vRockPos.y + 0.25 * rkNw)) * smoothstep(64.0, 70.0, vRockPos.z);\nrkAlbedo *= mix(1.0, 0.22, rkPit);\n// wet rock at the waterline: matte charcoal brown\nfloat rkWet = 1.0 - smoothstep(0.45, 1.30, vRockPos.y + 0.35 * rkNw);\nrkAlbedo = mix(rkAlbedo, uColWet * (0.8 + 0.4 * rkDetail.r), 0.92 * rkWet);\ngWet = rkWet;\ndiffuseColor.rgb = min(rkAlbedo, vec3(0.55));                    // never chalk white\n```\n\n`#include <roughnessmap_fragment>` ->\n```glsl\n#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.75, gWet);\n```\n\n`#include <normal_fragment_maps>` ->\n```glsl\n#include <normal_fragment_maps>\nvec3 rkNW = normalize(vRockNrm);\nvec3 rkNA = triNormal(uDryN, gRp, rkNW, gTw, 1.0 / 4.5, 0.35);\nvec3 rkNB = triNormal(uCrkN, gRp + vec3(-31.0, 2.1, 17.0), rkNW, gTw, 1.0 / 8.0, 0.45);\nnormal = normalize(normal + mat3(viewMatrix) * ((rkNA - rkNW) + (rkNB - rkNW)));\n```\n\nThere must be no other shader code: no Voronoi, no joint lines, no `rkSun` sun-direction shading, no vertex-colour zone detection.\n\n## Expected result (1280 x 720)\n- Default view: the three rounded blobs on the skyline left of the dome (x 40 to 47%, y 54 to 56%) are dull tan-grey rock (about `#b5a391` in sun), not white. The white sliver on the dome's right flank (x 89%, y 63%) is gone. Bare terrain showing between scanned rock patches has the same muted tan or warm grey as the rock beside it.\n- The ground between the foreground boulders (lower left, bottom centre) stays near-black brown.\n- Rock at the waterline in the bottom-right corner stays dark charcoal brown.\n- Orbit views: no white or chalky patches anywhere, and no flat areas with thin painted crack lines.\n- Nothing else changes: skyline, dome, slopes, lighthouse, annex, people, foreground boulders and the water corner look as before.",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "reference/photo.png"
+  },
+  {
+   "type": "image",
+   "file": "out/rocks-slopes heightfield_r1/default.png"
+  }
+ ],
+ "context": [
+  "scene/src/main.js"
+ ],
+ "model_reply": "Rewrote `scene/src/rockmat.js` to use a simpler, faster rock material driven by world-position color zones and two triplanar texture sets (`rock_boulder_dry` and `rock_boulder_cracked`), removing the `dark_rock` textures, vertex-color zoning, procedural Voronoi cracks, and baked sun shading. The updated shader matches the muted warm tan slopes, pale warm grey dome, dark foreground boulder pits, and wet waterline rock while capping albedo so no chalk-white patches appear.\n\n```js\nimport * as THREE from 'three';\n\nfunction computeLinearAverage(tex, fallbackHex) {\n  const color = new THREE.Color();\n  try {\n    const canvas = document.createElement('canvas');\n    canvas.width = 16;\n    canvas.height = 16;\n    const c2d = canvas.getContext('2d');\n    c2d.drawImage(tex.image, 0, 0, 16, 16);\n    const { data } = c2d.getImageData(0, 0, 16, 16);\n    let r = 0;\n    let g = 0;\n    let b = 0;\n    const count = 16 * 16;\n    for (let i = 0; i < data.length; i += 4) {\n      r += data[i];\n      g += data[i + 1];\n      b += data[i + 2];\n    }\n    const scale = 1 / (count * 255);\n    color.setRGB(r * scale, g * scale, b * scale, THREE.SRGBColorSpace);\n  } catch {\n    color.set(fallbackHex);\n  }\n  return new THREE.Vector3(\n    Math.max(0.02, color.r),\n    Math.max(0.02, color.g),\n    Math.max(0.02, color.b)\n  );\n}\n\nconst VERT_COMMON = /* glsl */ `#include <common>\nvarying vec3 vRockPos;\nvarying vec3 vRockNrm;`;\n\nconst VERT_BEGIN = /* glsl */ `#include <begin_vertex>\nvRockPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvRockNrm = normalize(mat3(modelMatrix) * objectNormal);`;\n\nconst FRAG_COMMON = /* glsl */ `#include <common>\nvarying vec3 vRockPos;\nvarying vec3 vRockNrm;\nuniform sampler2D uDryD;\nuniform sampler2D uDryN;\nuniform sampler2D uCrkD;\nuniform sampler2D uCrkN;\nuniform vec3 uDryAvg;\nuniform float uCrkAvg;\nuniform vec3 uColDome;\nuniform vec3 uColHigh;\nuniform vec3 uColLow;\nuniform vec3 uColWet;\nvec3 gRp;\nvec3 gTw;\nfloat gWet;\nfloat rockHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }\nfloat rockNoise(vec2 p) {            // value noise, -1..1\n  vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);\n  return mix(mix(rockHash(i), rockHash(i + vec2(1.0, 0.0)), u.x), mix(rockHash(i + vec2(0.0, 1.0)), rockHash(i + vec2(1.0, 1.0)), u.x), u.y) * 2.0 - 1.0;\n}\nvec3 triDiff(sampler2D t, vec3 p, vec3 w, float s) {\n  return texture2D(t, p.zy * s).rgb * w.x + texture2D(t, p.xz * s).rgb * w.y + texture2D(t, p.xy * s).rgb * w.z;\n}\nvec3 triNormal(sampler2D t, vec3 p, vec3 n, vec3 w, float s, float strength) {   // whiteout blend, returns a WORLD normal\n  vec3 tx = texture2D(t, p.zy * s).xyz * 2.0 - 1.0;\n  vec3 ty = texture2D(t, p.xz * s).xyz * 2.0 - 1.0;\n  vec3 tz = texture2D(t, p.xy * s).xyz * 2.0 - 1.0;\n  tx.xy *= strength; ty.xy *= strength; tz.xy *= strength;\n  tx = vec3(tx.xy + n.zy, abs(tx.z) * n.x);\n  ty = vec3(ty.xy + n.xz, abs(ty.z) * n.y);\n  tz = vec3(tz.xy + n.xy, abs(tz.z) * n.z);\n  return normalize(tx.zyx * w.x + ty.xzy * w.y + tz.xyz * w.z);\n}`;\n\nconst FRAG_COLOR = /* glsl */ `#include <color_fragment>\nvec3 rkN = normalize(vRockNrm);\nvec3 rkTw = pow(abs(rkN), vec3(4.0)); rkTw /= (rkTw.x + rkTw.y + rkTw.z);\nfloat rkNa = rockNoise(vRockPos.xz * 0.11 + 3.3);\nfloat rkNb = rockNoise(vRockPos.xz * 0.11 + 27.1);\nvec3 rkP = vRockPos; rkP.xz += 0.9 * vec2(rkNa, rkNb);          // bend the tiling so no straight grid shows\ngRp = rkP; gTw = rkTw;\nvec3 rkDry = triDiff(uDryD, rkP, rkTw, 1.0 / 4.5) / uDryAvg;     // grain and mottling, 4.5 m tile\nrkDry = mix(vec3(1.0), vec3(dot(rkDry, vec3(0.3333))), 0.55);    // brightness only, softened\nfloat rkCrk = dot(triDiff(uCrkD, rkP + vec3(-31.0, 2.1, 17.0), rkTw, 1.0 / 8.0), vec3(0.3333)) / uCrkAvg;   // real crack lines, 8 m tile\nvec3 rkDetail = clamp(rkDry * mix(1.0, clamp(rkCrk, 0.45, 1.10), 0.5), 0.35, 1.5);\n// zones by world position: dome (warm pale grey) around and right of the lighthouse, tan slopes elsewhere, browner low down\nfloat rkFootZ = 15.0 + 9.0 * smoothstep(-9.0, 5.0, vRockPos.x);\nfloat rkDome = smoothstep(-19.0, -15.0, vRockPos.x + 2.0 * rkNa) * (1.0 - smoothstep(-2.5, 2.5, vRockPos.z + 3.0 * rkNb - rkFootZ));\nvec3 rkSlope = mix(uColLow, uColHigh, smoothstep(0.8, 7.5, vRockPos.y));\nvec3 rkAlbedo = mix(rkSlope, uColDome, rkDome) * rkDetail;\nrkAlbedo *= 1.0 + 0.10 * rockNoise(vRockPos.xz * 0.07 + 5.0);    // broad patches\nrkAlbedo *= mix(0.72, 1.0, smoothstep(0.35, 0.80, rkN.y));       // steep crevice walls a little darker\nfloat rkNw = rockNoise(vRockPos.xz * 0.9);\n// near-black ground between the foreground boulders near the camera\nfloat rkPit = (1.0 - smoothstep(1.7, 2.8, vRockPos.y + 0.25 * rkNw)) * smoothstep(64.0, 70.0, vRockPos.z);\nrkAlbedo *= mix(1.0, 0.22, rkPit);\n// wet rock at the waterline: matte charcoal brown\nfloat rkWet = 1.0 - smoothstep(0.45, 1.30, vRockPos.y + 0.35 * rkNw);\nrkAlbedo = mix(rkAlbedo, uColWet * (0.8 + 0.4 * rkDetail.r), 0.92 * rkWet);\ngWet = rkWet;\ndiffuseColor.rgb = min(rkAlbedo, vec3(0.55));                    // never chalk white`;\n\nconst FRAG_ROUGHNESS = /* glsl */ `#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.75, gWet);`;\n\nconst FRAG_NORMAL = /* glsl */ `#include <normal_fragment_maps>\nvec3 rkNW = normalize(vRockNrm);\nvec3 rkNA = triNormal(uDryN, gRp, rkNW, gTw, 1.0 / 4.5, 0.35);\nvec3 rkNB = triNormal(uCrkN, gRp + vec3(-31.0, 2.1, 17.0), rkNW, gTw, 1.0 / 8.0, 0.45);\nnormal = normalize(normal + mat3(viewMatrix) * ((rkNA - rkNW) + (rkNB - rkNW)));`;\n\nexport async function build(ctx) {\n  const loader = new THREE.TextureLoader();\n  const [dryDiff, dryNor, crkDiff, crkNor] = await Promise.all([\n    loader.loadAsync('assets/rock_boulder_dry_diff_1k.jpg'),\n    loader.loadAsync('assets/rock_boulder_dry_nor_1k.jpg'),\n    loader.loadAsync('assets/rock_boulder_cracked_diff_1k.jpg'),\n    loader.loadAsync('assets/rock_boulder_cracked_nor_1k.jpg'),\n  ]);\n\n  const maxAniso = Math.min(8, ctx.renderer.capabilities.getMaxAnisotropy());\n  for (const tex of [dryDiff, dryNor, crkDiff, crkNor]) {\n    tex.wrapS = THREE.RepeatWrapping;\n    tex.wrapT = THREE.RepeatWrapping;\n    tex.anisotropy = maxAniso;\n  }\n  dryDiff.colorSpace = THREE.SRGBColorSpace;\n  crkDiff.colorSpace = THREE.SRGBColorSpace;\n\n  const dryAvg = computeLinearAverage(dryDiff, '#9a968e');\n  const crkAvgVec = computeLinearAverage(crkDiff, '#b08a62');\n  const crkAvg = (crkAvgVec.x + crkAvgVec.y + crkAvgVec.z) / 3;\n\n  const colDome = new THREE.Color('#a99889');\n  const colHigh = new THREE.Color('#a69384');\n  const colLow = new THREE.Color('#705849');\n  const colWet = new THREE.Color('#2a2420');\n\n  const material = new THREE.MeshStandardMaterial({\n    vertexColors: false,\n    roughness: 0.92,\n    metalness: 0,\n  });\n\n  material.customProgramCacheKey = () => 'rockmat-v5';\n  material.onBeforeCompile = (shader) => {\n    shader.uniforms.uDryD = { value: dryDiff };\n    shader.uniforms.uDryN = { value: dryNor };\n    shader.uniforms.uCrkD = { value: crkDiff };\n    shader.uniforms.uCrkN = { value: crkNor };\n    shader.uniforms.uDryAvg = { value: dryAvg };\n    shader.uniforms.uCrkAvg = { value: crkAvg };\n    shader.uniforms.uColDome = { value: colDome };\n    shader.uniforms.uColHigh = { value: colHigh };\n    shader.uniforms.uColLow = { value: colLow };\n    shader.uniforms.uColWet = { value: colWet };\n\n    shader.vertexShader = shader.vertexShader\n      .replace('#include <common>', VERT_COMMON)\n      .replace('#include <begin_vertex>', VERT_BEGIN);\n\n    shader.fragmentShader = shader.fragmentShader\n      .replace('#include <common>', FRAG_COMMON)\n      .replace('#include <color_fragment>', FRAG_COLOR)\n      .replace('#include <roughnessmap_fragment>', FRAG_ROUGHNESS)\n      .replace('#include <normal_fragment_maps>', FRAG_NORMAL);\n  };\n\n  ctx.scene.traverse((obj) => {\n    if (obj.isMesh && (obj.name === 'terrain' || obj.name === 'boulder')) {\n      obj.material = material;\n    }\n  });\n}\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 12304,
+  "completion_tokens": 5856,
+  "total_tokens": 18160,
+  "cost": 0.124752,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.124752,
+   "upstream_inference_prompt_cost": 0.036912,
+   "upstream_inference_completions_cost": 0.08784
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 2681,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": "out/terrain material_r1/default.png",
+ "critic_notes": [
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nMost of the listed checks hold, but the rock at the waterline is not dark, and two orbit views show surfaces that do not read as rock.\n\nDIFFERENCES (most visible first, at most 6):\n1. Default, lower right above the water (x 60–100%, y 72–92%) · the photo's rock darkens steadily towards the sea, from deep red-brown to near-black wet rock at the water's edge · the scene has a large slab (x 60–92%, y 72–85%) as bright and pale tan as the dome, and the strip touching the water (x 62–100%, y 84–92%) is mid orange-brown. Only a thin line at the very edge is dark. Orbit_low and orbit_far show the same mid-brown band at the waterline.\n2. Orbit_left, bottom band (x 0–100%, y 83–100%) · the photo has no comparable surface; its shaded rock still shows grain and joints · the scene shows a wide, smooth, almost featureless dark brown sheet with a few soft ridges, which reads as mud or matte plastic. There are no painted crack lines on it, but it is still a flat, untextured surface.\n3. Orbit_left, centre and right foreground masses (x 37–100%, y 58–92%) · the photo's rock near the dome is smooth, pinkish-tan granite with crisp dark joints · the scene shows pale, chalky beige lumps with a fine pebbly, popcorn-like surface. They are clearly lighter and less saturated than the tan ledges to their left (x 0–35%, y 56–80%), so adjacent rock does not match in tone.\n4. Default, whole slope and dome (x 20–100%, y 50–85%) · the photo's surface is broken up by darker grey-brown staining and shaded joints, with strong light-to-dark contrast between sunlit faces and crevices · the scene is a fairly even tan with soft, low-contrast mottling, so the slope looks flatter and more uniformly lit.\n5. Default, foreground boulders (x 0–55%, y 60–100%) · the photo's boulders are golden-pink on lit faces with smooth, clean surfaces · the scene's are more saturated orange-brown with a coarse blotchy pattern, most obvious on the left mass (x 0–25%, y 62–88%) and the central boulder (x 35–54%, y 73–100%).\n\nKEEP (what already matches and must not change):\n- The three rounded blobs on the skyline left of the dome (default x 40–47%, y 54–56%) are dull tan-grey, not white, in the default and orbit views.\n- No white or chalky slivers remain at default x 89%, y 63%, at orbit_right x 77–80%, y 63–70%, or at the orbit_far right edge; all are tan rock.\n- No thin painted crack lines appear on flat surfaces in orbit_left bottom left or orbit_high bottom.\n- In the default view, bare terrain between rock patches on the mid slope (x 15–60%, y 56–75%) blends with the neighbouring rock in the same muted tan.\n- Ground in the gaps between the foreground boulders (default x 22–38%, y 78–100%) is dark.\n- The skyline height and outline, dome silhouette, lighthouse, people, sky gradient and the placement of the water corner all line up with the photo in the overlay.",
+   "usage": {
+    "prompt_tokens": 14095,
+    "completion_tokens": 4133,
+    "total_tokens": 18228,
+    "cost": 0.27808,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.27808,
+     "upstream_inference_prompt_cost": 0.11276,
+     "upstream_inference_completions_cost": 0.16532
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 3021,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  },
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: pass\n\nDIFFERENCES (most visible first, at most 6):\n1. Waterline band (default x 62 to 100%, y 83 to 92%) · the photo shows very dark brown, almost black wet rock just above the water · the scene's rock here is mid orange-brown, darker than the slope above it but still clearly lighter and more saturated than the photo.\n2. Lighthouse dome and upper slope (default x 48 to 100%, y 50 to 68%) · the photo shows pale pinkish-grey rock with darker grey-brown stain streaks and crisp dark joint lines · the scene shows a more even warm tan with soft mottling, fewer dark streaks and a slightly yellower hue.\n3. orbit_left, centre to right (x 37 to 100%, y 58 to 92%) · the photo has nothing at this distance, but its near rocks are warm orange-tan with sharp grain · the scene's big near boulders are pale cream-tan with soft, blurry surface detail, noticeably lighter than the terrain behind them; they are not white.\n4. orbit_left bottom band (x 0 to 100%, y 85 to 100%) and orbit_far bottom left (x 0 to 65%, y 80 to 100%) · the photo's foreground ground is broken into boulders · the scene shows broad, smooth, dark brown surfaces with very little texture. No painted crack lines are visible; it reads as plain and flat rather than wrong-coloured.\n5. Skyline left and mid-ground (default x 8 to 35%, y 55 to 58%) · the photo has small dark tufts of dry grass and a brownish-olive vegetation strip between the rocks · the scene is bare tan rock all the way to the skyline.\n6. Foreground boulders (default x 0 to 55%, y 62 to 100%) · the photo shows orange-tan sunlit faces with greyer, cooler shadow sides · the scene's lit and shadow sides are both a similar saturated orange-brown, so it has less cool-grey variation.\n\nKEEP (what already matches and must not change):\n- The three rounded blobs on the skyline left of the dome (default x 40 to 47%, y 54 to 56%) are dull tan-grey, matching the adjacent rock, in the default view and in every orbit view.\n- No white or chalky slivers remain at default x 89%, y 63% (now a dark crevice in tan rock), at orbit_right x 77 to 80%, y 63 to 70% (tan rock), or at the right edge of orbit_far (tan rock).\n- No flat surfaces with thin painted crack lines are visible in orbit_left bottom left or orbit_high bottom.\n- Bare terrain between rock patches on the mid slope (default x 15 to 60%, y 58 to 75%) is the same muted tan as the neighbouring rock, with no visible seams or colour jumps.\n- The ground between the foreground boulders (default x 28 to 40%, y 78 to 85%; x 55 to 62%, y 85 to 98%) is dark brown and reads as shadowed gaps.\n- The overall warm sunset tone on the rock, lighter and paler on the dome and deeper orange in the foreground, matches the photo's gradient.\n- The skyline height and dome silhouette line up with the photo in the overlay.\n- The lighthouse, the two people and the water corner are present and in the right positions.",
+   "usage": {
+    "prompt_tokens": 14095,
+    "completion_tokens": 3090,
+    "total_tokens": 17185,
+    "cost": 0.23636,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.23636,
+     "upstream_inference_prompt_cost": 0.11276,
+     "upstream_inference_completions_cost": 0.1236
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 1962,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  }
+ ],
+ "accepted": true,
+ "director_note": "The white blobs, chalky slivers and painted crack lines are gone in the default and all orbit views, bare terrain now matches the scanned rock beside it, and there are no console errors with ready=true. The mid-brown waterline band comes from the old smooth shore ovals, which the next turn replaces.",
+ "render_report": {
+  "tag": "terrain material_r1",
+  "console_errors": [],
+  "ready": true,
+  "rendered_at": "2026-12-04T14:33:30Z",
+  "load_seconds": 3.3,
+  "ui_text": [],
+  "fps_estimate": 16,
+  "orbit_limits": {
+   "minAz": -0.24434609527920614,
+   "maxAz": 0.6108652381980153,
+   "minPol": 1.6057029118347832,
+   "maxPol": 1.6510814723866356,
+   "minDist": 96,
+   "maxDist": 118,
+   "pan": false,
+   "home": {
+    "r": 106.30145812734649,
+    "theta": 0,
+    "phi": 1.6461252176232366
+   }
+  }
+ },
+ "error": null,
+ "review": null,
+ "critics_piece": "terrain orbit: the base terrain material under and between the scanned rocks was replaced. Check in the default and orbit views: the three rounded blobs on the skyline left of the dome (x 40 to 47%, y 54 to 56%) are dull tan-grey rock, not white; no white or chalky slivers or patches remain (default x 89%, y 63%; orbit_right x 77 to 80%, y 63 to 70%; orbit_far right edge); no flat surfaces with thin painted crack lines remain (orbit_left bottom left, orbit_high bottom); bare terrain between rock patches has the same muted tan or warm grey as the rock next to it; rock at the waterline and the ground between the foreground boulders is dark; water corner, skyline, lighthouse, people unchanged. Ignore the shape of the slope ledges, the smooth dark ovals at the shoreline, the water and the lighthouse itself; those are handled in later turns.",
+ "kept_for_fix": null,
+ "run_in": "studio/lighthouse-studio.html"
+}

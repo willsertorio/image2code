@@ -1,0 +1,136 @@
+{
+ "n": 127,
+ "stage": "html",
+ "piece": "water foam flood fix",
+ "started_at": "2026-12-04T15:51:17Z",
+ "ended_at": "2026-12-04T15:52:24Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scene/src/water.js",
+ "prompt": "Edit `scene/src/water.js` and return the complete file. Do not touch any other file. No UI, no helpers, no console errors, no asset files. This is a small fix inside `main()` of `WATER_FRAGMENT_SHADER`: change ONLY the lines listed below.\n\nKEEP exactly as now: the vertex shader, `hash12`, `noise`, `rippleHeight`, `ROT1`/`ROT2`/`ROT3`, `STEEP`, `DIFF_STEP`, the single flow (`vec2 flow = vec2(0.42, 0.0) * uTime; vec2 p = vWorldPos.xz - flow;`), the shore lookup that produces `s`, `fx`, `fz`, `nearW`, the octave weights `w`, the domain warps `q1`, `q2`, `q3`, the normal `n`, `slopeSignal`, the `waterline` expression, the `wetRock` block, the two `far` lines, the final `inverseACES(pow(col, vec3(2.2)), uExposure)`, `SHORE_ROCKS`, `buildShoreTexture`, `build` and `update` (uTime = timeSeconds).\n\n## What is wrong now (bottom-right corner, frame x 60 to 100%, y 93 to 100%)\n1. In the default view the water is a pale, almost white sheet with large hard-edged white blotches; 1.5 s later it is dark slate. Cause: the foam band is defined by water DEPTH (`s < foamLimit`, up to 0.21) and its width is multiplied by the time-driven `wash`. The cove floor is shallow and nearly flat, so whenever `wash` is high, foam floods large areas, and when it is low the foam vanishes. That is the pulsing.\n2. Glint strength is tied to the patch layer (`ampScale = mix(0.6, 1.3, patchVal)`), so pale patches are covered in white dashes and dark patches have none; as patches slide through the small visible area the overall brightness changes.\n3. Around the rock in the water the foam is a thin continuous white outline that looks drawn on.\n4. The water reads neutral to cool grey; it should be a warm grey-mauve.\n\n## A. Foam as a fixed-width line on screen, never a depth band\nDelete the lines that define `band`, `foamLimit`, `foamBand` and its `if` block. Replace them with a foam band measured in SCREEN PIXELS from the waterline:\n- `float gradS = max(fwidth(s), 0.0005);`\n- `float pxToShore = (s - waterline) / gradS;` (roughly how many pixels this fragment is from the waterline)\n- `float foamBand = (1.0 - smoothstep(1.5, 4.5, pxToShore)) * (1.0 - smoothstep(0.08, 0.14, s));`\nSo foam can exist only within about 4 pixels of the waterline AND only where the depth `s` is below 0.14. On a flat shallow floor `fwidth(s)` is tiny, `pxToShore` is large and there is no foam. The band width must NOT depend on `uTime` in any way.\n\n## B. The wash only switches foam segments on and off as it travels along the shore\n- Keep `float wash = 0.5 + 0.5 * noise(vec2(vWorldPos.x * 0.35 - uTime * 0.28, vWorldPos.z * 0.2));`.\n- Use it only as a gate on the foam strength: `float washGate = mix(0.35, 1.0, smoothstep(0.30, 0.65, wash));`.\n- Lace: change the lace line to `float lace = smoothstep(-0.05, 0.25, laceCoarse + 0.25 * laceFine);` so a little less than half of the line is present, with soft edges. `laceCoarse` and `laceFine` stay as they are (taken from `p`).\n- `float foam = clamp(foamBand * lace * washGate, 0.0, 1.0);`\n- Foam colour `cFoam` becomes display `#d6cdc6` (214, 205, 198), mixed over the water at most 0.70: `col = mix(col, cFoam, 0.70 * foam);`.\n- Result: short, soft, broken off-white dashes along the rock edges and around the rock in the water, never a continuous outline, covering less than 4% of the water in every frame.\n\n## C. Constant glint density, fewer and softer glints\n- Set `float ampScale = 1.0;` (do not scale ripples by `patchVal` any more). The patches now change only the body colour.\n- Soft crest lift: change the mix factor from `0.22` to `0.12`.\n- Glints: `float glint = smoothstep(0.16, 0.32, slopeSignal);` and `col = mix(col, cGlint, 0.60 * glint * nearW);`. Glints should cover roughly 8 to 15% of the water as short soft dashes, the same amount everywhere and in every frame.\n\n## D. Smaller, gentler patches so the average brightness stays constant\n- `float nPatch = noise(p / vec2(1.6, 5.0) + vec2(5.3, 9.1));`\n- `float patchVal = smoothstep(-0.35, 0.35, nPatch);`\nThis gives about 5 to 7 soft patches across the visible 10 m of water instead of 2 or 3, so some dark and some pale patches are always in view.\n\n## E. Warmer colours (display values)\n- `cDark` = `#4e454a` (78, 69, 74)\n- `cPale` = `#776b70` (119, 107, 112)\n- `cSkyTint` = `#b09c9c` (176, 156, 156)\n- `cGlint` = `#c9b4ac` (201, 180, 172)\n- `cRockEdge` = `#3a3232` (58, 50, 50)\n- `cWetRock` stays `#2c2623`.\nKeep the rock-edge darkening line (`rockDark`, mix 0.74) as it is.\n\n## Expected at the default view (1280 x 720)\n- Bottom-right corner, frame x 60 to 100%, y 93 to 100%: mid-to-dark warm grey-mauve water in every frame, including the very first one. No white sheet, no large white blotches.\n- Short soft pinkish glints and soft darker and paler patches that keep their shape and slide about 31 px to the right between screenshots 1.5 s apart.\n- Dark water against the rocks, with only short broken off-white foam dashes at the rock edges and around the rock in the water; the dashes appear and fade as the wash runs along the shore.\n- Water appears nowhere else in the frame.",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "reference/photo.png"
+  },
+  {
+   "type": "image",
+   "file": "out/water rigid drift and foam_r1/default.png"
+  }
+ ],
+ "context": [],
+ "model_reply": "I updated `WATER_FRAGMENT_SHADER` in `scene/src/water.js` to replace the depth-based foam band with a fixed screen-pixel waterline band gated by the traveling wash and softer lace, decoupled ripple steepness from the body patches for constant and softer glint density, made the patches smaller and gentler, and shifted the water palette to warmer grey-mauve tones.\n\n```js\nimport * as THREE from 'three';\nimport { heightAt } from './rocks.js';\nimport { INVERSE_ACES_GLSL } from './sky.js';\n\nconst WATER_VERTEX_SHADER = /* glsl */ `\nvarying vec3 vWorldPos;\n\nvoid main() {\n  vec4 wp = modelMatrix * vec4(position, 1.0);\n  vWorldPos = wp.xyz;\n  gl_Position = projectionMatrix * viewMatrix * wp;\n}\n`;\n\nconst WATER_FRAGMENT_SHADER = /* glsl */ `\nuniform float uTime;\nuniform sampler2D uShore;\nuniform float uExposure;\n\nvarying vec3 vWorldPos;\n${INVERSE_ACES_GLSL}\n\nconst float STEEP = 2.15;\nconst float DIFF_STEP = 0.04;\n\nconst mat2 ROT1 = mat2(0.93937, 0.34290, -0.34290, 0.93937);\nconst mat2 ROT2 = mat2(0.82534, -0.56464, 0.56464, 0.82534);\nconst mat2 ROT3 = mat2(0.45360, 0.89121, -0.89121, 0.45360);\n\nfloat hash12(vec2 p) {\n  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));\n  p3 += dot(p3, p3.yzx + 33.33);\n  return fract((p3.x + p3.y) * p3.z);\n}\n\nfloat noise(vec2 p) {\n  vec2 i = floor(p);\n  vec2 f = fract(p);\n  vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);\n  float a = hash12(i);\n  float b = hash12(i + vec2(1.0, 0.0));\n  float c = hash12(i + vec2(0.0, 1.0));\n  float d = hash12(i + vec2(1.0, 1.0));\n  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y) * 2.0 - 1.0;\n}\n\nfloat rippleHeight(vec2 q1, vec2 q2, vec2 q3, vec3 w) {\n  float h = 0.0;\n  if (w.x > 0.001) {\n    h += (0.024 * w.x) * noise(ROT1 * (q1 / vec2(1.1, 2.4)) + vec2(13.7, 29.3));\n  }\n  if (w.y > 0.001) {\n    h += (0.024 * w.y) * noise(ROT2 * (q2 / vec2(0.6, 1.4)) + vec2(-41.2, 17.8));\n  }\n  if (w.z > 0.001) {\n    h += (0.013 * w.z) * noise(ROT3 * (q3 / vec2(0.28, 0.8)) + vec2(73.1, -52.4));\n  }\n  return h;\n}\n\nvoid main() {\n  vec3 wp = vWorldPos;\n\n  // Single rigid drift for the entire water body\n  vec2 flow = vec2(0.42, 0.0) * uTime;\n  vec2 p = vWorldPos.xz - flow;\n\n  vec2 shoreUv = vec2((wp.x + 120.0) / 220.0, (wp.z + 80.0) / 220.0);\n  float s = 1.5;\n  if (shoreUv.x >= 0.0 && shoreUv.x <= 1.0 && shoreUv.y >= 0.0 && shoreUv.y <= 1.0) {\n    float hShore = texture2D(uShore, shoreUv).r * 3.0 - 1.5;\n    s = -hShore;\n  }\n\n  float fx = fwidth(wp.x);\n  float fz = fwidth(wp.z);\n  float footprint = max(fx, fz);\n  float nearW = 1.0 - smoothstep(1.2, 3.5, footprint);\n\n  // Anisotropic per-octave anti-aliasing weights\n  vec3 w = vec3(\n    1.0 - smoothstep(0.45, 0.95, max(fx / 1.1, fz / 2.4)),\n    1.0 - smoothstep(0.45, 0.95, max(fx / 0.6, fz / 1.4)),\n    1.0 - smoothstep(0.45, 0.95, max(fx / 0.28, fz / 0.8))\n  );\n\n  // Smaller, gentler patches sliding rigidly with p\n  float nPatch = noise(p / vec2(1.6, 5.0) + vec2(5.3, 9.1));\n  float patchVal = smoothstep(-0.35, 0.35, nPatch);\n  float ampScale = 1.0;\n\n  // All three ripple octaves and domain warps derived solely from p\n  vec2 q1 = p + 0.45 * vec2(\n    noise(p * 0.27 + vec2(7.1, -2.3)),\n    noise(p * 0.27 + vec2(-3.7, 8.4))\n  );\n  vec2 q2 = p + 0.22 * vec2(\n    noise(p * 0.42 + vec2(11.3, 4.1)),\n    noise(p * 0.42 + vec2(-5.9, -6.2))\n  );\n  vec2 q3 = p;\n\n  float h0 = rippleHeight(q1, q2, q3, w);\n  float dHdx = (rippleHeight(q1 + vec2(DIFF_STEP, 0.0), q2 + vec2(DIFF_STEP, 0.0), q3 + vec2(DIFF_STEP, 0.0), w) - h0) / DIFF_STEP;\n  float dHdz = (rippleHeight(q1 + vec2(0.0, DIFF_STEP), q2 + vec2(0.0, DIFF_STEP), q3 + vec2(0.0, DIFF_STEP), w) - h0) / DIFF_STEP;\n  float steepness = STEEP * ampScale;\n  vec3 n = normalize(vec3(-dHdx * steepness, 1.0, -dHdz * steepness));\n\n  vec3 v = normalize(wp - cameraPosition);\n  vec3 r = reflect(v, n);\n  float slopeSignal = r.y + v.y;\n\n  // Display colours (warm grey-mauve palette, no blue cast)\n  vec3 cDark     = vec3(78.0, 69.0, 74.0) / 255.0;    // #4e454a dark patches and troughs\n  vec3 cPale     = vec3(119.0, 107.0, 112.0) / 255.0; // #776b70 pale patches\n  vec3 cSkyTint  = vec3(176.0, 156.0, 156.0) / 255.0; // #b09c9c warm mauve reflection tint\n  vec3 cGlint    = vec3(201.0, 180.0, 172.0) / 255.0; // #c9b4ac soft pale pinkish-grey glints\n  vec3 cRockEdge = vec3(58.0, 50.0, 50.0) / 255.0;    // #3a3232 dark water near rocks\n  vec3 cWetRock  = vec3(44.0, 38.0, 35.0) / 255.0;    // #2c2623 irregular dark wet rock edge\n  vec3 cFoam     = vec3(214.0, 205.0, 198.0) / 255.0; // #d6cdc6 broken shoreline foam\n\n  // Base body from broad patches\n  vec3 col = mix(cDark, cPale, patchVal);\n\n  // Subtle trough shading and soft crest reflection\n  float trough = smoothstep(0.0, -0.14, slopeSignal);\n  col = mix(col, cDark, 0.28 * trough * nearW);\n  float softLift = smoothstep(0.0, 0.12, slopeSignal);\n  col = mix(col, cSkyTint, 0.12 * softLift * nearW);\n\n  // Short soft scattered glints (~8 to 15% coverage)\n  float glint = smoothstep(0.16, 0.32, slopeSignal);\n  col = mix(col, cGlint, 0.60 * glint * nearW);\n\n  // Darken water within ~0.6 m of any rock\n  float rockDark = 1.0 - smoothstep(0.08, 0.65, s);\n  col = mix(col, cRockEdge, 0.74 * rockDark);\n\n  // Static irregular waterline between rocks\n  float waterline = 0.02 + 0.05 * (0.5 + 0.5 * noise(vec2(vWorldPos.x * 0.7, vWorldPos.z * 0.3) + vec2(31.0)));\n\n  // Fixed-width screen-pixel foam band along the waterline (shallow only)\n  float gradS = max(fwidth(s), 0.0005);\n  float pxToShore = (s - waterline) / gradS;\n  float foamBand = (1.0 - smoothstep(1.5, 4.5, pxToShore)) * (1.0 - smoothstep(0.08, 0.14, s));\n\n  // Traveling shoreline wash gates foam segment strength without changing band width\n  float wash = 0.5 + 0.5 * noise(vec2(vWorldPos.x * 0.35 - uTime * 0.28, vWorldPos.z * 0.2));\n  float washGate = mix(0.35, 1.0, smoothstep(0.30, 0.65, wash));\n\n  // Broken foam lace drifting rigidly with p\n  float laceCoarse = noise(p / vec2(0.90, 1.50) + vec2(5.0, -9.0));\n  float laceFine = noise(p / vec2(0.32, 0.55) + vec2(-14.2, 8.7));\n  float lace = smoothstep(-0.05, 0.25, laceCoarse + 0.25 * laceFine);\n  float foam = clamp(foamBand * lace * washGate, 0.0, 1.0);\n  col = mix(col, cFoam, 0.70 * foam);\n\n  // Output dark wet rock inside the irregular waterline\n  float wetRock = 1.0 - smoothstep(waterline - 0.008, waterline + 0.008, s);\n  col = mix(col, cWetRock, wetRock);\n\n  // Far out the sea takes the horizon glow\n  float far = smoothstep(90.0, 260.0, distance(wp.xz, vec2(0.0, 30.0)));\n  col = mix(col, vec3(217.0, 184.0, 158.0) / 255.0, 0.80 * far);\n  col = mix(col, vec3(230.0, 188.0, 156.0) / 255.0, smoothstep(350.0, 1500.0, distance(wp, cameraPosition)));\n\n  col = clamp(col, 0.0, 1.0);\n  gl_FragColor = vec4(inverseACES(pow(col, vec3(2.2)), uExposure), 1.0);\n}\n`;\n\nconst SHORE_ROCKS = [\n  [-8.5, 71.0, 1.6, 0.9],   // the rock in the water\n  [-11.5, 59.5, 2.0, 1.1],\n  [-7.5, 60.6, 2.4, 1.0],\n  [-2.5, 59.8, 2.3, 1.1],\n  [1.5, 61.0, 2.6, 1.0],\n  [6.5, 59.5, 2.4, 1.2],\n  [11.5, 60.8, 2.7, 1.1],\n];\n\nlet waterMaterial = null;\n\nfunction buildShoreTexture() {\n  const size = 512;\n  const data = new Uint8Array(size * size);\n\n  for (let j = 0; j < size; j++) {\n    const z = -80 + ((j + 0.5) / size) * 220;\n    const rowOffset = j * size;\n    for (let i = 0; i < size; i++) {\n      const x = -120 + ((i + 0.5) / size) * 220;\n      let h = heightAt(x, z);\n      for (let k = 0; k < SHORE_ROCKS.length; k++) {\n        const [cx, cz, a, b] = SHORE_ROCKS[k];\n        const e = Math.hypot((x - cx) / a, (z - cz) / b);\n        h = Math.max(h, 1.8 * (1.04 - e));\n      }\n      const norm = Math.min(1, Math.max(0, (h + 1.5) / 3));\n      data[rowOffset + i] = Math.round(norm * 255);\n    }\n  }\n\n  const tex = new THREE.DataTexture(data, size, size, THREE.RedFormat, THREE.UnsignedByteType);\n  tex.minFilter = THREE.LinearFilter;\n  tex.magFilter = THREE.LinearFilter;\n  tex.wrapS = THREE.ClampToEdgeWrapping;\n  tex.wrapT = THREE.ClampToEdgeWrapping;\n  tex.generateMipmaps = false;\n  tex.flipY = false;\n  tex.unpackAlignment = 1;\n  tex.needsUpdate = true;\n  return tex;\n}\n\nexport async function build(ctx) {\n  const shoreTex = buildShoreTexture();\n\n  const geo = new THREE.PlaneGeometry(4000, 4000, 1, 1);\n  geo.rotateX(-Math.PI / 2);\n\n  waterMaterial = new THREE.ShaderMaterial({\n    uniforms: {\n      uTime: { value: 0 },\n      uShore: { value: shoreTex },\n      uExposure: { value: ctx.renderer.toneMappingExposure },\n    },\n    vertexShader: WATER_VERTEX_SHADER,\n    fragmentShader: WATER_FRAGMENT_SHADER,\n    transparent: false,\n    fog: false,\n    toneMapped: false,\n  });\n\n  const mesh = new THREE.Mesh(geo, waterMaterial);\n  mesh.name = 'water';\n  mesh.castShadow = false;\n  mesh.receiveShadow = false;\n  ctx.scene.add(mesh);\n}\n\nexport function update(ctx, timeSeconds, deltaSeconds) {\n  if (waterMaterial) {\n    waterMaterial.uniforms.uTime.value = timeSeconds;\n    waterMaterial.uniforms.uExposure.value = ctx.renderer.toneMappingExposure;\n  }\n}\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 8539,
+  "completion_tokens": 7585,
+  "total_tokens": 16124,
+  "cost": 0.139392,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.139392,
+   "upstream_inference_prompt_cost": 0.025617,
+   "upstream_inference_completions_cost": 0.113775
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 3540,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": "out/water foam flood fix_r1/default.png",
+ "critic_notes": [
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nDIFFERENCES (most visible first, at most 6):\n1. Whole water patch (x 62–100%, y 93–100%) · the photo shows mid-to-dark, muted warm grey-mauve water with a pinkish cast from the sky · the scene shows a lighter, cooler, near-neutral steel grey with almost no warm or mauve tint. It reads as a flat grey slab, clearly paler than the photo's water in the overlay.\n2. Default frame against the motion frames, upper-left of the water (x 62–80%, y 93–96%) · brightness should be the same mid-dark in every frame · the default view has a broad pale, milky wash there and looks lighter overall than motion_1 to motion_3, so brightness is not steady between frames.\n3. Glints across the water · the photo shows short, soft, blurred pale-pink ripple highlights that blend into the surface · the scene shows sparse, crisp, thin white dashes, all horizontal and of similar length, like scratches on a flat surface. They are white, not pinkish, and have hard edges.\n4. Motion across motion_1 → 2 → 3 · the same glints and broad darker and paler patches should slide steadily to the right · the dashes sit in different, unrelated positions in each frame (the cluster at x 85–97% in motion_1 cannot be followed into motion_2 or motion_3). This reads as reshuffling or flicker, and no broad patches are visibly travelling.\n5. Bottom-left of the water in motion_3 (x 62–67%, y 97–100%) · the photo shows only a faint, broken, soft foam trace at the rock edges · the scene has a bright, continuous white curved line hugging the rock edge. It is absent in the default view, motion_1 and motion_2, so it pops in and looks drawn on.\n6. Water beside the rocks (along the top edge of the water at y ≈ 93%, and around the dark rock at x 67–72%) · the photo shows the water darkening next to the rocks, with dark reflections and soft tonal variation · the scene keeps the same even grey right up to the rock line, with no darker band, and the rock in the water has no soft foam around it.\n\nKEEP (what already matches and must not change):\n- Water is visible only in the bottom-right corner and nowhere else, and its extent and waterline roughly match the photo in the overlay.\n- The dark, low rock sitting in the water at x ≈ 67–72%.\n- No long parallel bands and no visible tiling pattern.\n- Foam and white cover only a few percent of the surface, and no frame turns white or icy.",
+   "usage": {
+    "prompt_tokens": 7719,
+    "completion_tokens": 1737,
+    "total_tokens": 9456,
+    "cost": 0.131232,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.131232,
+     "upstream_inference_prompt_cost": 0.061752,
+     "upstream_inference_completions_cost": 0.06948
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 877,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  },
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nDIFFERENCES (most visible first, at most 6):\n1. Whole water patch (x 62–100%, y 93–100%) · the photo shows densely textured water, with fine mottled ripples everywhere and soft, irregular pale pinkish glints of varied size · the scene shows a smooth, almost flat grey sheet with a few thin, straight, horizontal white dashes (mainly x 85–98%, y 95–97%), which read as drawn-on strokes rather than ripples.\n2. Top edge of the water where it meets the rocks (x 62–88%, y 93–95%) · the photo shows the water at its darkest here, a deep grey-mauve shadowed strip under the rocks · the scene shows a paler, milky grey band along the rock edge with darker water lower down, so the gradient is reversed. This is most obvious in motion_2.\n3. Overall tone · the photo is a mid-to-dark muted grey-mauve with a faint warm/pink cast in the highlights · the scene is a lighter, neutral-to-cool grey, slightly too bright and not warm enough in every frame. No frame turns white or icy.\n4. Around the rock in the water (x 63–70%, y 97–100%) · the photo shows only faint, broken, soft foam flecks · motion_3 shows a thin, crisp, continuous white curved line tracing the rock's left and lower side (x 64–69%, y 97–99.5%), which is much weaker or absent in the default and motion_1. It reads as an outline that appears and disappears.\n5. Motion across the frames · expected is the same glints and patches sliding steadily to the right · the dash clusters on the right do not track as the same marks: they are present in motion_1, sparse or nearly gone in motion_2, and back in different positions in motion_3. The pale broad patch at upper left also brightens in motion_2. This reads as fading and flicker rather than a clear sideways drift.\n6. Glint distribution · the photo has glints spread across the whole patch, densest mid-water · the scene has glints clustered on the right third, leaving the left half (x 62–80%) nearly featureless.\n\nKEEP (what already matches and must not change):\n- Water appears only in the bottom-right corner, and its top edge at about y 93% lines up with the photo's waterline.\n- No frame goes pale, white or icy; brightness is broadly stable across the default and the three motion frames.\n- There are no long parallel bands, no visible tiling and no large jump between frames.\n- Foam covers only a few percent of the water, with no thick white border along the main rock edge.\n- The dark wet rock base directly above the waterline gives a believable shore contact.",
+   "usage": {
+    "prompt_tokens": 7719,
+    "completion_tokens": 2280,
+    "total_tokens": 9999,
+    "cost": 0.152952,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.152952,
+     "upstream_inference_prompt_cost": 0.061752,
+     "upstream_inference_completions_cost": 0.0912
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 1397,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  }
+ ],
+ "accepted": true,
+ "director_note": "The white sheet is gone: the water is mid-grey in every frame, foam covers only a few percent, and it stays confined to the bottom-right corner, with no console errors and ready=true. It is still too flat, slightly pale and cool, and the drift is hard to follow, so one last contrast pass follows.",
+ "render_report": {
+  "tag": "water foam flood fix_r1",
+  "console_errors": [],
+  "ready": true,
+  "rendered_at": "2026-12-04T15:52:24Z",
+  "load_seconds": 5.9,
+  "ui_text": [],
+  "fps_estimate": 20,
+  "orbit_limits": {
+   "minAz": -0.24434609527920614,
+   "maxAz": 0.6108652381980153,
+   "minPol": 1.6057029118347832,
+   "maxPol": 1.6510814723866356,
+   "minDist": 96,
+   "maxDist": 118,
+   "pan": false,
+   "home": {
+    "r": 106.30145812734649,
+    "theta": 0,
+    "phi": 1.6461252176232366
+   }
+  }
+ },
+ "error": null,
+ "review": null,
+ "critics_piece": "water motion: the ocean in the bottom-right corner (default x 60 to 100%, y 93 to 100%). Brightness: the water is a mid-to-dark muted warm grey-mauve in EVERY frame including the default view (no frame turning pale, white or icy; whitish foam covers only a few percent of the water). Motion across the three frames (1.5 s apart): the same ripple glints and broad darker and paler patches slide steadily sideways to the right along the rocks, with no pulsing, no jump and no flicker; no long parallel bands or tiling. Look: short soft pale pinkish glints, darker water next to the rocks, and only a thin, broken, soft off-white foam trace at the rock edges and around the rock in the water (not a continuous drawn-on white outline). Water must be visible in the corner and nowhere else. Ignore the rocks and the lighthouse.",
+ "kept_for_fix": null,
+ "run_in": "studio/lighthouse-studio.html"
+}

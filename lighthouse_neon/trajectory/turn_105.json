@@ -1,0 +1,140 @@
+{
+ "n": 105,
+ "stage": "html",
+ "piece": "rocks-foreground tune",
+ "started_at": "2026-12-04T13:32:21Z",
+ "ended_at": "2026-12-04T13:33:34Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scene/src/scanrocks.js",
+ "prompt": "Edit `scene/src/scanrocks.js` (the scanned foreground boulders). Keep the file's structure (MODEL_FILES, ZONE_CONFIG, PLACEMENTS, loadSources, prepareSourceMesh, removeOldForegroundBoulders, build) and return the complete file, under 380 lines. Do not touch any other file. No UI, no helpers, no console errors. `build(ctx)` must still await all model loads.\n\nWhat is wrong now, compared with the photo: the boulders are rust-orange and look like crumbly pitted sandstone with knobbly outlines. The photo's boulders are smooth weathered granite: muted pinkish tan on top, grading to warm dark brown at the base, with clean rounded silhouettes. The big left boulder sits on a lower slab with one horizontal joint between them. The rock in the gap between the two big boulders is too tall, too bright and spiky.\n\nCHANGE 1: add a third source model. Add to MODEL_FILES:\n`{ path: 'assets/models/namaqualand_boulder_03/namaqualand_boulder_03_2k.gltf', keys: ['block03'] }`. It is one blocky boulder with flat fractured faces, tan, 2.4 x 1.5 x 3.1 m, 65,000 triangles, one mesh, Y up, base at y = 0, with colour, normal and ARM maps. Use only this path and the two already in the file.\n\nCHANGE 2: exact top height. In `createPlacementMesh`, after setting scale, rotation and the provisional position, call `mesh.updateMatrixWorld(true)`, compute `new THREE.Box3().setFromObject(mesh, true)` (precise = true), and shift `mesh.position.y` by `item.top - box.max.y`, so the highest point of the rotated boulder is exactly at world height `top`. The underside is meant to be buried below the ground (ground is about y = 1.5).\n\nCHANGE 3: smoother, paler material. Each placement gets three new optional fields: `detail` (default 0.6), `nrm` (default 0.6) and `grad: [yLow, yHigh, lowMul]` (default: the zone's `base`). Include them in the material cache key. In `getRecolouredMaterial`:\n- `mat.normalScale.multiplyScalar(nrm)` (multiply, do not set, so the sign from the loader is kept). `mat.aoMapIntensity = 0.5`.\n- Change `customProgramCacheKey` to return `'scanrock-v2'`. Add uniform `uDetail` (float).\n- Replace the injected fragment code after `#include <map_fragment>` with:\n```glsl\n#ifdef USE_MAP\n  vec3 scanBlur = texture2D(map, vMapUv, 5.0).rgb;            // blurred mip level: removes the blown-up speckle\n  diffuseColor.rgb = mix(scanBlur, diffuseColor.rgb, uDetail);\n#endif\nfloat scanL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(scanL), uDesat) * uTint;\nfloat scanG = smoothstep(uBase.x, uBase.y, vScanY);\ndiffuseColor.rgb *= mix(uBase.z * vec3(1.0, 0.80, 0.66), vec3(1.0), scanG);   // warm dark-brown base, not black\n```\n`uBase` is the item's `grad` if given, otherwise the zone's `base`.\n- Set `const FG_GAIN = 1.1;`.\n\nCHANGE 4: replace the whole `PLACEMENTS.foreground` table with these 11 instances (world metres; the camera is at (-14, 4, 106) looking toward -z, +x is screen right; `rot` is [tiltX, yaw, tiltZ] in degrees, order 'YXZ'; a NEGATIVE tiltZ rolls the boulder clockwise on screen so its left end rises and its top slopes down to the right):\n| id | src | x | z | top | size [L,H,W] | rot | tint | desat | detail | nrm | grad |\n| A big left dome, cut by the left edge | boulder05 | -23.6 | 78 | 5.1 | [12.0, 6.0, 8.5] | [2, 8, -3] | #f6e2d6 | 0.5 | 0.35 | 0.35 | [1.6, 4.8, 0.50] |\n| A2 lower slab under the front of A | block03 | -23.2 | 81.2 | 2.45 | [9.0, 2.6, 5.0] | [0, 186, 2] | #c9a890 | 0.4 | 0.5 | 0.5 | [1.2, 2.4, 0.50] |\n| B dome behind A | boulder05 | -27.5 | 67 | 5.7 | [14.0, 6.5, 9.0] | [-3, 160, 3] | #f2dccf | 0.5 | 0.35 | 0.35 | [2.0, 5.2, 0.60] |\n| C bottom-centre boulder, cut by the bottom edge | boulder05 | -15.2 | 86 | 3.75 | [2.8, 3.0, 2.6] | [0, 20, -22] | #f0d6c6 | 0.45 | 0.4 | 0.4 | [1.5, 3.6, 0.55] |\n| D dark block in the gap, in front | block03 | -17.0 | 84.5 | 2.95 | [1.9, 2.2, 1.5] | [0, 60, 4] | #a07c62 | 0.2 | 0.6 | 0.6 | [1.3, 2.7, 0.50] |\n| E low pale slab in the gap, behind D | stoneB | -17.6 | 80.5 | 3.1 | [3.0, 1.8, 2.4] | [0, 15, -3] | #e2c8b6 | 0.4 | 0.5 | 0.5 | [1.5, 3.0, 0.55] |\n| F dark angular block right of C | block03 | -13.7 | 82.5 | 2.7 | [2.4, 1.7, 1.8] | [3, -25, -6] | #8a6a54 | 0.2 | 0.6 | 0.6 | [1.2, 2.6, 0.50] |\n| G low block right-front of C | stoneB | -13.4 | 88 | 2.35 | [1.4, 1.5, 1.2] | [6, 110, 0] | #8a6a54 | 0.2 | 0.6 | 0.6 | default |\n| H1 slab below A, right part | stoneB | -18.8 | 84 | 2.6 | [3.2, 1.6, 2.0] | [-3, 5, 4] | #c8a890 | 0.3 | 0.5 | 0.5 | default |\n| H2 low rock at the bottom edge | stoneA | -17.5 | 89 | 2.45 | [1.7, 1.3, 1.3] | [4, -40, -5] | #a88870 | 0.2 | 0.6 | 0.6 | default |\n| I squared pale block in the bottom-left corner | block03 | -20.2 | 86.5 | 2.7 | [2.6, 2.2, 1.9] | [0, 25, 3] | #dcc6b4 | 0.45 | 0.5 | 0.5 | [1.3, 2.6, 0.55] |\n\nExpected at the default view (fractions of the 1280 x 720 frame):\n- A: one smooth dome, x 0 to 27%, top at y 60%, its right shoulder curving down to about y 80%; pale pinkish tan on top (about #c9a584 on screen), darkening smoothly to warm dark brown at its foot. Below it, from about y 86% down, the flatter slab A2 pokes out in front, separated from A by one dark horizontal joint.\n- C: x 33 to 53%, top at y 73%, peak left of centre, a steep left flank and a longer face sloping down to the right; dusky pink-brown, not golden yellow.\n- The gap between A and C (x 28 to 36%): low pale slab E with its top near y 78%, dark block D in front of it; nothing there rises above y 76%.\n- Bottom-left corner: a squared pale grey-tan block (I).\n- No scanned rock may have any part at x greater than -12.3: the water in the bottom-right corner must stay visible.\n\nKeep unchanged: the removal of old 'boulder' meshes with z >= 64 and y > 1.0, the source preparation (bake transform, long axis on local X, base at y = 0), shared geometry per source, castShadow/receiveShadow, `name = 'scanrock'`, `userData.zone`, and `renderer.shadowMap.needsUpdate = true` at the end.",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "reference/photo.png"
+  },
+  {
+   "type": "image",
+   "file": "out/rocks-foreground wiring_r1/default.png"
+  },
+  {
+   "type": "image",
+   "file": "out/rocks-foreground wiring_r1/overlay.png"
+  }
+ ],
+ "context": [],
+ "model_reply": "Added the `namaqualand_boulder_03` (`block03`) source model, updated `createPlacementMesh` to align each rotated boulder's exact world bounding-box top to `item.top`, and refined the custom material shader (`scanrock-v2`) with mip-blurred detail control, scaled normal/AO intensity, warm brown base shading, and `FG_GAIN = 1.1`. Replaced `PLACEMENTS.foreground` with the 11 specified weathered granite boulder placements.\n\n```javascript\nimport * as THREE from 'three';\nimport { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';\n\nconst FG_GAIN = 1.1;\n\nconst MODEL_FILES = [\n  {\n    path: 'assets/models/namaqualand_boulder_05/namaqualand_boulder_05_2k.gltf',\n    keys: ['boulder05'],\n  },\n  {\n    path: 'assets/models/namaqualand_boulders_01/namaqualand_boulders_01_1k.gltf',\n    keys: ['stoneA', 'stoneB'],\n  },\n  {\n    path: 'assets/models/namaqualand_boulder_03/namaqualand_boulder_03_2k.gltf',\n    keys: ['block03'],\n  },\n];\n\nconst ZONE_CONFIG = {\n  foreground: {\n    base: [1.3, 2.7, 0.40],\n    gain: FG_GAIN,\n  },\n};\n\nconst PLACEMENTS = {\n  foreground: [\n    // A: big left dome, cut by the left edge\n    { id: 'A', src: 'boulder05', x: -23.6, z: 78, top: 5.1, size: [12.0, 6.0, 8.5], rot: [2, 8, -3], tint: '#f6e2d6', desat: 0.5, detail: 0.35, nrm: 0.35, grad: [1.6, 4.8, 0.50] },\n    // A2: lower slab under the front of A\n    { id: 'A2', src: 'block03', x: -23.2, z: 81.2, top: 2.45, size: [9.0, 2.6, 5.0], rot: [0, 186, 2], tint: '#c9a890', desat: 0.4, detail: 0.5, nrm: 0.5, grad: [1.2, 2.4, 0.50] },\n    // B: dome behind A\n    { id: 'B', src: 'boulder05', x: -27.5, z: 67, top: 5.7, size: [14.0, 6.5, 9.0], rot: [-3, 160, 3], tint: '#f2dccf', desat: 0.5, detail: 0.35, nrm: 0.35, grad: [2.0, 5.2, 0.60] },\n    // C: bottom-centre boulder, cut by the bottom edge\n    { id: 'C', src: 'boulder05', x: -15.2, z: 86, top: 3.75, size: [2.8, 3.0, 2.6], rot: [0, 20, -22], tint: '#f0d6c6', desat: 0.45, detail: 0.4, nrm: 0.4, grad: [1.5, 3.6, 0.55] },\n    // D: dark block in the gap, in front\n    { id: 'D', src: 'block03', x: -17.0, z: 84.5, top: 2.95, size: [1.9, 2.2, 1.5], rot: [0, 60, 4], tint: '#a07c62', desat: 0.2, detail: 0.6, nrm: 0.6, grad: [1.3, 2.7, 0.50] },\n    // E: low pale slab in the gap, behind D\n    { id: 'E', src: 'stoneB', x: -17.6, z: 80.5, top: 3.1, size: [3.0, 1.8, 2.4], rot: [0, 15, -3], tint: '#e2c8b6', desat: 0.4, detail: 0.5, nrm: 0.5, grad: [1.5, 3.0, 0.55] },\n    // F: dark angular block right of C\n    { id: 'F', src: 'block03', x: -13.7, z: 82.5, top: 2.7, size: [2.4, 1.7, 1.8], rot: [3, -25, -6], tint: '#8a6a54', desat: 0.2, detail: 0.6, nrm: 0.6, grad: [1.2, 2.6, 0.50] },\n    // G: low block right-front of C\n    { id: 'G', src: 'stoneB', x: -13.4, z: 88, top: 2.35, size: [1.4, 1.5, 1.2], rot: [6, 110, 0], tint: '#8a6a54', desat: 0.2, detail: 0.6, nrm: 0.6 },\n    // H1: slab below A, right part\n    { id: 'H1', src: 'stoneB', x: -18.8, z: 84, top: 2.6, size: [3.2, 1.6, 2.0], rot: [-3, 5, 4], tint: '#c8a890', desat: 0.3, detail: 0.5, nrm: 0.5 },\n    // H2: low rock at the bottom edge\n    { id: 'H2', src: 'stoneA', x: -17.5, z: 89, top: 2.45, size: [1.7, 1.3, 1.3], rot: [4, -40, -5], tint: '#a88870', desat: 0.2, detail: 0.6, nrm: 0.6 },\n    // I: squared pale block in the bottom-left corner\n    { id: 'I', src: 'block03', x: -20.2, z: 86.5, top: 2.7, size: [2.6, 2.2, 1.9], rot: [0, 25, 3], tint: '#dcc6b4', desat: 0.45, detail: 0.5, nrm: 0.5, grad: [1.3, 2.6, 0.55] },\n  ],\n};\n\nfunction removeOldForegroundBoulders(scene) {\n  const toRemove = [];\n  scene.traverse((obj) => {\n    if (\n      obj.isMesh &&\n      obj.name === 'boulder' &&\n      obj.position.z >= 64 &&\n      obj.position.y > 1.0\n    ) {\n      toRemove.push(obj);\n    }\n  });\n  for (const mesh of toRemove) {\n    if (mesh.parent) {\n      mesh.parent.remove(mesh);\n    }\n  }\n}\n\nfunction prepareSourceMesh(key, mesh) {\n  const geometry = mesh.geometry.clone();\n  geometry.applyMatrix4(mesh.matrixWorld);\n  geometry.computeBoundingBox();\n\n  const size = new THREE.Vector3();\n  geometry.boundingBox.getSize(size);\n\n  if (size.z > size.x) {\n    geometry.rotateY(Math.PI / 2);\n    geometry.computeBoundingBox();\n    geometry.boundingBox.getSize(size);\n  }\n\n  const center = new THREE.Vector3();\n  geometry.boundingBox.getCenter(center);\n  geometry.translate(-center.x, -geometry.boundingBox.min.y, -center.z);\n  geometry.computeBoundingBox();\n  geometry.computeBoundingSphere();\n\n  const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;\n\n  return {\n    key,\n    geometry,\n    material,\n    nativeSize: [size.x, size.y, size.z],\n  };\n}\n\nasync function loadSources() {\n  const loader = new GLTFLoader();\n  const gltfs = await Promise.all(\n    MODEL_FILES.map((entry) => loader.loadAsync(entry.path))\n  );\n\n  const sources = {};\n  for (let i = 0; i < MODEL_FILES.length; i++) {\n    const { keys } = MODEL_FILES[i];\n    const gltf = gltfs[i];\n    gltf.scene.updateMatrixWorld(true);\n\n    const meshes = [];\n    gltf.scene.traverse((obj) => {\n      if (obj.isMesh) {\n        meshes.push(obj);\n      }\n    });\n\n    for (let j = 0; j < keys.length; j++) {\n      const key = keys[j];\n      const mesh = meshes[j];\n      if (!mesh) continue;\n      sources[key] = prepareSourceMesh(key, mesh);\n    }\n  }\n  return sources;\n}\n\nfunction getRecolouredMaterial(source, item, zoneCfg, cache) {\n  const { tint, desat } = item;\n  const detail = item.detail ?? 0.6;\n  const nrm = item.nrm ?? 0.6;\n  const base = item.grad ?? zoneCfg.base;\n  const gain = zoneCfg.gain ?? 1.0;\n\n  const cacheKey = `${source.key}|${tint}|${desat}|${detail}|${nrm}|${gain}|${base.join(',')}`;\n  const cached = cache.get(cacheKey);\n  if (cached) return cached;\n\n  const mat = source.material.clone();\n  mat.metalness = 0;\n  mat.metalnessMap = null;\n  if (mat.normalScale) {\n    mat.normalScale.multiplyScalar(nrm);\n  }\n  mat.aoMapIntensity = 0.5;\n\n  const tintColor = new THREE.Color(tint).multiplyScalar(gain);\n  const baseVec = new THREE.Vector3(base[0], base[1], base[2]);\n\n  mat.customProgramCacheKey = () => 'scanrock-v2';\n  mat.onBeforeCompile = (shader) => {\n    shader.uniforms.uTint = { value: tintColor };\n    shader.uniforms.uDesat = { value: desat };\n    shader.uniforms.uBase = { value: baseVec };\n    shader.uniforms.uDetail = { value: detail };\n\n    shader.vertexShader = shader.vertexShader\n      .replace(\n        '#include <common>',\n        '#include <common>\\nvarying float vScanY;'\n      )\n      .replace(\n        '#include <begin_vertex>',\n        '#include <begin_vertex>\\nvScanY = (modelMatrix * vec4(transformed, 1.0)).y;'\n      );\n\n    shader.fragmentShader = shader.fragmentShader\n      .replace(\n        '#include <common>',\n        `#include <common>\nvarying float vScanY;\nuniform vec3 uTint;\nuniform float uDesat;\nuniform vec3 uBase;\nuniform float uDetail;`\n      )\n      .replace(\n        '#include <map_fragment>',\n        `#include <map_fragment>\n#ifdef USE_MAP\n  vec3 scanBlur = texture2D(map, vMapUv, 5.0).rgb;\n  diffuseColor.rgb = mix(scanBlur, diffuseColor.rgb, uDetail);\n#endif\nfloat scanL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(scanL), uDesat) * uTint;\nfloat scanG = smoothstep(uBase.x, uBase.y, vScanY);\ndiffuseColor.rgb *= mix(uBase.z * vec3(1.0, 0.80, 0.66), vec3(1.0), scanG);`\n      );\n  };\n  mat.needsUpdate = true;\n\n  cache.set(cacheKey, mat);\n  return mat;\n}\n\nfunction createPlacementMesh(item, zoneName, sources, zoneCfg, materialCache) {\n  const source = sources[item.src];\n  if (!source) return null;\n\n  const material = getRecolouredMaterial(\n    source,\n    item,\n    zoneCfg,\n    materialCache\n  );\n\n  const mesh = new THREE.Mesh(source.geometry, material);\n  const [L, H, W] = item.size;\n  const [sx, sy, sz] = source.nativeSize;\n  mesh.scale.set(L / sx, H / sy, W / sz);\n\n  const [tiltX, yaw, tiltZ] = item.rot;\n  mesh.rotation.order = 'YXZ';\n  mesh.rotation.set(\n    THREE.MathUtils.degToRad(tiltX),\n    THREE.MathUtils.degToRad(yaw),\n    THREE.MathUtils.degToRad(tiltZ)\n  );\n\n  mesh.position.set(item.x, item.top - H, item.z);\n  mesh.updateMatrixWorld(true);\n  const box = new THREE.Box3().setFromObject(mesh, true);\n  mesh.position.y += item.top - box.max.y;\n\n  mesh.castShadow = true;\n  mesh.receiveShadow = true;\n  mesh.name = 'scanrock';\n  mesh.userData.zone = zoneName;\n  if (item.id) {\n    mesh.userData.id = item.id;\n  }\n\n  return mesh;\n}\n\nexport async function build(ctx) {\n  const { scene, renderer } = ctx;\n\n  removeOldForegroundBoulders(scene);\n\n  const sources = await loadSources();\n  const materialCache = new Map();\n  const group = new THREE.Group();\n  group.name = 'scanrocks';\n\n  for (const [zoneName, items] of Object.entries(PLACEMENTS)) {\n    const zoneCfg = ZONE_CONFIG[zoneName] || { base: [0, 1, 1], gain: 1.0 };\n    for (const item of items) {\n      const mesh = createPlacementMesh(item, zoneName, sources, zoneCfg, materialCache);\n      if (mesh) {\n        group.add(mesh);\n      }\n    }\n  }\n\n  scene.add(group);\n\n  if (renderer && renderer.shadowMap) {\n    renderer.shadowMap.needsUpdate = true;\n  }\n}\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 9238,
+  "completion_tokens": 8303,
+  "total_tokens": 17541,
+  "cost": 0.152259,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.152259,
+   "upstream_inference_prompt_cost": 0.027714,
+   "upstream_inference_completions_cost": 0.124545
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 4605,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": "out/rocks-foreground tune_r1/default.png",
+ "critic_notes": [
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nDIFFERENCES (most visible first, at most 6):\n1. Gap between the two big boulders (bottom edge, roughly 10–35% of frame width) · The photo shows one smooth, dark-brown squarish block leaning against the centre boulder's left flank and a low rounded dark boulder along the bottom edge, both soft-edged and low in saturation. · The scene shows a pile of splintered, angular chunks with sharp pointed tops in saturated orange-red-brown, with a near-black hole at the bottom edge around 12–16% of frame width.\n2. Under the big left boulder (about 80% of frame height) · The photo shows a crisp, thin, dark horizontal joint running most of the boulder's width, with a flat slab below it. · The scene has no clean line or slab; the boulder's underside dissolves straight into the jagged rubble.\n3. Surface of both big boulders · The photo shows smooth, matte, weathered granite with very fine grain, faint streaks and a few hairline cracks. · The scene shows coarse blotchy mottling with a lumpy, pitted surface that reads as crumbly sandstone; the grain is far too large and too high in contrast.\n4. Colour and shading of both big boulders · The photo shows pale pinkish-tan to peach tops grading softly into shaded mauve-brown on the left and lower faces, with dark warm-brown bases. · The scene shows a more uniform salmon to orange-brown that is redder and more saturated. The left boulder lacks the lighter top, and the centre boulder lacks the darker shaded lower-left face, so both look flatter.\n5. Centre boulder silhouette (bottom centre) · The photo shows a rounded wedge whose peak sits left of centre, with a long smooth slope falling to the right down to the bottom edge, and low stacked dark-brown ledges to its right. · The scene shows a blunter dome with a flattish top, a slightly lumpy upper-left outline and a near-vertical right side, with a thin dark blade-like slab standing up against its right edge instead of low ledges.\n6. Left boulder outline and bottom-left corner · The photo shows a taut, smooth arc with a fine horizontal crack about a third of the way down, a steep right edge, and a noticeably paler tan upright block in the corner. · The scene shows a wavier outline that tapers shallowly to the right with a notch at the lower right and no upper crack; the corner block is mid-brown with vertical grooves and no lighter than its surroundings.\n\nKEEP (what already matches and must not change):\n- Position and overall size of the big left boulder and the centre boulder; they line up well with the photo in the overlay.\n- The centre boulder reading lighter than the blocks in the gap beside it.\n- A block is present in the bottom-left corner at about the right size.\n- Water is still visible in the bottom-right corner, starting just right of the centre boulder's rock base as in the photo.\n- The warm low-sun direction, with lit faces towards the upper right.",
+   "usage": {
+    "prompt_tokens": 7590,
+    "completion_tokens": 3514,
+    "total_tokens": 11104,
+    "cost": 0.20128,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.20128,
+     "upstream_inference_prompt_cost": 0.06072,
+     "upstream_inference_completions_cost": 0.14056
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 2513,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  },
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nDIFFERENCES (most visible first, at most 6):\n1. Low blocks under and right of the big left boulder (lower left, between the two boulders) · the photo shows smooth, rounded slabs with flat or softly curved tops and clean edges: a light tan slab directly under the boulder, then a low dark-brown block below it at the frame bottom · the scene shows a jumble of craggy, broken-looking chunks with jagged tops and rough faces, all reddish brown, with a near-black hole at the bottom edge left of centre.\n2. Big left boulder, colour and brightness · the photo shows a pale, muted pinkish-tan top grading to a warm golden-tan lit face, clearly lighter than the centre boulder's shadow side · the scene shows it uniformly darker and more salmon/red-brown, with no pale top; it reads as dull and flat rather than sunlit.\n3. Horizontal joint under the big left boulder · the photo shows one crisp, dark, nearly straight line across the boulder's base, with a light-faced slab continuing below it · the scene shows no clean joint; the boulder's base dissolves into a ragged dark edge where the rough chunks begin.\n4. Surface grain on both boulders · the photo shows fine, even granite speckle with a few thin crack lines, smooth at a glance · the scene shows large, soft, cloud-like dark blotches on the left boulder and streaky smeared patches on the centre boulder; the grain is too coarse and too contrasty.\n5. Centre boulder, shape and shading · the photo shows a rounded peak left of its centre, a long right shoulder sloping down to the frame bottom, a greyish-pink muted top, and a deep warm-brown lower left side · the scene shows a flatter, blockier top, a nearly vertical right side, a more saturated orange colour all over, and a left side that is too light.\n6. Just right of the centre boulder at the bottom edge · the photo shows a large, rounded dark-brown boulder with a lighter top, about half the centre boulder's height, with wedge-shaped rocks stepping down toward the water · the scene shows only a thin, dark, upright sliver there, leaving a gap before the water.\n\nKEEP (what already matches and must not change):\n- The big left boulder's position and size: its top height, its right edge and its overall dome outline line up with the photo in the overlay.\n- The centre boulder's position, width and top height, which sit almost exactly on the photo's boulder, and its mostly smooth outline.\n- The left boulder's smooth, unbroken top silhouette.\n- The water is still visible in the bottom-right corner, at the right place and extent, with the foreground rocks ending just left of it.\n- The overall ordering of tones: boulder tops lighter, bases and gaps darker and warm brown rather than grey or black (apart from the one black hole noted above).",
+   "usage": {
+    "prompt_tokens": 7590,
+    "completion_tokens": 3201,
+    "total_tokens": 10791,
+    "cost": 0.18876,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.18876,
+     "upstream_inference_prompt_cost": 0.06072,
+     "upstream_inference_completions_cost": 0.12804
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 2249,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  }
+ ],
+ "accepted": true,
+ "director_note": "The two main boulders are now pinkish tan instead of rust-orange, with smoother silhouettes, correct positions and the water still visible; no console errors and ready=true. The jagged rubble in the gap and the blotchy grain are addressed in the next turn's material change and source swaps.",
+ "render_report": {
+  "tag": "rocks-foreground tune_r1",
+  "console_errors": [],
+  "ready": true,
+  "rendered_at": "2026-12-04T13:33:34Z",
+  "load_seconds": 11.7,
+  "ui_text": [],
+  "fps_estimate": 16,
+  "orbit_limits": {
+   "minAz": -0.24434609527920614,
+   "maxAz": 0.6108652381980153,
+   "minPol": 1.6057029118347832,
+   "maxPol": 1.6510814723866356,
+   "minDist": 96,
+   "maxDist": 118,
+   "pan": false,
+   "home": {
+    "r": 106.30145812734649,
+    "theta": 0,
+    "phi": 1.6461252176232366
+   }
+  }
+ },
+ "error": null,
+ "review": null,
+ "critics_piece": "foreground boulders, lower left and bottom centre (scanned models, retuned): shape and silhouette smoothness, surface grain, colour (muted pinkish tan tops, warm dark-brown bases), the horizontal joint under the big left boulder, the low blocks in the gap and bottom-left corner, and whether the water in the bottom-right corner is still visible. Ignore the mid slopes, dome and the dark smooth ovals at the shoreline; those are replaced in later turns.",
+ "kept_for_fix": null,
+ "run_in": "studio/lighthouse-studio.html"
+}

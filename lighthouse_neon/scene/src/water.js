@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { heightAt } from './rocks.js';
+import { INVERSE_ACES_GLSL } from './sky.js';
 
 const WATER_VERTEX_SHADER = /* glsl */ `
 varying vec3 vWorldPos;
@@ -14,19 +15,17 @@ void main() {
 const WATER_FRAGMENT_SHADER = /* glsl */ `
 uniform float uTime;
 uniform sampler2D uShore;
+uniform float uExposure;
 
 varying vec3 vWorldPos;
+${INVERSE_ACES_GLSL}
 
-const float STEEP = 1.0;
-const float DIFF_STEP = 0.08;
+const float STEEP = 2.15;
+const float DIFF_STEP = 0.04;
 
 const mat2 ROT1 = mat2(0.93937, 0.34290, -0.34290, 0.93937);
 const mat2 ROT2 = mat2(0.82534, -0.56464, 0.56464, 0.82534);
 const mat2 ROT3 = mat2(0.45360, 0.89121, -0.89121, 0.45360);
-
-float rampT(float a, float b, float x) {
-  return clamp((x - a) / (b - a), 0.0, 1.0);
-}
 
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
@@ -45,118 +44,152 @@ float noise(vec2 p) {
   return mix(mix(a, b, u.x), mix(c, d, u.x), u.y) * 2.0 - 1.0;
 }
 
-float rippleHeight(vec2 q, float t, vec4 w) {
+float rippleHeight(vec2 q1, vec2 q2, vec2 q3, vec3 w) {
   float h = 0.0;
   if (w.x > 0.001) {
-    h += (0.045 * w.x) * noise(ROT1 * ((q - vec2(0.30, 0.02) * t) / vec2(3.0, 2.2)) + vec2(13.7, 29.3));
+    h += (0.024 * w.x) * noise(ROT1 * (q1 / vec2(1.1, 2.4)) + vec2(13.7, 29.3));
   }
   if (w.y > 0.001) {
-    h += (0.028 * w.y) * noise(ROT2 * ((q - vec2(0.30, 0.02) * t) / vec2(1.5, 1.1)) + vec2(-41.2, 17.8));
+    h += (0.024 * w.y) * noise(ROT2 * (q2 / vec2(0.6, 1.4)) + vec2(-41.2, 17.8));
   }
   if (w.z > 0.001) {
-    h += (0.016 * w.z) * noise(ROT3 * ((q - vec2(0.30, 0.02) * t) / vec2(1.2, 0.8)) + vec2(73.1, -52.4));
+    h += (0.013 * w.z) * noise(ROT3 * (q3 / vec2(0.28, 0.8)) + vec2(73.1, -52.4));
   }
   return h;
 }
 
 void main() {
-  vec3 p = vWorldPos;
+  vec3 wp = vWorldPos;
 
-  vec2 shoreUv = vec2((p.x + 120.0) / 220.0, (p.z + 80.0) / 220.0);
-  float depth = 1.5;
+  // Single rigid drift for the entire water body
+  vec2 flow = vec2(0.60, 0.0);
+  vec2 p = vWorldPos.xz - flow * uTime;
+
+  vec2 shoreUv = vec2((wp.x + 120.0) / 220.0, (wp.z + 80.0) / 220.0);
+  float s = 1.5;
   if (shoreUv.x >= 0.0 && shoreUv.x <= 1.0 && shoreUv.y >= 0.0 && shoreUv.y <= 1.0) {
     float hShore = texture2D(uShore, shoreUv).r * 3.0 - 1.5;
-    depth = -hShore;
+    s = -hShore;
   }
 
-  vec2 drift = vec2(0.30, 0.02) * uTime;   // the ONE drift of the whole water pattern, to the right
-  vec2 q = p.xz + 1.3 * vec2(
-    noise((p.xz - drift) * 0.21 + 7.1),
-    noise((p.xz - drift) * 0.21 - 3.7)
+  float fx = fwidth(wp.x);
+  float fz = fwidth(wp.z);
+  float footprint = max(fx, fz);
+  float nearW = 1.0 - smoothstep(1.2, 3.5, footprint);
+
+  // Anisotropic per-octave anti-aliasing weights
+  vec3 w = vec3(
+    1.0 - smoothstep(0.45, 0.95, max(fx / 1.1, fz / 2.4)),
+    1.0 - smoothstep(0.45, 0.95, max(fx / 0.6, fz / 1.4)),
+    1.0 - smoothstep(0.45, 0.95, max(fx / 0.28, fz / 0.8))
   );
 
-  float footprint = max(fwidth(p.x), fwidth(p.z));
-  vec4 w = vec4(
-    1.0 - smoothstep(0.50, 1.60, footprint),
-    1.0 - smoothstep(0.25, 0.80, footprint),
-    1.0 - smoothstep(0.10, 0.35, footprint),
-    0.0
+  // Broad patches sliding rigidly with p
+  float pN = noise(p / vec2(1.7, 3.0) + vec2(5.3, 8.1)) + 0.35 * noise(p / vec2(0.8, 1.2) + vec2(-17.4, 3.9));
+  float patchVal = smoothstep(-0.05, 0.55, pN);
+  float ampScale = 1.0;
+
+  // All three ripple octaves and domain warps derived solely from p
+  vec2 q1 = p + 0.45 * vec2(
+    noise(p * 0.27 + vec2(7.1, -2.3)),
+    noise(p * 0.27 + vec2(-3.7, 8.4))
   );
+  vec2 q2 = p + 0.22 * vec2(
+    noise(p * 0.42 + vec2(11.3, 4.1)),
+    noise(p * 0.42 + vec2(-5.9, -6.2))
+  );
+  vec2 q3 = p;
 
-  float h0 = rippleHeight(q, uTime, w);
-  float dHdx = (rippleHeight(q + vec2(DIFF_STEP, 0.0), uTime, w) - h0) / DIFF_STEP;
-  float dHdz = (rippleHeight(q + vec2(0.0, DIFF_STEP), uTime, w) - h0) / DIFF_STEP;
-  vec3 n = normalize(vec3(-dHdx * STEEP, 1.0, -dHdz * STEEP));
+  float h0 = rippleHeight(q1, q2, q3, w);
+  float dHdx = (rippleHeight(q1 + vec2(DIFF_STEP, 0.0), q2 + vec2(DIFF_STEP, 0.0), q3 + vec2(DIFF_STEP, 0.0), w) - h0) / DIFF_STEP;
+  float dHdz = (rippleHeight(q1 + vec2(0.0, DIFF_STEP), q2 + vec2(0.0, DIFF_STEP), q3 + vec2(0.0, DIFF_STEP), w) - h0) / DIFF_STEP;
+  float steepness = STEEP * ampScale;
+  vec3 n = normalize(vec3(-dHdx * steepness, 1.0, -dHdz * steepness));
 
-  vec3 v = normalize(p - cameraPosition);
+  vec3 v = normalize(wp - cameraPosition);
   vec3 r = reflect(v, n);
-  float cosT = clamp(dot(-v, n), 0.0, 1.0);
+  float slopeSignal = r.y + v.y;
 
-  float far = smoothstep(90.0, 260.0, distance(p.xz, vec2(0.0, 30.0)));
-  vec3 lowCol = mix(
-    vec3(106.0, 112.0, 125.0) / 255.0,
-    vec3(227.0, 189.0, 158.0) / 255.0,
-    far
-  );
+  // Display colours (neutral steel-grey palette)
+  vec3 cDark    = vec3(0.204, 0.212, 0.231);         // #34363b dark patches and troughs
+  vec3 cPale    = vec3(0.478, 0.486, 0.510);         // #7a7c82 pale patches
+  vec3 cSkyTint = vec3(0.560, 0.565, 0.585);         // #8f9095 neutral steel reflection tint
+  vec3 cGlint   = vec3(0.690, 0.690, 0.700);         // #b0b0b3 soft diffuse grey-silver highlights
+  vec3 cWetRock = vec3(44.0, 38.0, 35.0) / 255.0;    // #2c2623 irregular dark wet rock edge
+  vec3 cFoam    = vec3(203.0, 191.0, 182.0) / 255.0; // #cbbfb6 broken shoreline foam
 
-  vec3 reflected = lowCol;
-  reflected = mix(reflected, vec3(163.0, 166.0, 179.0) / 255.0, rampT(-0.12, 0.0, r.y));
-  reflected = mix(reflected, vec3(207.0, 203.0, 208.0) / 255.0, rampT(0.0, 0.10, r.y));
-  reflected = mix(reflected, vec3(169.0, 172.0, 186.0) / 255.0, rampT(0.10, 0.30, r.y));
-  reflected = mix(reflected, vec3(131.0, 136.0, 152.0) / 255.0, rampT(0.30, 1.0, r.y));
+  // Base body from broad patches
+  vec3 col = mix(cDark, cPale, patchVal);
 
-  float F = clamp(0.25 + 0.75 * pow(1.0 - cosT, 2.0), 0.0, 1.0);
-  vec3 col = mix(vec3(93.0, 104.0, 116.0) / 255.0, reflected, F);
-  col = mix(col, vec3(96.0, 102.0, 120.0) / 255.0, 0.70);   // mid-tone slate base
+  // Fine mottled texture painted into the colour, weaker than the broad patches
+  float m1 = noise(ROT2 * (p / vec2(0.55, 1.6)) + vec2(21.4, -7.9));
+  float m2 = noise(ROT1 * (p / vec2(0.26, 0.8)) + vec2(-33.1, 12.6));
+  float mott = 0.6 * m1 * w.y + 0.4 * m2 * w.z;
+  col *= 1.0 + 0.30 * mott;
+  float sheen = smoothstep(0.15, 0.65, mott + 0.35 * (patchVal - 0.5));
+  col = mix(col, cGlint, 0.08 * sheen * nearW);
 
-  // ONE advected coordinate: every pattern below rides on it, so all features travel rigidly to the right (+x) at 0.7 m/s
-  vec2 adv = p.xz - drift;
-  adv += 0.45 * vec2(noise(adv * 0.23 + 7.1), noise(adv * 0.23 - 3.7));     // the warp travels with the pattern
-  float nearFade = 1.0 - 0.75 * smoothstep(90.0, 220.0, distance(p.xz, cameraPosition.xz));   // calmer far sea
-  float wA = 1.0 - smoothstep(1.2, 3.5, footprint);
-  float wB = 1.0 - smoothstep(0.5, 1.5, footprint);
+  // Subtle trough shading and soft crest reflection
+  float trough = smoothstep(0.0, -0.18, slopeSignal);
+  col = mix(col, cDark, 0.20 * trough * nearW);
+  float softLift = smoothstep(-0.02, 0.25, slopeSignal);
+  col = mix(col, cSkyTint, 0.10 * softLift * nearW);
 
-  // swell patches: light crests and dark troughs
-  float s = 0.85 * wA * noise(adv / vec2(2.6, 2.2) + vec2(31.4, -12.9))
-          + 0.20 * wB * noise(ROT2 * (adv / vec2(1.5, 2.0)) + vec2(-57.3, 44.1));
-  col = mix(col, vec3(170.0, 174.0, 188.0) / 255.0, 0.36 * nearFade * smoothstep(0.22, 0.58, s));   // soft light crests
-  col = mix(col, vec3(60.0, 66.0, 84.0) / 255.0, 0.80 * nearFade * smoothstep(0.00, 0.35, -s));    // dark slate troughs
+  // Soft diffuse highlights
+  float glint = smoothstep(0.08, 0.38, slopeSignal);
+  col = mix(col, cGlint, 0.20 * glint * nearW);
 
-  // dark slate water against the rocks
-  col = mix(col, vec3(56.0, 60.0, 78.0) / 255.0, 0.70 * (1.0 - smoothstep(0.05, 0.60, depth)));
+  // Darken water toward rocks as a multiplier so texture is preserved
+  float rockDark = 1.0 - smoothstep(0.05, 0.50, s);
+  col *= mix(1.0, 0.55, rockDark);
 
-  // short crisp white foam dashes on open water, travelling with the swell
-  float fl = noise(adv / vec2(1.7, 2.6) + vec2(91.0, 3.0));
-  float flecks = smoothstep(0.48, 0.70, fl) * wB * nearFade;
+  // Static irregular waterline between rocks
+  float waterline = 0.02 + 0.05 * (0.5 + 0.5 * noise(vec2(vWorldPos.x * 0.7, vWorldPos.z * 0.3) + vec2(31.0)));
 
-  // broken lace that travels along the shore
-  float lace = smoothstep(0.00, 0.40, noise(adv / vec2(1.3, 1.6) + vec2(5.0, -9.0)));
+  // Fixed-width screen-pixel foam band along the waterline (shallow only)
+  float gradS = max(fwidth(s), 0.0005);
+  float pxToShore = (s - waterline) / gradS;
+  float foamBand = (1.0 - smoothstep(1.0, 3.0, pxToShore)) * (1.0 - smoothstep(0.06, 0.12, s));
 
-  // shoreline wash: the foam fringe at the rock edge breathes in and out every 4.5 s
-  float breath = sin(6.2832 * (uTime / 4.5 + 0.20 * noise(p.xz * 0.12 + 20.0)));   // -1 to 1
-  float run = 0.42 + 0.27 * breath;                                         // foam reaches 0.15 to 0.69 m depth
-  float band = 1.0 - smoothstep(0.6 * run, run, depth);
-  // foam ring around the dark rock in the water at (x -8.5, z 71)
-  float eRock = length((p.xz - vec2(-8.5, 71.0)) / vec2(2.3, 2.0));
-  float ring = 1.0 - smoothstep(0.80, 1.20 + 0.12 * breath, eRock);
-  float foam = clamp(max(max(band, ring) * (0.30 + 0.70 * lace), 0.72 * flecks), 0.0, 1.0);
-  col = mix(col, vec3(222.0, 223.0, 230.0) / 255.0, 0.85 * foam);           // soft pale foam #dedfe6
+  // Traveling shoreline wash gates foam segment strength without changing band width
+  float wash = 0.5 + 0.5 * noise(vec2(vWorldPos.x * 0.35 - uTime * 0.28, vWorldPos.z * 0.2));
+  float washGate = mix(0.2, 1.0, smoothstep(0.35, 0.70, wash));
 
-  col = mix(
-    col,
-    vec3(230.0, 188.0, 156.0) / 255.0,
-    smoothstep(350.0, 1500.0, distance(p, cameraPosition))
-  );
+  // Broken foam flecks drifting rigidly with p
+  float laceCoarse = noise(p / vec2(0.90, 1.50) + vec2(5.0, -9.0));
+  float laceFine = noise(p / vec2(0.32, 0.55) + vec2(-14.2, 8.7));
+  float lace = smoothstep(0.10, 0.40, laceCoarse + 0.25 * laceFine);
+  float foam = clamp(foamBand * lace * washGate, 0.0, 1.0);
+  col = mix(col, cFoam, 0.55 * foam);
+
+  // water close under the shoreline rocks reflects them: darkest at the far side of the cove
+  col *= mix(0.50, 1.0, smoothstep(61.5, 66.5, wp.z));
+
+  // Output dark wet rock inside the irregular waterline
+  float wetRock = 1.0 - smoothstep(waterline - 0.008, waterline + 0.008, s);
+  col = mix(col, cWetRock, wetRock);
+
+  // Far out the sea takes the horizon glow
+  float far = smoothstep(90.0, 260.0, distance(wp.xz, vec2(0.0, 30.0)));
+  col = mix(col, vec3(217.0, 184.0, 158.0) / 255.0, 0.80 * far);
+  col = mix(col, vec3(230.0, 188.0, 156.0) / 255.0, smoothstep(350.0, 1500.0, distance(wp, cameraPosition)));
 
   col = clamp(col, 0.0, 1.0);
-  gl_FragColor = vec4(pow(col, vec3(2.2)), 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
+  gl_FragColor = vec4(inverseACES(pow(col, vec3(2.2)), uExposure), 1.0);
 }
 `;
 
+const SHORE_ROCKS = [
+  [-8.5, 71.0, 1.6, 0.9],   // the rock in the water
+  [-11.5, 59.5, 2.0, 1.1],
+  [-7.5, 60.6, 2.4, 1.0],
+  [-2.5, 59.8, 2.3, 1.1],
+  [1.5, 61.0, 2.6, 1.0],
+  [6.5, 59.5, 2.4, 1.2],
+  [11.5, 60.8, 2.7, 1.1],
+];
+
 let waterMaterial = null;
-let startMs = 0;
 
 function buildShoreTexture() {
   const size = 512;
@@ -168,8 +201,11 @@ function buildShoreTexture() {
     for (let i = 0; i < size; i++) {
       const x = -120 + ((i + 0.5) / size) * 220;
       let h = heightAt(x, z);
-      const e = Math.hypot((x + 8.5) / 1.6, (z - 71) / 0.9);
-      h = Math.max(h, 0.25 - 1.5 * (e - 0.9));
+      for (let k = 0; k < SHORE_ROCKS.length; k++) {
+        const [cx, cz, a, b] = SHORE_ROCKS[k];
+        const e = Math.hypot((x - cx) / a, (z - cz) / b);
+        h = Math.max(h, 1.8 * (1.04 - e));
+      }
       const norm = Math.min(1, Math.max(0, (h + 1.5) / 3));
       data[rowOffset + i] = Math.round(norm * 255);
     }
@@ -197,6 +233,7 @@ export async function build(ctx) {
     uniforms: {
       uTime: { value: 0 },
       uShore: { value: shoreTex },
+      uExposure: { value: ctx.renderer.toneMappingExposure },
     },
     vertexShader: WATER_VERTEX_SHADER,
     fragmentShader: WATER_FRAGMENT_SHADER,
@@ -210,12 +247,11 @@ export async function build(ctx) {
   mesh.castShadow = false;
   mesh.receiveShadow = false;
   ctx.scene.add(mesh);
-
-  startMs = performance.now();
 }
 
 export function update(ctx, timeSeconds, deltaSeconds) {
   if (waterMaterial) {
-    waterMaterial.uniforms.uTime.value = (performance.now() - startMs) / 1000;
+    waterMaterial.uniforms.uTime.value = timeSeconds;
+    waterMaterial.uniforms.uExposure.value = ctx.renderer.toneMappingExposure;
   }
 }

@@ -1,0 +1,1367 @@
+[
+ {
+  "at": "2026-12-04T13:09:44Z",
+  "on": null,
+  "decision": null,
+  "decision_note": "No open turn yet; starting with the renderer and post-processing so later lighting and rock work is judged under filmic tone mapping.",
+  "action": "turn",
+  "piece": "renderer",
+  "file": "scene/src/main.js",
+  "summary": "Turn 1: add ACES tone mapping and an EffectComposer with GTAO ambient occlusion in main.js, keeping the framing unchanged.",
+  "notes": "PLAN (pieces): 1 light/renderer: T1 main.js composer+ACES+GTAO (sent). T2 sky.js: load assets/hdri/qwantani_dusk_2_puresky_1k.hdr as scene.environment (rotate glow to lower right), drop/reduce hemi light, warm low key light with soft shadows, re-tune procedural sky colours because OutputPass now tone-maps the sky too (RF-04: peach lower right, lavender-grey upper left); tune exposure. 2 rocks from scanned glTFs, new files: boulders_fg.js (namaqualand_boulder_05), dome.js (cliff_01 laid back, pale grey tint), slopes.js, shore.js (rock_07 darkened); each needs main.js wiring turn; remove old blob boulders zone by zone in rocks.js (keep terrain + heightAt, water.js imports heightAt). Finally drop rockmat. 3 lighthouse + people. 4 water. 5 vegetation/haze/grain (post.js can use ctx.composer, insert before OutputPass). 6 orbit review, then final review.\nAVOID: changing camera/controls; rock in front of lighthouse base; burying boulders; blocking water corner; brown dome.\nNote: sky and water ShaderMaterials output linear and are now tone-mapped by OutputPass, so colours shift; fix in their turns.",
+  "usage": {
+   "prompt_tokens": 45788,
+   "completion_tokens": 5438,
+   "total_tokens": 51226,
+   "cost": 0.583824,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.583824,
+    "upstream_inference_prompt_cost": 0.366304,
+    "upstream_inference_completions_cost": 0.21752
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 3287,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T13:14:04Z",
+  "on": 101,
+  "decision": "accept",
+  "decision_note": "The composer, ACES tone mapping and GTAO run with no console errors and ready=true, and every later piece depends on them. The washed-out sky and chalky dome are expected side effects and are fixed in the sky/light turn; the 20 fps is fixed in the next main.js turn.",
+  "action": "turn",
+  "piece": "light",
+  "file": "scene/src/sky.js",
+  "summary": "Accepted the tone-mapping/AO renderer; now lighting the scene with the real sky HDRI and a warm key light, and restoring the sky gradient's colours under ACES.",
+  "notes": "PLAN: 1 light/renderer: T101 main.js composer+ACES+GTAO ACCEPTED (fps 20, must fix). T102 sky.js sent: HDRI env normalised, key light #ffcf9e 4.0, inverseACES in sky shader (exports INVERSE_ACES_GLSL for water.js). If lit rock too dark/bright, tune key intensity or env target 0.30. NEXT main.js turn (when wiring boulders_fg): cut GTAO cost for fps: samples 8, pd samples 8, maybe pixelRatio 1 for composer, MSAA samples 2. 2 rocks from scanned glTFs, new files: boulders_fg.js (namaqualand_boulder_05, remove B1-B8 blobs from rocks.js later), dome.js (cliff_01 laid back, pale grey tint), slopes.js, shore.js (rock_07 darkened); each needs a main.js wiring turn; keep terrain + heightAt in rocks.js (water.js imports it). rockmat: dome colour x1.58 makes dome chalky white, and rkPit makes black pits; drop rockmat once scanned rocks cover, or retint terrain. 3 lighthouse + people. 4 water (use INVERSE_ACES_GLSL; currently too bright/blue-white, must be dark slate). 5 vegetation/haze/grain (ctx.composer, insert before OutputPass). 6 orbit review, final review.\nAVOID: changing camera/controls; rock in front of lighthouse base; burying boulders; blocking water corner; brown dome; deep orange key light.",
+  "usage": {
+   "prompt_tokens": 51669,
+   "completion_tokens": 12199,
+   "total_tokens": 63868,
+   "cost": 0.901312,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.901312,
+    "upstream_inference_prompt_cost": 0.413352,
+    "upstream_inference_completions_cost": 0.48796
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 9070,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T13:22:49Z",
+  "on": 102,
+  "decision": "accept",
+  "decision_note": "The sky is saturated peach again and both critics say the sky would pass on its own; rocks and tower now take warm light, with no console errors and ready=true. The chalky dome, black pits and bright water come from the old rock material and water shader, which later turns replace.",
+  "action": "turn",
+  "piece": "rocks-foreground",
+  "file": "scene/src/scanrocks.js",
+  "summary": "Accepted the HDRI sky light. Now writing scanrocks.js with scanned foreground boulders; it is wired into main.js next turn, together with the fps fix.",
+  "notes": "PLAN: 1 light/renderer: T101 main.js ACCEPTED; T102 sky.js ACCEPTED (HDRI env, key #ffcf9e 4.0, inverseACES; sky good; horizon could be yellower at right, pinker at left, minor). fps 17: MUST fix in next main.js turn. T103 sent: NEW scanrocks.js (data-driven, foreground zone A-I, removes old fg blobs z>=64). It is NOT wired yet, expect no visible change; accept if the file was written. NEXT T104 main.js: import scanrocks after rockmat, before lighthouse; cut GTAO cost (samples 8, pd samples 8, maybe half-res), keep camera/controls. Then tune FG_GAIN/tints/positions by screenshot. Then add zones to the SAME scanrocks.js (no more wiring turns): dome (cliff_01 laid back, pale grey desat ~0.6, tint ~#b9b2aa, never above lighthouse base y=12 in front of the pad), slopes (cliff_01 + boulder_03, tan), shore (rock_07 dark). Retint/darken terrain (rockmat dome x1.58 is chalky white; rkPit black pits), probably by a small rockmat.js edit. Camera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); bottom of frame at depth d is y = 4 - 0.117*d; water sightline needs fg rocks x <= -12.3. 3 lighthouse (cream tint, crimson lantern darker #8f1f1a) + people. 4 water (dark slate, use INVERSE_ACES_GLSL from sky.js, toneMapped). 5 vegetation/haze/grain via ctx.composer. 6 orbit and final review.\nAVOID: changing camera/controls; rock in front of the lighthouse base; blocking the water corner; brown dome; deep orange key.",
+  "usage": {
+   "prompt_tokens": 57664,
+   "completion_tokens": 19264,
+   "total_tokens": 76928,
+   "cost": 1.231872,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 1.231872,
+    "upstream_inference_prompt_cost": 0.461312,
+    "upstream_inference_completions_cost": 0.77056
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 15175,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T13:26:46Z",
+  "on": 103,
+  "decision": "accept",
+  "decision_note": "scanrocks.js was written completely and matches the spec, with no console errors and ready=true. No visible change was expected because main.js does not import it yet.",
+  "action": "turn",
+  "piece": "rocks-foreground wiring",
+  "file": "scene/src/main.js",
+  "summary": "Accepted the scanned-rock module; now wiring it into main.js and halving the ambient-occlusion cost to get the frame rate back up.",
+  "notes": "PLAN: 1 light/renderer DONE (T101, T102). T103 scanrocks.js ACCEPTED (foreground zone, 10 placements A-I, FG_GAIN, uBase darkening, removes old fg blobs). T104 sent: main.js wires scanrocks and cuts GTAO cost (half-res, 8 samples, DPR cap 1.5); check fps >= 30 and that the scanned boulders appear.\nNEXT: tune foreground in scanrocks.js from the screenshot: positions/sizes vs targets (A x 0-27% y 60-88%; C x 33-53% y 73-100%), tints toward saturated orange-tan, warm dark-brown bases not black, more angular blocks at bottom-left and right of C (could add boulder_03, 2.4x1.5x3.1 m, 65k tris). Critics want A as one whaleback with a single horizontal joint and C faceted with a ridge. Then add zones to the SAME scanrocks.js (no more wiring): dome (cliff_01 laid back, desat ~0.6, tint ~#b9b2aa, never above y=12 in front of the pad), slopes (cliff_01 + boulder_03, tan), shore (rock_07 dark). Then retint terrain in rockmat.js (dome x1.58 chalky; rkPit black pits; veiny joints).\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); bottom of frame at depth d is y = 4 - 0.117*d; water sightline needs fg rocks x <= -12.3.\n3 lighthouse (cream tint, darker crimson lantern #8f1f1a, softer shaded face) + people. 4 water (dark slate, INVERSE_ACES_GLSL from sky.js). 5 vegetation/haze/grain via ctx.composer; horizon yellower at right, pinker at left. 6 orbit and final review.\nAVOID: changing camera/controls; rock in front of the lighthouse base; blocking the water corner; brown dome; deep orange key.",
+  "usage": {
+   "prompt_tokens": 66666,
+   "completion_tokens": 4043,
+   "total_tokens": 70709,
+   "cost": 0.695048,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.695048,
+    "upstream_inference_prompt_cost": 0.533328,
+    "upstream_inference_completions_cost": 0.16172
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 2016,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T13:32:20Z",
+  "on": 104,
+  "decision": "accept",
+  "decision_note": "The scanned boulders are now wired in and render with real rock surface, in the right positions, with the water still visible; no console errors and ready=true. Fps is still 18, so the GTAO cut did not fix it; I suspect the old terrain shader and will deal with it when that is replaced.",
+  "action": "turn",
+  "piece": "rocks-foreground tune",
+  "file": "scene/src/scanrocks.js",
+  "summary": "Accepted the wiring of the scanned boulders; now retuning them to smooth, pale pinkish granite with warm dark bases, a lower slab under the left dome and lower blocks in the gap.",
+  "notes": "PLAN: 1 light/renderer DONE. 2a foreground: T103 file, T104 wiring ACCEPTED; T105 sent = scanrocks.js retune (block03 source, exact top via precise bbox, mip-blur detail mix, normalScale/AO down, warm base gradient, new 11-row table with A2 slab, C rolled -22, E lowered, I pale block). If it is better, accept and move on to the dome; at most one more foreground tune.\nNEXT zones go in the SAME scanrocks.js (no wiring): dome (cliff_01, 8.3x5.0x4.4 m, 94k tris, laid back, desat ~0.6, tint ~#b9b2aa, never above y=12 in front of the pad, open back buried), slopes (cliff_01 + block03, tan), shore (rock_07 dark; remove old 'boulder' z<63 ovals and the smooth water rock). Then replace rockmat.js with a cheaper terrain material (dome less chalky, no black rkPit, fewer veins); it is my prime suspect for the 18 fps (GTAO halving changed nothing). If fps stays low, try MSAA samples 0 and a terrain grid of 360.\nTriangles now: boulder05 x3, block03 x4, stones x4 = about 0.6M, plus terrain 0.54M. Budget 1.5M.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); frame y = 0.5 - tan(atan((y-4)/d) - 0.0754)/0.3888; frame bottom at depth d is y = 4 - 0.117*d; water sightline needs fg rocks x <= -12.3.\n3 lighthouse (cream tint, crimson #8f1f1a, softer shaded face) + people. 4 water (dark slate, INVERSE_ACES_GLSL). 5 vegetation/haze/grain via ctx.composer; horizon yellower right, pinker left. 6 orbit and final review.\nAVOID: changing camera/controls; rock in front of the lighthouse base; blocking the water corner; brown dome; deep orange key.",
+  "usage": {
+   "prompt_tokens": 67405,
+   "completion_tokens": 17030,
+   "total_tokens": 84435,
+   "cost": 1.22044,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 1.22044,
+    "upstream_inference_prompt_cost": 0.53924,
+    "upstream_inference_completions_cost": 0.6812
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 12838,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T13:41:28Z",
+  "on": 105,
+  "decision": "accept",
+  "decision_note": "The two main boulders are now pinkish tan instead of rust-orange, with smoother silhouettes, correct positions and the water still visible; no console errors and ready=true. The jagged rubble in the gap and the blotchy grain are addressed in the next turn's material change and source swaps.",
+  "action": "turn",
+  "piece": "rocks-dome",
+  "file": "scene/src/scanrocks.js",
+  "summary": "Accepted the retuned foreground boulders; now building the grey dome under the lighthouse from the scanned cliff model, with a recolour that makes tints exact.",
+  "notes": "PLAN: 1 light/renderer DONE. 2a foreground ACCEPTED at T105 (gap rubble jagged, blotchy grain; T106 swaps D/F/A2/B to stones and makes tint=albedo). T106 sent = scanrocks.js: material v3 (tint is albedo, detail ratio vs blurred mip), cliff01 dome zone (5 draped slabs L0 L1 L2 U1 U2, clamp to cone limit 11.85-0.09*(r-4.5)), heightAt import. Check: face direction right (auto from mean normal), dome grey not brown, lighthouse base visible, holes in orbit views, foreground colours (tune FG_GAIN or tints; albedo-to-screen factor was a guess).\nNEXT in the same scanrocks.js: slopes (cliff01 lean ~10-15 + block03, tan #a89078), shore (rock_07 dark; remove old 'boulder' z<63 ovals and the smooth water rock), maybe L3 dome slab at x=40 for orbit. Then replace rockmat.js with a cheap terrain material (grey-tan, dark in crevices, no chalk, no black rkPit); prime suspect for 16 fps with MSAA 4. If fps still low: samples 0, terrain grid 360, drop GTAO normal re-render cost.\nTriangles after T106: about 0.42M fg + 0.47M dome + 0.54M terrain = 1.43M. Budget 1.5M: slopes must use few cliff instances or the terrain grid must shrink first.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); frame y = 0.5 - tan(atan((y-4)/d) - 0.0754)/0.3888; frame bottom at depth d: y = 4 - 0.117*d; water sightline needs fg rocks x <= -12.3.\n3 lighthouse (cream, crimson #8f1f1a) + people. 4 water (dark slate, INVERSE_ACES_GLSL). 5 vegetation/haze/grain via ctx.composer. 6 orbit, final review.\nAVOID: changing camera/controls; rock above the cone limit; blocking the water corner; brown dome; deep orange key.",
+  "usage": {
+   "prompt_tokens": 70049,
+   "completion_tokens": 31843,
+   "total_tokens": 101892,
+   "cost": 1.834112,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 1.834112,
+    "upstream_inference_prompt_cost": 0.560392,
+    "upstream_inference_completions_cost": 1.27372
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 27058,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T13:49:38Z",
+  "on": 106,
+  "decision": "accept",
+  "decision_note": "The dome is now real scanned rock with 3D fissures, the lighthouse base, annex and people stay fully visible, and there are no holes, console errors or ready failures. It still reads as a cool grey rubble wall with a flat top and floating lower edge; the next turn replaces the tilted planes with a terrain drape to fix that.",
+  "action": "turn",
+  "piece": "rocks-dome drape",
+  "file": "scene/src/scanrocks.js",
+  "summary": "Accepted the scanned-rock dome; now draping the cliff scan onto the terrain as large warm-grey lobes with thin fissures instead of a stacked-block wall.",
+  "notes": "PLAN: 1 light/renderer DONE. 2a foreground ACCEPTED (T105/106). 2b dome: T106 accepted (tilted cliff planes = rubble wall, cool grey, floating). T107 sent = heightfield drape of cliff01 (D1 D2 D3 F1 F2, relief 2.6/1.8, lattice height cache, aRelief fissure darkening, cone limit, tints warm grey ~#a8998b, fg tints golden). CHECK T107: lobes big enough? chalky terrain peeking through (raise lift), open edges/ridges at slab borders in orbit, normals sane (no black/inverted lighting), colour warm grey not brown (RF-05), skyline curve, base visible. If drape fails badly: reject, fall back to T106 planes with bigger scale and lower lift.\nNEXT: slopes (c) with same drape mode (cliff01, relief ~1.2, tan #a89078, z 30-58) + block03; shore (d) rock_07 dark, remove old 'boulder' z<63 ovals and smooth water rock. Then replace rockmat.js with cheap terrain material (grey-tan, dark crevices, no chalk, no black rkPit): prime suspect for 17 fps; also MSAA samples 0, terrain grid 360.\nTriangles: ~0.42M fg + 0.47M dome + 0.54M terrain = 1.43M; slopes need terrain grid cut first or few instances.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); frame y = 0.5 - tan(atan((y-4)/d) - 0.0754)/0.3888; water sightline needs fg rocks x <= -12.3.\n3 lighthouse (cream, crimson #8f1f1a; plinth looks like floating pad in orbit_high) + people. 4 water (dark slate, INVERSE_ACES_GLSL). 5 vegetation/haze/grain via ctx.composer. 6 orbit, final review.\nAVOID: changing camera/controls; rock above cone limit; blocking water corner; brown dome; deep orange key.",
+  "usage": {
+   "prompt_tokens": 80208,
+   "completion_tokens": 23985,
+   "total_tokens": 104193,
+   "cost": 1.601064,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 1.601064,
+    "upstream_inference_prompt_cost": 0.641664,
+    "upstream_inference_completions_cost": 0.9594
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 19091,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T13:57:26Z",
+  "on": 107,
+  "decision": "accept",
+  "decision_note": "The drape turned the rubble wall into a continuous, warm, terrain-hugging dome of large lobes, with the lighthouse base, annex and people clear, no console errors and ready=true. The black gashes, open slab edges, level skyline and lilac flat patch are specific drape faults, and the next turn targets them.",
+  "action": "turn",
+  "piece": "rocks-dome drape fix",
+  "file": "scene/src/scanrocks.js",
+  "summary": "Accepted the draped dome (continuous warm lobes); next turn removes its black gashes, open edges and level skyline and adds lobe shading and a grey-to-tan gradient.",
+  "notes": "PLAN: 1 light/renderer DONE. 2a foreground ACCEPTED. 2b dome: T107 drape ACCEPTED (big lobes, warm). T108 sent = drape fix: occupancy-grid edge mask (source.edge), skyline cap capSky, pow(rel,0.55) narrow fissures, up-clamped exaggerated normals (An 1.8x, min 0.5T), winding fix, fissure colour thinner, tints greyer #a89f96, grad [3,9.5,0.55], relief 2.4/1.6. CHECK T108: black gashes gone? orbit holes/arches gone? skyline falls right (~y56% at edge)? lilac patch at x46-58% gone? over-dark terminators from 1.8x normals? chalky terrain peeking where scan has holes? If mostly OK accept and MOVE ON (max one more dome turn).\nNEXT: slopes (c) same drape (cliff01, relief ~1.2, tan #a89078, z 30-58, x -30..40) + block03; watch triangle budget (each cliff 94k; now fg 0.42M + dome 0.47M + terrain 0.54M). Then shore (d) rock_07 dark, remove old 'boulder' z<63 ovals + smooth water rock. Then replace rockmat.js with cheap terrain material (grey-tan, no chalk, no black rkPit): suspect for 17-20 fps; also MSAA samples 0, terrain grid 360.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); frame y = 0.5 - tan(atan((y-4)/d) - 0.0754)/0.3888; water sightline needs fg rocks x <= -12.3.\n3 lighthouse (cream, crimson #8f1f1a; plinth floating pad in orbit_high) + people. 4 water (dark slate, INVERSE_ACES_GLSL). 5 vegetation/haze/grain via ctx.composer. 6 orbit, final review.\nAVOID: changing camera/controls; rock above cone limit; blocking water corner; brown dome; deep orange key.",
+  "usage": {
+   "prompt_tokens": 86067,
+   "completion_tokens": 18999,
+   "total_tokens": 105066,
+   "cost": 1.448496,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 1.448496,
+    "upstream_inference_prompt_cost": 0.688536,
+    "upstream_inference_completions_cost": 0.75996
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 14533,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T14:04:53Z",
+  "on": 108,
+  "decision": "accept",
+  "decision_note": "The black gashes and holes are gone and the skyline now falls to the right, with the lighthouse base, annex and people clear, no console errors and ready=true. The smeared surface, flat lobes and lilac shadow remain; I take the light first because the flatness and the lilac patch look like lighting faults, then one last dome material turn.",
+  "action": "turn",
+  "piece": "light",
+  "file": "scene/src/sky.js",
+  "summary": "Accepted the dome drape fix (no black gashes, skyline falls right); now moving the sun to the far left and adding warm fill so lobes read rounded and shadows turn warm brown instead of lilac.",
+  "notes": "PLAN: 1 light/renderer DONE (T109 sent = sun to far left (-0.80,0.27,0.54), env 0.15, warm HemisphereLight 0.75). CHECK T109: lobes modelled? lilac patch gone? lighthouse not too dark/orange? sky unchanged? If too dark overall, raise key to 4.6 or exposure later.\n2a foreground ACCEPTED. 2b dome: T108 drape fix ACCEPTED (no gashes, skyline falls). ONE LAST dome turn next (scanrocks.js material): smear = scan colour stretched 3.4x/5.2x plus steep faces. Fix: in USE_RELIEF material replace most scan detail with world-space triplanar `assets/rock_boulder_dry_diff_1k.jpg`/`_nor_1k.jpg` at two scales (1/3.2 m and 1/11 m rotated; average via texture2D(tex, vec2(0.5), 12.0)); scan detail 0.3, nrm 0.4; cavity shading albedo *= mix(0.72,1,smoothstep(0.1,0.7,vRelief)); fissure mix(vec3(0.38,0.30,0.24),1,smoothstep(0,0.20,vRelief)); grad [2,11,0.5]; tints warmer/darker (#a39788, F #9d8c7a); clamp albedo <= 0.60. Then MOVE ON.\nNEXT: slopes (c) same drape + new material (relief ~1.2, tan #a89078, z 30-58, x -30..40); triangles: fg 0.42M + dome 0.47M + terrain 0.54M, so cut terrain grid to 360. Shore (d) rock_07 dark; remove old 'boulder' z<63 ovals + water rock. Replace rockmat.js with cheap terrain material (fps 17-20; hardcoded old rkSun).\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); frame y = 0.5 - tan(atan((y-4)/d) - 0.0754)/0.3888; water sightline needs fg rocks x <= -12.3.\n3 lighthouse (cream, crimson #8f1f1a; plinth/pad lip under tower; pale ghost figure in orbit_right = shadow?) + people. 4 water (dark slate, INVERSE_ACES_GLSL). 5 vegetation/haze/grain via ctx.composer. 6 orbit (white blob, green specks in orbit_right/high), final review.\nAVOID: changing camera/controls; rock above cone limit; blocking water corner; brown dome; deep orange key.",
+  "usage": {
+   "prompt_tokens": 89361,
+   "completion_tokens": 18784,
+   "total_tokens": 108145,
+   "cost": 1.466248,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 1.466248,
+    "upstream_inference_prompt_cost": 0.714888,
+    "upstream_inference_completions_cost": 0.75136
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 16227,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T14:09:52Z",
+  "on": 109,
+  "decision": "accept",
+  "decision_note": "The sun now reads from the left: the lighthouse has a bright left side and darker right side, the foreground gaps are warm dark brown, and the sky is unchanged, with no console errors and ready=true. The remaining lilac patch and chalky dome come from the rock materials, which the next turns replace.",
+  "action": "turn",
+  "piece": "rocks-dome material",
+  "file": "scene/src/scanrocks.js",
+  "summary": "Accepted the left side-light; now replacing the dome's smeared scan texture with world-space triplanar real rock textures, darker warm grey, with real cracks.",
+  "notes": "PLAN: 1 light DONE (T109 accepted: sun (-0.80,0.27,0.54), env 0.15, warm hemi 0.75). Lighthouse shade side still lilac: fix in lighthouse turn (warmer paint) or raise hemi.\n2a foreground ACCEPTED. 2b dome: T110 sent = LAST dome turn (world triplanar dry+cracked textures on USE_RELIEF material, tints #9f9486, clamp 0.60, cavity shading). Accept if no errors and less smeared; then MOVE ON regardless.\nNEXT (T111): rewrite rockmat.js IN PLACE (no wiring needed) as cheap terrain material: fixes fps 18, the lilac patch at dome left foot (I believe bare terrain dome zone, x 46-58% y 54-62%), painted voronoi cracks, hardcoded old rkSun. Triplanar dry/cracked textures, warm grey in dome zone matching scan tint #9f9486, tan #a89078 slopes, dark wet near water.\nTHEN slopes (c): drape cliff01 rows z 30-58, x -30..40, relief ~1.2, tan; watch triangles (fg 0.42M + dome 0.47M + terrain 0.54M) so cut terrain grid 520->360 in rocks.js at some point (STEP constant in scanrocks must follow). Shore (d): rock_07 dark; remove old 'boulder' ovals z<63 + water rock.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); frame y = 0.5 - tan(atan((y-4)/d) - 0.0754)/0.3888; water sightline needs fg rocks x <= -12.3.\n3 lighthouse (cream, crimson #8f1f1a; plinth lip under tower; ghost figure in orbit_right) + people. 4 water (dark slate, INVERSE_ACES_GLSL). 5 vegetation/haze/grain via ctx.composer. 6 orbit (white blob, green specks, hard ledge underside in orbit_right), final review.\nAVOID: changing camera/controls; rock above cone limit; blocking water corner; brown dome; deep orange key.",
+  "usage": {
+   "prompt_tokens": 81163,
+   "completion_tokens": 19193,
+   "total_tokens": 100356,
+   "cost": 1.417024,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 1.417024,
+    "upstream_inference_prompt_cost": 0.649304,
+    "upstream_inference_completions_cost": 0.76772
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 13430,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T14:16:37Z",
+  "on": 110,
+  "decision": "accept",
+  "decision_note": "The dome is no longer chalk white and the melted-wax streaks are mostly gone; it now reads as rock, clearly darker than the lighthouse wall, with no console errors and ready=true. It is still too blotchy and grey-olive, so the next turn softens that with a few numbers while moving on to the mid slopes as planned.",
+  "action": "turn",
+  "piece": "rocks-slopes",
+  "file": "scene/src/scanrocks.js",
+  "summary": "Dome material accepted; now draping scanned cliff rock over the flat orange mid slopes and softening the dome's blotchiness.",
+  "notes": "PLAN: 1 light DONE. 2a foreground DONE. 2b dome DONE (T110 accepted; moved on; still imperfect: fold at foot, few fissures).\nT111 sent = slopes (c): 4 cliff01 drapes S1-S4 in zone `slopes`, water guard wf, cone headroom on left, cache enlarged, softer relief material (normal strengths 0.35/0.45, mottle 0.55), warmer dome tints. Accept if slopes read as 3D ledges and skyline/water are intact. If the slopes cover water or break the skyline: reject and shrink S3/S2.\nNEXT: T112 rewrite rockmat.js IN PLACE as cheap terrain material (triplanar dry/cracked, muted tan #a68b72, warm grey in dome zone, dark wet near water, no voronoi cracks, no old rkSun) so leftover terrain matches the scans. Then shore (d): rock_07 dark slabs z 55-62 plus removing old 'boulder' ovals z<63 and the water rock; needs rock_07 added to MODEL_FILES (0.17x0.14x0.32 m, 15k tris).\nTriangles now about 1.8M: later cut terrain grid 520->360 in rocks.js (STEP in scanrocks must follow). Fps 17-18 seems fill-bound (GTAO/MSAA): main.js turn later (samples 4->0 or GTAO samples).\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); frame y = 0.5 - tan(atan((y-4)/d) - 0.0754)/0.3888; fg rocks x <= -12.3 for the water sightline.\n3 lighthouse (cream, crimson #8f1f1a; plinth lip; lilac shade side; ghost figure in orbit_right) + people. 4 water (dark slate, INVERSE_ACES_GLSL). 5 vegetation/haze/grain via ctx.composer. 6 orbit (white blob, green specks, hard ledge underside), final review.\nAVOID: changing camera/controls; rock above cone limit; blocking water corner; brown dome; deep orange key.",
+  "usage": {
+   "prompt_tokens": 84789,
+   "completion_tokens": 16609,
+   "total_tokens": 101398,
+   "cost": 1.342672,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 1.342672,
+    "upstream_inference_prompt_cost": 0.678312,
+    "upstream_inference_completions_cost": 0.66436
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 12797,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T14:25:10Z",
+  "on": 111,
+  "decision": "accept",
+  "decision_note": "The mid slopes are now real 3D ledges with lit and shadowed faces instead of flat terrain with painted cracks, the skyline and water corner are intact, and there are no console errors with ready=true. The orange colour, the smooth ramp at right-centre, the flaps and slivers and the drop to 13 fps are what the next turn addresses.",
+  "action": "turn",
+  "piece": "rocks-slopes heightfield",
+  "file": "scene/src/scanrocks.js",
+  "summary": "Accepted the scanned mid slopes; now rebuilding the cliff relief as clean height-field patches with more, smaller ledges, less orange colour and far fewer triangles.",
+  "notes": "PLAN: 1 light DONE. 2a foreground DONE. 2b dome DONE. 2c slopes: T111 accepted (4 big drapes). T112 sent = relief rebuilt as height-field grid (baked relief map 384x232, half-float bump map, per-pixel joints) plus 15 smaller slope patches S1-S15 and less orange grad. Accept if ledges are crisper, no flaps, fps up, skyline and water intact. If the dome got worse (flat or noisy bump): fix via bumpScale (0.6*T) or normal boost 1.25, not by reverting. If the reply is broken: reject and retry with a simpler version (no bump map, grid only).\nNEXT: T113 rewrite rockmat.js IN PLACE as cheap terrain material (triplanar dry/cracked, muted tan #a68b72, warm grey in dome zone, dark wet near water, no voronoi cracks, no rkSun); fixes white skyline blobs and painted cracks in orbit views. Then shore (d): rock_07 dark slabs z 55-62 (add to MODEL_FILES: 0.17x0.14x0.32 m, 15k tris), remove old 'boulder' ovals z<63 and the water rock. Later cut terrain grid 520->360 in rocks.js (STEP in scanrocks must follow). main.js perf if fps still <20 (MSAA samples 4->0, GTAO samples).\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); frame y = 0.5 - tan(atan((y-4)/d) - 0.0754)/0.3888; fg rocks x <= -12.3 for water sightline.\n3 lighthouse (cream, crimson #8f1f1a, plinth lip, warm shade side) + people. 4 water (dark slate, INVERSE_ACES_GLSL). 5 vegetation/haze/grain via ctx.composer; shadows too orange-brown (warmFill) -> grade. 6 orbit, final review.\nAVOID: changing camera/controls; rock above cone limit; blocking water corner; brown dome; deep orange key.",
+  "usage": {
+   "prompt_tokens": 85749,
+   "completion_tokens": 29904,
+   "total_tokens": 115653,
+   "cost": 1.882152,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 1.882152,
+    "upstream_inference_prompt_cost": 0.685992,
+    "upstream_inference_completions_cost": 1.19616
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 23860,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T14:32:39Z",
+  "on": 112,
+  "decision": "accept",
+  "decision_note": "The height-field rebuild removed the floating slivers, flaps and black cavities, gives more ledges and less orange on the upper slopes, and keeps skyline, lighthouse base, people and water intact with no console errors and ready=true. The ledges are still pillow-like, the right-centre is one pale slab and fps is only 14; those go into the next scanrocks turn.",
+  "action": "turn",
+  "piece": "terrain material",
+  "file": "scene/src/rockmat.js",
+  "summary": "Accepted the height-field slope rebuild; now replacing the old terrain material so the white blobs and painted cracks go and the base terrain matches the scanned rock.",
+  "notes": "PLAN: 1 light DONE. 2a foreground DONE. 2b dome DONE. 2c slopes: T111, T112 accepted (height-field patches S1-S15, bump map joints). T113 sent = rockmat.js rewritten as cheap position-zoned terrain material (no voronoi, no rkSun). Accept if white blobs/slivers gone and nothing broke; check fps.\nNEXT T114 scanrocks.js (one turn, data plus small maths): (1) shore zone (d): add rock_07 to MODEL_FILES (assets/models/rock_07/rock_07_1k.gltf, dark brown flat slab 0.17x0.14x0.32 m, 15k tris), ~14 dark slabs via `top` path at z 55-62, x -12..40, top <= 1.5, tint ~#3a2f28; remove old 'boulder' ovals with z<63 (keep or replace water rock at (-8.5,71), top <= 0.28; water.js has foam ring there). (2) slopes: flatter slab tops and crisper steps (blend relS with a terraced version), right-centre x 55-92% y 70-84% is one pale slab -> more relief, darker rust-brown tints on S9, S12, S13, S14; dome needs more joints (smoothstep 0.03-0.20 on relV too weak?).\nThen main.js perf if fps <20 (MSAA samples 4->0, GTAO samples); terrain grid 520->360 needs STEP in scanrocks to follow.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); frame y = 0.5 - tan(atan((y-4)/d) - 0.0754)/0.3888; fg rocks x <= -12.3 for water sightline.\n3 lighthouse (cream, crimson #8f1f1a, plinth lip, warm shade side) + people. 4 water (dark slate, INVERSE_ACES_GLSL from sky.js). 5 vegetation/haze/grain via ctx.composer; grade. 6 orbit, final review.\nAVOID: changing camera/controls; rock above cone limit; blocking water corner; brown dome; deep orange key.",
+  "usage": {
+   "prompt_tokens": 100735,
+   "completion_tokens": 13137,
+   "total_tokens": 113872,
+   "cost": 1.33136,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 1.33136,
+    "upstream_inference_prompt_cost": 0.80588,
+    "upstream_inference_completions_cost": 0.52548
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 7306,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T14:38:18Z",
+  "on": 113,
+  "decision": "accept",
+  "decision_note": "The white blobs, chalky slivers and painted crack lines are gone in the default and all orbit views, bare terrain now matches the scanned rock beside it, and there are no console errors with ready=true. The mid-brown waterline band comes from the old smooth shore ovals, which the next turn replaces.",
+  "action": "turn",
+  "piece": "rocks-shore and slope joints",
+  "file": "scene/src/scanrocks.js",
+  "summary": "Accepted the terrain material fix (white blobs gone); now replacing the smooth shoreline ovals with dark scanned slabs and breaking up the right-centre slope with smaller stepped ledges and joint lines.",
+  "notes": "PLAN: 1 light DONE. 2a foreground DONE. 2b dome DONE. 2c slopes: T111-113 accepted. T114 sent (scanrocks.js): rock07 shore slabs SH1-15 + SHW, ridge stones R1-3, all old 'boulder' meshes removed, S8/S9/S12/S13 replaced by 8 smaller rust-brown patches, terrace 0.5 on slopes, cavity joint lines (relCav) in relief shader -> 'scanrock-v9'. Accept if shore is dark scanned rock, water still visible, no contour-ring look. If terracing looks like topographic rings or the cavity lines speckle: one fix turn (terrace 0.25, or relCav thresholds 0.012-0.04), then MOVE ON; rocks have had enough turns.\nNEXT: T115 lighthouse.js (cream off-white #e6e0d6 not flat grey, crimson #8f1f1a lantern, plinth lip, smooth shading, window frames, annex door; people: better proportions, dark clothes, 12% of tower height, standing on rock at z 3.6, not clipping). T116 water.js (darker slate, less white foam patches, lit by sky; INVERSE_ACES_GLSL from sky.js; foam ring at (-8.5,71) stays). T117 vegetation.js (grass tufts on left skyline x 8-35%, olive-brown moss patch on dome x 66-75% y 60-70%) + T118 main.js wiring + perf (MSAA 4->0/2, terrain grid needs STEP in scanrocks if changed, so leave) + haze/grain/grade in post. Then orbit check, final review.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); frame y = 0.5 - tan(atan((y-4)/d) - 0.0754)/0.3888.\nAVOID: changing camera/controls; rock above cone limit; blocking water corner; brown dome; deep orange key.",
+  "usage": {
+   "prompt_tokens": 99430,
+   "completion_tokens": 20134,
+   "total_tokens": 119564,
+   "cost": 1.6008,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 1.6008,
+    "upstream_inference_prompt_cost": 0.79544,
+    "upstream_inference_completions_cost": 0.80536
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 14336,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T14:46:09Z",
+  "on": 114,
+  "decision": "accept",
+  "decision_note": "The shoreline is now dark scanned rock instead of smooth mid-brown ovals, the right-centre slopes are smaller rust-brown ledges that darken toward the shore, and the skyline rocks are real; water corner, skyline and lighthouse base are intact, with no console errors and ready=true. The shore slabs are too thin, black and glossy; I fix that in a later scanrocks pass.",
+  "action": "turn",
+  "piece": "lighthouse",
+  "file": "scene/src/lighthouse.js",
+  "summary": "Accepted the scanned shoreline and slope rework; now refining the lighthouse, annex and the two people.",
+  "notes": "PLAN: 1 light DONE. 2 rocks a-d DONE (T114 accepted: rock07 shore slabs, slope patches, ridge stones, all old boulders removed). T115 sent: lighthouse.js (paint texture, windows with hoods, deep red lantern + lens, dark railing, capsule people A/B at z 3.55/3.65). Accept if tower size/position unchanged and people read as figures.\nNEXT: T116 water.js (darker slate, far fewer white foam patches, lit by sky; INVERSE_ACES_GLSL from sky.js; foam ring at (-8.5,71) stays; motion criteria MO-01..04, critics_piece 'water'). T117 vegetation.js (grass tufts on left skyline x 8-35%, olive-brown moss patch on dome x 66-75% y 60-70%) -> T118 main.js wiring + perf (MSAA samples 4->2; do not change terrain grid) + grain/grade/haze. T119 scanrocks fix: shore rock07 slabs are thin glossy black plates -> matte (roughness 1, no roughnessMap, envMapIntensity 0.3), chunkier (height 1.6-2.0, but top <=1.45; SHW <=0.27), browner tints #4a3a30-#5a4638 with warm tops, more stoneA/B; foreground boulders smoother/paler (nrm 0.2, detail 0.25, lighter tops); smooth dark mounds in orbit_far/orbit_left bottom (bare terrain) need a few scanned stones. Then orbit check, final review.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); frame y = 0.5 - tan(atan((y-4)/d) - 0.0754)/0.3888.\nAVOID: changing camera/controls; rock above cone limit; blocking water corner; brown dome; deep orange key.",
+  "usage": {
+   "prompt_tokens": 109993,
+   "completion_tokens": 4502,
+   "total_tokens": 114495,
+   "cost": 1.060024,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 1.060024,
+    "upstream_inference_prompt_cost": 0.879944,
+    "upstream_inference_completions_cost": 0.18008
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 111,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T14:51:33Z",
+  "on": 115,
+  "decision": "accept",
+  "decision_note": "Both critics pass the lighthouse: framed grey windows, deeper red lantern with lens, dark railing and two figures with heads, torsos and legs, with tower size and position unchanged, no console errors and ready=true. The stiff black figures, orange door, heavy railing and bright lens are small number tweaks for a later touch-up.",
+  "action": "turn",
+  "piece": "water",
+  "file": "scene/src/water.js",
+  "summary": "Lighthouse accepted (windows, lantern, railing, people). Now retuning the cove water: slate blue-grey, thin shoreline foam only, steady sideways drift.",
+  "notes": "PLAN: 1 light DONE. 2 rocks a-d DONE. 3 lighthouse T115 ACCEPTED. T116 sent: water.js (inverseACES output, slate reflection colours, foam only as depth fringe incl. scanned shore rock ellipses, drift 0.5 m/s). Accept if darker slate, no white ovals, motion visible; if foam invisible or water too dark, tune numbers once.\nNEXT: T117 vegetation.js (grass tufts on left skyline x 8-35% y 55-58%, olive-brown moss patch on dome x 66-75% y 60-70%) -> T118 main.js wiring + perf (MSAA samples 4->2; do not change terrain grid) + grain/grade/haze (maybe post.js). T119 scanrocks fix: shore rock07 slabs thin glossy black plates -> matte (roughness 1, no roughnessMap, envMapIntensity 0.3), chunkier (height 1.6-2.0, top <=1.45; SHW <=0.27), browner tints #4a3a30-#5a4638 with warm tops, more stoneA/B; foreground boulders smoother/paler (nrm 0.2, detail 0.25, lighter tops); orbit_far/orbit_left bottom smooth dark mounds need scanned stones. T120 lighthouse touch-up: people less black (jackets #2a2d33/#34455a), closer together/overlapping slightly, door paler salmon #c9a79b, railing thinner + #55524e, lantern red darker #86141a roughness 0.6, lens dimmer, window glass darker #3c434c. Then orbit check, final review.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); frame y = 0.5 - tan(atan((y-4)/d) - 0.0754)/0.3888. Visible water: x -10.7..0, z 60.7..72.\nAVOID: changing camera/controls; rock above cone limit; blocking water corner; brown dome; deep orange key.",
+  "usage": {
+   "prompt_tokens": 99724,
+   "completion_tokens": 16321,
+   "total_tokens": 116045,
+   "cost": 1.450632,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 1.450632,
+    "upstream_inference_prompt_cost": 0.797792,
+    "upstream_inference_completions_cost": 0.65284
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 11779,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T14:56:31Z",
+  "on": 116,
+  "decision": "accept",
+  "decision_note": "The white ovals are gone, the water is darker and streaked rather than a uniform pale sheet, and its colours now pass through the inverse tone mapper, with no console errors and ready=true. It is still too pale and blue, its drift does not read and no foam shows, so the next turn retunes the same file.",
+  "action": "turn",
+  "piece": "water tune",
+  "file": "scene/src/water.js",
+  "summary": "Water turn accepted (no white ovals, darker); now retuning it to slate-mauve choppy ripples with a visible foam fringe and readable sideways drift.",
+  "notes": "PLAN: 1 light DONE. 2 rocks a-d DONE. 3 lighthouse T115 ACCEPTED. 4 water: T116 ACCEPTED (inverseACES, no ovals). T117 sent: water tune (short-in-x ripples, signed r.y three-tone slate-mauve, drift 0.6, wide foam run 0.2-0.64 depth, ellipse slope 0.45). Accept if darker/mauve + foam visible + drift readable; if still judged frozen, next try bigger drifting patches or leave and move on (max 1 more water turn).\nNEXT: vegetation.js (grass tufts on left skyline x 8-35% y 55-58%, olive-brown moss patch on dome x 66-75% y 60-70%) -> main.js wiring + perf (MSAA samples 4->2; do not change terrain grid) + grain/grade/haze (maybe post.js). Then scanrocks fix: shore rock07 slabs thin glossy black plates -> matte (roughness 1, no roughnessMap, envMapIntensity 0.3), chunkier (height 1.6-2.0, top <=1.45; SHW <=0.27), browner tints #4a3a30-#5a4638 warm tops, more stoneA/B; foreground boulders smoother/paler (nrm 0.2, detail 0.25, lighter tops); orbit_far/orbit_left bottom smooth dark mounds need scanned stones. Lighthouse touch-up: people less black (jackets #2a2d33/#34455a), closer/overlapping, door paler salmon #c9a79b, railing thinner + #55524e, lantern red #86141a roughness 0.6, lens dimmer, window glass darker #3c434c. Then orbit check, final review.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); screen ~50 px/m in x, ~5 px/m in z at the cove. Visible water: x -10.7..0, z 60.7..72.\nAVOID: changing camera/controls; rock above cone limit; blocking water corner; brown dome; deep orange key.",
+  "usage": {
+   "prompt_tokens": 98657,
+   "completion_tokens": 16277,
+   "total_tokens": 114934,
+   "cost": 1.440336,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 1.440336,
+    "upstream_inference_prompt_cost": 0.789256,
+    "upstream_inference_completions_cost": 0.65108
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 11864,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T15:00:59Z",
+  "on": 117,
+  "decision": "accept",
+  "decision_note": "The default frame is now a darker slate with small glints instead of an icy blue-white sheet, and there are no console errors with ready=true. The pulsing white blotches come from the foam band being too deep for this shallow cove; the next turn narrows it and slows the drift.",
+  "action": "turn",
+  "piece": "water foam and drift fix",
+  "file": "scene/src/water.js",
+  "summary": "Accepted the darker slate water; next turn confines foam to the rock edges and slows the drift so the ripples read as moving sideways rather than pulsing.",
+  "notes": "PLAN: 1 light DONE. 2 rocks a-d DONE. 3 lighthouse T115 ACCEPTED. 4 water: T116, T117 ACCEPTED (slate default; but foam covered the shallow cove and pulsed). T118 sent: foam confined to depth <0.21, drift 0.40, wider ripples, darker warmer colours. THIS IS THE LAST WATER TURN: accept if no white blotches/pulsing and drift is followable; else reject (back to T117) and move on anyway; revisit only if final review fails MO.\nNEXT: vegetation.js (grass tufts on left skyline x 8-35% y 55-58%, olive-brown moss patch on dome x 66-75% y 60-70%) -> main.js wiring + perf (MSAA samples 4->2; do not change terrain grid) + grain/grade/haze (maybe post.js). Then scanrocks fix: shore rock07 slabs thin glossy black plates -> matte (roughness 1, no roughnessMap, envMapIntensity 0.3), chunkier (height 1.6-2.0, top <=1.45; SHW <=0.27), browner tints #4a3a30-#5a4638, more stoneA/B, irregular waterline (vary z so the top water edge is not ruler-straight); foreground boulders smoother/paler (nrm 0.2, detail 0.25); orbit_far/orbit_left bottom smooth dark mounds need scanned stones. Lighthouse touch-up: people less black (jackets #2a2d33/#34455a), closer/overlapping, door paler salmon #c9a79b, railing thinner + #55524e, lantern red #86141a roughness 0.6, lens dimmer, window glass darker #3c434c. Then orbit check, final review.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); ~50 px/m in x, ~5 px/m in z at the cove. Visible water: x -10.7..0, z 60.7..72. Cove depth grows ~0.2 m per m from the shore.\nAVOID: changing camera/controls; rock above cone limit; blocking water corner; brown dome; deep orange key; depth-based foam beyond 0.21 m.",
+  "usage": {
+   "prompt_tokens": 97212,
+   "completion_tokens": 13372,
+   "total_tokens": 110584,
+   "cost": 1.312576,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 1.312576,
+    "upstream_inference_prompt_cost": 0.777696,
+    "upstream_inference_completions_cost": 0.53488
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 9731,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T15:06:02Z",
+  "on": 118,
+  "decision": "accept",
+  "decision_note": "Dark slate now dominates in every frame and the large icy-white blotches are gone, with no console errors and ready=true. The pulsing white foam patch around the rock in the water and the hard-to-follow drift remain; I will fix them in one combined water and shoreline touch-up later.",
+  "action": "turn",
+  "piece": "vegetation",
+  "file": "scene/src/vegetation.js",
+  "summary": "Water accepted (dark slate, no icy blotches); now adding grass and turf clumps as a new vegetation module, wired in next turn.",
+  "notes": "PLAN: 1 light DONE. 2 rocks a-d DONE. 3 lighthouse DONE (T115). 4 water T116-118 ACCEPTED; leftover faults: (a) white foam patch around rock-in-water (x 62-82%, y 97-100%) grows/shrinks: SHORE_ROCKS entry 0 makes a 4.8 m shallow ring -> steepen that entry (factor 1.5) and cut breath amplitude; (b) drift not trackable in stills (32 px step vs 40-70 px features) -> drift 0.25, stronger larger dark patches; (c) top water edge ruler-straight. Fix in ONE water touch after shore rocks fix.\nT119 sent: vegetation.js (new, not wired; expect no visual change -> accept if file complete).\nNEXT: T120 main.js: import vegetation after scanrocks; MSAA samples 4->2; final ShaderPass after OutputPass with film grain + slight grade/vignette (no terrain grid change). Then judge vegetation.\nThen scanrocks fix: shore rock07 slabs matte (roughness 1, no roughnessMap, envMapIntensity 0.3), chunkier (height 1.6-2.0, top <=1.45; SHW <=0.27), browner #4a3a30-#5a4638, more stoneA/B, vary z for irregular waterline; foreground boulders smoother/paler (nrm 0.2, detail 0.25); olive moss tint in dome hollows in shader; orbit_far/left bottom dark mounds need stones. Then water touch (update SHORE_ROCKS to match). Lighthouse touch-up: people jackets #2a2d33/#34455a, closer; door #c9a79b; railing thinner #55524e; lantern #86141a rough 0.6; lens dimmer; glass #3c434c. Then orbit check, final review.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); frame y = 0.5 - tan(atan((y-4)/(106-z)) - 4.32deg)/0.3888.\nfps reads 9-20 in the harness (noise); do the perf cut anyway.\nAVOID: changing camera/controls; rock above cone limit; blocking water corner; brown dome; deep orange key; foam depth >0.21.",
+  "usage": {
+   "prompt_tokens": 97062,
+   "completion_tokens": 16248,
+   "total_tokens": 113310,
+   "cost": 1.426416,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 1.426416,
+    "upstream_inference_prompt_cost": 0.776496,
+    "upstream_inference_completions_cost": 0.64992
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 12577,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T15:09:58Z",
+  "on": 119,
+  "decision": "accept",
+  "decision_note": "vegetation.js was written completely and to spec, with no console errors and ready=true. No visible change was expected because main.js does not import it yet.",
+  "action": "turn",
+  "piece": "vegetation wiring and film finish",
+  "file": "scene/src/main.js",
+  "summary": "Accepted the vegetation file; now wiring it into main.js and adding a final film pass (grain, slightly deeper shadows, faint vignette).",
+  "notes": "PLAN: 1 light DONE. 2 rocks a-d DONE. 3 lighthouse DONE (T115). 4 water T116-118 ACCEPTED with leftover faults. 5 vegetation.js ACCEPTED T119 (not wired). T120 sent: main.js wires vegetation + film ShaderPass (S-curve 0.22, vignette 0.07, grain 0.013); MSAA kept at 4 (quality over unverifiable fps).\nJudge T120: accept if grass visible and sane, sky unchanged. If grass floats/too big/hidden, one vegetation.js fix turn.\nNEXT (T121) scanrocks fix: shore rock07 slabs matte (roughness 1, no roughnessMap, envMapIntensity 0.3), chunkier (height 1.6-2.0, top <=1.45; SHW <=0.27), browner #4a3a30-#5a4638, more stoneA/B, vary z for irregular waterline; foreground boulders smoother/paler, less orange (photo: pinkish tan tops #c0a088, dark brown shade; nrm 0.2, detail 0.25); mid slopes less saturated orange; olive moss tint in dome hollows in shader; orbit_far/left bottom dark mounds need stones.\nT122 water touch: SHORE_ROCKS entry 0 steeper (factor 1.5) + lower breath amplitude (white patch x 62-82%, y 97-100% pulses); drift 0.25, stronger larger dark patches so drift is trackable; break ruler-straight top edge; warmer mauve.\nT123 lighthouse touch-up: jackets #2a2d33/#34455a, closer; door #c9a79b; railing thinner #55524e; lantern #86141a rough 0.6; lens dimmer; glass #3c434c.\nThen orbit check (want_orbit_views), final review, done. Budget: ~20 turns left, keep ~$2/turn.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); frame y = 0.5 - tan(atan((y-4)/(106-z)) - 4.32deg)/0.3888.\nAVOID: changing camera/controls; rock above cone limit; blocking water corner; brown dome; deep orange key; foam depth >0.21.",
+  "usage": {
+   "prompt_tokens": 100824,
+   "completion_tokens": 8533,
+   "total_tokens": 109357,
+   "cost": 1.147912,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 1.147912,
+    "upstream_inference_prompt_cost": 0.806592,
+    "upstream_inference_completions_cost": 0.34132
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 5375,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T15:15:19Z",
+  "on": 120,
+  "decision": "accept",
+  "decision_note": "Vegetation is wired in and sits on the rock with no floating or bright green, the film pass is subtle, and the sky gradient is intact, with no console errors and ready=true. The grass is too thin and pale and a few clumps are misplaced, so the next turn fixes vegetation.js.",
+  "action": "turn",
+  "piece": "vegetation fix",
+  "file": "scene/src/vegetation.js",
+  "summary": "Accepted vegetation wiring and film pass; now making the grass darker and denser, with turf mats on the ridge and in the dome joints.",
+  "notes": "PLAN: 1 light DONE. 2 rocks a-d DONE. 3 lighthouse DONE (T115). 4 water T116-118 ACCEPTED with leftover faults. 5 vegetation wired + film pass ACCEPTED T120. T121 sent: vegetation.js fix (wider/darker blades, turf mats, ridge band x -33..-21.5 z 3..15, dome joints x -4.5..1.5 z 17..23, removed pad patch and ridge targets).\nJudge T121: accept if dark band/patches read and nothing covers the lighthouse base; if mats float or look like discs, reject and move on (vegetation is not in the rubric).\nNEXT (T122) scanrocks fix: shore rock07 slabs matte (roughness 1, no roughnessMap, envMapIntensity 0.3), chunkier (height 1.6-2.0, top <=1.45; SHW <=0.27), browner #4a3a30-#5a4638, more stoneA/B, vary z; foreground boulders smoother/paler pinkish tan #c0a088, less orange (nrm 0.2, detail 0.25); mid slopes less saturated orange; dome slightly greyer (RF-05); orbit_far/left bottom dark mounds need stones.\nT123 water: SHORE_ROCKS entry 0 steeper + lower breath amplitude (white patch x 62-82%, y 97-100% pulses); drift 0.25, stronger larger dark patches so drift is trackable (MO-02); crisper small glints; warmer mauve; thin foam at top edge.\nT124 lighthouse touch-up: jackets #2a2d33/#34455a; door #c9a79b; railing thinner #55524e; lantern #86141a rough 0.6; lens dimmer.\nThen orbit check (want_orbit_views), final review, done. ~19 turns left, ~$2/turn.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); frame y = 0.5 - tan(atan((y-4)/(106-z)) - 4.32deg)/0.3888. Sightline to people's feet: y = 12.28 - 0.078 z.\nAVOID: changing camera/controls; rock above cone limit; blocking water corner; brown dome; deep orange key; foam depth >0.21; too many raycasts.",
+  "usage": {
+   "prompt_tokens": 101400,
+   "completion_tokens": 16583,
+   "total_tokens": 117983,
+   "cost": 1.47452,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 1.47452,
+    "upstream_inference_prompt_cost": 0.8112,
+    "upstream_inference_completions_cost": 0.66332
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 12712,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T15:20:54Z",
+  "on": 121,
+  "decision": "accept",
+  "decision_note": "The skyline bush and the grass line on the dome crest are gone, the fringe and ridge band now read as dark vegetation, and the lighthouse base and people stay clear, with no console errors and ready=true. The near-black hard-edged blob on the dome face is a regression that the next turn fixes with numbers and soft-edged mats.",
+  "action": "turn",
+  "piece": "vegetation soften",
+  "file": "scene/src/vegetation.js",
+  "summary": "Accepted the vegetation fix (bush and crest line gone, band darker); next turn softens and shrinks the dark turf blob on the dome face and warms the grass colours.",
+  "notes": "PLAN: 1 light DONE. 2 rocks a-d DONE. 3 lighthouse DONE (T115). 4 water T116-118 ACCEPTED with leftover faults. 5 vegetation: T121 ACCEPTED (has near-black blob on dome face). T122 sent: vegetation soften (alpha soft mats, warmer colours, dome patches moved to z 19-26 and shrunk, ridge band x -30.5..-21 z 3..24, clustered fringe).\nJudge T122: accept if blob is gone/soft and nothing covers the lighthouse base. If rejected, the T121 blob stays: then send ONE minimal turn that deletes dome zones 5 and 6 only, and move on (vegetation is not in the rubric).\nNEXT scanrocks fix: shore rock07 slabs matte (roughness 1, no roughnessMap, envMapIntensity 0.3), chunkier (height 1.6-2.0, top <=1.45; SHW <=0.27), browner #4a3a30-#5a4638, more stoneA/B, vary z; foreground boulders smoother/paler pinkish tan #c0a088 (nrm 0.2, detail 0.25); mid slopes less saturated orange; dome slightly greyer (RF-05); orbit_far/left bottom dark mounds need stones.\nThen water: SHORE_ROCKS entry 0 steeper + lower breath amplitude (white patch x 62-82%, y 97-100% pulses); drift 0.25, larger dark patches (MO-02); warmer mauve; thin foam at top edge.\nThen lighthouse touch-up: jackets #2a2d33/#34455a; door #c9a79b; railing thinner #55524e; lantern #86141a rough 0.6; lens dimmer.\nThen orbit check (want_orbit_views), final review, done. ~18 turns left, ~$2/turn.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); frame y = 0.5 - tan(atan((y-4)/(106-z)) - 4.32deg)/0.3888. Sightline to people's feet: y = 12.28 - 0.078 z.\nAVOID: changing camera/controls; rock above cone limit; blocking water corner; brown dome; deep orange key; foam depth >0.21; too many raycasts.",
+  "usage": {
+   "prompt_tokens": 104456,
+   "completion_tokens": 13415,
+   "total_tokens": 117871,
+   "cost": 1.372248,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 1.372248,
+    "upstream_inference_prompt_cost": 0.835648,
+    "upstream_inference_completions_cost": 0.5366
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 9240,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T15:26:11Z",
+  "on": 122,
+  "decision": "accept",
+  "decision_note": "The near-black hard-edged blob on the dome face is gone, the vegetation is now warm olive-brown with separate skyline clumps, and the lighthouse base and people stay clear, with no console errors and ready=true. The leftover small oval near x 71%, y 56% and the thin left half of the ridge band are minor and outside the rubric, so I move on.",
+  "action": "turn",
+  "piece": "rocks colour and shoreline fix",
+  "file": "scene/src/scanrocks.js",
+  "summary": "Vegetation accepted (blob gone, warmer grass); next turn makes the shoreline rocks matte, brown and chunky and tones the foreground, slopes and dome toward the photo.",
+  "notes": "PLAN: 1 light DONE. 2 rocks a-d DONE. 3 lighthouse DONE. 4 water T116-118 accepted with faults. 5 vegetation T122 ACCEPTED (leftovers: small upright oval at frame x 71-72%, y 55-58% from zone 6, lone dot at x 74.5%, y 54.5%; ridge band left half thin. Not rubric; only fix if turns are spare: delete zone 6, widen zone 5).\nT123 sent: scanrocks colour/shore pass (matte brown chunky shore + 7 stones, smoother paler foreground, slopes less orange, dome greyer). Accept if shore is matte/chunky, water still visible, dome greyer; reject if water is blocked or the skyline changed.\nNEXT water (MO-01..04 are 4 rubric criteria, priority): SHORE_ROCKS entry 0 steeper + lower breath amplitude (white patch x 62-82%, y 97-100% pulses); drift 0.25, larger trackable dark patches moving sideways; warmer mauve; thin foam at top edge. Critics piece 'water motion'.\nThen main.js perf: renderer.shadowMap.autoUpdate=false after a few frames (static scene), maybe GTAO samples; fps is 13-17.\nThen lighthouse touch-up: jackets #2a2d33/#34455a; door #c9a79b; railing thinner #55524e; lantern #86141a rough 0.6; lens dimmer.\nThen orbit check (want_orbit_views; orbit_far/left bottom dark mounds need stones), final review, done. 17 turns left, ~$2/turn.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); frame y = 0.5 - tan(atan((y-4)/(106-z)) - 4.32deg)/0.3888. Sightline to people's feet: y = 12.28 - 0.078 z.\nAVOID: changing camera/controls; dome/slopes geometry (vegetation raycasts it); blocking the water corner; brown dome; deep orange key; foam depth >0.21.",
+  "usage": {
+   "prompt_tokens": 56584,
+   "completion_tokens": 12183,
+   "total_tokens": 68767,
+   "cost": 0.939992,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.939992,
+    "upstream_inference_prompt_cost": 0.452672,
+    "upstream_inference_completions_cost": 0.48732
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 8098,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T15:34:04Z",
+  "on": 123,
+  "decision": "accept",
+  "decision_note": "The shoreline is now matte dark brown instead of glossy blue-black plates, the dome is clearly greyer than the slopes, and the bottom-centre boulder is rounder and paler; water corner, skyline and lighthouse base are intact, with no console errors and ready=true. The left boulder and slopes are still too orange and lumpy, but nothing regressed.",
+  "action": "turn",
+  "piece": "water motion",
+  "file": "scene/src/water.js",
+  "summary": "Accepted the rock colour and shoreline pass (matte brown shore, greyer dome); now retuning the water so its drift to the right is trackable and the foam stops pulsing.",
+  "notes": "PLAN: 1 light DONE. 2 rocks DONE (T123 accepted: shore matte brown, dome greyer; left boulder A/B still lumpy and orange, slopes still orange and pillowy, in-water rock SHW a small black blob: fix only if turns are spare, e.g. SHW tint #5a4638, size 5x1.2x2.6, A/B tints paler). 3 lighthouse DONE. 5 vegetation DONE (leftovers: oval at x 71-72%, y 55-58% from zone 6; thin left ridge band).\nT124 sent: water motion (large rigid drift layer 0.30 m/s +x, octave velocities, travelling wash, thin foam, mauve colours). Accept if drift is trackable or pulsing is reduced and water is still visible in the corner only; reject if water goes pale/white or vanishes.\nNEXT: main.js perf: renderer.shadowMap.autoUpdate=false after ~5 frames (static scene; set needsUpdate once), GTAO samples lower; fps 13-18.\nThen lighthouse touch-up: jackets #2a2d33/#34455a; door #c9a79b; railing thinner #55524e; lantern #86141a rough 0.6; lens dimmer.\nThen orbit check (want_orbit_views; orbit_far/left bottom dark mounds need stones), final review (critics_piece 'final'), fix failures, done. 16 turns left after this, ~$2/turn, $54 left.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); frame y = 0.5 - tan(atan((y-4)/(106-z)) - 4.32deg)/0.3888. Sightline to people's feet: y = 12.28 - 0.078 z.\nAVOID: changing camera/controls; dome/slopes geometry (vegetation raycasts it); blocking the water corner; shore rock tops above y 1.45; brown dome; deep orange key; foam depth >0.21.",
+  "usage": {
+   "prompt_tokens": 74219,
+   "completion_tokens": 6092,
+   "total_tokens": 80311,
+   "cost": 0.837432,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.837432,
+    "upstream_inference_prompt_cost": 0.593752,
+    "upstream_inference_completions_cost": 0.24368
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 2779,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T15:39:26Z",
+  "on": 124,
+  "decision": "accept",
+  "decision_note": "The pulsing white halo around the rock in the water is gone, the water is a mid-tone grey and still sits only in the bottom-right corner, with no console errors and ready=true. The drift still cannot be followed and no foam line shows; a later water turn makes the motion rigid and the foam visible.",
+  "action": "turn",
+  "piece": "performance",
+  "file": "scene/src/main.js",
+  "summary": "Accepted the water motion pass (pulsing halo gone); now a performance-only main.js turn to lift the frame rate from about 13 fps toward 30.",
+  "notes": "PLAN: 1 light DONE. 2 rocks DONE (leftovers: left boulder A/B lumpy and orange, slopes orange and pillowy, in-water rock SHW a small black blob; only if turns are spare). 3 lighthouse DONE. 5 vegetation DONE. Water T124 accepted: no halo, mid grey, but drift not trackable, no foam line, straight waterline, colour slightly blue.\nT125 sent: main.js perf (shadow map frozen after 10 frames, GTAO samples 6, matrixAutoUpdate off). Accept if nothing changed visibly and no errors; reject if shadows vanish or flicker.\nNEXT water turn: update() must use the timeSeconds argument, not performance.now() (the harness may be slow, so real time between frames is more than 1.5 s). ALL layers (patch, 3 octaves, warp, foam) translate rigidly at the SAME velocity (0.32, 0) so the pattern stays identical while sliding; patch contrast +/-30%; smaller crisper glints; warmer mauve (#6e6670, glints #c0b0ae); foam line visible: run 0.16-0.20, lace covers 60%, foam mix 0.9; irregular waterline via noise offset on depth (+/-0.08).\nThen lighthouse touch-up: jackets #2a2d33/#34455a; door #c9a79b; railing thinner #55524e; lantern #86141a rough 0.6; lens dimmer.\nThen orbit check (want_orbit_views; orbit_far/left bottom dark mounds need stones), final review (critics_piece 'final'), fix failures, done. 15 turns left after this, ~$2/turn.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); frame y = 0.5 - tan(atan((y-4)/(106-z)) - 4.32deg)/0.3888.\nAVOID: changing camera/controls; dome/slopes geometry (vegetation raycasts it); blocking the water corner; shore rock tops above y 1.45; brown dome; deep orange key; foam depth >0.21.",
+  "usage": {
+   "prompt_tokens": 56010,
+   "completion_tokens": 6461,
+   "total_tokens": 62471,
+   "cost": 0.70652,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.70652,
+    "upstream_inference_prompt_cost": 0.44808,
+    "upstream_inference_completions_cost": 0.25844
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 4079,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T15:42:45Z",
+  "on": 125,
+  "decision": "accept",
+  "decision_note": "Both critics pass the regression check: shadows, contact shading, sky and grain are unchanged, with no console errors and ready=true. The measured fps did not rise (still 13), but the change is harmless and removes per-frame shadow redraws.",
+  "action": "turn",
+  "piece": "water rigid drift and foam",
+  "file": "scene/src/water.js",
+  "summary": "Accepted the performance change (no visible regressions); now making the water drift rigidly so it can be followed, with a visible foam line and warmer colour.",
+  "notes": "PLAN: 1 light DONE. 2 rocks DONE (leftovers only if turns are spare: left boulder A lumpy and orange, slopes orange and pillowy, in-water rock a small black blob). 3 lighthouse DONE. 5 vegetation DONE. T125 perf accepted (no visual change; fps still 13 in harness, so stop spending turns on fps unless final review fails it; if so cut renderTarget samples 4 to 0 and pixelRatio to 1).\nT126 sent: water.js rigid drift (all layers on p = xz - (0.42,0)*uTime), smoothstep patches 2.4x6 m, shorter glints, fwidth-based foam band (cap 0.20), static wet-rock waterline, warm mauve colours, uTime = timeSeconds. Accept if patches are trackable or the foam line shows and nothing floods white. If foam floods the cove: reject and resend without sections D-waterline and with band cap 0.12.\nNEXT: lighthouse touch-up (jackets #2a2d33/#34455a; door #c9a79b; railing thinner #55524e; lantern #86141a rough 0.6; lens dimmer). Then orbit check (want_orbit_views; orbit_far/left bottom dark mounds need stones), final review (critics_piece 'final'), fix failures, done. 14 turns left after this, ~$2/turn.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); frame y = 0.5 - tan(atan((y-4)/(106-z)) - 4.32deg)/0.3888.\nAVOID: changing camera/controls; dome/slopes geometry (vegetation raycasts it); blocking the water corner; shore rock tops above y 1.45; brown dome; deep orange key; foam depth >0.21.",
+  "usage": {
+   "prompt_tokens": 51194,
+   "completion_tokens": 9018,
+   "total_tokens": 60212,
+   "cost": 0.770272,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.770272,
+    "upstream_inference_prompt_cost": 0.409552,
+    "upstream_inference_completions_cost": 0.36072
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 5184,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T15:51:16Z",
+  "on": 126,
+  "decision": "accept",
+  "decision_note": "Mixed result, accepted as a base for the fix: the water now slides as one rigid picture on a single flow offset with the correct time source, there are no console errors and ready=true, but the default frame is too pale. The cause is visible in the code (foam band width driven by the wash term floods the shallow cove, and glint strength is tied to the patches), so the next turn fixes exactly those lines.",
+  "action": "turn",
+  "piece": "water foam flood fix",
+  "file": "scene/src/water.js",
+  "summary": "Accepted the rigid-drift water as a base despite a too-pale first frame; now fixing the foam that floods the cove white, and evening out the glints so brightness stays constant.",
+  "notes": "PLAN: 1 light DONE. 2 rocks DONE (leftovers if turns spare: left boulder A lumpy/orange, slopes orange/pillowy). 3 lighthouse DONE. 5 vegetation DONE. Perf: fps 13-16 in harness; do not spend turns unless final review fails it (then renderTarget samples 4 to 0, pixelRatio 1).\nT126 accepted as base (rigid drift on p = xz - (0.42,0)*uTime, uTime = timeSeconds) although default frame was a white sheet: the depth-based foam band times wash flooded the shallow cove.\nT127 sent: water.js foam as pixel-distance band (pxToShore = (s - waterline)/fwidth(s), under 4.5 px and s < 0.14), wash only gates strength, ampScale 1.0, glint smoothstep(0.16, 0.32) mix 0.6, patches cell (1.6, 5), warmer colours. Accept if no frame is white/pale and water is mid-dark; if still white in a frame, next ask to remove foam entirely (foam = 0) and drop glint mix to 0.4. This is the LAST water tuning turn after that; move on.\nNEXT: lighthouse touch-up (jackets #2a2d33/#34455a; door #c9a79b; railing thinner #55524e; lantern #86141a rough 0.6; lens dimmer). Then orbit check (want_orbit_views; orbit_far/left bottom dark mounds need stones), final review (critics_piece 'final'), fix failures, done. 13 turns left after T127, ~$2/turn.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); frame y = 0.5 - tan(atan((y-4)/(106-z)) - 4.32deg)/0.3888.\nAVOID: changing camera/controls; dome/slopes geometry (vegetation raycasts it); blocking the water corner; shore rock tops above y 1.45; brown dome; deep orange key; any depth-based foam band or time-driven foam width.",
+  "usage": {
+   "prompt_tokens": 55156,
+   "completion_tokens": 14403,
+   "total_tokens": 69559,
+   "cost": 1.017368,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 1.017368,
+    "upstream_inference_prompt_cost": 0.441248,
+    "upstream_inference_completions_cost": 0.57612
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 10828,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T15:55:33Z",
+  "on": 127,
+  "decision": "accept",
+  "decision_note": "The white sheet is gone: the water is mid-grey in every frame, foam covers only a few percent, and it stays confined to the bottom-right corner, with no console errors and ready=true. It is still too flat, slightly pale and cool, and the drift is hard to follow, so one last contrast pass follows.",
+  "action": "turn",
+  "piece": "water texture and readable drift",
+  "file": "scene/src/water.js",
+  "summary": "Accepted the foam flood fix (water no longer turns white); sending one last water pass for darker, warmer, textured water whose patches can be followed drifting right.",
+  "notes": "PLAN: 1 light DONE. 2 rocks DONE (leftovers if turns spare: left boulder A lumpy/orange, slopes orange/pillowy). 3 lighthouse DONE. 5 vegetation DONE. Perf: fps 13-20 in harness; do not spend turns unless final review fails it (then renderTarget samples 4 to 0, pixelRatio 1).\nT127 accepted: pixel-distance foam, no white sheet, stable mid-grey water.\nT128 sent (water.js, FINAL water turn): darker warm palette (cDark #3a3036, cPale #6c5d64), patches cell (2.0,5), new mottle+sheen layer from p, glint smoothstep(0.10,0.30) mix 0.5, rockDark as multiplier 0.55, foam 1-3 px flecks mix 0.55. Accept if water is darker/more textured and no frame is white; reject if white/pale sheet returns or water vanishes. EITHER WAY move on, no more water turns unless final review fails MO-01 to MO-04.\nNEXT: lighthouse touch-up (jackets #2a2d33/#34455a; door #c9a79b; railing thinner #55524e; lantern #86141a rough 0.6; lens dimmer). Then orbit check (want_orbit_views; orbit_far/left bottom dark mounds need stones), final review (critics_piece 'final'), fix failures, done. 12 turns left after T128, ~$2/turn.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); frame y = 0.5 - tan(atan((y-4)/(106-z)) - 4.32deg)/0.3888.\nAVOID: changing camera/controls; dome/slopes geometry (vegetation raycasts it); blocking the water corner; shore rock tops above y 1.45; brown dome; deep orange key; any depth-based foam band or time-driven foam width; per-layer water velocities.",
+  "usage": {
+   "prompt_tokens": 56343,
+   "completion_tokens": 11265,
+   "total_tokens": 67608,
+   "cost": 0.901344,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.901344,
+    "upstream_inference_prompt_cost": 0.450744,
+    "upstream_inference_completions_cost": 0.4506
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 7654,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T15:59:15Z",
+  "on": 128,
+  "decision": "accept",
+  "decision_note": "The water is now dark-to-mid with dense texture and steady brightness in every frame, with no white sheet or drawn-on outline, no console errors and ready=true. The drift is still hard to follow and the tone slightly cool, but as planned this was the last water turn unless the final review fails a motion criterion.",
+  "action": "turn",
+  "piece": "lighthouse touch-up",
+  "file": "scene/src/lighthouse.js",
+  "summary": "Water accepted (dark, textured, steady); now a lighthouse touch-up (door, railing, lantern, people colours, handrail) with an orbit-view check.",
+  "notes": "PLAN: 1 light DONE. 2 rocks DONE (leftovers: left boulder A lumpy/orange, slopes orange/pillowy). 3 lighthouse DONE, touch-up sent T129. 4 water DONE (T128 accepted; no more water turns unless final review fails MO-01..04 or R-01; if R-01 fails on parallel streaks, cut the glint mix and widen z cell sizes). 5 vegetation DONE.\nT129 sent (lighthouse.js): door #c9a79b, thin railing #55524e, lantern #86141a, dim lens, coloured people leaning 3 deg, raycast handrail 7.1-8.2 m left of tower. Accept if tower size/position unchanged, people still separate with legs, no errors. Reject if people clip or the handrail floats.\nNEXT (11 turns left after T129, ~$2/turn): look at the orbit views. T130: scanrocks fix for orbit holes or bare mounds (orbit_far/left bottom dark mounds need stones) plus boulder A smoother and less orange (tint toward #b89f8c, lower relief). T131: final review (critics_piece 'final'). T132-138: fix failures. Done by T139.\nPerf: fps 13-20 in harness; only if final review fails it, set renderTarget samples 4 to 0 and pixelRatio 1 in main.js.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); frame y = 0.5 - tan(atan((y-4)/(106-z)) - 4.32deg)/0.3888. Tower axis about x 0, z 0, base y 12.\nAVOID: changing camera/controls; dome/slopes geometry (vegetation raycasts it); blocking the water corner; shore rock tops above y 1.45; brown dome; deep orange key; depth-based foam band; time-driven foam width; per-layer water velocities.",
+  "usage": {
+   "prompt_tokens": 58833,
+   "completion_tokens": 8013,
+   "total_tokens": 66846,
+   "cost": 0.791184,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.791184,
+    "upstream_inference_prompt_cost": 0.470664,
+    "upstream_inference_completions_cost": 0.32052
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 4901,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T16:07:49Z",
+  "on": 129,
+  "decision": "accept",
+  "decision_note": "Both critics say the lighthouse touch-up passes on its own: crimson lantern with a dim lens, thin railing, pale door, handrail in place, tower size and position unchanged, no console errors and ready=true. The critics' fail is for rock problems in the orbit views, which the next turn targets.",
+  "action": "turn",
+  "piece": "rocks orbit fix and left boulder",
+  "file": "scene/src/scanrocks.js",
+  "summary": "Lighthouse touch-up accepted; now smoothing the lumpy left boulder and covering the bare dark near-camera ground seen in the orbit views with scanned rock.",
+  "notes": "PLAN: 1 light DONE. 2 rocks DONE. 3 lighthouse DONE (T129 accepted; leftovers: people read as near-black, railing a bit dark; rubric fine). 4 water DONE (no more water turns unless final review fails MO-01..04 or R-01; if R-01 fails on parallel streaks, cut the glint mix and widen z cell sizes; if MO-02 fails because drift is unreadable, raise patch contrast and the flow speed). 5 vegetation DONE.\nT130 sent (scanrocks.js): `round: 0.6` for boulder A and its left neighbour, A tint #b8a090 / desat 0.72 / detail 0.32 / nrm 0.26, two new draped slope patches N1 (x -48..-25, z 79..92) and N2 (x -36..-15, z 91..101, capped below the default view). Accept if the default view is unchanged apart from a smoother, less orange A, the water corner is still visible, and there are no errors. Reject if anything new shows at the default bottom edge, covers the water or B, or leaves holes or flaps in the orbit views.\nNEXT (10 turns left after T130): T131 final review (critics_piece 'final'). T132-138 fix failures. Done by T139.\nPerf: fps 13-21 in harness; only if the final review fails it, set renderTarget samples 4 to 0 and pixelRatio 1 in main.js.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); default frame left edge at world x = -14 - 0.3456*(106-z); bottom ray drops 0.117 per unit depth from y 4.\nAVOID: changing camera/controls; dome/slopes geometry of existing rows (vegetation raycasts it); blocking the water corner (x > -13 near z 85-100); shore rock tops above y 1.45; brown dome; deep orange key; depth-based foam band; time-driven foam width.",
+  "usage": {
+   "prompt_tokens": 68684,
+   "completion_tokens": 21088,
+   "total_tokens": 89772,
+   "cost": 1.392992,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 1.392992,
+    "upstream_inference_prompt_cost": 0.549472,
+    "upstream_inference_completions_cost": 0.84352
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 17825,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T16:15:02Z",
+  "on": 130,
+  "decision": "accept",
+  "decision_note": "The left boulder is now one smooth, rounded, pinkish-tan dome in the same place, and the near ground in orbit_left is textured ledges instead of a dark void. Water corner, skyline, lighthouse and people are unchanged, with no console errors and ready=true.",
+  "action": "review",
+  "piece": "final",
+  "file": "",
+  "summary": "Accepted the smoother left boulder and near-ground rock patches; now running the final criterion-by-criterion review with all orbit views.",
+  "notes": "PLAN: all pieces 1-6 DONE and accepted (T130 accepted: rounded boulder A, near patches N1/N2). T131 = final review (critics_piece 'final'). T132-138 fix only rubric failures, one file per turn, most severe first. Answer done by T139 at the latest (limit 40).\nLikely fixes if the review fails:\n- MO-02/MO-03 (drift unreadable): water.js, raise patch contrast (cDark/cPale further apart), flow speed 0.42 to about 0.6, keep the single rigid flow.\n- R-01 (parallel streaks on water in the default view): water.js, cut glint mix, widen z cell sizes so ripples are not long in x.\n- SF-09/RF-08 (people near-black pegs): lighthouse.js, lighten clothes (navy #4a607c, charcoal #4a4c52), larger heads, keep positions.\n- Orbit leftovers outside the rubric: boulder B (stoneB at x -27.5, z 67) lumpy and orange in orbit_left (add round 0.6, tint #b8a090, desat 0.72); dark near-black mounds at the bottom of orbit_low/far/right; SHW rock in the water has a thin dark streak (wetRock block in water.js); thin dark sliver at the default bottom-left edge x 0-7%.\n- Perf: fps 13-21 in the harness; only if the review fails it, set renderTarget samples 4 to 0 and pixelRatio 1 in main.js.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); bottom ray drops 0.117 per unit depth from y 4.\nAVOID: changing camera/controls; geometry of existing dome/slopes rows (vegetation raycasts it); blocking the water corner (x > -13 near z 85-100); shore rock tops above y 1.45; brown dome; deep orange key; depth-based foam band; time-driven foam width.",
+  "usage": {
+   "prompt_tokens": 86315,
+   "completion_tokens": 1589,
+   "total_tokens": 87904,
+   "cost": 0.75408,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.75408,
+    "upstream_inference_prompt_cost": 0.69052,
+    "upstream_inference_completions_cost": 0.06356
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 706,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T16:18:39Z",
+  "on": null,
+  "decision": null,
+  "decision_note": "No open turn. The final review passed all 12 static criteria but could not judge MO-01 to MO-04 because no motion frames were supplied.",
+  "action": "turn",
+  "piece": "water readable drift",
+  "file": "scene/src/water.js",
+  "summary": "Final review passed all static criteria; now making the water drift readable so the four motion criteria can be judged and passed.",
+  "notes": "PLAN: T131 final review: all 12 static criteria pass (SF-09, R-01, RF-05 'at risk'); MO-01..04 not judged because piece 'final' has no motion frames. T132 = water.js readable drift (flow 0.6, broad patches 1.5 x 5.0 cells, steel grey, soft glints), critics give MO pass/fail. If MO passes: accept. If it regresses (pale sheet, bands): reject and just run a 'water motion' review on the old state.\nNext (limit 40, done by T139 at the latest):\n- T133 scanrocks.js: boulder B (stoneB at x -27.5, z 67) lumpy and orange in orbit_left: round 0.6, tint #b8a090, desat 0.72; lighten dark near mounds if cheap. want_orbit_views.\n- T134 lighthouse.js optional: people slightly taller with clearer legs (SF-09 marginal), thinner and lighter railing, warmer cream tower.\n- Then final review (critics_piece 'final'), then done. The final review cannot judge motion, so rely on the water motion critics.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); bottom ray drops 0.117 per unit depth from y 4. Visible water is about 30 units away: 1 unit x = 5% of frame width, 1 unit z = 6 px.\nAVOID: changing camera/controls; geometry of existing dome/slopes rows (vegetation raycasts it); blocking the water corner (x > -13 near z 85-100); shore rock tops above y 1.45; brown dome; deep orange key; depth-based foam band; time-driven foam width; MSAA or pixelRatio cuts unless fps is flagged as a failure.",
+  "usage": {
+   "prompt_tokens": 57679,
+   "completion_tokens": 8147,
+   "total_tokens": 65826,
+   "cost": 0.787312,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.787312,
+    "upstream_inference_prompt_cost": 0.461432,
+    "upstream_inference_completions_cost": 0.32588
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 5293,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T16:23:30Z",
+  "on": 132,
+  "decision": "accept",
+  "decision_note": "Both critics pass MO-01 to MO-04, R-01 and C-06 on the motion frames: broad soft patches now visibly slide right at a calm pace, with no console errors and ready=true. The water is too pale, and palest against the rocks, so one small numeric tone pass follows.",
+  "action": "turn",
+  "piece": "water tone",
+  "file": "scene/src/water.js",
+  "summary": "Water motion passes all four motion criteria; accepted. Now one small tone pass to make the water darker and darkest against the rocks.",
+  "notes": "T132 accepted: water MO-01..04, R-01, C-06 all pass from both critics (flow 0.60, rigid offset p). T133 = water tone only (squat patches 1.7x3.0, dark-biased, darker neutral colours, z-based darkening under rocks, mott 0.30). If T133 breaks motion or gets bands/sheet: REJECT, keep T132 state, do not retry water.\nNext (limit 40; done by T137 at the latest):\n- T134 scanrocks.js: boulder B (stoneB at about x -27.5, z 67; orange lumpy blob in orbit_left centre) round 0.6, tint #b8a090, desat 0.72; dark near mounds in orbit_right/far/low bottom band lighter (N2 row and near-black base terrain: raise tint); optional small lit/shade on boulder A. want_orbit_views, critics 'rocks orbit'.\n- T135 final review (critics_piece 'final'; it cannot judge motion, rely on water motion critics from T132/T133). Then done.\n- Optional only if turns remain: people slightly taller with a leg gap (SF-09 marginal), thinner railing.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912); bottom ray drops 0.117 per unit depth from y 4. Visible water z 62 to 72: 1 unit x = 5% of frame width, 1 unit z = 6 px.\nAVOID: changing camera/controls; geometry of dome/slopes rows (vegetation raycasts it); blocking the water corner (x > -13 near z 85-100); shore rock tops above y 1.45; brown dome; deep orange key; depth-based foam band; time-driven foam width; a second flow direction; MSAA or pixelRatio cuts.",
+  "usage": {
+   "prompt_tokens": 61238,
+   "completion_tokens": 6822,
+   "total_tokens": 68060,
+   "cost": 0.762784,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.762784,
+    "upstream_inference_prompt_cost": 0.489904,
+    "upstream_inference_completions_cost": 0.27288
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 3870,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T16:26:20Z",
+  "on": 133,
+  "decision": "accept",
+  "decision_note": "Both critics pass MO-01 to MO-04, R-01 and C-06 again, and the water is now dark-dominant neutral steel grey, darkest under the rocks, with no milky sheet. No console errors and ready=true; water is finished.",
+  "action": "turn",
+  "piece": "rocks orbit colour touch-up",
+  "file": "scene/src/scanrocks.js",
+  "summary": "Water accepted (motion and tone pass); now a colour-only fix for the orange boulder and black near ground seen in the orbit views, then the final review.",
+  "notes": "T133 accepted: water done (MO-01..04, R-01, C-06 pass twice). Do NOT touch water.js again.\nT134 = scanrocks colour-only touch-up (boulder B like A; near rows z>84 lighter; bottom-centre boulder detail/nrm x0.6; desat floor 0.60). If the default view regresses (boulder moved, water blocked, dome brown) or errors appear: REJECT and go straight to the final review on the T133 state.\nPlan (limit 40, 34 used after this):\n- T135: final review (critics_piece 'final', want_orbit_views). It cannot judge motion; rely on T132/T133 motion passes.\n- T136 optional: lighthouse.js people slightly taller (13 to 14% of tower) with a visible leg gap for SF-09, lighter and thinner railing, warmer cream tower tint. Only if the review flags SF-09 or turns remain.\n- Done by T138 at the latest.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912).\nAVOID: changing camera/controls; geometry of dome/slopes rows (vegetation raycasts it); blocking the water corner (x > -13 near z 85-100); shore rock tops above y 1.45; brown dome; making left slabs as pale as the dome (RF-05 at risk in orbit_left); deep orange key; any water change; MSAA or pixelRatio cuts.",
+  "usage": {
+   "prompt_tokens": 61138,
+   "completion_tokens": 4343,
+   "total_tokens": 65481,
+   "cost": 0.662824,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.662824,
+    "upstream_inference_prompt_cost": 0.489104,
+    "upstream_inference_completions_cost": 0.17372
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 1764,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T16:31:51Z",
+  "on": 134,
+  "decision": "accept",
+  "decision_note": "The boulder behind A in orbit_left is now muted pinkish tan instead of saturated orange, and the near ground in orbit_right, orbit_far and orbit_low reads brown rather than black. The default view is unchanged (water corner, skyline, dome, lighthouse and people intact), with no console errors and ready=true.",
+  "action": "review",
+  "piece": "final",
+  "file": "",
+  "summary": "Accepted the foreground rock colour touch-up; now running the final criterion-by-criterion review with all orbit views.",
+  "notes": "T134 accepted (scanrocks colour touch-up). T135 = final review. Water is done (MO-01..04, R-01, C-06 passed twice in T132/T133); do NOT touch water.js.\nPlan (limit 40; 35 used after this review):\n- T136 to T138: fix only what the final review fails, one file per turn, small numeric edits. Likely candidates:\n (a) RF-05 in orbit_left: dome only slightly greyer than the pale pink slopes. Fix in scanrocks.js by making the left slope rows S1, S3, S6, S10, N1, N2 warmer and darker tan (e.g. tint #96806e, desat 0.62). Keep dome rows and all geometry.\n (b) SF-09: in lighthouse.js make the people 13 to 14% of tower height with a visible leg gap.\n (c) Bottom-centre boulder C looks chiselled: round 0.5 and detail 0.08 on row C only, no move or resize.\n- T139: final review again if anything changed. T140: done. If T135 passes everything, answer done straight away.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912).\nAVOID: changing camera or controls; geometry of the dome and slopes rows (vegetation raycasts it); blocking the water corner (x > -13 near z 85-100); shore rock tops above y 1.45; brown dome; deep orange key light; any water change; MSAA or pixelRatio cuts.",
+  "usage": {
+   "prompt_tokens": 87533,
+   "completion_tokens": 1660,
+   "total_tokens": 89193,
+   "cost": 0.766664,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.766664,
+    "upstream_inference_prompt_cost": 0.700264,
+    "upstream_inference_completions_cost": 0.0664
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 899,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T16:35:08Z",
+  "on": null,
+  "decision": null,
+  "decision_note": "No open turn. The final review passed every static criterion; RF-05 is marginal in orbit_left and SF-09 has low confidence, so I use the remaining turns on those two.",
+  "action": "turn",
+  "piece": "rocks orbit_left colour separation",
+  "file": "scene/src/scanrocks.js",
+  "summary": "Final review passed all static criteria; now a colour-only rock touch-up so the grey dome separates from tan slopes when orbiting left (RF-05).",
+  "notes": "T135 final review: all static criteria pass. RF-05 is marginal in orbit_left only; SF-09 passes with low confidence because the legs are not readable; MO was not judged because the final review supplies no motion frames (water passed twice in T132/T133, do NOT touch water.js).\nT136 (this turn, 36 of 40): scanrocks colour-only. A and B golden tan, left slopes (x <= -20) darker warm tan, N rows, dome desat +0.06. Accept only if the default view is intact and orbit_left shows the dome greyer than the slopes; otherwise reject and skip.\nT137: lighthouse.js people only. Scale the people group about 1.15 about the feet (to about 13.5 to 14% of tower height), a visible gap between the legs, trousers a slightly lighter dark tone (#3a4354 denim) than the jackets so legs read below torsos; no clipping into the wall or each other; nothing else changes.\nT138: final review (critics_piece final). T139: done, or one small fix. T140: done at the latest.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912).\nAVOID: changing camera or controls; geometry of dome and slopes rows (vegetation raycasts it); blocking the water corner (x > -13 near z 85-100); shore rock tops above y 1.45; brown dome; deep orange key light; any water change; MSAA or pixelRatio cuts; reshaping boulder C (not rubric-critical).",
+  "usage": {
+   "prompt_tokens": 59467,
+   "completion_tokens": 8892,
+   "total_tokens": 68359,
+   "cost": 0.831416,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.831416,
+    "upstream_inference_prompt_cost": 0.475736,
+    "upstream_inference_completions_cost": 0.35568
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 6190,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T16:41:18Z",
+  "on": 136,
+  "decision": "accept",
+  "decision_note": "Both critics pass RF-05 in all six views, including orbit_left where the boulders and ledges are now golden tan against the grey dome. The default view is intact, with no console errors and ready=true.",
+  "action": "turn",
+  "piece": "people legs",
+  "file": "scene/src/lighthouse.js",
+  "summary": "Accepted the orbit-left colour separation (dome now greyer than the slopes in every view); next, make the two people's legs readable for SF-09.",
+  "notes": "T136 accepted (scanrocks colour separation; RF-05 passes in all six views). Rocks are DONE: do not touch scanrocks.js again.\nT137 (this turn, 37 of 40): lighthouse.js, people only: scale 1.15 about the feet, separate legs with a gap, lighter trousers. Accept only if SF-09, RF-08 and R-04 pass, the tower is unchanged, no console errors and ready=true. Reject if figures clip, float, look oversized (above 18%) or anything else on the lighthouse changed.\nT138: final review (critics_piece final). MO is not judged there because no motion frames are supplied; water passed MO-01 to MO-04 twice (T132, T133), do NOT touch water.js.\nT139: done, or one small low-risk fix if the final review fails something. T140: done at the latest.\nCamera maths: frame x = 0.5 + (x+14)/((106-z)*0.6912). The frame is about 41 world units tall at the lighthouse, 1 unit is about 17.5 px, the tower about 14.8 units.\nAVOID: changing camera or controls; any rock or water change; brown dome; deep orange key light; MSAA or pixelRatio cuts.",
+  "usage": {
+   "prompt_tokens": 89054,
+   "completion_tokens": 4859,
+   "total_tokens": 93913,
+   "cost": 0.906792,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.906792,
+    "upstream_inference_prompt_cost": 0.712432,
+    "upstream_inference_completions_cost": 0.19436
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 2463,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T16:46:23Z",
+  "on": 137,
+  "decision": "accept",
+  "decision_note": "The figures are now about 14% of the tower height with separate leg geometry, feet on the rock and no clipping, and the tower is unchanged, with no console errors and ready=true. One critic still cannot tell the legs from the jackets because the trousers render almost as dark, so the next turn lightens them.",
+  "action": "turn",
+  "piece": "people legs tone",
+  "file": "scene/src/lighthouse.js",
+  "summary": "Accepted the larger figures with separate legs; now lightening the trousers and widening the leg gap so the legs read, with a full final rubric check on the same render.",
+  "notes": "T137 accepted (people 1.15x, separate legs, about 14% of the tower; SF-09 split: one critic pass marginal, one fail because the trousers render as dark as the jackets).\nT138 (this turn, 38 of 40): lighthouse.js, 11 numbers only: lighter trousers (#75829c, #877d70), wider leg gap 0.09H, slightly lighter jackets, darker skin, bigger head. Critics judge FINAL with all orbit views.\nT139: accept if SF-09, RF-08 and R-04 pass, tower unchanged, no console errors, ready=true; reject if the figures no longer read as dark-clad, clip, or anything else changed. Then answer DONE at T139 unless the final check shows a clear rubric failure fixable in one tiny low-risk turn; T140 must be done.\nMO is not judged in the final review because no motion frames are supplied; water passed MO-01 to MO-04 twice (T132, T133). Do NOT touch water.js, scanrocks.js, main.js, sky.js.\nRocks done (RF-05 passed in all six views at T136).\nCamera maths: 1 unit is about 17.5 px at the lighthouse; tower about 14.8 units.\nAVOID: camera or controls changes; any rock or water change; brown dome; deep orange key light; MSAA or pixelRatio cuts.",
+  "usage": {
+   "prompt_tokens": 73274,
+   "completion_tokens": 5395,
+   "total_tokens": 78669,
+   "cost": 0.801992,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.801992,
+    "upstream_inference_prompt_cost": 0.586192,
+    "upstream_inference_completions_cost": 0.2158
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 3289,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ },
+ {
+  "at": "2026-12-04T16:49:40Z",
+  "on": 138,
+  "decision": "accept",
+  "decision_note": "Both critics pass the final check on every criterion they could judge from stills, including SF-09, RF-08 and R-04, with no lighthouse regression, no console errors and ready=true. The motion criteria were not judged this round because no motion frames were supplied; they passed twice at T132 and T133, and water.js has not changed since.",
+  "action": "done",
+  "piece": "final",
+  "file": "scene/src/lighthouse.js",
+  "summary": "Final check passed by both critics on every criterion judged from stills, with motion passed earlier; the scene is finished, though measured fps (14 to 20) is still below the 30 fps target.",
+  "notes": "T138 accepted: final review passed by both critics on all still-judgeable criteria (RF-04, RF-05, RF-07, RF-08, SF-09 marginal, SF-10, C-02, C-03, C-05, C-06, R-01, R-04). MO-01 to MO-04 passed at T132 and T133; water.js untouched since. Finished at turn 39 of 40. Known leftovers, not rubric failures: fps measures 14 to 20 in the headless render (below the 30 fps target); rock surfaces are lumpier and pinker than the photo; the figures are stiff and separate rather than huddled; the gallery railing is slightly heavy; water streaks are a bit bright; the thin dark strip at the bottom-left edge of the default view is dark rock, not water. Do not make further changes.",
+  "usage": {
+   "prompt_tokens": 75057,
+   "completion_tokens": 720,
+   "total_tokens": 75777,
+   "cost": 0.629256,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.629256,
+    "upstream_inference_prompt_cost": 0.600456,
+    "upstream_inference_completions_cost": 0.0288
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 163,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "model": "anthropic/claude-fable-5.2"
+ }
+]

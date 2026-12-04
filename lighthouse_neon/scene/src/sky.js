@@ -1,6 +1,32 @@
 import * as THREE from 'three';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 
-export const sunDirection = new THREE.Vector3(-0.45, 0.28, 0.85).normalize();
+export const sunDirection = new THREE.Vector3(-0.80, 0.27, 0.54).normalize();
+
+export const INVERSE_ACES_GLSL = /* glsl */ `
+mat3 _invMat3(mat3 m) {
+  vec3 c0 = cross(m[1], m[2]);
+  vec3 c1 = cross(m[2], m[0]);
+  vec3 c2 = cross(m[0], m[1]);
+  float invDet = 1.0 / dot(m[0], c0);
+  return mat3(
+    vec3(c0.x, c1.x, c2.x),
+    vec3(c0.y, c1.y, c2.y),
+    vec3(c0.z, c1.z, c2.z)
+  ) * invDet;
+}
+
+vec3 inverseACES(vec3 y, float exposure) {
+  const mat3 ACES_IN = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
+  const mat3 ACES_OUT = mat3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602));
+  y = clamp(_invMat3(ACES_OUT) * y, 0.0, 0.97);
+  vec3 A = 0.983729 * y - 1.0;
+  vec3 B = 0.4329510 * y - 0.0245786;
+  vec3 C = 0.238081 * y + 0.000090537;
+  vec3 v = (-B - sqrt(max(B * B - 4.0 * A * C, 0.0))) / (2.0 * A);
+  return max(_invMat3(ACES_IN) * v, 0.0) * 0.6 / exposure;
+}
+`;
 
 const SKY_VERTEX_SHADER = /* glsl */ `
 varying vec3 vDir;
@@ -12,7 +38,9 @@ void main() {
 `;
 
 const SKY_FRAGMENT_SHADER = /* glsl */ `
+uniform float uExposure;
 varying vec3 vDir;
+${INVERSE_ACES_GLSL}
 
 float rampT(float a, float b, float x) {
   return clamp((x - a) / (b - a), 0.0, 1.0);
@@ -75,13 +103,13 @@ void main() {
   c += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
   c = clamp(c, 0.0, 1.0);
 
-  gl_FragColor = vec4(pow(c, vec3(2.2)), 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
+  vec3 lin = pow(c, vec3(2.2));
+  gl_FragColor = vec4(inverseACES(lin, uExposure), 1.0);
 }
 `;
 
 let skyDome = null;
+let skyMat = null;
 let shadowUpdateCount = 0;
 
 export async function build(ctx) {
@@ -90,7 +118,10 @@ export async function build(ctx) {
   scene.background = null;
 
   const skyGeo = new THREE.SphereGeometry(1000, 48, 32);
-  const skyMat = new THREE.ShaderMaterial({
+  skyMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uExposure: { value: renderer.toneMappingExposure },
+    },
     vertexShader: SKY_VERTEX_SHADER,
     fragmentShader: SKY_FRAGMENT_SHADER,
     side: THREE.BackSide,
@@ -106,10 +137,60 @@ export async function build(ctx) {
   skyDome.position.copy(camera.position);
   scene.add(skyDome);
 
-  const hemiLight = new THREE.HemisphereLight(0xcdc8d4, 0xa08c7a, 0.85);
-  scene.add(hemiLight);
+  const loader = new RGBELoader();
+  loader.setDataType(THREE.FloatType);
+  const envTex = await loader.loadAsync('assets/hdri/qwantani_dusk_2_puresky_1k.hdr');
+  envTex.mapping = THREE.EquirectangularReflectionMapping;
+  scene.environment = envTex;
 
-  const dirLight = new THREE.DirectionalLight(0xfff0e0, 3.4);
+  const { width, height, data } = envTex.image;
+  const channels = data.length / (width * height);
+  const totalPixels = width * height;
+  let lumSum = 0;
+  let lumCount = 0;
+  for (let p = 0; p < totalPixels; p += 4) {
+    const idx = p * channels;
+    const lum = 0.2126 * data[idx] + 0.7152 * data[idx + 1] + 0.0722 * data[idx + 2];
+    if (Number.isFinite(lum)) {
+      lumSum += lum;
+      lumCount++;
+    }
+  }
+  const mean = lumCount > 0 ? lumSum / lumCount : 1;
+  scene.environmentIntensity = THREE.MathUtils.clamp(0.15 / Math.max(mean, 1e-6), 0.1, 8.0);
+
+  const rowStart = Math.floor(0.30 * height);
+  const rowEnd = Math.floor(0.50 * height);
+  const rowCount = Math.max(1, rowEnd - rowStart);
+  const colLum = new Float32Array(width);
+  for (let y = rowStart; y < rowEnd; y++) {
+    const rowOffset = y * width;
+    for (let x = 0; x < width; x++) {
+      const idx = (rowOffset + x) * channels;
+      colLum[x] += 0.2126 * data[idx] + 0.7152 * data[idx + 1] + 0.0722 * data[idx + 2];
+    }
+  }
+  for (let x = 0; x < width; x++) {
+    colLum[x] /= rowCount;
+  }
+
+  const halfWin = Math.max(1, Math.round(0.025 * width));
+  let bestCol = 0;
+  let bestVal = -Infinity;
+  for (let x = 0; x < width; x++) {
+    let acc = 0;
+    for (let k = -halfWin; k <= halfWin; k++) {
+      acc += colLum[(x + k + width) % width];
+    }
+    if (acc > bestVal) {
+      bestVal = acc;
+      bestCol = x;
+    }
+  }
+  const u = (bestCol + 0.5) / width;
+  scene.environmentRotation.set(0, (u - 0.5) * 2 * Math.PI + Math.PI / 4, 0);
+
+  const dirLight = new THREE.DirectionalLight(0xffcf9e, 4.0);
   dirLight.target.position.set(-10, 4, 40);
   dirLight.position.copy(dirLight.target.position).addScaledVector(sunDirection, 250);
   dirLight.castShadow = true;
@@ -121,11 +202,15 @@ export async function build(ctx) {
   dirLight.shadow.camera.near = 10;
   dirLight.shadow.camera.far = 520;
   dirLight.shadow.camera.updateProjectionMatrix();
-  dirLight.shadow.bias = -0.0008;
-  dirLight.shadow.normalBias = 0.15;
+  dirLight.shadow.bias = -0.0005;
+  dirLight.shadow.normalBias = 0.25;
 
   scene.add(dirLight.target);
   scene.add(dirLight);
+
+  const warmFill = new THREE.HemisphereLight(0xdcb898, 0x7a563e, 0.75);
+  warmFill.name = 'warmFill';
+  scene.add(warmFill);
 
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -137,6 +222,9 @@ export async function build(ctx) {
 export function update(ctx, timeSeconds, deltaSeconds) {
   if (skyDome) {
     skyDome.position.copy(ctx.camera.position);
+  }
+  if (skyMat) {
+    skyMat.uniforms.uExposure.value = ctx.renderer.toneMappingExposure;
   }
   if (shadowUpdateCount < 10) {
     ctx.renderer.shadowMap.needsUpdate = true;
