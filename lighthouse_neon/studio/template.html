@@ -141,7 +141,7 @@ const W = 1280, H = 720;
 const THREE_CDN = 'https://cdn.jsdelivr.net/npm/three@0.170.0/';
 
 /* ───────── settings (the key stays in this browser) ───────── */
-const DEF = {key:'', neon:'google/gemini-4-neon', critic:'anthropic/claude-fable-5.2', director:'anthropic/claude-fable-5.2', neonMax:60000, criticMax:4000, directorMax:8000, readyWait:90, apMax:40, apBudget:40};
+const DEF = {key:'', neon:'google/gemini-4-neon', critic:'anthropic/claude-fable-5.2', director:'anthropic/claude-fable-5.2', neonMax:60000, criticTokens:12000, directorTokens:32000, readyWait:90, apMax:40, apBudget:40};
 const S = Object.assign({}, DEF);
 try { Object.assign(S, JSON.parse(localStorage.getItem('lhs.settings') || '{}')); } catch (e) {}
 const saveSettings = () => { try { localStorage.setItem('lhs.settings', JSON.stringify(S)); } catch (e) {} };
@@ -529,7 +529,7 @@ async function runCritics(t) {
   log(`Turn ${pad3(t.n)}: 2 critics (${S.critic}) judging "${piece}"…`);
   $('#c0').textContent = ''; $('#c1').textContent = '';
   abortCtl = abortCtl || new AbortController();
-  const one = i => callOR({model: S.critic, max: +S.criticMax, signal: abortCtl.signal, messages: [{role: 'user', content}],
+  const one = i => callOR({model: S.critic, max: +S.criticTokens, signal: abortCtl.signal, messages: [{role: 'user', content}],
       onText: s => { $('#c' + i).textContent = s; }})
     .then(x => ({model: x.model, text: x.text, usage: x.usage, finish_reason: x.finish}))
     .catch(e => ({model: S.critic, error: String(e.message || e), text: ''}));
@@ -596,14 +596,14 @@ function settingsDialog() {
     <label>OpenRouter API key<input id="sKey" type="password" autocomplete="off" placeholder="sk-or-..."></label>
     <p class="small muted" style="margin:0">Stored only in this browser. Calls go straight from this page to openrouter.ai. The exported run never contains it.</p>
     <div class="row"><label>Builder (Neon)<input id="sNeon"></label><label>Critics<input id="sCritic"></label><label>Director (autopilot)<input id="sDirector"></label></div>
-    <div class="row"><label>Neon max tokens<input id="sNeonMax" type="number" step="1000"></label><label>Critic max tokens<input id="sCriticMax" type="number" step="500"></label><label>Wait for ready (s)<input id="sWait" type="number"></label></div>
+    <div class="row"><label>Neon max tokens<input id="sNeonMax" type="number" step="1000"></label><label>Critic max tokens<input id="sCriticMax" type="number" step="500"></label><label>Director max tokens<input id="sDirMax" type="number" step="1000"></label><label>Wait for ready (s)<input id="sWait" type="number"></label></div>
     <div class="row" style="margin-top:12px"><button value="save" class="primary">Save</button><button value="cancel">Cancel</button><span class="sp" style="flex:1"></span><button value="reset" class="danger" type="submit">Reset studio progress</button></div></form>`;
   d.querySelector('#sKey').value = S.key; d.querySelector('#sNeon').value = S.neon; d.querySelector('#sCritic').value = S.critic; d.querySelector('#sDirector').value = S.director;
-  d.querySelector('#sNeonMax').value = S.neonMax; d.querySelector('#sCriticMax').value = S.criticMax; d.querySelector('#sWait').value = S.readyWait;
+  d.querySelector('#sNeonMax').value = S.neonMax; d.querySelector('#sCriticMax').value = S.criticTokens; d.querySelector('#sDirMax').value = S.directorTokens; d.querySelector('#sWait').value = S.readyWait;
   d.onclose = async () => {
     if (d.returnValue === 'save') {
       S.key = d.querySelector('#sKey').value.trim(); S.neon = d.querySelector('#sNeon').value.trim() || DEF.neon; S.critic = d.querySelector('#sCritic').value.trim() || DEF.critic; S.director = d.querySelector('#sDirector').value.trim() || DEF.director;
-      S.neonMax = +d.querySelector('#sNeonMax').value || DEF.neonMax; S.criticMax = +d.querySelector('#sCriticMax').value || DEF.criticMax; S.readyWait = +d.querySelector('#sWait').value || DEF.readyWait;
+      S.neonMax = +d.querySelector('#sNeonMax').value || DEF.neonMax; S.criticTokens = +d.querySelector('#sCriticMax').value || DEF.criticTokens; S.directorTokens = +d.querySelector('#sDirMax').value || DEF.directorTokens; S.readyWait = +d.querySelector('#sWait').value || DEF.readyWait;
       saveSettings(); checkKey(); $('#cModel').textContent = S.critic; $('#apModel').textContent = 'director: ' + S.director;
     }
     if (d.returnValue === 'reset' && confirm('Forget every turn made in this browser and go back to the state this file was built with?')) { ST = fresh(); await save(); boot2(); }
@@ -688,10 +688,11 @@ async function directorStep() {
   log(`Director (${S.director}) is deciding…`);
   let j, r, err;
   for (let attempt = 0; attempt < 2 && !j; attempt++) {
-    r = await callOR({model: S.director, max: +S.directorMax, signal: abortCtl && abortCtl.signal,
+    r = await callOR({model: S.director, max: +S.directorTokens, signal: abortCtl && abortCtl.signal,
       messages: [{role: 'system', content: DATA.director}, {role: 'user', content}].concat(err ? [{role: 'assistant', content: r.text}, {role: 'user', content: `That was not valid JSON (${err}). Reply again with one valid JSON object only: escape line breaks inside strings as \\n.`}] : []),
-      onText: s => { $('#apNote').textContent = s; $('#apNote').scrollTop = 1e9; }});
-    try { j = parseJSON(r.text); } catch (e) { err = e.message; }
+      onText: s => { $('#apNote').textContent = s; $('#apNote').scrollTop = 1e9; },
+      onReasoning: s => { $('#apNote').textContent = '(thinking) ' + s.slice(-1500); $('#apNote').scrollTop = 1e9; }});
+    try { j = parseJSON(r.text); } catch (e) { err = `${e.message}; finish_reason ${r.finish}, ${r.text.length} characters of text, ${(r.usage || {}).completion_tokens ?? '?'} output tokens`; log('Director reply unusable: ' + err + (r.finish === 'length' ? '. It ran out of tokens: raise "Director max tokens" in Settings.' : ''), true); }
   }
   if (!j) throw new Error('the director did not return valid JSON: ' + err);
   ST.memory = String(j.notes || ST.memory || ''); ST.wantOrbit = !!j.want_orbit_views;
