@@ -65,17 +65,30 @@ dialog h3{margin:0 0 8px}
   <span id="credit" class="small muted"></span>
   <span id="spend" class="small muted"></span>
   <button id="bSettings">Settings</button>
+  <button id="bScene">Download scene (.html)</button>
   <button id="bExport">Export run</button>
   <button id="bImport">Import run</button>
   <input type="file" id="fImport" accept=".json,application/json" hidden>
 </header>
 <main>
 <section>
+  <div class="card" id="apCard">
+    <h2>Autopilot <span id="apModel" class="small"></span><span class="sp"></span><span id="apState" class="small muted">off</span></h2>
+    <div class="row">
+      <button class="primary" id="bAuto">Start autopilot</button>
+      <button class="danger" id="bAutoStop" disabled>Stop after this step</button>
+      <label style="flex:0 0 110px">Max turns<input id="apMax" type="number" min="1" max="200"></label>
+      <label style="flex:0 0 110px">Budget (US$)<input id="apBudget" type="number" min="1"></label>
+    </div>
+    <p class="small muted" style="margin:6px 0 0">The director writes each instruction, Neon builds, the scene is rendered, two critics judge, the director accepts or rejects, and it repeats until the scene is done. Keep this tab visible: a hidden tab pauses the render.</p>
+    <pre id="apNote" data-empty="The director's decisions and notes appear here." style="margin-top:8px;max-height:200px"></pre>
+  </div>
   <div class="card">
     <h2>Turn <span id="tN"></span><span class="sp"></span><span id="tState" class="small"></span></h2>
     <div class="row">
       <label>Piece<input id="tPiece" placeholder="e.g. main, sky, rocks"></label>
       <label>File Neon writes<input id="tFile" placeholder="scene/src/main.js"></label>
+      <label>Critics judge<input id="tCrit" placeholder="same as piece"></label>
     </div>
     <label>Images sent with the prompt</label><div class="row" id="tImgs"></div>
     <label>Read-only context files</label><div class="row" id="tCtx"></div>
@@ -128,16 +141,16 @@ const W = 1280, H = 720;
 const THREE_CDN = 'https://cdn.jsdelivr.net/npm/three@0.170.0/';
 
 /* ───────── settings (the key stays in this browser) ───────── */
-const DEF = {key:'', neon:'google/gemini-4-neon', critic:'anthropic/claude-fable-5.2', neonMax:60000, criticMax:4000, readyWait:90};
+const DEF = {key:'', neon:'google/gemini-4-neon', critic:'anthropic/claude-fable-5.2', director:'anthropic/claude-fable-5.2', neonMax:60000, criticMax:4000, directorMax:8000, readyWait:90, apMax:40, apBudget:40};
 const S = Object.assign({}, DEF);
 try { Object.assign(S, JSON.parse(localStorage.getItem('lhs.settings') || '{}')); } catch (e) {}
 const saveSettings = () => { try { localStorage.setItem('lhs.settings', JSON.stringify(S)); } catch (e) {} };
 
 /* ───────── state ───────── */
-const fresh = () => ({build: DATA.build, files: Object.assign({}, DATA.files), turns: [], lastRender: null, spent: 0});
+const fresh = () => ({build: DATA.build, files: Object.assign({}, DATA.files), good: Object.assign({}, DATA.files), goodRender: null, turns: [], lastRender: null, spent: 0, memory: '', wantOrbit: false, directorLog: [], done: false});
 let ST = fresh();
 let viewN = null;          // turn shown in the panels
-let busy = false, abortCtl = null;
+let busy = false, abortCtl = null, auto = false, autoStop = false;
 
 const DB = {db:null,
   async open() { try { this.db = await new Promise((res, rej) => { const r = indexedDB.open('lighthouse-studio', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); } catch (e) { this.db = null; } },
@@ -285,7 +298,15 @@ function moduleURL(path, files, memo, stack) {
   const u = 'data:text/javascript;base64,' + b64utf8(src);
   memo[path] = u; urlNames.push([u, path]); return u;
 }
-function sceneHTML(files) {
+// The finished scene as one file: same modules, assets inlined, no studio hooks.
+function STANDALONE_BOOT(ASSETS) {
+  const fix = u => { if (typeof u !== 'string') return u; const m = u.match(/(?:^|\/)assets\/([^?#]+)/); return m && ASSETS[decodeURIComponent(m[1])] ? ASSETS[decodeURIComponent(m[1])] : u; };
+  const of = window.fetch;
+  window.fetch = function (i, o) { const u = typeof i === 'string' ? i : (i && i.url); const f = fix(u); return f !== u ? of.call(this, f, o) : of.call(this, i, o); };
+  const d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+  Object.defineProperty(HTMLImageElement.prototype, 'src', {configurable: true, get() { return d.get.call(this); }, set(v) { d.set.call(this, fix(v)); }});
+}
+function sceneHTML(files, standalone) {
   const entry = 'scene/src/main.js';
   if (files[entry] == null) return null;
   urlNames = [];
@@ -293,7 +314,7 @@ function sceneHTML(files) {
   const imap = {imports: {three: THREE_CDN + 'build/three.module.js', 'three/addons/': THREE_CDN + 'examples/jsm/'}};
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Lighthouse</title>
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block}</style>
-<script>(${BOOT.toString()})(${JSON.stringify(assetMap())});<\/script>
+<script>(${(standalone ? STANDALONE_BOOT : BOOT).toString()})(${JSON.stringify(standalone ? (DATA.assets || {}) : assetMap())});<\/script>
 <script type="importmap">${JSON.stringify(imap)}<\/script>
 </head><body><script type="module" src="${main}"><\/script></body></html>`;
 }
@@ -331,18 +352,24 @@ function drawCover(ctx, img, x, y, w, h, alpha = 1) {
   ctx.save(); ctx.globalAlpha = alpha; ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
   ctx.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih); ctx.restore();
 }
-async function canvasOf(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, w, h); await draw(x); return c.toDataURL('image/png'); }
+async function canvasOf(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, w, h); await draw(x); return c.toDataURL('image/jpeg', 0.9); }
 async function shot() { const u = await rpc('shot'); if (!u) throw new Error('no canvas on the page'); const im = await loadImg(u); return canvasOf(W, H, x => drawCover(x, im, 0, 0, W, H)); }
 
-// Same steps and outputs as harness/render.py.
+let wasHidden = false;
+document.addEventListener('visibilitychange', () => { if (document.hidden) wasHidden = true; });
+async function waitVisible() { if (!document.hidden) return; log('Waiting for this tab to be visible again: a hidden tab pauses the scene.', true); while (document.hidden) await sleep(500); await sleep(500); }
+// Same steps and outputs as harness/render.py. A render that the tab was hidden during is taken again.
 async function renderScene(tag) {
+  for (let i = 0; ; i++) { await waitVisible(); wasHidden = false; const r = await renderOnce(tag); if (!wasHidden || i >= 3) return r; log(`Render ${tag}: the tab was hidden, rendering again.`); }
+}
+async function renderOnce(tag) {
   log(`Render ${tag}: loading the scene…`);
   const report = {tag, console_errors: [], ready: false, rendered_at: nowISO()};
   const shots = {};
   if (!await loadScene()) { report.console_errors.push('scene/src/main.js does not exist'); return {tag, report, shots}; }
   const t0 = Date.now();
-  while (Date.now() - t0 < S.readyWait * 1000) { try { if (await rpc('ready', null, 3000)) { report.ready = true; break; } } catch (e) {} await sleep(300); }
-  if (!report.ready) report.console_errors.push(`window.__scene.ready was not true after ${S.readyWait}s`);
+  while (Date.now() - t0 < S.readyWait * 1000) { try { if (await rpc('ready', null, 3000)) { report.ready = true; break; } } catch (e) {} if (frameErrors.length && Date.now() - t0 > 12000) break; await sleep(300); }
+  if (!report.ready) report.console_errors.push(`window.__scene.ready was not true after ${Math.round((Date.now() - t0) / 1000)}s`);
   report.load_seconds = +((Date.now() - t0) / 1000).toFixed(1);
   try {
     await sleep(1500); shots.default = await shot();
@@ -357,7 +384,8 @@ async function renderScene(tag) {
   } catch (e) { report.console_errors.push('Studio could not capture the scene: ' + e.message); }
   if (shots.default) {
     const photo = await loadImg(DATA.photo), def = await loadImg(shots.default);
-    shots.overlay = await canvasOf(W, H, x => { drawCover(x, def, 0, 0, W, H); drawCover(x, photo, 0, 0, W, H, 0.5); });
+    const pw = Math.round(H * photo.width / photo.height), px = Math.round((W - pw) / 2);
+    shots.overlay = await canvasOf(W, H, x => { drawCover(x, def, 0, 0, W, H); drawCover(x, photo, px, 0, pw, H, 0.5); });
     shots.side_by_side = await canvasOf(W, H / 2, x => { drawCover(x, photo, 0, 0, W / 2, H / 2); drawCover(x, def, W / 2, 0, W / 2, H / 2); });
   }
   report.console_errors = report.console_errors.concat(frameErrors);
@@ -419,12 +447,14 @@ function renderChoices(q) {
 }
 $('#tFile').onchange = () => renderChoices(null);
 
-function setBusy(b) { busy = b; for (const id of ['#bSend', '#bRender', '#bCritics', '#bAccept', '#bReject', '#bImport']) $(id).disabled = b; $('#bStop').disabled = !b; refreshButtons(); }
+function setBusy(b) { busy = b; const lock = b || auto; for (const id of ['#bRender', '#bImport']) $(id).disabled = lock; $('#bStop').disabled = !b; refreshButtons(); }
 function refreshButtons() {
   const t = openTurn();
-  $('#bAccept').disabled = busy || !t; $('#bReject').disabled = busy || !t;
-  $('#bCritics').disabled = busy || !(t && t.render);
-  $('#bSend').disabled = busy || !!t;
+  const lock = busy || auto;
+  $('#bAccept').disabled = lock || !t; $('#bReject').disabled = lock || !t;
+  $('#bCritics').disabled = lock || !(t && t.render);
+  $('#bSend').disabled = lock || !!t;
+  $('#bAuto').disabled = auto; $('#bAutoStop').disabled = !auto;
   $('#tState').innerHTML = t ? `<span class="warn">Turn ${pad3(t.n)} is open: accept or reject it before the next one.</span>` : '';
 }
 
@@ -445,7 +475,7 @@ async function sendTurn() {
   const content = [];
   imgs.forEach((im, i) => { content.push({type: 'text', text: `Image ${i + 1}: ${im.label}`}); content.push({type: 'image_url', image_url: {url: im.url}}); });
   content.push({type: 'text', text: parts.join('\n')});
-  const t = {n, stage: 'html', piece, file, prompt: instruction, attachments: imgs.map(i => ({type: 'image', file: i.path})), context: ctx,
+  const t = {n, stage: 'html', piece, critics_piece: $('#tCrit').value.trim() || piece, file, prompt: instruction, attachments: imgs.map(i => ({type: 'image', file: i.path})), context: ctx,
     builder_model: S.neon, started_at: nowISO(), ended_at: null, model_reply: '', reasoning: '', finish_reason: null, usage: null,
     file_written: false, prev_content: ST.files[file] ?? null, render: null, critics: [], accepted: null, note: ''};
   ST.turns.push(t); viewN = n; await save();
@@ -474,7 +504,8 @@ async function sendTurn() {
       await renderTurn(t);
       if ($('#autoCritics').checked && t.render.report.ready) await runCritics(t);
     }
-  } finally { setBusy(false); }
+  } finally { abortCtl = null; setBusy(false); }
+  return t;
 }
 async function renderTurn(t) {
   const k = ST.turns.filter(x => x.piece === t.piece && x.n <= t.n).length;
@@ -486,7 +517,7 @@ async function renderTurn(t) {
 /* ───────── critics ───────── */
 async function runCritics(t) {
   const r = t.render; if (!r || !r.shots.default) return log('Render the scene before running critics.', true);
-  const piece = t.piece || 'scene';
+  const piece = t.critics_piece || t.piece || 'scene';
   const imgs = [['reference/photo.png', DATA.photo], ['out/latest/default.png', r.shots.default], ['out/latest/overlay.png', r.shots.overlay]];
   if (/water|motion/.test(piece)) [1, 2, 3].forEach(i => imgs.push([`out/latest/motion_${i}.png`, r.shots['motion_' + i]]));
   if (/orbit|final/.test(piece)) ['left', 'right', 'high', 'low', 'far'].forEach(o => r.shots['orbit_' + o] && imgs.push([`out/latest/orbit_${o}.png`, r.shots['orbit_' + o]]));
@@ -510,15 +541,17 @@ async function runCritics(t) {
 }
 
 /* ───────── accept / reject ───────── */
-async function decide(ok) {
+// accept: the files become the accepted state. reject: every file goes back to the last accepted state.
+// fix: not accepted, but the files stay so the next turn can repair them.
+async function decide(ok, note, fix) {
   const t = openTurn(); if (!t) return;
-  t.accepted = ok; t.note = $('#dNote').value.trim(); t.decided_at = nowISO();
-  if (!ok && t.file_written) {
-    if (t.prev_content == null) delete ST.files[t.file]; else ST.files[t.file] = t.prev_content;
-    log(`Turn ${pad3(t.n)}: rejected, ${t.file} reverted.`);
-  } else log(`Turn ${pad3(t.n)}: ${ok ? 'accepted' : 'rejected'}.`);
+  t.accepted = ok; t.note = note != null ? note : $('#dNote').value.trim(); t.decided_at = nowISO();
+  if (ok) { ST.good = Object.assign({}, ST.files); if (t.render) ST.goodRender = t.render; log(`Turn ${pad3(t.n)}: accepted.`); }
+  else if (fix) { t.kept_for_fix = true; log(`Turn ${pad3(t.n)}: not accepted, files kept so the next turn can fix them.`); }
+  else { ST.files = Object.assign({}, ST.good); ST.lastRender = ST.goodRender; log(`Turn ${pad3(t.n)}: rejected, files are back at the last accepted state.`); }
+  if (!ok) for (const k of Object.keys((t.render || {}).shots || {})) if (!['default', 'overlay'].includes(k)) delete t.render.shots[k];
   await save(); refreshFiles(); renderHistory(); fillForm(); refreshButtons();
-  if (!ok) { setBusy(true); try { await loadScene(); } finally { setBusy(false); } }
+  if (!ok && !fix && !auto) { setBusy(true); try { await loadScene(); } finally { setBusy(false); } }
 }
 
 /* ───────── panels ───────── */
@@ -542,7 +575,7 @@ function showTurn(t) {
 function renderHistory() {
   if (!ST.turns.length) { $('#hist').innerHTML = '<span class="muted small">No turns yet.</span>'; return; }
   $('#hist').innerHTML = ST.turns.slice().reverse().map(t => {
-    const st = t.accepted === true ? '<span class="badge ok">accepted</span>' : t.accepted === false ? '<span class="badge bad">rejected</span>' : '<span class="badge warn">open</span>';
+    const st = t.accepted === true ? '<span class="badge ok">accepted</span>' : t.accepted === false ? (t.kept_for_fix ? '<span class="badge warn">kept for fix</span>' : '<span class="badge bad">rejected</span>') : '<span class="badge warn">open</span>';
     const v = (t.critics || []).map(c => (c.text.match(/VERDICT:\s*(pass|fail)/i) || [, '-'])[1]).join('/');
     return `<button data-n="${t.n}" class="${t.n === viewN ? 'on' : ''}"><b>${pad3(t.n)}</b><span>${esc(t.piece || '-')}</span><span class="muted">${esc(t.file)}</span>${st}<span class="muted small">${t.render ? esc(t.render.tag) : ''} ${v}</span></button>`;
   }).join('');
@@ -562,16 +595,16 @@ function settingsDialog() {
   d.innerHTML = `<form method="dialog"><h3>Settings</h3>
     <label>OpenRouter API key<input id="sKey" type="password" autocomplete="off" placeholder="sk-or-..."></label>
     <p class="small muted" style="margin:0">Stored only in this browser. Calls go straight from this page to openrouter.ai. The exported run never contains it.</p>
-    <div class="row"><label>Builder (Neon)<input id="sNeon"></label><label>Critics<input id="sCritic"></label></div>
+    <div class="row"><label>Builder (Neon)<input id="sNeon"></label><label>Critics<input id="sCritic"></label><label>Director (autopilot)<input id="sDirector"></label></div>
     <div class="row"><label>Neon max tokens<input id="sNeonMax" type="number" step="1000"></label><label>Critic max tokens<input id="sCriticMax" type="number" step="500"></label><label>Wait for ready (s)<input id="sWait" type="number"></label></div>
     <div class="row" style="margin-top:12px"><button value="save" class="primary">Save</button><button value="cancel">Cancel</button><span class="sp" style="flex:1"></span><button value="reset" class="danger" type="submit">Reset studio progress</button></div></form>`;
-  d.querySelector('#sKey').value = S.key; d.querySelector('#sNeon').value = S.neon; d.querySelector('#sCritic').value = S.critic;
+  d.querySelector('#sKey').value = S.key; d.querySelector('#sNeon').value = S.neon; d.querySelector('#sCritic').value = S.critic; d.querySelector('#sDirector').value = S.director;
   d.querySelector('#sNeonMax').value = S.neonMax; d.querySelector('#sCriticMax').value = S.criticMax; d.querySelector('#sWait').value = S.readyWait;
   d.onclose = async () => {
     if (d.returnValue === 'save') {
-      S.key = d.querySelector('#sKey').value.trim(); S.neon = d.querySelector('#sNeon').value.trim() || DEF.neon; S.critic = d.querySelector('#sCritic').value.trim() || DEF.critic;
+      S.key = d.querySelector('#sKey').value.trim(); S.neon = d.querySelector('#sNeon').value.trim() || DEF.neon; S.critic = d.querySelector('#sCritic').value.trim() || DEF.critic; S.director = d.querySelector('#sDirector').value.trim() || DEF.director;
       S.neonMax = +d.querySelector('#sNeonMax').value || DEF.neonMax; S.criticMax = +d.querySelector('#sCriticMax').value || DEF.criticMax; S.readyWait = +d.querySelector('#sWait').value || DEF.readyWait;
-      saveSettings(); checkKey(); $('#cModel').textContent = S.critic;
+      saveSettings(); checkKey(); $('#cModel').textContent = S.critic; $('#apModel').textContent = 'director: ' + S.director;
     }
     if (d.returnValue === 'reset' && confirm('Forget every turn made in this browser and go back to the state this file was built with?')) { ST = fresh(); await save(); boot2(); }
   };
@@ -580,7 +613,8 @@ function settingsDialog() {
 $('#bSettings').onclick = settingsDialog;
 $('#bExport').onclick = () => {
   const out = {kind: 'lighthouse-studio-run', version: 1, build: ST.build, exported_at: nowISO(), settings: {neon: S.neon, critic: S.critic, neonMax: S.neonMax},
-    files: ST.files, last_render: ST.lastRender, turns: ST.turns, spent_usd: ST.spent};
+    files: ST.files, accepted_files: ST.good, last_render: ST.lastRender, accepted_render: ST.goodRender, spent_usd: ST.spent, director_log: ST.directorLog, director_notes: ST.memory, done: ST.done,
+    turns: ST.turns.map(t => Object.assign({}, t, {render: t.render && {tag: t.render.tag, report: t.render.report, shots: Object.fromEntries(Object.entries(t.render.shots).filter(([k]) => k === 'default' || k === 'overlay'))}}))};
   dl('lighthouse-run-' + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '') + '.json', JSON.stringify(out));
   log('Exported the run. Send the .json file to Claude.');
 };
@@ -590,11 +624,11 @@ $('#fImport').onchange = async e => {
   try {
     const j = JSON.parse(await f.text()); if (j.kind !== 'lighthouse-studio-run') throw new Error('not a Lighthouse Studio run');
     if (!confirm(`Replace the progress in this browser with ${f.name} (${j.turns.length} turns)?`)) return;
-    ST = {build: j.build, files: j.files, turns: j.turns, lastRender: j.last_render, spent: j.spent_usd || 0}; await save(); boot2(); log('Imported ' + f.name);
+    ST = Object.assign(fresh(), {build: j.build, files: j.files, good: j.accepted_files || j.files, goodRender: j.accepted_render || null, turns: j.turns, lastRender: j.last_render, spent: j.spent_usd || 0, directorLog: j.director_log || [], memory: j.director_notes || '', done: !!j.done}); await save(); boot2(); log('Imported ' + f.name);
   } catch (err) { log('Import failed: ' + err.message, true); }
 };
 $('#bSend').onclick = () => sendTurn();
-$('#bStop').onclick = () => { if (abortCtl) abortCtl.abort(); log('Stopped.'); };
+$('#bStop').onclick = () => { autoStop = true; if (abortCtl) abortCtl.abort(); log('Stopped.'); };
 $('#bRender').onclick = async () => {
   setBusy(true);
   try { const t = openTurn(); if (t && t.file_written) await renderTurn(t); else { await renderScene('manual_' + Date.now().toString(36)); showTab('default'); renderChoices(null); } }
@@ -603,17 +637,143 @@ $('#bRender').onclick = async () => {
 $('#bCritics').onclick = async () => { const t = openTurn(); if (!t) return; setBusy(true); try { await runCritics(t); } finally { abortCtl = null; setBusy(false); } };
 $('#bAccept').onclick = () => decide(true);
 $('#bReject').onclick = () => decide(false);
+/* ───────── autopilot: a director model runs the loop ───────── */
+function showDirector() {
+  const L = ST.directorLog || [];
+  $('#apNote').textContent = L.slice(-8).reverse().map(e => `${e.at.slice(11, 19)}  ${e.summary || ''}`
+    + (e.decision ? `\n  turn ${pad3(e.on)}: ${e.decision}. ${e.decision_note || ''}` : '')
+    + (e.action ? `\n  next: ${e.action}${e.piece ? ' · ' + e.piece : ''}${e.file ? ' · ' + e.file : ''}` : '')).join('\n\n');
+  $('#apState').innerHTML = auto ? '<span class="ok">running</span>' : (ST.done ? '<span class="ok">done: download the scene and export the run</span>' : 'off');
+}
+const clip = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n) + ' …' : s; };
+function digest(t, full) {
+  const r = t.render && t.render.report;
+  const v = (t.critics || []).map(c => ((c.text || '').match(/VERDICT:\s*(pass|fail)/i) || [, '?'])[1]).join('/');
+  let s = `TURN ${pad3(t.n)} · piece ${t.piece} · ${t.review ? 'review only, no code change' : t.file} · `
+    + (t.review ? 'REVIEW' : t.accepted === true ? 'ACCEPTED' : t.accepted === false ? (t.kept_for_fix ? 'NOT ACCEPTED, FILES KEPT FOR A FIX' : 'REJECTED') : 'OPEN') + (t.note ? ` (${t.note})` : '') + '\n';
+  if (!t.review) s += `instruction: ${full ? t.prompt : clip(t.prompt, 400)}\nfile written: ${t.file_written} (finish_reason ${t.finish_reason}${t.error ? ', error: ' + t.error : ''})\n`;
+  if (r) s += `render: ready=${r.ready}, console errors=${r.console_errors.length}, fps=${r.fps_estimate ?? '-'}, UI text=${JSON.stringify(r.ui_text || [])}, orbit limits=${JSON.stringify(r.orbit_limits || null)}\n`
+    + (r.console_errors.length ? 'console errors:\n' + clip(r.console_errors.join('\n'), full ? 3000 : 300) + '\n' : '');
+  else if (!t.review && t.file_written) s += 'render: none\n';
+  if (t.critics && t.critics.length) s += full ? t.critics.map((c, i) => `critic ${i + 1}, judging "${t.critics_piece}":\n${c.text || c.error}`).join('\n') + '\n' : `critics (${t.critics_piece}): ${v}\n`;
+  return s;
+}
+function parseJSON(text) { const a = text.indexOf('{'), b = text.lastIndexOf('}'); if (a < 0 || b <= a) throw new Error('no JSON object in the reply'); return JSON.parse(text.slice(a, b + 1)); }
+
+async function directorStep() {
+  const open = openTurn();
+  const content = []; let k = 0;
+  const add = (label, url) => { if (!url) return; content.push({type: 'text', text: `Image ${++k}: ${label}`}); content.push({type: 'image_url', image_url: {url}}); };
+  add('reference/photo.png, the target', DATA.photo);
+  const g = ST.goodRender, o = open && open.render;
+  if (g) add(`default view of the last ACCEPTED scene (${g.tag})`, g.shots.default);
+  if (o && o.shots.default) { add(`default view after OPEN turn ${pad3(open.n)} (${o.tag})`, o.shots.default); add('overlay: the photo at 50% over that view, fitted to the frame height', o.shots.overlay); }
+  else if (g) add('overlay: the photo at 50% over the accepted view, fitted to the frame height', g.shots.overlay);
+  const ov = (o && o.shots.default) ? o : g;
+  if (ST.wantOrbit && ov) for (const n of ['left', 'right', 'high', 'low', 'far']) add(`orbit view "${n}" (${ov.tag})`, ov.shots['orbit_' + n]);
+  const decided = ST.turns.filter(t => t.accepted != null);
+  let streak = 0; for (let i = decided.length - 1; i >= 0 && (decided[i].accepted !== true || decided[i].review); i--) if (!decided[i].review) streak++;
+  const names = Object.keys(ST.files).sort(), total = names.reduce((a, f) => a + ST.files[f].length, 0);
+  const lastFile = (ST.turns[ST.turns.length - 1] || {}).file;
+  const fileText = names.map(f => { const whole = total < 120000 || f === 'scene/src/main.js' || f === lastFile;
+    return `--- ${f} (${ST.files[f].length} chars${whole ? '' : ', first 60 lines shown'})\n\`\`\`js\n${whole ? ST.files[f] : ST.files[f].split('\n').slice(0, 60).join('\n') + '\n'}\`\`\``; }).join('\n');
+  const text = [
+    `PROGRESS: ${ST.turns.length} turn(s) so far, limit ${S.apMax}. Spent $${ST.spent.toFixed(2)} of $${S.apBudget}. ${streak} turn(s) in a row without an accept.`,
+    'YOUR NOTES FROM LAST TIME:\n' + (ST.memory || '(none yet)'),
+    'HISTORY (oldest first):\n' + (decided.map((t, i) => digest(t, i >= decided.length - 2)).join('\n') || '(no decided turns yet)'),
+    open ? 'OPEN TURN, waiting for your decision:\n' + digest(open, true) : 'There is no open turn: "decision" must be null.',
+    `FILES AS THEY ARE NOW${open && open.file_written ? " (with the open turn's change)" : ''}:\n` + (fileText || '(none)'),
+    'Reply with the JSON object only.'].join('\n\n');
+  content.push({type: 'text', text});
+  log(`Director (${S.director}) is deciding…`);
+  let j, r, err;
+  for (let attempt = 0; attempt < 2 && !j; attempt++) {
+    r = await callOR({model: S.director, max: +S.directorMax, signal: abortCtl && abortCtl.signal,
+      messages: [{role: 'system', content: DATA.director}, {role: 'user', content}].concat(err ? [{role: 'assistant', content: r.text}, {role: 'user', content: `That was not valid JSON (${err}). Reply again with one valid JSON object only: escape line breaks inside strings as \\n.`}] : []),
+      onText: s => { $('#apNote').textContent = s; $('#apNote').scrollTop = 1e9; }});
+    try { j = parseJSON(r.text); } catch (e) { err = e.message; }
+  }
+  if (!j) throw new Error('the director did not return valid JSON: ' + err);
+  ST.memory = String(j.notes || ST.memory || ''); ST.wantOrbit = !!j.want_orbit_views;
+  ST.directorLog.push({at: nowISO(), on: open ? open.n : null, decision: open ? j.decision : null, decision_note: j.decision_note || '', action: j.action, piece: j.piece || '', file: j.file || '', summary: j.summary || '', notes: ST.memory, usage: r.usage, model: r.model});
+  await save(); showDirector();
+  return j;
+}
+
+async function autoTurn(j) {
+  if (!/^scene\/src\/[\w.-]+\.js$/.test(j.file || '') || !String(j.instruction || '').trim()) throw new Error('the director gave no usable file or instruction');
+  fillForm();
+  $('#tPiece').value = j.piece || 'scene'; $('#tFile').value = j.file; $('#tCrit').value = j.critics_piece || j.piece || ''; $('#tInstr').value = j.instruction;
+  renderChoices(null);
+  const want = Array.isArray(j.context) ? j.context : ['scene/src/main.js'];
+  document.querySelectorAll('[data-ctx]').forEach(c => { c.checked = want.includes(c.dataset.ctx); });
+  const ovl = document.querySelector('[data-img="overlay"]'); if (ovl) ovl.checked = !!j.send_overlay;
+  $('#autoRender').checked = true; $('#autoCritics').checked = true;
+  const t = await sendTurn();
+  if (!t) throw new Error('the turn could not be sent');
+}
+async function reviewTurn(j) {
+  const n = nextNumber(), piece = j.critics_piece || 'final';
+  const t = {n, stage: 'html', review: true, piece: j.piece || piece, critics_piece: piece, file: '', prompt: `(review only: critics judge "${piece}")`, attachments: [], context: [],
+    builder_model: null, started_at: nowISO(), ended_at: null, model_reply: '', finish_reason: null, usage: null, file_written: false, render: null, critics: [], accepted: null, note: ''};
+  ST.turns.push(t); viewN = n; setBusy(true);
+  try { abortCtl = new AbortController(); t.render = await renderScene(`${piece}_review_${n}`); t.screenshot = `out/${t.render.tag}/default.png`; if (t.render.shots.default) await runCritics(t); }
+  finally { t.ended_at = nowISO(); t.accepted = true; t.note = 'review'; abortCtl = null; await save(); showTurn(t); showTab('default'); setBusy(false); }
+}
+async function autopilot() {
+  if (auto) return;
+  if (!S.key) return log('Add your OpenRouter key in Settings first.', true);
+  S.apMax = +$('#apMax').value || DEF.apMax; S.apBudget = +$('#apBudget').value || DEF.apBudget; saveSettings();
+  auto = true; autoStop = false; ST.done = false; setBusy(false); showDirector();
+  log('Autopilot started.');
+  let fails = 0;
+  try {
+    if (!ST.goodRender && ST.good['scene/src/main.js'] && !openTurn()) { setBusy(true); try { ST.goodRender = await renderScene('start'); await save(); } finally { setBusy(false); } }
+    while (!autoStop) {
+      if (ST.spent >= S.apBudget) { log(`Autopilot stopped: the budget of $${S.apBudget} is used up. Raise it and start again to continue.`, true); break; }
+      let j;
+      try { setBusy(true); abortCtl = new AbortController(); j = await directorStep(); }
+      catch (e) { if (autoStop) break; fails++; log('Director: ' + (e.message || e), true); if (/402|credits/.test(String(e.message)) || fails >= 3) { log('Autopilot stopped after repeated errors.', true); break; } await sleep(4000); continue; }
+      finally { abortCtl = null; setBusy(false); }
+      const open = openTurn();
+      if (open) {
+        const rep = open.render && open.render.report, broken = !rep || !rep.ready || rep.console_errors.length > 0;
+        let d = j.decision;
+        if (!open.file_written) d = 'reject'; else if (d === 'accept' && broken) d = 'fix';
+        if (!['accept', 'reject', 'fix'].includes(d)) d = 'reject';
+        await decide(d === 'accept', j.decision_note || '', d === 'fix');
+      }
+      if (j.action === 'done') { ST.done = true; await save(); log('The director says the scene is done: ' + (j.summary || ''), false); break; }
+      if (j.action === 'stop') { log('The director stopped: ' + (j.summary || j.decision_note || ''), true); break; }
+      if (ST.turns.length >= S.apMax) { log(`Autopilot stopped: reached the limit of ${S.apMax} turns. Raise it and start again to continue.`, true); break; }
+      const decided = ST.turns.filter(t => !t.review); let streak = 0; for (let i = decided.length - 1; i >= 0 && decided[i].accepted !== true; i--) streak++;
+      if (streak >= 10) { log('Autopilot stopped: 10 turns in a row without an accepted change.', true); break; }
+      if (autoStop) break;
+      try { if (j.action === 'review') await reviewTurn(j); else await autoTurn(j); fails = 0; }
+      catch (e) { fails++; log('Autopilot: ' + (e.message || e), true); if (fails >= 3) { log('Autopilot stopped after repeated errors.', true); break; } }
+    }
+  } finally { auto = false; autoStop = false; setBusy(false); showDirector(); log('Autopilot is off.'); }
+}
+$('#bAuto').onclick = () => autopilot();
+$('#bAutoStop').onclick = () => { autoStop = true; $('#apState').innerHTML = '<span class="warn">stopping after this step</span>'; };
+$('#bScene').onclick = () => {
+  const keep = urlNames, h = sceneHTML(ST.good, true); urlNames = keep;
+  if (!h) return log('No accepted scene/src/main.js yet.', true);
+  dl('lighthouse-scene.html', h, 'text/html'); log('Downloaded the accepted scene as one HTML file (it loads three.js from jsDelivr, so it needs internet).');
+};
+
 $('#bOpen').onclick = () => { const h = sceneHTML(ST.files); if (!h) return log('No scene/src/main.js yet.', true); window.open(URL.createObjectURL(new Blob([h], {type: 'text/html'})), '_blank'); };
 
 function boot2() {
-  showSpend(); refreshFiles(); fillForm();
+  showSpend(); refreshFiles(); fillForm(); showDirector();
+  $('#apMax').value = S.apMax; $('#apBudget').value = S.apBudget; $('#apModel').textContent = 'director: ' + S.director;
   const t = ST.turns[ST.turns.length - 1]; showTurn(t || null); if (!t) showTab('live');
   loadScene();
 }
 (async () => {
   await DB.open();
   const saved = await DB.get('state');
-  if (saved && saved.build === DATA.build) ST = saved;
+  if (saved && saved.build === DATA.build) ST = Object.assign(fresh(), saved);
   else if (saved && saved.turns && saved.turns.length) {
     if (confirm(`This studio file (${DATA.build}) is newer than the progress saved in this browser (${saved.build}, ${saved.turns.length} turns). Start from the new file? Cancel keeps your saved progress.`)) { ST = fresh(); await save(); }
     else ST = saved;

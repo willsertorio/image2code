@@ -1,0 +1,4 @@
+- `assets/rock_boulder_dry_diff_1k.jpg` and `assets/rock_boulder_dry_nor_1k.jpg`: pale weathered grey rock with lichen-like mottling (colour map and OpenGL normal map, 1024 px, tileable). Suits the dome.
+- `assets/rock_boulder_cracked_diff_1k.jpg` and `assets/rock_boulder_cracked_nor_1k.jpg`: tan-orange rock with a network of fine cracks (colour and normal, 1024 px, tileable). Suits the warm lower slopes; it is more saturated than the photo, so it needs toning down.
+- `assets/dark_rock_diff_1k.jpg` and `assets/dark_rock_nor_1k.jpg`: near-black rock with thin pale veins, some of them straight horizontal lines (colour and normal, 1024 px, tileable). Suits the wet shoreline; rotate or blend it so the straight lines do not read as parallel rows.
+Paths are relative to the page (`scene/index.html`). Any tiled texture must be hidden by triplanar or noise-blended mapping at mixed scales (R-01).

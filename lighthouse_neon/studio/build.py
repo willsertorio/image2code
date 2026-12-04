@@ -26,14 +26,18 @@ def main():
         "neonSystem": (ROOT / "harness" / "neon_system.md").read_text(),
         "critic": (ROOT / "harness" / "critic_prompt.md").read_text(),
         "rubric": (ROOT / "rubric.md").read_text(),
+        "director": (ROOT / "studio" / "director.md").read_text()
+            .replace("{NEON_SYSTEM}", (ROOT / "harness" / "neon_system.md").read_text().strip())
+            .replace("{RUBRIC}", (ROOT / "rubric.md").read_text().strip())
+            .replace("{ASSETS}", (ROOT / "studio" / "assets.md").read_text().strip()),
         "files": {f"scene/src/{p.name}": p.read_text() for p in sorted((ROOT / "scene" / "src").glob("*.js"))},
         "assets": assets,
         "queue": json.loads((ROOT / "studio" / "queue.json").read_text()),
         "turnText": turn_text,
         "lastTurn": max(traj) if traj else 0,
     }
-    data["build"] = hashlib.sha1(json.dumps(data, sort_keys=True).encode()).hexdigest()[:10]
     html = (ROOT / "studio" / "template.html").read_text()
+    data["build"] = hashlib.sha1((json.dumps(data, sort_keys=True) + html).encode()).hexdigest()[:10]
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
     assert "/*__DATA__*/null" in html
     out = ROOT / "studio" / "lighthouse-studio.html"

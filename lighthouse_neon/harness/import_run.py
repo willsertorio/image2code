@@ -17,7 +17,8 @@ def save_render(r):
     out = ROOT / "out" / r["tag"]
     out.mkdir(parents=True, exist_ok=True)
     for name, uri in (r.get("shots") or {}).items():
-        (out / f"{name}.png").write_bytes(base64.b64decode(uri.split(",", 1)[1]))
+        ext = "jpg" if uri.startswith("data:image/jpeg") else "png"
+        (out / f"{name}.{ext}").write_bytes(base64.b64decode(uri.split(",", 1)[1]))
     (out / "report.json").write_text(json.dumps(r["report"], indent=1))
     return out
 
@@ -37,16 +38,21 @@ def main():
         if tj.exists() and not a.force:
             print(f"turn {n}: already in trajectory/, skipped")
             continue
-        (ROOT / "turns" / f"{n:03d}.md").write_text(t["prompt"])
+        if not t.get("review"):
+            (ROOT / "turns" / f"{n:03d}.md").write_text(t["prompt"])
         save_render(t.get("render"))
         log = {k: t.get(k) for k in ("n", "stage", "piece", "started_at", "ended_at", "builder_model", "file", "prompt",
                                      "attachments", "context", "model_reply", "finish_reason", "usage", "file_written")}
         log.update({"screenshot": t.get("screenshot"), "critic_notes": t.get("critics") or None, "accepted": t.get("accepted"),
                     "director_note": t.get("note") or None, "render_report": (t.get("render") or {}).get("report"),
-                    "error": t.get("error"), "run_in": "studio/lighthouse-studio.html"})
+                    "error": t.get("error"), "review": t.get("review"), "critics_piece": t.get("critics_piece"),
+                    "kept_for_fix": t.get("kept_for_fix"), "run_in": "studio/lighthouse-studio.html"})
         tj.write_text(json.dumps(log, indent=1, ensure_ascii=False))
         print(f"turn {n}: piece={t.get('piece')} written={t.get('file_written')} accepted={t.get('accepted')}")
     src = ROOT / "scene" / "src"
+    run["files"] = run.get("accepted_files") or run["files"]
+    if run.get("director_log"):
+        (ROOT / "trajectory" / "director_log.json").write_text(json.dumps(run["director_log"], indent=1, ensure_ascii=False))
     for path, text in run["files"].items():
         if not path.startswith("scene/src/") or "/" in path[len("scene/src/"):]:
             sys.exit(f"Unexpected file path in the run: {path}")
@@ -54,7 +60,7 @@ def main():
     for p in src.glob("*.js"):
         if f"scene/src/{p.name}" not in run["files"]:
             p.unlink()
-    latest = save_render(run.get("last_render"))
+    latest = save_render(run.get("accepted_render") or run.get("last_render"))
     if latest:
         shutil.rmtree(ROOT / "out" / "latest", ignore_errors=True)
         shutil.copytree(latest, ROOT / "out" / "latest")

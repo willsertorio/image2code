@@ -52,3 +52,5 @@ Also stop if OpenRouter reports the credits have run out.
 - The Director's part does not change: write `turns/NNN.md`, add a row to `studio/queue.json` (n, piece, file, context, critics), run `python3 studio/build.py`, and send Will the page.
 - Will exports the run as a `.json`. Unpack it with `python3 harness/import_run.py <file>` (writes `scene/src/`, `turns/`, `trajectory/`, `out/`), look at the screenshots, then commit.
 - The page loads three.js r170 from jsDelivr instead of `scene/vendor/`. Files in `scene/assets/` are embedded at build time.
+- **Autopilot** (what Will asked for on 4 Dec): the page's Start autopilot button lets `anthropic/claude-fable-5.2` act as Director in the browser, briefed by `studio/director.md`. It writes each instruction, decides accept / reject / fix, and can ask for a critics-only review. Claude is then outside the loop until Will exports the run. `studio/assets.md` lists the textures the director may hand to Neon.
+- Framing: the overlay fits the photo's full height and centres it (the scene shows about 8% more on each side). A strict 16:9 crop of the photo would cut off the water and the cool upper sky.

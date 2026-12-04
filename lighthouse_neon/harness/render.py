@@ -13,7 +13,7 @@ Needs: python3 -m pip install playwright && python3 -m playwright install chromi
 import argparse, os, datetime, functools, http.server, json, pathlib, shutil, socketserver, sys, threading
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-W, H = 1280, 720  # the viewport the rubric is checked at (the photo is 3:2, so the overlay crops it top and bottom)
+W, H = 1280, 720  # the viewport the rubric is checked at (the photo is 3:2: the overlay fits its height and centres it, so the scene shows about 8% more on each side)
 
 ORBIT_JS = """
 async ([name]) => {
@@ -58,7 +58,7 @@ UI_JS = """
 COMPARE = """<!doctype html><body style="margin:0;background:#000">
 <div style="position:relative;width:{w}px;height:{h}px">
 <img src="{a}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
-<img src="{b}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:{op}"></div>"""
+<img src="{b}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:{op}"></div>"""
 
 SIDE = """<!doctype html><body style="margin:0;background:#000;display:flex">
 <img src="{a}" style="width:{w}px;height:{h}px;object-fit:cover"><img src="{b}" style="width:{w}px;height:{h}px;object-fit:cover">"""
