@@ -1,0 +1,131 @@
+{
+ "n": 3,
+ "stage": "html",
+ "piece": "main wiring",
+ "started_at": "2026-12-04T13:13:12Z",
+ "ended_at": "2026-12-04T13:13:46Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scene/src/main.js",
+ "prompt": "Write `scene/src/main.js`. The page currently fails with the console error \"scene/src/main.js does not exist\". This file fixes that by wiring the existing `camera.js` and `terrain.js` (both given as read-only context; do not change them) and implementing the scene contract. `scene/index.html` already has the import map and loads `./src/main.js` as a module.\n\nRequirements:\n\n1. Imports: `import * as THREE from 'three'`, `import { DURATION, applyCamera } from './camera.js'`, `import * as terrain from './terrain.js'`. Keep one array near the top, `const MODULES = [terrain];`, so later piece modules can be added with one line each.\n\n2. Renderer: `THREE.WebGLRenderer({ antialias: true })`. If the page already has a `<canvas>`, use it (pass it as `canvas`); otherwise append `renderer.domElement` to `document.body`. Set `document.body.style.margin = '0'`, `overflow = 'hidden'`, and make the canvas `display: block` and full-window. `renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))`, `renderer.setSize(window.innerWidth, window.innerHeight)`. Leave the output colour space at the default sRGB and use no tone mapping for now. On window resize, update the renderer size and camera aspect, call `updateProjectionMatrix()`, and re-render the current frame.\n\n3. Scene: `scene.background = new THREE.Color(0x6f9fd8)` (plain sky blue). No fog yet.\n\n4. Camera: `new THREE.PerspectiveCamera(46, aspect, 0.3, 9000)`. `applyCamera(camera, t)` sets position, orientation, fov, near and far.\n\n5. Temporary lights (a light module will replace them later): `new THREE.HemisphereLight(0xffffff, 0x8a7a66, 1.1)` and `new THREE.DirectionalLight(0xffffff, 2.0)` at `position.set(-350, 850, -350)` with its target at the origin (a high sun from the back-left). No shadow maps yet.\n\n6. Contract. Set this immediately, before building:\n`window.__scene = { camera, renderer, scene, ready: false, duration: DURATION, setTime, play };`\n- `const ctx = { scene, camera, renderer, assets: {} };`\n- `function renderAt(t)`: clamp t to 0..DURATION, call `applyCamera(camera, t)`, then for each module in MODULES that exports `update` call `module.update(ctx, t)`, then `renderer.render(scene, camera)`.\n- `setTime(t)`: set `playing = false`, store the clamped time as the current time, and call `renderAt` at once (synchronously).\n- `play()`: set `playing = true` and reset the last-timestamp variable so playback resumes from the current time without a jump.\n- Start-up: `for (const m of MODULES) await m.build(ctx);` then `renderAt(0)`, then `window.__scene.ready = true`, then start the `requestAnimationFrame` loop with `playing = true` at time 0.\n- Loop: every frame, if `playing`, advance the current time by the real elapsed seconds (clamp each step to at most 0.1 s), wrap back to 0 when it reaches DURATION, and call `renderAt(time)`. If not playing, do nothing (the frame from `setTime` stays on screen).\n\n7. No UI, no text, no helpers, no stats, no user camera controls, no console output. Do not catch and hide errors. Keep the file under 120 lines.",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "reference/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "reference/frame_0.jpg"
+  },
+  {
+   "type": "image",
+   "file": "reference/frame_14.jpg"
+  }
+ ],
+ "context": [
+  "scene/src/camera.js",
+  "scene/src/terrain.js"
+ ],
+ "model_reply": "Created `scene/src/main.js` to set up the Three.js renderer, scene, camera, and temporary lighting, and to wire `camera.js` and `terrain.js` under the `window.__scene` playback contract. It initializes the modules asynchronously, exposes synchronous `setTime` and `play` controls, handles full-window resizing, and runs the looping real-time animation frame loop.\n\n```js\nimport * as THREE from 'three';\nimport { DURATION, applyCamera } from './camera.js';\nimport * as terrain from './terrain.js';\n\nconst MODULES = [terrain];\n\ndocument.body.style.margin = '0';\ndocument.body.style.overflow = 'hidden';\n\nconst existingCanvas = document.querySelector('canvas');\nconst renderer = new THREE.WebGLRenderer(\n  existingCanvas ? { antialias: true, canvas: existingCanvas } : { antialias: true }\n);\nif (!existingCanvas) {\n  document.body.appendChild(renderer.domElement);\n}\nrenderer.domElement.style.display = 'block';\nrenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));\nrenderer.setSize(window.innerWidth, window.innerHeight);\n\nconst scene = new THREE.Scene();\nscene.background = new THREE.Color(0x6f9fd8);\n\nconst camera = new THREE.PerspectiveCamera(\n  46,\n  window.innerWidth / window.innerHeight,\n  0.3,\n  9000\n);\n\nconst hemiLight = new THREE.HemisphereLight(0xffffff, 0x8a7a66, 1.1);\nscene.add(hemiLight);\n\nconst sunLight = new THREE.DirectionalLight(0xffffff, 2.0);\nsunLight.position.set(-350, 850, -350);\nsunLight.target.position.set(0, 0, 0);\nscene.add(sunLight);\nscene.add(sunLight.target);\n\nconst ctx = { scene, camera, renderer, assets: {} };\n\nlet currentTime = 0;\nlet playing = false;\nlet lastTimestamp = null;\n\nfunction clampTime(t) {\n  return Math.max(0, Math.min(DURATION, t));\n}\n\nfunction renderAt(t) {\n  const clamped = clampTime(t);\n  applyCamera(camera, clamped);\n  for (const mod of MODULES) {\n    if (typeof mod.update === 'function') {\n      mod.update(ctx, clamped);\n    }\n  }\n  renderer.render(scene, camera);\n}\n\nfunction setTime(t) {\n  playing = false;\n  lastTimestamp = null;\n  currentTime = clampTime(t);\n  renderAt(currentTime);\n}\n\nfunction play() {\n  playing = true;\n  lastTimestamp = null;\n}\n\nwindow.__scene = {\n  camera,\n  renderer,\n  scene,\n  ready: false,\n  duration: DURATION,\n  setTime,\n  play,\n};\n\nwindow.addEventListener('resize', () => {\n  const width = window.innerWidth;\n  const height = window.innerHeight;\n  camera.aspect = width / height;\n  camera.updateProjectionMatrix();\n  renderer.setSize(width, height);\n  renderAt(currentTime);\n});\n\nfunction tick(now) {\n  requestAnimationFrame(tick);\n  if (!playing) {\n    return;\n  }\n  if (lastTimestamp !== null) {\n    const dt = Math.min(Math.max((now - lastTimestamp) / 1000, 0), 0.1);\n    currentTime += dt;\n    if (currentTime >= DURATION) {\n      currentTime %= DURATION;\n    }\n    renderAt(currentTime);\n  }\n  lastTimestamp = now;\n}\n\nasync function init() {\n  for (const mod of MODULES) {\n    await mod.build(ctx);\n  }\n  currentTime = 0;\n  renderAt(0);\n  window.__scene.ready = true;\n  playing = true;\n  lastTimestamp = null;\n  requestAnimationFrame(tick);\n}\n\ninit();\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 12005,
+  "completion_tokens": 3053,
+  "total_tokens": 15058,
+  "cost": 0.08181,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.08181,
+   "upstream_inference_prompt_cost": 0.036015,
+   "upstream_inference_completions_cost": 0.045795
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 2078,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": "out/main wiring_r1/default.png",
+ "critic_notes": [
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nDIFFERENCES (most visible first, at most 6):\n1. t=0, 9, 14 · left 0–17% of frame · The video has no rock mass here: tree and sky at t=0, distant hills and valley at t=9, and only a dark rock sliver at 0–4% x at t=14. The scene shows the brown/dark columns as a tall block filling 0–17% x (about 20–65% y at t=0, 30–75% y at t=9, 0–40% y at t=14). The wall intrudes roughly 13% too far into the frame.\n2. t=0 · whole frame · The video camera sits at ground level behind a rocky foreground slope; the ridge top is at about 31% y and the road is only a tiny sliver at 88–100% x, 75% y. The scene is already an elevated open view; the ridge top is at about 19% y (about 12% too high) and a long road diagonal runs from 17% to 100% x. The scene barely changes from t=0 to t=9, so the video's rise from ground level to an elevated view is missing.\n3. t=24 · upper right · The video's road enters the top edge at about 42% x and exits the right edge at about 45% y, a large diagonal. The scene's road enters the top at about 52% x and exits the right at about 29% y, so it is too far into the corner. The brown column mass reaches about 44% x at mid-height, where the video's rock wall and pinnacle stop at about 35% x.\n4. t=22, 24 · hoodoos · The video's stone pillars are small, about 5% of frame width and 12% of height. The scene's red cylinders are about 10% wide and 18–22% tall, roughly 1.5–2× too large, and at t=24 sit slightly right (centre about 55% x against 52%).\n5. t=9, 14 · road ribbon · At t=9 the video's road runs from 36% to 100% x at 60–73% y, a shallow slope. The scene's runs from 17% to 100% x at 54–88% y, steeper and exiting about 15% lower at the right edge. At t=14 the video's road exits the right edge at about 32% y and the scene's at about 45% y.\n6. t=9 · distant hills, left · The video shows a clear blue-grey hill silhouette across 5–35% x at 34–41% y. The scene shows only a thin pale sliver at 14–37% x, about 2% tall, partly hidden behind the brown columns. Separately, the blue pinnacle (20% x, 41% y at t=14; 44% x, 65% y at t=22) has no obvious isolated rock at those spots in the video; the nearest boulder at t=22 is around 49% x, 72% y.\n\nKEEP (what already matches and must not change):\n- Red hoodoo frame positions: t=9 about 23% x / 68% y, t=14 about 27% x / 36% y, t=22 about 44% x / 27% y, t=24 about 70% y. All are within a few percent of the video's pillars.\n- Dark ridge wall at t=9: it spans about 37–100% x, rises to the right with its top at about 16–20% y and base at about 40% y, and has the same overall silhouette as the video.\n- The overall camera progression from t=9 to t=24: a progressive tilt down to a steep look-down by t=22 with the rock wall filling the left third, then a yaw at t=24 that brings the road back into the upper right.\n- The diagonal boundary between pale slope and tan floor running from lower left to upper right, and the rock mass at the left edge at t=22 (about 0–30% x).",
+   "usage": {
+    "prompt_tokens": 4143,
+    "completion_tokens": 4646,
+    "total_tokens": 8789,
+    "cost": 0.218984,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.218984,
+     "upstream_inference_prompt_cost": 0.033144,
+     "upstream_inference_completions_cost": 0.18584
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 3470,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  },
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nDIFFERENCES (most visible first, at most 6):\n1. t=0 s and t=9 s · left edge, x 0–17%, y 20–75% · the video has no rock mass here: at 0 s it is sky behind tree branches above a pale foreground slope, and at 9 s it is open valley with the blue-grey distant hills at x 5–35%, y 38–45% · the scene puts a tall dark wall and a brown column here, hiding the left half of the distant hills and reading as a cliff the video does not show until about 22 s.\n2. t=0 s → t=9 s · whole frame · the video changes a lot: the pale foreground rock filling the bottom-left half at 0 s is gone by 9 s, the ridge top rises from y≈33–45% to y≈20–35% and extends left to x≈37%, and the road appears · the scene is nearly static between these times: the ridge stays at x 37–100%, y 20–45%, and the pale slope still fills the bottom-left half at 9 s, where the video shows valley floor.\n3. t=24 s · top right · the video's road runs from x≈42%, y 0% to x 100%, y≈45%, a wide band low on the right · the scene's road runs from x≈52%, y 0% to x 100%, y≈28%, about 15–17% too high at the right edge, so the camera is tilted or yawed differently.\n4. t=24 s (also 22 s) · left-centre · the video's cliff is a narrow pinnacle at x≈15–35% with dark rock along the left edge at x 0–10% · the scene's brown column is far wider (x 5–45%, y 20–100%) with a large bright orange-brown flat top that draws the eye; at 22 s it fills x 0–33%, y 0–50% as a single slab, where the video shows a narrower dark rock at x 0–30%.\n5. t=14 s · top band · the video's road runs from x≈15%, y 5% to x 100%, y≈32%, with slope visible to the top-left corner · the scene's road reaches the right edge at y≈45%, about 13% too low, and the brown column covers the top-left (x 0–17%, y 0–45%), where the video shows open slope and road; the video's only dark rock is in the bottom-left corner (x 0–12%, y 70–100%), which the scene leaves empty.\n6. t=22 s · top-right corner and lower centre · the video shows only a sliver of road at x 92–100%, y 0–5%, and no prominent pinnacle at lower centre · the scene shows a large tan wedge with no road (x 65–100%, y 0–60%) and an isolated blue pinnacle at x≈43%, y 60–72%; the blue pinnacle is then missing from the frame at 24 s.\n\nKEEP (what already matches and must not change):\n- Red hoodoos track the video's rock pillars well: about x 22–28%, y 68–75% at 9 s; x 24–30%, y 35–45% at 14 s; x 40–48%, y 18–35% at 22 s; x 50–58%, y 65–80% at 24 s.\n- The overall camera progression from a level view (0–9 s) to pitched down (14 s) to steeply down (22 s), then swinging so the road re-enters at top right (24 s).\n- Dark ridge silhouette on the right at 9 s: span x≈37–100%, rising to the right, with roughly the right height.\n- Diagonal direction of the road ribbon (upper-left to lower-right) at 9 s, 14 s and 24 s.\n- Pale slope in the lower-left against tan floor beyond, with the boundary running diagonally, at 14–24 s.",
+   "usage": {
+    "prompt_tokens": 4143,
+    "completion_tokens": 3348,
+    "total_tokens": 7491,
+    "cost": 0.167064,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.167064,
+     "upstream_inference_prompt_cost": 0.033144,
+     "upstream_inference_completions_cost": 0.13392
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 2133,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  }
+ ],
+ "accepted": true,
+ "director_note": "main.js implements the contract: ready=true, no console errors, 30 fps, and the first frames render. Hoodoo tracking and the 9 s ridge already match; layout and late camera still need tuning.",
+ "render_report": {
+  "tag": "main wiring_r1",
+  "console_errors": [],
+  "ready": true,
+  "rendered_at": "2026-12-04T13:13:46Z",
+  "load_seconds": 0,
+  "scene_duration": 24,
+  "reference_duration": 237.67,
+  "fps_estimate": 30,
+  "ui_text": []
+ },
+ "error": null,
+ "review": null,
+ "critics_piece": "camera path and blockout: do the colour-coded landmarks (dark ridge wall, blue-grey distant hills, dark road ribbon, red hoodoos, brown columns, blue pinnacle, pale slope vs tan floor) sit at the same frame positions as the corresponding features in the video, and does the camera framing match at each time? Ignore textures, trees and detail.",
+ "kept_for_fix": null,
+ "run_in": "studio/lighthouse-studio.html"
+}

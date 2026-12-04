@@ -1,0 +1,140 @@
+{
+ "n": 8,
+ "stage": "html",
+ "piece": "main wiring: rocks + shadows",
+ "started_at": "2026-12-04T13:54:28Z",
+ "ended_at": "2026-12-04T13:54:53Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scene/src/main.js",
+ "prompt": "Edit `scene/src/main.js`. Make ONLY the changes listed below. Keep everything else exactly as it is: the canvas and renderer creation, the `window.__scene` contract (`setTime`, `play`, `ready`, `duration`), the resize handler, the `tick` loop and the `init` order. `rocks.js`, `terrain.js` and `camera.js` are read-only context.\n\nWorld: metres, Y up. The camera starts at (0, 46, 0) looking toward -Z, and +X is to its right. The rock columns stand at about x -53..-77, z -28..-90 with tops at y 68..92. The pale slope and the hoodoos are at about x -40..40, z -110..0, and the valley road is about 200 m away toward -Z and +X.\n\n1. IMPORT THE ROCKS. Add `import * as rocks from './rocks.js';` and set `const MODULES = [terrain, rocks];`. `rocks.build(ctx)` is async (it loads textures), and the existing `await mod.build(ctx)` loop already handles that.\n\n2. HIDE THE OLD BLOCKOUT ROCKS. After the build loop in `init()` and before the first `renderAt(0)`, hide the placeholder cylinders that terrain.js still creates, without touching terrain.js:\n```js\nconst blockout = scene.getObjectByName('terrain-blockout');\nif (blockout) {\n  for (const name of ['rock-columns', 'hoodoos-and-pinnacle']) {\n    const obj = blockout.getObjectByName(name);\n    if (obj) obj.visible = false;\n  }\n}\n```\nSearch inside `blockout` only. rocks.js has its own mesh named 'rock-columns' inside the group 'rocks', and that one must stay visible.\n\n3. RENDERER OUTPUT. After creating the renderer set `renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;`.\n\n4. SHADOWS. `renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;`. The scene is static, so also set `renderer.shadowMap.autoUpdate = false;` and, after the build loop in `init()` (before the first render), `renderer.shadowMap.needsUpdate = true;`.\n   Also after the build loop: `scene.traverse((o) => { if (o.isMesh) o.receiveShadow = true; });` so the terrain ground receives the rock shadows. Do not change `castShadow` on anything.\n\n5. SUN. It is a high midday sun from behind-left of the starting view, so shadows fall toward +X and +Z (to the right of the columns and toward the camera). Replace the current sun set-up with:\n   - `const sunLight = new THREE.DirectionalLight(0xfff1dc, 3.2);`\n   - `sunLight.target.position.set(-20, 30, -90);`\n   - `sunLight.position.set(-340, 808, -410);` (this is the target plus 900 m along the unit direction (-0.356, 0.864, -0.356))\n   - `sunLight.castShadow = true; sunLight.shadow.mapSize.set(4096, 4096);`\n   - shadow camera (orthographic): `left = -170, right = 170, top = 170, bottom = -170, near = 300, far = 1500`, then `sunLight.shadow.camera.updateProjectionMatrix()`.\n   - `sunLight.shadow.bias = -0.0005; sunLight.shadow.normalBias = 0.25;`\n   - add both `sunLight` and `sunLight.target` to the scene.\n\n6. SKY FILL. Change the hemisphere light to `new THREE.HemisphereLight(0xbcd4f0, 0x8a7a66, 0.7)`, so that shadowed clefts and the shadow at the foot of the columns are clearly dark while sunlit faces stay bright but not white.\n\nDo not add fog, a sky, post-processing, UI, helpers or console output. Keep `scene.background` as it is. Return the complete file.",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "reference/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/rocks_r1/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/rocks_r1/compare_20.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/rocks_r1/compare_23.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/rocks_r1/compare_24.jpg"
+  }
+ ],
+ "context": [
+  "scene/src/camera.js",
+  "scene/src/rocks.js",
+  "scene/src/terrain.js"
+ ],
+ "model_reply": "Updated `scene/src/main.js` to import and build `rocks.js`, hide the placeholder rock columns and hoodoos inside `terrain-blockout`, and configure sRGB output with ACES Filmic tone mapping. Enabled static `PCFSoftShadowMap` shadows with all meshes set to receive shadows, replaced the directional sun with the shadow-casting midday sun configuration, and adjusted the hemisphere sky fill light.\n\n```javascript\nimport * as THREE from 'three';\nimport { DURATION, applyCamera } from './camera.js';\nimport * as terrain from './terrain.js';\nimport * as rocks from './rocks.js';\n\nconst MODULES = [terrain, rocks];\n\ndocument.body.style.margin = '0';\ndocument.body.style.overflow = 'hidden';\n\nconst existingCanvas = document.querySelector('canvas');\nconst renderer = new THREE.WebGLRenderer(\n  existingCanvas ? { antialias: true, canvas: existingCanvas } : { antialias: true }\n);\nif (!existingCanvas) {\n  document.body.appendChild(renderer.domElement);\n}\nrenderer.domElement.style.display = 'block';\nrenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));\nrenderer.setSize(window.innerWidth, window.innerHeight);\nrenderer.outputColorSpace = THREE.SRGBColorSpace;\nrenderer.toneMapping = THREE.ACESFilmicToneMapping;\nrenderer.toneMappingExposure = 1.0;\nrenderer.shadowMap.enabled = true;\nrenderer.shadowMap.type = THREE.PCFSoftShadowMap;\nrenderer.shadowMap.autoUpdate = false;\n\nconst scene = new THREE.Scene();\nscene.background = new THREE.Color(0x6f9fd8);\n\nconst camera = new THREE.PerspectiveCamera(\n  46,\n  window.innerWidth / window.innerHeight,\n  0.3,\n  9000\n);\n\nconst hemiLight = new THREE.HemisphereLight(0xbcd4f0, 0x8a7a66, 0.7);\nscene.add(hemiLight);\n\nconst sunLight = new THREE.DirectionalLight(0xfff1dc, 3.2);\nsunLight.target.position.set(-20, 30, -90);\nsunLight.position.set(-340, 808, -410);\nsunLight.castShadow = true;\nsunLight.shadow.mapSize.set(4096, 4096);\nsunLight.shadow.camera.left = -170;\nsunLight.shadow.camera.right = 170;\nsunLight.shadow.camera.top = 170;\nsunLight.shadow.camera.bottom = -170;\nsunLight.shadow.camera.near = 300;\nsunLight.shadow.camera.far = 1500;\nsunLight.shadow.camera.updateProjectionMatrix();\nsunLight.shadow.bias = -0.0005;\nsunLight.shadow.normalBias = 0.25;\nscene.add(sunLight);\nscene.add(sunLight.target);\n\nconst ctx = { scene, camera, renderer, assets: {} };\n\nlet currentTime = 0;\nlet playing = false;\nlet lastTimestamp = null;\n\nfunction clampTime(t) {\n  return Math.max(0, Math.min(DURATION, t));\n}\n\nfunction renderAt(t) {\n  const clamped = clampTime(t);\n  applyCamera(camera, clamped);\n  for (const mod of MODULES) {\n    if (typeof mod.update === 'function') {\n      mod.update(ctx, clamped);\n    }\n  }\n  renderer.render(scene, camera);\n}\n\nfunction setTime(t) {\n  playing = false;\n  lastTimestamp = null;\n  currentTime = clampTime(t);\n  renderAt(currentTime);\n}\n\nfunction play() {\n  playing = true;\n  lastTimestamp = null;\n}\n\nwindow.__scene = {\n  camera,\n  renderer,\n  scene,\n  ready: false,\n  duration: DURATION,\n  setTime,\n  play,\n};\n\nwindow.addEventListener('resize', () => {\n  const width = window.innerWidth;\n  const height = window.innerHeight;\n  camera.aspect = width / height;\n  camera.updateProjectionMatrix();\n  renderer.setSize(width, height);\n  renderAt(currentTime);\n});\n\nfunction tick(now) {\n  requestAnimationFrame(tick);\n  if (!playing) {\n    return;\n  }\n  if (lastTimestamp !== null) {\n    const dt = Math.min(Math.max((now - lastTimestamp) / 1000, 0), 0.1);\n    currentTime += dt;\n    if (currentTime >= DURATION) {\n      currentTime %= DURATION;\n    }\n    renderAt(currentTime);\n  }\n  lastTimestamp = now;\n}\n\nasync function init() {\n  for (const mod of MODULES) {\n    await mod.build(ctx);\n  }\n  const blockout = scene.getObjectByName('terrain-blockout');\n  if (blockout) {\n    for (const name of ['rock-columns', 'hoodoos-and-pinnacle']) {\n      const obj = blockout.getObjectByName(name);\n      if (obj) obj.visible = false;\n    }\n  }\n  scene.traverse((o) => {\n    if (o.isMesh) o.receiveShadow = true;\n  });\n  renderer.shadowMap.needsUpdate = true;\n  currentTime = 0;\n  renderAt(0);\n  window.__scene.ready = true;\n  playing = true;\n  lastTimestamp = null;\n  requestAnimationFrame(tick);\n}\n\ninit();\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 24929,
+  "completion_tokens": 2445,
+  "total_tokens": 27374,
+  "cost": 0.111462,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.111462,
+   "upstream_inference_prompt_cost": 0.074787,
+   "upstream_inference_completions_cost": 0.036675
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 1084,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": "out/main wiring: rocks + shadows_r1/default.png",
+ "critic_notes": [
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nDIFFERENCES (most visible first, at most 6):\n1. t=14–24 · columns on the left (0–35% x) and the hoodoos · the video rock is sunlit mid-grey to pale grey with bright highlights on sun-facing faces, grey-green lichen patches and dark only inside the clefts; the hoodoos are pale tan-grey and barely darker than the ground · the scene rock is almost uniformly black-brown, with fluting and clefts invisible because everything is as dark as a cleft; only the caps show a dull olive-brown. The rocks read as silhouettes, and at t=0 the column and hoodoos are pure black cut-outs.\n2. t=24 · left 0–38% x, full height · the video shows separate angular blocky pillars with vertical joints, flat-ish fractured tops, light grey faces and a clear deep shadowed gap between the pillars at about 8–15% x · the scene shows one fused dark mass topped with bubbly, cauliflower-like rounded lumps (0–30% x, 10–45% y); there is no separation into individual pillars and no lit vertical faces.\n3. t=20 · left edge · in the video the column occupies only about 0–15% x, 35–70% y, with tree-covered slope below it · in the scene the rock mass runs the full frame height at 0–25% x, with a large boulder lump at 15–30% x, 70–95% y, so it covers roughly twice the area. At t=23 the scene mass likewise reaches about 30% x where the video's cliff ends near 20–25% x at mid-height.\n4. t=14 (also t=20, t=23) · slender pinnacle · the video shows no tall free-standing pillar at 12–18% x, 45–68% y at t=14, only slope and bushes, with rock just at the far-left edge; at t=23 there is only a low boulder near 32% x, 95% y · the scene shows a prominent black pinnacle about 20% of frame height at t=14, and at 43% x, 85% y at t=23. It is too tall, too dark and too far right of the cliff.\n5. t=14–24 · three hoodoos · in the video they are stubby with rounded tops, pale, about as wide as half their height, with one standing slightly apart on the left and two touching (t=14 at 24–30% x, 40–48% y; t=20 at 28–34% x, 50–58% y) · in the scene they are thin, black, bullet-shaped posts in a tight row, placed about 3–5% of frame width too far right at t=14 and t=20 (27–31% x and 33–38% x). Position matches well at t=23 and t=24.\n6. t=14–24 · cast shadows · the video's shadows are neutral dark grey-brown, soft, and short beside the hoodoos · the scene's shadows are saturated blue-grey with hard edges; the direction toward the right and bottom is correct, but the blue tint on white ground reads as artificial. A thin white rim is visible around the rock bases at t=20 and t=23 (boulder and pinnacle at 30–45% x, 80–95% y), which looks like a halo or gap at the contact line.\n\nKEEP (what already matches and must not change):\n- Hoodoo cluster frame position at t=23 (about 45–48% x, 45–50% y) and t=24 (about 50–53% x, 68–75% y), and its overall size of about 8–10% of frame height.\n- Shadow direction toward the right and bottom, and shadows staying attached to the rock bases.\n- Columns hugging the left edge and growing into frame from t=14 to t=24, consistent with the video's camera move.\n- Olive-green scrub tint on top of the columns as an idea; it needs to sit on lighter rock.\n- No visible holes, floating bases or leftover blockout cylinders in the rock geometry.",
+   "usage": {
+    "prompt_tokens": 4216,
+    "completion_tokens": 2271,
+    "total_tokens": 6487,
+    "cost": 0.124568,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.124568,
+     "upstream_inference_prompt_cost": 0.033728,
+     "upstream_inference_completions_cost": 0.09084
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 1003,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  },
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nDIFFERENCES (most visible first, at most 6):\n1. t=14, 20, 23, 24 · left 0–35% of frame · The video's columns are sunlit mid-grey to grey-brown rock with clear vertical flutes, pale highlights, yellow-green lichen patches and dark clefts only in the gaps. The scene's columns are an almost uniformly black silhouette with no fluting, face detail or light/shadow split; only the lumpy olive-brown caps (t=24 top-left, t=23 top) carry any colour or shape.\n2. t=14, 20, 23, 24 · hoodoos at 25–55% x · The video's three hoodoos are pale grey-tan, nearly the same tone as the ground, with lit left faces and soft weathered tops. The scene's are near-black smooth pegs with no lit side, so they read as dark blockout posts.\n3. t=14 (12–20% x, 45–75% y) and t=20/23 (30–46% x, 85–95% y) · The video shows no free-standing pinnacle at these spots, only scrub and, at t=23, a low pale boulder near 32% x, 95% y. The scene shows a tall black pinnacle that at t=14 is about twice the hoodoos' height and is the most prominent object in frame.\n4. t=20, 23 · left 0–30% of frame · In the video the column mass covers about 0–15% x and 25–70% y at t=20, and 0–30% x down to about 60% y at t=23, with lit ground and scrub visible below it. In the scene the black mass fills 0–28% x over the full frame height at both times, so it is too big and reaches too low.\n5. t=23 · hoodoos · The video has them at about 44–50% x, 30–42% y. The scene has them at about 44–49% x, 42–53% y, roughly 12% of frame height too low. At t=20 they sit about 5% too far right (33–39% x against 27–34%). They match well at t=14 and t=24.\n6. t=14, 20, 23 · bases of the pinnacle and the lower column outcrop · The scene shows a thin bright rim between each rock base and its blue-grey shadow (t=14 around 12–20% x, 65–70% y; t=20/23 around 28–40% x, 80–95% y), so the shadows look detached and the bases slightly floating. Shadows fall to the right and down as intended, but they are hard-edged, flat blue-grey patches; in the video the shade under the columns at t=23 (0–20% x, 60–90% y) is softer, darker and neutral.\n\nKEEP (what already matches and must not change):\n- Hoodoo trio placement and size at t=14 (about 24–30% x, 40–50% y) and t=24 (about 48–54% x, 65–75% y), a tight group of three with the tallest on the left.\n- Column cluster at the left edge with roughly the right extent at t=24 (0–35% x), and the rounded, lumpy boulder caps with an olive-green tint on top.\n- Shadows falling to the right and bottom, and the column mass shading the ground beside it.\n- No visible holes or leftover blockout cylinders; small scattered boulders on the slope are a plausible size.",
+   "usage": {
+    "prompt_tokens": 4216,
+    "completion_tokens": 2621,
+    "total_tokens": 6837,
+    "cost": 0.138568,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.138568,
+     "upstream_inference_prompt_cost": 0.033728,
+     "upstream_inference_completions_cost": 0.10484
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 1554,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  }
+ ],
+ "accepted": true,
+ "director_note": "The real rock geometry and sun shadows now render with ready = true and no console errors, and the shadows fall the right way. The rocks are near-black because their albedo is too low and the fill light too weak; the next two turns fix that.",
+ "render_report": {
+  "tag": "main wiring: rocks + shadows_r1",
+  "console_errors": [],
+  "ready": true,
+  "rendered_at": "2026-12-04T13:54:53Z",
+  "load_seconds": 0,
+  "scene_duration": 24,
+  "reference_duration": 237.67,
+  "fps_estimate": 30,
+  "ui_text": []
+ },
+ "error": null,
+ "review": null,
+ "critics_piece": "rock columns, hoodoos and pinnacle as real geometry with sun shadows (first time visible): do the columns on the left read as a cluster of fluted, weathered grey-brown rock pillars with rounded boulder caps, dark clefts and greenish scrub on top; are the three hoodoos and the slender pinnacle in the same frame positions as in the video; do the rocks cast dark shadows toward the right and bottom; are there any holes, floating bases or leftover blockout cylinders? Ignore the flat ground colours, the missing trees, the ridge and the sky; they are still blockout.",
+ "kept_for_fix": null,
+ "run_in": "studio/lighthouse-studio.html"
+}

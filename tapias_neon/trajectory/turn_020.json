@@ -1,0 +1,136 @@
+{
+ "n": 20,
+ "stage": "html",
+ "piece": "camera (rubric timeline)",
+ "started_at": "2026-12-04T15:15:41Z",
+ "ended_at": "2026-12-04T15:16:05Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scene/src/camera.js",
+ "prompt": "Edit `scene/src/camera.js`. Replace ONLY the contents of the `KEYFRAMES` array with the table below. Keep `DURATION = 24`, the Hermite/Catmull-Rom interpolation (`tangent`, `sampleChannel`), `applyCamera`, fov 46 / near 0.3 / far 9000 and the yaw/pitch convention exactly as they are (yaw 0 looks toward -Z, positive yaw turns the camera LEFT toward -X, negative pitch looks down, no roll).\n\nWhy: the scene's timeline is being shifted on purpose. The scene at time t must show what the reference frames show at t + 9 s. Scene 0 s is the reference at 9 s, scene 5 s is the reference at 14 s, scene 14 s is the reference at 23 s and scene 15 s is the reference at 24 s. Do not try to match the reference frame with the same time label. From 15 s to 24 s the camera continues beyond the reference frames: it keeps turning left (counter-clockwise) while gliding slowly north, until it looks west and obliquely down onto the rock columns, which then fill the frame.\n\nNew table (world metres, Y up; the columns stand around x -84..-47, z -97..-22):\n\n```\nconst KEYFRAMES = [\n  { t: 0,   x:   0,   y: 52,   z:   0,   yawDeg:  0,   pitchDeg:  -5 },\n  { t: 1.5, x:  -2.5, y: 53,   z:  -6,   yawDeg:  1,   pitchDeg: -13 },\n  { t: 3,   x:  -5,   y: 54.3, z: -15,   yawDeg:  2.5, pitchDeg: -22 },\n  { t: 5,   x:  -8,   y: 56,   z: -28,   yawDeg:  4,   pitchDeg: -29 },\n  { t: 7,   x:  -8,   y: 66,   z: -31,   yawDeg:  4.5, pitchDeg: -30.5 },\n  { t: 9,   x:  -7,   y: 76,   z: -33,   yawDeg:  5,   pitchDeg: -31.5 },\n  { t: 11,  x: -12,   y: 86,   z: -35,   yawDeg:  7,   pitchDeg: -46 },\n  { t: 13,  x: -18,   y: 93,   z: -36,   yawDeg:  9,   pitchDeg: -57 },\n  { t: 14,  x: -17,   y: 95.5, z: -34.5, yawDeg: 14,   pitchDeg: -51 },\n  { t: 15,  x: -15,   y: 97,   z: -33,   yawDeg: 20,   pitchDeg: -45 },\n  { t: 18,  x: -12,   y: 98.5, z: -40,   yawDeg: 42,   pitchDeg: -44 },\n  { t: 21,  x: -10,   y: 99,   z: -49,   yawDeg: 66,   pitchDeg: -45 },\n  { t: 23,  x:  -9,   y: 99,   z: -55,   yawDeg: 84,   pitchDeg: -46 },\n  { t: 24,  x:  -9,   y: 99,   z: -57,   yawDeg: 90,   pitchDeg: -46 },\n];\n```\n\nChecks the result must satisfy (they follow from the table; do not add code for them):\n- At 0 s the camera is level-ish (pitch -5) with sky, the cliff ridge on the right and the road crossing the middle ground.\n- By 3.5 s the pitch is about -25, so the sky and horizon have left the top edge. No sky is visible from then until 24 s.\n- At 14 s the road is still visible in the upper-right corner. Between 15 s and 18 s the leftward turn carries it out of the frame.\n- At 23-24 s the camera looks west and about 46 degrees down onto the rock columns from the east.\n\n`applyCamera` must stay a pure function of t. Change nothing else, add no exports, and return the complete file.",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "reference/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/backdrop (ridge, hills)_r1/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/backdrop (ridge, hills)_r1/compare_0.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/backdrop (ridge, hills)_r1/compare_14.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/backdrop (ridge, hills)_r1/compare_23.jpg"
+  }
+ ],
+ "context": [],
+ "model_reply": "Replaced the `KEYFRAMES` array in `scene/src/camera.js` with the updated 24-second timeline table shifting the opening to the original 9 s pose and extending the leftward turn onto the rock columns from 15 s to 24 s. All other constants, Hermite interpolation helpers, and `applyCamera` logic remain unchanged.\n\n```javascript\nexport const DURATION = 24;\n\nconst KEYFRAMES = [\n  { t: 0,   x:   0,   y: 52,   z:   0,   yawDeg:  0,   pitchDeg:  -5 },\n  { t: 1.5, x:  -2.5, y: 53,   z:  -6,   yawDeg:  1,   pitchDeg: -13 },\n  { t: 3,   x:  -5,   y: 54.3, z: -15,   yawDeg:  2.5, pitchDeg: -22 },\n  { t: 5,   x:  -8,   y: 56,   z: -28,   yawDeg:  4,   pitchDeg: -29 },\n  { t: 7,   x:  -8,   y: 66,   z: -31,   yawDeg:  4.5, pitchDeg: -30.5 },\n  { t: 9,   x:  -7,   y: 76,   z: -33,   yawDeg:  5,   pitchDeg: -31.5 },\n  { t: 11,  x: -12,   y: 86,   z: -35,   yawDeg:  7,   pitchDeg: -46 },\n  { t: 13,  x: -18,   y: 93,   z: -36,   yawDeg:  9,   pitchDeg: -57 },\n  { t: 14,  x: -17,   y: 95.5, z: -34.5, yawDeg: 14,   pitchDeg: -51 },\n  { t: 15,  x: -15,   y: 97,   z: -33,   yawDeg: 20,   pitchDeg: -45 },\n  { t: 18,  x: -12,   y: 98.5, z: -40,   yawDeg: 42,   pitchDeg: -44 },\n  { t: 21,  x: -10,   y: 99,   z: -49,   yawDeg: 66,   pitchDeg: -45 },\n  { t: 23,  x:  -9,   y: 99,   z: -55,   yawDeg: 84,   pitchDeg: -46 },\n  { t: 24,  x:  -9,   y: 99,   z: -57,   yawDeg: 90,   pitchDeg: -46 },\n];\n\nconst DEG2RAD = Math.PI / 180;\n\nfunction tangent(i, key) {\n  const n = KEYFRAMES.length;\n  if (i === 0) {\n    return (KEYFRAMES[1][key] - KEYFRAMES[0][key]) / (KEYFRAMES[1].t - KEYFRAMES[0].t);\n  }\n  if (i === n - 1) {\n    return (KEYFRAMES[n - 1][key] - KEYFRAMES[n - 2][key]) / (KEYFRAMES[n - 1].t - KEYFRAMES[n - 2].t);\n  }\n  return (KEYFRAMES[i + 1][key] - KEYFRAMES[i - 1][key]) / (KEYFRAMES[i + 1].t - KEYFRAMES[i - 1].t);\n}\n\nfunction sampleChannel(i, u, dt, key) {\n  const u2 = u * u;\n  const u3 = u2 * u;\n  const h00 = 2 * u3 - 3 * u2 + 1;\n  const h10 = u3 - 2 * u2 + u;\n  const h01 = -2 * u3 + 3 * u2;\n  const h11 = u3 - u2;\n  const v0 = KEYFRAMES[i][key];\n  const v1 = KEYFRAMES[i + 1][key];\n  const m0 = tangent(i, key);\n  const m1 = tangent(i + 1, key);\n  return h00 * v0 + h10 * dt * m0 + h01 * v1 + h11 * dt * m1;\n}\n\nexport function applyCamera(camera, t) {\n  if (camera.fov !== 46 || camera.near !== 0.3 || camera.far !== 9000) {\n    camera.fov = 46;\n    camera.near = 0.3;\n    camera.far = 9000;\n    camera.updateProjectionMatrix();\n  }\n\n  const time = Math.max(0, Math.min(DURATION, t));\n\n  let i = 0;\n  const lastSegment = KEYFRAMES.length - 2;\n  while (i < lastSegment && time > KEYFRAMES[i + 1].t) {\n    i++;\n  }\n\n  const dt = KEYFRAMES[i + 1].t - KEYFRAMES[i].t;\n  const u = (time - KEYFRAMES[i].t) / dt;\n\n  const x = sampleChannel(i, u, dt, 'x');\n  const y = sampleChannel(i, u, dt, 'y');\n  const z = sampleChannel(i, u, dt, 'z');\n  const yaw = sampleChannel(i, u, dt, 'yawDeg') * DEG2RAD;\n  const pitch = sampleChannel(i, u, dt, 'pitchDeg') * DEG2RAD;\n\n  const cosPitch = Math.cos(pitch);\n  const dx = -Math.sin(yaw) * cosPitch;\n  const dy = Math.sin(pitch);\n  const dz = -Math.cos(yaw) * cosPitch;\n\n  camera.position.set(x, y, z);\n  camera.up.set(0, 1, 0);\n  camera.lookAt(x + dx, y + dy, z + dz);\n}\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 8896,
+  "completion_tokens": 2452,
+  "total_tokens": 11348,
+  "cost": 0.063468,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.063468,
+   "upstream_inference_prompt_cost": 0.026688,
+   "upstream_inference_completions_cost": 0.03678
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 921,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": "out/camera (rubric timeline)_r1/default.png",
+ "critic_notes": [
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: pass\n\nDIFFERENCES (most visible first, at most 6):\n1. Scene 0 s vs reference 9 s · left edge, 0–5% width, full height · the video has no rock column here, only low dark trees in the lower-left below about 60% height · the scene has a tall rock column running the full frame height at the left edge.\n2. Scene 0 s vs reference 9 s · horizon and ridge, right 60% of frame · the video's horizon sits at about 40% height, with the ridge top at about 20–30% · the scene's horizon sits at about 34% and the ridge top at about 15–25%, so both are 5–6% too high and the ridge looks slightly taller.\n3. Scene 0 s vs reference 9 s · road line · the video's road enters at about 35% width and 62% height and exits right at about 75% height · the scene's road starts at the far left at about 53% height and exits right at about 72%, so its left end is about 8% too high and extends further left.\n4. Scene 14 s vs reference 23 s · left rock columns · the video's rock mass is widest in the upper-left (about 30% width at 30–45% height) and narrows to about 15% width at the bottom · the scene's columns bulge widest lower down (about 28% width at 60–65% height), covering more of the lower-left slope.\n5. Scene 14 s vs reference 23 s · hoodoo cluster · the video has it at about 44–50% width and 29–41% height · the scene has it at about 42–48% width and 36–47% height, roughly 6% too low and 2% too far left.\n6. Scene 5 s vs reference 14 s · left-centre, 12–20% width, 44–68% height · the video shows only low boulders and trees here, with the dark cliff confined to the bottom-left corner (0–12% width, below 70% height) · the scene shows a large single rock pillar here, plus rock at the left edge at 25–65% height instead of in the bottom corner.\n\nKEEP (what already matches and must not change):\n- Scene 0 s: the ridge spans about 37–100% width with a distant low hill at left, matching reference 9 s; the hoodoo cluster sits at about 17–25% width and 65–75% height against about 20–27% and 64–73% in the video.\n- Scene 5 s: there is no sky and the view tilts down; the road crosses the top from about 1% height at left to about 29% at right, and the hoodoo cluster sits at about 23–31% width and 29–41% height. Both are near-exact matches to reference 14 s.\n- Scene 14 s: the view is steeply down with no sky, the road is just clipped in the top-right corner, the cliff columns occupy the left 0–28%, and the pale slope fills the rest, as in reference 23 s.\n- Scene 23 s: the camera looks obliquely down with no sky onto the column cluster from the side; the columns fill about 0–81% width and the top 73% of the height, tall columns stand near the horizontal centre, and a pale (partly shadowed) slope strip runs along the bottom 25–30%.\n- The overall motion matches: a level valley view, then a progressive tilt down and swing toward the cliff.",
+   "usage": {
+    "prompt_tokens": 4324,
+    "completion_tokens": 2611,
+    "total_tokens": 6935,
+    "cost": 0.139032,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.139032,
+     "upstream_inference_prompt_cost": 0.034592,
+     "upstream_inference_completions_cost": 0.10444
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 1565,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  },
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: pass\n\nDIFFERENCES (most visible first, at most 6):\n1. Scene 5 s vs reference 14 s · left 0–20% of frame · the video has only a dark rock edge in the bottom-left corner (0–12% width, 70–100% height) plus a thin sliver at top-left · the scene's rock edge sits higher (0–6% width, 26–65% height) and a separate standing pillar appears at 12–20% width, 44–68% height, with nothing equivalent in the video.\n2. Scene 0 s vs reference 9 s · left edge · the video has no rock column at the left edge, only low dark trees in the lower-left · the scene has a thin vertical rock sliver over 0–4% width, running the full height of the frame.\n3. Scene 0 s vs reference 9 s · ridge, right 60% of frame · the video's ridge top is at about 20–35% from the top and the distant hill at about 38% · the scene's ridge top is at about 15–30% and the hill line at about 33%, so the skyline is about 5% higher and the ridge reads slightly taller and closer.\n4. Scene 14 s vs reference 23 s · hoodoo cluster · the video has it at about 44–50% width, 29–41% height · the scene has it at about 41–48% width, 36–47% height, so about 6% lower and slightly left.\n5. Scene 0 s vs reference 9 s · road line · the video's road runs from about 60% height at left-centre to 73% at the right edge · the scene's road starts higher at the left (about 54%) and reaches the same 72% at the right, so it is slightly steeper.\n6. Scene 23 s · whole frame · the camera looks obliquely down with no sky, as required, and a pale slope strip fills the bottom 25% · the columns span about 0–80% width and the top 75% of the frame, but the mass is split into two similar-sized groups (31–47% and 54–80% width), so no single biggest column sits exactly at centre, and pale slope also shows down the right 20%.\n\nKEEP (what already matches and must not change):\n- Scene 5 s vs reference 14 s: no sky; the road crosses the top diagonally from about 1–3% height at left to 29% at the right edge; the hoodoo cluster is at 23–31% width, 29–42% height. This is a near-exact match.\n- Scene 14 s vs reference 23 s: no sky; the road is only a wedge in the top-right corner; the rock column mass fills the left 0–30% at the top and tapers to about 18% at the bottom, with a shadow in the bottom-left.\n- Scene 0 s vs reference 9 s: sky fills the top third; the ridge enters at about 36% width and runs off the right edge; the distant low hill is on the left horizon; the hoodoo cluster is at about 16–27% width, 64–79% height (video 20–30%, 65–72%).\n- The overall motion matches: the view tilts down from a horizon view to a steep downward view while sliding so the road leaves through the top-right and the rock columns enter from the left.\n- Scene 23 s: oblique downward side view of the tall column cluster, no sky, columns dominant, pale slope along the bottom.",
+   "usage": {
+    "prompt_tokens": 4324,
+    "completion_tokens": 2522,
+    "total_tokens": 6846,
+    "cost": 0.135472,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.135472,
+     "upstream_inference_prompt_cost": 0.034592,
+     "upstream_inference_completions_cost": 0.10088
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 1462,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  }
+ ],
+ "accepted": true,
+ "director_note": "Both critics pass the time-shifted camera path: scene 5 s and 14 s match reference 14 s and 23 s closely, and the finale looks obliquely down on the columns with no sky. Ready = true, no console errors.",
+ "render_report": {
+  "tag": "camera (rubric timeline)_r1",
+  "console_errors": [],
+  "ready": true,
+  "rendered_at": "2026-12-04T15:16:06Z",
+  "load_seconds": 0,
+  "scene_duration": 24,
+  "reference_duration": 237.67,
+  "fps_estimate": 30,
+  "ui_text": []
+ },
+ "error": null,
+ "review": null,
+ "critics_piece": "Camera path after a deliberate 9-second time shift, so do NOT compare the two halves of a pair at the same time. Compare the SCENE at 0 s with the REFERENCE frame labelled 9 s, the SCENE at 5 s with the REFERENCE labelled 14 s, and the SCENE at 14 s with the REFERENCE labelled 23 s: are the horizon height, ridge position, road line, hoodoo cluster position and rock columns on the left framed the same? The scene at 9 s and 23 s has no matching reference frame. For the scene at 23 s judge only this: does the camera look obliquely down (no sky) onto the cluster of tall rock columns from the side, with the columns filling most of the frame, the biggest column near the horizontal centre, and a strip of pale slope visible along the bottom? Ignore colours, textures, trees and the look of the rocks; only framing and camera position matter this round.",
+ "kept_for_fix": null,
+ "run_in": "studio/lighthouse-studio.html"
+}

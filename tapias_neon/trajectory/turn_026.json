@@ -1,0 +1,132 @@
+{
+ "n": 26,
+ "stage": "html",
+ "piece": "camera (finale yaw for column fill)",
+ "started_at": "2026-12-04T16:22:12Z",
+ "ended_at": "2026-12-04T16:22:37Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scene/src/camera.js",
+ "prompt": "Edit `scene/src/camera.js`. Replace ONLY the last three rows of the `KEYFRAMES` array (the rows with t = 21, 23 and 24) with the three rows below. Keep every earlier row (t = 0 to t = 18) exactly as it is, and keep `DURATION = 24`, the Hermite/Catmull-Rom interpolation (`tangent`, `sampleChannel`), `applyCamera`, fov 46 / near 0.3 / far 9000 and the yaw/pitch convention exactly as they are (yaw 0 looks toward -Z, positive yaw turns the camera LEFT toward -X, negative pitch looks down, no roll).\n\nNew last three rows:\n\n```\n  { t: 21,  x: -10,   y: 99,   z: -49,   yawDeg: 76,   pitchDeg: -46 },\n  { t: 23,  x:  -9,   y: 99,   z: -55,   yawDeg: 90,   pitchDeg: -42 },\n  { t: 24,  x:  -9,   y: 99,   z: -57,   yawDeg: 96,   pitchDeg: -40.5 },\n```\n\nOnly the yaw values change (72 -> 76, 84 -> 90, 90 -> 96), plus the pitch at 23 s and 24 s by one degree (-41 -> -42, -39.5 -> -40.5). The positions are the same as before.\n\nWhy (do not add code for this; it follows from the table):\n- The scene timeline is shifted on purpose: the scene at time t shows what the reference shows at t + 9 s, and scene 15-24 s goes beyond the reference frames. Do not try to match the reference frames that carry the same time label.\n- At 23 s and 24 s a wedge of pale slope still shows down the right side of the frame (the north end of the rock columns recedes there). Turning the camera 6 degrees farther left pushes that wedge out of the frame and brings the nearer southern columns in at the left, so the rock columns cover more than 75% of the frame.\n- One degree more downward tilt keeps the free-standing pinnacle in front of the columns clear of the bottom edge at 22-23 s.\n- The yaw still only increases (52, 76, 90, 96 from 18 s on) and the pitch still rises steadily (-50, -46, -42, -40.5), so the motion stays one smooth glide.\n\n`applyCamera` must stay a pure function of t. Change nothing else, add no exports, and return the complete file.",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "reference/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/rocks (pinnacle position and colour, south columns, block offsets, rubble, summit tone)_r1/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/rocks (pinnacle position and colour, south columns, block offsets, rubble, summit tone)_r1/compare_23.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/rocks (pinnacle position and colour, south columns, block offsets, rubble, summit tone)_r1/compare_24.jpg"
+  }
+ ],
+ "context": [],
+ "model_reply": "Updated only the last three rows (`t = 21`, `t = 23`, and `t = 24`) of `KEYFRAMES` in `scene/src/camera.js` to adjust the yaw and pitch values as requested, leaving all earlier keyframes, `DURATION`, interpolation functions, and `applyCamera` unchanged.\n\n```javascript\nexport const DURATION = 24;\n\nconst KEYFRAMES = [\n  { t: 0,   x:   0,   y: 52,   z:   0,   yawDeg:  0,   pitchDeg:  -5 },\n  { t: 1.5, x:  -2.5, y: 53,   z:  -6,   yawDeg:  1,   pitchDeg: -13 },\n  { t: 3,   x:  -5,   y: 54.3, z: -15,   yawDeg:  2.5, pitchDeg: -22 },\n  { t: 5,   x:  -8,   y: 56,   z: -28,   yawDeg:  4,   pitchDeg: -29 },\n  { t: 7,   x:  -8,   y: 66,   z: -31,   yawDeg:  4.5, pitchDeg: -30.5 },\n  { t: 9,   x:  -7,   y: 76,   z: -33,   yawDeg:  5,   pitchDeg: -31.5 },\n  { t: 11,  x: -12,   y: 86,   z: -35,   yawDeg:  7,   pitchDeg: -46 },\n  { t: 13,  x: -18,   y: 93,   z: -36,   yawDeg:  9,   pitchDeg: -57 },\n  { t: 14,  x: -17,   y: 95.5, z: -34.5, yawDeg: 14,   pitchDeg: -51 },\n  { t: 15,  x: -15,   y: 97,   z: -33,   yawDeg: 20,   pitchDeg: -50 },\n  { t: 18,  x: -12,   y: 98.5, z: -40,   yawDeg: 52,   pitchDeg: -50 },\n  { t: 21,  x: -10,   y: 99,   z: -49,   yawDeg: 76,   pitchDeg: -46 },\n  { t: 23,  x:  -9,   y: 99,   z: -55,   yawDeg: 90,   pitchDeg: -42 },\n  { t: 24,  x:  -9,   y: 99,   z: -57,   yawDeg: 96,   pitchDeg: -40.5 },\n];\n\nconst DEG2RAD = Math.PI / 180;\n\nfunction tangent(i, key) {\n  const n = KEYFRAMES.length;\n  if (i === 0) {\n    return (KEYFRAMES[1][key] - KEYFRAMES[0][key]) / (KEYFRAMES[1].t - KEYFRAMES[0].t);\n  }\n  if (i === n - 1) {\n    return (KEYFRAMES[n - 1][key] - KEYFRAMES[n - 2][key]) / (KEYFRAMES[n - 1].t - KEYFRAMES[n - 2].t);\n  }\n  return (KEYFRAMES[i + 1][key] - KEYFRAMES[i - 1][key]) / (KEYFRAMES[i + 1].t - KEYFRAMES[i - 1].t);\n}\n\nfunction sampleChannel(i, u, dt, key) {\n  const u2 = u * u;\n  const u3 = u2 * u;\n  const h00 = 2 * u3 - 3 * u2 + 1;\n  const h10 = u3 - 2 * u2 + u;\n  const h01 = -2 * u3 + 3 * u2;\n  const h11 = u3 - u2;\n  const v0 = KEYFRAMES[i][key];\n  const v1 = KEYFRAMES[i + 1][key];\n  const m0 = tangent(i, key);\n  const m1 = tangent(i + 1, key);\n  return h00 * v0 + h10 * dt * m0 + h01 * v1 + h11 * dt * m1;\n}\n\nexport function applyCamera(camera, t) {\n  if (camera.fov !== 46 || camera.near !== 0.3 || camera.far !== 9000) {\n    camera.fov = 46;\n    camera.near = 0.3;\n    camera.far = 9000;\n    camera.updateProjectionMatrix();\n  }\n\n  const time = Math.max(0, Math.min(DURATION, t));\n\n  let i = 0;\n  const lastSegment = KEYFRAMES.length - 2;\n  while (i < lastSegment && time > KEYFRAMES[i + 1].t) {\n    i++;\n  }\n\n  const dt = KEYFRAMES[i + 1].t - KEYFRAMES[i].t;\n  const u = (time - KEYFRAMES[i].t) / dt;\n\n  const x = sampleChannel(i, u, dt, 'x');\n  const y = sampleChannel(i, u, dt, 'y');\n  const z = sampleChannel(i, u, dt, 'z');\n  const yaw = sampleChannel(i, u, dt, 'yawDeg') * DEG2RAD;\n  const pitch = sampleChannel(i, u, dt, 'pitchDeg') * DEG2RAD;\n\n  const cosPitch = Math.cos(pitch);\n  const dx = -Math.sin(yaw) * cosPitch;\n  const dy = Math.sin(pitch);\n  const dz = -Math.cos(yaw) * cosPitch;\n\n  camera.position.set(x, y, z);\n  camera.up.set(0, 1, 0);\n  camera.lookAt(x + dx, y + dy, z + dz);\n}\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 7334,
+  "completion_tokens": 2581,
+  "total_tokens": 9915,
+  "cost": 0.060717,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.060717,
+   "upstream_inference_prompt_cost": 0.022002,
+   "upstream_inference_completions_cost": 0.038715
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 1052,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": "out/camera (finale yaw for column fill)_r1/default.png",
+ "critic_notes": [
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nThe finale fails narrowly, on rock fill only; I had no 22 s frame, so the pinnacle position there is interpolated from 20 s and 23 s.\n\nDIFFERENCES (most visible first, at most 6):\n1. 23 s · right half and bottom strip · requirement is rock columns covering at least 75% of the frame · rock covers only about 70%. A pale ground wedge fills the lower-right corner, with the cliff foot running from about 80% down at mid-frame up to about 42% down at the right edge. A further ground strip, 18–30% of frame height, runs along the bottom-left and bottom-centre.\n2. 24 s · same areas · requirement is at least 75% rock · rock covers about 73–74%, still marginally short. The lower-right ground wedge now starts about 55% down at the right edge, and the bottom-left ground patch (0–25% across, below about 70% down) remains.\n3. 23–24 s · central fat column · should sit in the middle third horizontally · the cap-rocked column spans about 44–64% across at 23 s and about 48–69% at 24 s. It is drifting right and its right edge is just leaving the middle third by the last frame.\n4. 23–24 s · free-standing pinnacle, lower centre-right · should be fully in frame, 25–75% across, base in the lower half and clear of the bottom edge, with ground on both sides.\n   - At 23 s it is about 62% across, top about 68% down and base about 88% down, so it passes. Sunlit ground lies to its right, but only a narrow shadowed strip separates it from the cliff foot on its left.\n   - At 22 s (interpolated) it is about 60% across with its base about 82% down, so it passes.\n   - At 24 s it has slid to about 64% across with its base about 95% down, almost touching the bottom edge, and its shadow is cut off by the frame.\n5. 14–24 s · whole frame · no sky, void or world edge is visible at any sampled time, so there is no difference here. The road only clips the top-right corner at 14–16 s.\n6. 14–24 s · motion · reads as one steady leftward turn with no jump or reversal, so there is no difference here. The cliff grows from about 22% of frame width at 14 s to about 35% at 16 s, 50% at 18 s and 70% at 20 s, then nearly full width at 23–24 s. The hoodoo pair slides smoothly from 45% across, 41% down at 14 s to 77% across, 70% down at 20 s, then exits at the right.\n\nKEEP (what already matches and must not change):\n- Scene at 14 s against reference 23 s: the cliff occupies the left 22–25% of the frame (reference about 25–30%). The hoodoo pair is at about 45% across, 41% down (reference about 47%, 34%). Tan valley fills the right and the road clips the top-right corner. This framing still matches.\n- The smooth, continuous leftward yaw and steady glide from 14 s to 24 s, with no pops.\n- The oblique side-on, downward look at 23–24 s, showing column faces, fluted sides and the cap-rock tops near the top edge with no sky.\n- The pinnacle framing at 22–23 s: about 60–62% across, base in the lower half and clear of the bottom edge.\n- No sky or world edge anywhere from 14 s to 24 s.",
+   "usage": {
+    "prompt_tokens": 12110,
+    "completion_tokens": 3840,
+    "total_tokens": 15950,
+    "cost": 0.25048,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.25048,
+     "upstream_inference_prompt_cost": 0.09688,
+     "upstream_inference_completions_cost": 0.1536
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 2722,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  },
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nThe miss is narrow: only the column fill at 23 s falls short; the other checks hold. There is no scene frame at 22 s, so the pinnacle position there is inferred from 20 s and 23 s.\n\nDIFFERENCES (most visible first, at most 6):\n1. 23 s · bottom 25–30% and right edge · the target is rock columns over at least 75% of the frame · rock covers only about 70%. Pale ground fills a wedge on the right that rises from about 73% down at 62% across to about 45% down at the right edge. A second strip of ground runs along the bottom-left, below about 72–80% down, from 0–45% across.\n2. 24 s · same areas · the target is at least 75% rock · rock covers about 75%, right on the limit. The right-hand ground wedge has shrunk and now starts about 55% down at the right edge. The bottom-left ground strip, below about 75–85% down, is still there.\n3. 23–24 s · fat central column · the target is the middle third horizontally · the column spans about 44–66% across at 23 s and about 48–69% at 24 s. Its centre is at about 55–58%, so it is inside the middle third, but its right flank is at or just past the 67% line by 24 s.\n4. 22–23 s · free-standing pinnacle · the target is fully in frame, 25–75% across, base in the lower half and clear of the bottom edge · at 23 s it sits at about 62% across, with its top about 68% down and its base about 92% down. It is fully in frame with pale ground on both sides, but the base is only about 8% above the bottom edge. At 22 s it should sit near 60% across with its base about 85% down. By 24 s it is at about 64% across with its base about 94% down, and a bare tree overlaps its foot.\n5. 14 s scene against the 23 s reference · left edge · the reference shows the cliff over the left 0–30% at the top, tapering to about 15% lower down, with the three-hoodoo cluster at about 47% across and 40% down · the scene shows the cliff over the left 0–22%, with the hoodoo pair at about 45% across and 40% down and the road clipped at the top-right corner. This still matches; the cliff is only slightly narrower at the top.\n\nKEEP (what already matches and must not change):\n- The scene at 14 s still matches the reference at 23 s: cliff on the left, hoodoos just left of centre in the upper-middle, road exiting the top-right corner.\n- There is no sky, void or world edge in any scene frame from 14 s to 24 s.\n- The turn from 14 s to 24 s reads as one steady leftward sweep. The cliff edge advances from about 22% to 35%, 55%, 75% and then about 100% of the width, with no jump or reversal, and eases gently at the end.\n- The view at 23–24 s is obliquely downward from the side, with the column tops, the vertical faces and the foot of the cliff all visible.\n- The pinnacle stays in front of the columns with ground on both sides of its base.",
+   "usage": {
+    "prompt_tokens": 12110,
+    "completion_tokens": 3209,
+    "total_tokens": 15319,
+    "cost": 0.22524,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.22524,
+     "upstream_inference_prompt_cost": 0.09688,
+     "upstream_inference_completions_cost": 0.12836
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 2209,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  }
+ ],
+ "accepted": true,
+ "director_note": "The finale fill rose from 65-72% to about 70% at 23 s and 73-75% at 24 s, with the monolith centred in the middle third, the pinnacle at 62% across and clear of the bottom edge, and scene 14 s still matching reference 23 s. Ready = true, no console errors; the remaining shortfall on the 75% fill is better closed with more columns than more yaw.",
+ "render_report": {
+  "tag": "camera (finale yaw for column fill)_r1",
+  "console_errors": [],
+  "ready": true,
+  "rendered_at": "2026-12-04T16:22:38Z",
+  "load_seconds": 0,
+  "scene_duration": 24,
+  "reference_duration": 237.67,
+  "fps_estimate": 30,
+  "ui_text": []
+ },
+ "error": null,
+ "review": null,
+ "critics_piece": "Camera path for the finale. NOTE: the scene timeline is shifted by 9 s on purpose: compare the SCENE at 14 s with the REFERENCE frame labelled 23 s (it should be unchanged and still match). The scene at 20-24 s has NO matching reference frame, so do not compare framing with the left image there. Judge in the scene only: (a) at 23 s and 24 s the camera looks obliquely down from the side onto the cluster of tall rock columns, and the columns (rock, not ground) cover at least 75% of the frame area, with a fat central column in the middle third horizontally; estimate the fill percentage at each time; (b) at 22 s and 23 s the slender free-standing pinnacle in front of the columns is fully inside the frame, between 25% and 75% across, with its base in the lower half and not touching the bottom edge, with ground on both sides of its base; give its position in % of frame; (c) no sky, void or world edge at 14-24 s; (d) the motion from 14 s to 24 s reads as one steady leftward turn without a jump or reversal. Ignore the look of the rocks, trees and ground (other turns).",
+ "kept_for_fix": null,
+ "run_in": "studio/lighthouse-studio.html"
+}

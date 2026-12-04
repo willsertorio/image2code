@@ -1,0 +1,72 @@
+{
+ "n": 1,
+ "stage": "html",
+ "piece": "camera",
+ "started_at": "2026-12-04T13:00:51Z",
+ "ended_at": "2026-12-04T13:01:45Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scene/src/camera.js",
+ "prompt": "Write `scene/src/camera.js`. It exports `DURATION = 24` and `applyCamera(camera, t)`, a pure function of t. No other exports are needed.\n\nWorld convention (shared by all files): units are metres, Y is up. At t = 0 the camera looks toward -Z (north). +X is to the right at t = 0. The valley-floor road is at y ≈ 2. The camera starts at about y = 44 on a rocky slope.\n\nIn `applyCamera`:\n- Clamp t to 0..24.\n- If `camera.fov !== 46`, set `camera.fov = 46`, `camera.near = 0.3`, `camera.far = 9000` and call `camera.updateProjectionMatrix()`. This is the vertical FOV.\n- Interpolate five channels (x, y, z, yawDeg, pitchDeg) through the keyframes below. Use a cubic Hermite / Catmull-Rom spline over the non-uniform key times, with tangents from finite differences of neighbouring keys and one-sided tangents at the ends. The motion must be a continuous glide with no stops at keys, so do NOT use per-segment smoothstep easing.\n- Direction: `dir = (-sin(yaw)*cos(pitch), sin(pitch), -cos(yaw)*cos(pitch))`, angles in radians. Yaw 0 looks toward -Z, positive yaw turns left toward -X, negative pitch looks down.\n- `camera.position.set(x, y, z)`, `camera.up.set(0, 1, 0)`, `camera.lookAt(position + dir)`. No roll.\n\nKeyframes (t: x, y, z, yawDeg, pitchDeg):\n```\n0:    0,  43.7,   0,    0,  -3\n2:    0,  43.9,   0,    0,  -3\n3.5:  0,  45.5,   0.5,  0,  -3\n5:    0,  48,     1,    2,  -2.5\n7:    0,  50,     1,   18,  -1.5\n9:    0,  52,     0,    0,  -5\n12:  -5,  54,    -8,    0,  -20\n14:  -13, 56,   -28,    0,  -30\n16:  -18, 61,   -40,    0,  -31\n18:  -22, 66,   -46,    0,  -34\n20:  -25, 67,   -54,    0,  -48\n22:  -33, 66,   -62,    0,  -62\n23:  -37, 64,   -65,    0,  -58\n24:  -40, 62,   -67,    0,  -42\n```\nIn words: for 0–9 s the camera sits low on the slope and rises slowly about 8 m while looking north across the valley at a distant cliff ridge, with a brief look to the left around 7 s. For 9–24 s it glides forward and to the left, climbs to about y = 66 and tilts down steeply onto the slope below, ending beside a cluster of rock columns.\n\nKeep the keyframes in one clearly named array at the top of the file so they can be tuned later. Keep the file small, with no state between calls, no UI and no console output.",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "reference/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "reference/frame_0.jpg"
+  },
+  {
+   "type": "image",
+   "file": "reference/frame_9.jpg"
+  },
+  {
+   "type": "image",
+   "file": "reference/frame_24.jpg"
+  }
+ ],
+ "context": [],
+ "model_reply": "Created `scene/src/camera.js` exporting `DURATION = 24` and a pure `applyCamera(camera, t)` function. The five camera channels (`x`, `y`, `z`, `yawDeg`, `pitchDeg`) are interpolated across the non-uniform `KEYFRAMES` array using a cubic Hermite spline with finite-difference tangents and one-sided end tangents, then applied to the camera position and orientation with vertical FOV 46°.\n\n```js\nexport const DURATION = 24;\n\nconst KEYFRAMES = [\n  { t: 0,   x:   0, y: 43.7, z:   0, yawDeg:  0, pitchDeg: -3 },\n  { t: 2,   x:   0, y: 43.9, z:   0, yawDeg:  0, pitchDeg: -3 },\n  { t: 3.5, x:   0, y: 45.5, z: 0.5, yawDeg:  0, pitchDeg: -3 },\n  { t: 5,   x:   0, y: 48,   z:   1, yawDeg:  2, pitchDeg: -2.5 },\n  { t: 7,   x:   0, y: 50,   z:   1, yawDeg: 18, pitchDeg: -1.5 },\n  { t: 9,   x:   0, y: 52,   z:   0, yawDeg:  0, pitchDeg: -5 },\n  { t: 12,  x:  -5, y: 54,   z:  -8, yawDeg:  0, pitchDeg: -20 },\n  { t: 14,  x: -13, y: 56,   z: -28, yawDeg:  0, pitchDeg: -30 },\n  { t: 16,  x: -18, y: 61,   z: -40, yawDeg:  0, pitchDeg: -31 },\n  { t: 18,  x: -22, y: 66,   z: -46, yawDeg:  0, pitchDeg: -34 },\n  { t: 20,  x: -25, y: 67,   z: -54, yawDeg:  0, pitchDeg: -48 },\n  { t: 22,  x: -33, y: 66,   z: -62, yawDeg:  0, pitchDeg: -62 },\n  { t: 23,  x: -37, y: 64,   z: -65, yawDeg:  0, pitchDeg: -58 },\n  { t: 24,  x: -40, y: 62,   z: -67, yawDeg:  0, pitchDeg: -42 },\n];\n\nconst DEG2RAD = Math.PI / 180;\n\nfunction tangent(i, key) {\n  const n = KEYFRAMES.length;\n  if (i === 0) {\n    return (KEYFRAMES[1][key] - KEYFRAMES[0][key]) / (KEYFRAMES[1].t - KEYFRAMES[0].t);\n  }\n  if (i === n - 1) {\n    return (KEYFRAMES[n - 1][key] - KEYFRAMES[n - 2][key]) / (KEYFRAMES[n - 1].t - KEYFRAMES[n - 2].t);\n  }\n  return (KEYFRAMES[i + 1][key] - KEYFRAMES[i - 1][key]) / (KEYFRAMES[i + 1].t - KEYFRAMES[i - 1].t);\n}\n\nfunction sampleChannel(i, u, dt, key) {\n  const u2 = u * u;\n  const u3 = u2 * u;\n  const h00 = 2 * u3 - 3 * u2 + 1;\n  const h10 = u3 - 2 * u2 + u;\n  const h01 = -2 * u3 + 3 * u2;\n  const h11 = u3 - u2;\n  const v0 = KEYFRAMES[i][key];\n  const v1 = KEYFRAMES[i + 1][key];\n  const m0 = tangent(i, key);\n  const m1 = tangent(i + 1, key);\n  return h00 * v0 + h10 * dt * m0 + h01 * v1 + h11 * dt * m1;\n}\n\nexport function applyCamera(camera, t) {\n  if (camera.fov !== 46 || camera.near !== 0.3 || camera.far !== 9000) {\n    camera.fov = 46;\n    camera.near = 0.3;\n    camera.far = 9000;\n    camera.updateProjectionMatrix();\n  }\n\n  const time = Math.max(0, Math.min(DURATION, t));\n\n  let i = 0;\n  const lastSegment = KEYFRAMES.length - 2;\n  while (i < lastSegment && time > KEYFRAMES[i + 1].t) {\n    i++;\n  }\n\n  const dt = KEYFRAMES[i + 1].t - KEYFRAMES[i].t;\n  const u = (time - KEYFRAMES[i].t) / dt;\n\n  const x = sampleChannel(i, u, dt, 'x');\n  const y = sampleChannel(i, u, dt, 'y');\n  const z = sampleChannel(i, u, dt, 'z');\n  const yaw = sampleChannel(i, u, dt, 'yawDeg') * DEG2RAD;\n  const pitch = sampleChannel(i, u, dt, 'pitchDeg') * DEG2RAD;\n\n  const cosPitch = Math.cos(pitch);\n  const dx = -Math.sin(yaw) * cosPitch;\n  const dy = Math.sin(pitch);\n  const dz = -Math.cos(yaw) * cosPitch;\n\n  camera.position.set(x, y, z);\n  camera.up.set(0, 1, 0);\n  camera.lookAt(x + dx, y + dy, z + dz);\n}\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 6102,
+  "completion_tokens": 6094,
+  "total_tokens": 12196,
+  "cost": 0.109716,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.109716,
+   "upstream_inference_prompt_cost": 0.018306,
+   "upstream_inference_completions_cost": 0.09141
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 4604,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": "out/camera_r1/default.png",
+ "critic_notes": null,
+ "accepted": false,
+ "director_note": "camera.js is complete and matches the requested keyframes and spline. The only console error is the missing main.js, which is expected until the wiring turn.",
+ "render_report": {
+  "tag": "camera_r1",
+  "console_errors": [
+   "scene/src/main.js does not exist"
+  ],
+  "ready": false,
+  "rendered_at": "2026-12-04T13:01:45Z"
+ },
+ "error": null,
+ "review": null,
+ "critics_piece": "camera path and blockout (nothing renders yet; main.js comes in turn 3)",
+ "kept_for_fix": true,
+ "run_in": "studio/lighthouse-studio.html"
+}

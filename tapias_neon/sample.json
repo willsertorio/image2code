@@ -1,8 +1,25 @@
 {
- "id": "tapias",
- "title": "Rock formations near Tapias Viejas",
+ "id": "tapias-v2",
+ "title": "Tapias Viejas 2 (scanned assets)",
  "mode": "video",
  "video_url": "https://upload.wikimedia.org/wikipedia/commons/e/e0/Vista_de_formaciones_rocosas_cerca_de_Tapias_viejas_y_la_carretera_Arroyo_seco.webm",
  "duration": 24,
- "times": [0, 1, 2, 3.5, 5, 7, 9, 12, 14, 16, 18, 20, 22, 23, 24]
+ "times": [
+  0,
+  1,
+  2,
+  3.5,
+  5,
+  7,
+  9,
+  12,
+  14,
+  16,
+  18,
+  20,
+  22,
+  23,
+  24
+ ],
+ "first_turn": 100
 }

@@ -1,0 +1,93 @@
+{
+ "n": 37,
+ "stage": "html",
+ "piece": "final review",
+ "started_at": "2026-12-04T17:21:59Z",
+ "ended_at": "2026-12-04T17:23:50Z",
+ "builder_model": null,
+ "file": "",
+ "prompt": "(review only: critics judge \"final\")",
+ "attachments": [],
+ "context": [],
+ "model_reply": "",
+ "finish_reason": null,
+ "usage": null,
+ "file_written": false,
+ "screenshot": "out/final_review_37/default.png",
+ "critic_notes": [
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "**Rubric (scene, right-hand panel)**\n\nPrompt adherence\n- PA-01 pass · 0–1 s: a steep grey cliff ridge runs along the upper hillside from about 36% across to the right edge.\n- PA-02 pass · 0–1 s: a low pale hill sits on the left horizon between the foreground column and the ridge.\n- PA-03 pass · 0–14 s: a dark road runs diagonally across the valley floor between the slope and the far hillside.\n- PA-04 pass · dozens of leafless brown trees are scattered over the slope and valley in every frame.\n- PA-05 pass · 0–1 s: a few green-crowned trees stand along the road and at the right edge.\n- PA-06 pass · 5–20 s: three small upright hoodoos stand together among the bare trees.\n- PA-07 pass · tall vertical columns stand at the left from 0 s and dominate from 14 s.\n\nReference fidelity\n- RF-02 pass · the slope under the trees is pale grey-white and the valley floor is yellowish tan.\n- RF-03 pass · 7 s and 9 s: a dark grey-brown road crosses most of the frame width with paler tan ground on both sides.\n- RF-04 pass · the columns are weathered medium-to-dark grey-brown stone.\n- RF-05 pass · 5 s: the hoodoos sit right of and below the left cliff edge, and on the lower-left side of a road that descends left to right.\n- RF-06 pass · 16–24 s: muted green scrub clumps sit on ledges and column tops.\n\nScene fidelity\n- SF-01 pass · the scene reads clearly as an arid rocky valley with weathered pillars.\n- SF-02 pass · 20–24 s: many fluted columns at staggered depths are separated by dark clefts.\n- SF-03 pass · 16–24 s: rounded boulder caps with crevices top the columns.\n- SF-04 pass · 23 s: a slim pinnacle stands at about 62% across with its base about 86% down, and pale ground shows either side of it.\n\nComposition\n- CO-01 pass · 0 s: the left horizon is about 34% down.\n- CO-02 pass · 0 s: the ridge spans the right half and its highest point is about 14% down.\n- CO-03 pass · 0 s: the road meets the right edge about 72% down.\n- CO-04 pass · 0 s: the hoodoos sit about 23% from the left and 66% down, partly screened by trees.\n\nLighting\n- LI-01 pass · 23–24 s: the caps and ground are sunlit and the clefts are dark.\n- LI-02 pass, marginal · 18–24 s: darker shadowed ground lies along the right-hand cliff foot and the pinnacle casts a shadow, but the cliff's own cast shadow is not strongly defined.\n- LI-03 pass · 0 s: the left hill is pale blue-grey from haze.\n- LI-04 pass · 23 s: column walls show stone shading over most of their height, black is confined to clefts, and the ground is not blown out.\n\nMaterials\n- MA-02 pass · 3.5–9 s: the pale slope and tan floor are both matte and dry with no sheen.\n- MA-03 pass · the road is an even, smooth matte band with finer grain than the dirt beside it.\n\nRealism\n- RE-01 pass · 3.5–9 s: slope and floor show irregular mottling and faint tracks, with no tiling visible.\n- RE-03 pass · 14–24 s: trees, hoodoos, pinnacle and column bases all meet the ground with contact shadows.\n\nCamera path\n- CP-02 pass · the sky and horizon are visible at 0–1 s and gone by 3.5 s as the view rises and tilts down.\n- CP-03 pass · the road drifts to the upper-right corner, is a sliver at 14–16 s and is gone by 18 s.\n- CP-04 pass · 23–24 s: an oblique downward view of the columns fills about 85% of the frame, with the main monolith about 40% across.\n- CP-05 pass · the change between sampled frames is smooth and progressive, with no jumps.\n\nViewpoint consistency\n- VC-01 pass · no holes or missing faces appear on any column face, cleft or cap.\n- VC-03 pass · 5–24 s: terrain and rock fill the whole frame with no sky or void.\n\nVERDICT: pass\n\nEvery rubric criterion passes. The side-by-side frames, however, do not match the reference at the same timestamps.\n\nDIFFERENCES (most visible first, at most 6):\n1. 14–24 s · whole frame · the video looks across the pale slope and tan valley with the road at the top and the cliff only in the left 15–35% · the scene has turned onto the column cluster, which fills 60–90% of the frame, with no road.\n2. 0–5 s · left 60% of the frame · the video is at ground level behind a large burnt tree with lichen-covered boulders in the foreground, and sky stays in view until about 9 s · the scene is already airborne over the valley, has no foreground tree or boulders, and loses the sky by 3.5 s.\n3. 0–1 s · upper right · the video's ridge is a dark, rugged, vegetated crest about 25% of the frame wide · the scene's ridge is a smoother, pale grey fluted wall spanning about 60% of the width and looking much closer.\n4. 3.5–9 s · valley floor · the video has dense mixed scrub, green trees along the road and reddish-brown grass patches · the scene has a cleaner, sparser tan plain with evenly spaced, similar-looking bare trees and round green blob bushes.\n5. 16–24 s · column ledges · the video's rock carries yellow-green lichen streaks and a hard black cast shadow at the cliff foot · the scene has smooth dark-green spherical clumps and softer, less defined shadow at the base.\n6. 14–20 s · slope · the video's ground is rubble-strewn with ash-grey and rust tones and irregular tree sizes · the scene's ground is smoother cream-white with uniform brown tree models.\n\nKEEP (what already matches and must not change):\n- Column cluster modelling: fluted, staggered pillars with rounded caprocks, dark clefts and well-shaded grey-brown stone at 20–24 s.\n- The three-hoodoo cluster and the lone pinnacle, both grounded with contact shadows.\n- The contrast between the pale grey-white slope and the yellowish-tan valley, and the dark matte road with tan verges.\n- The 0 s layout: horizon about 34% down, ridge top about 14% down, road meeting the right edge about 72% down, and the hazy blue hill on the left.\n- The smooth continuous rise, tilt-down and counter-clockwise sweep, with the road leaving at the upper right between 14 and 18 s and the frame fully covered from 5 s.",
+   "usage": {
+    "prompt_tokens": 11722,
+    "completion_tokens": 5415,
+    "total_tokens": 17137,
+    "cost": 0.310376,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.310376,
+     "upstream_inference_prompt_cost": 0.093776,
+     "upstream_inference_completions_cost": 0.2166
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 3094,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  },
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "**Rubric criteria**\n\n- **PA-01** pass — At 0–1 s a steep cliff ridge runs along the upper background from about 36% across to the right edge.\n- **PA-02** pass — At 0–1 s low hills sit on the left horizon beyond the rock column.\n- **PA-03** pass — A dark road band crosses the valley diagonally from 0 s to 14 s, between the bare-tree slope and the far hillside.\n- **PA-04** pass — Dozens of leafless trees cover the lower slope and valley floor in every frame.\n- **PA-05** pass — At 0–1 s small green-canopied trees stand along the road and green bushes dot the valley floor, though they are small and sparse.\n- **PA-06** pass — Three upright hoodoos stand together among the bare trees from 0 s to 20 s.\n- **PA-07** pass — A tall stacked rock column stands at the left edge at 0–9 s, and the full column formation appears from 14 s.\n- **RF-02** pass — At 5–9 s the slope under the trees is pale grey-white and the valley floor toward the road is yellowish-tan.\n- **RF-03** pass — At 7 s and 9 s the road is dark grey-brown across more than half the frame width, with paler tan ground on both sides.\n- **RF-04** pass — The columns are weathered medium-to-dark grey-brown at 14–24 s.\n- **RF-05** pass — At 5 s the hoodoos sit right of and below the left cliff edge, and on the near, lower-left side of a road that descends left to right.\n- **RF-06** pass — Dark muted-green scrub clumps sit on the column ledges and tops at 16–24 s.\n- **SF-01** pass — The scene reads as an arid rocky valley with weathered pillars.\n- **SF-02** pass — At 20–24 s there are many rounded, fluted columns at staggered depths with dark clefts between them.\n- **SF-03** pass — At 18–24 s the column tops carry rounded boulder caps separated by crevices.\n- **SF-04** pass — At 23 s a slim pinnacle stands about 62% across with its base about 85% down, taller than wide, with pale ground on both sides; it is somewhat dim against the cliff foot.\n- **CO-01** pass — At 0 s the left horizon is about 34% down from the top.\n- **CO-02** pass — At 0 s the ridge spans the right half with its highest point about 15% down.\n- **CO-03** pass — At 0 s the road meets the right edge about 72% down.\n- **CO-04** pass — At 0 s the hoodoos sit about 22–27% from the left and 62–70% down.\n- **LI-01** pass — At 23–24 s the column crowns and open ground are sunlit and the clefts are dark.\n- **LI-02** pass — At 20–24 s darker shadowed ground and a pinnacle shadow lie along the cliff foot, though weaker than the reference's hard shadow.\n- **LI-03** pass — At 0 s the left-horizon hills are pale blue-grey compared with the foreground.\n- **LI-04** pass — At 23 s the column walls show stone shading over most of their height, with black only in clefts and no blown-out white.\n- **MA-02** pass — At 3.5–9 s the pale slope and tan floor are matte with no sheen.\n- **MA-03** pass — The road is an even, matte, clean-edged dark band, finer in grain than the surrounding dirt.\n- **RE-01** pass — At 5–9 s the slope and valley floor show irregular patches and faint tracks, with no tile grid.\n- **RE-03** pass — At 14–24 s the trees, hoodoos, pinnacle and column bases all meet the ground, with nothing floating.\n- **CP-02** pass — Sky and horizon are visible at 0–1 s and have left the top of the frame by 3.5 s.\n- **CP-03** pass — The road drifts to the upper-right corner by 14 s, is a sliver at 16 s and is gone at 18 s, while the view rotates and rises.\n- **CP-04** pass — At 23–24 s an oblique downward view has the columns filling more than 80% of the frame, with the main monolith about 40% across.\n- **CP-05** pass — The sampled frames progress smoothly with no jumps or reversals.\n- **VC-01** pass — No holes or see-through faces appear in the columns at 14–24 s.\n- **VC-03** pass — From 5 s to 24 s the frame is fully covered by terrain and rock, with no sky or void.\n\n**Scene as a whole**\n\nVERDICT: fail\n\nDIFFERENCES (most visible first, at most 6):\n1. 14–24 s · whole frame · The video shows an open pale slope and tan valley with the road across the top, and the dark cliff confined to the left 10–35% of the frame. The scene fills 50–90% of the frame with close-up dark grey-brown columns, and the valley is only a strip at the right.\n2. 3.5–9 s · upper half · The video still has blue sky over the top 30–45% and the dark cliff ridge at mid-height, with the horizon 40–50% down. The scene has already tilted to a ground-only view with the road at the top edge, no sky and no ridge.\n3. 0–5 s · left half and bottom · The video has a large near bare tree with thick dark branches over the left 50%, and a blurred pinkish rock ledge across the bottom 25%. The scene is an open aerial view with no close foreground, only a narrow rock stack at the far left edge.\n4. 0–1 s · upper right · The video's ridge is dark grey-brown and crenellated, sitting on a scrub-covered, mottled hillside. The scene's ridge is paler beige-grey with a smooth, flat-toned yellow slope beneath it, which looks computer-generated.\n5. 0–20 s · slope and valley · The video's trees are dense and varied in size, with dark tangled crowns and several large green trees along the road. The scene's bare trees are small, thin, evenly spaced look-alikes, and its green plants are tiny round bushes.\n6. 14–24 s · pale slope · The video's ground is littered with boulders, stones, dry grass tufts and a reddish-tan transition band. The scene's ground is smooth with soft low-contrast mottling and no loose rocks.\n\nKEEP (what already matches and must not change):\n- The 0 s layout: left horizon about 34% down, ridge across the right half about 15% down, road meeting the right edge about 72% down, three hoodoos lower-left.\n- The pale grey-white slope against the yellowish-tan valley floor, and the dark matte road with tan verges.\n- The fluted columns with rounded caps, green scrub on ledges, dark clefts and lit stone texture at 20–24 s.\n- The slim pinnacle in front of the cliff foot and the three-hoodoo cluster among the bare trees.\n- The smooth continuous glide, with the road leaving at the upper-right between 14 s and 18 s and no sky after 5 s.\n- The hazy blue-grey distant hills on the left horizon at 0–1 s.",
+   "usage": {
+    "prompt_tokens": 11722,
+    "completion_tokens": 5751,
+    "total_tokens": 17473,
+    "cost": 0.323816,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.323816,
+     "upstream_inference_prompt_cost": 0.093776,
+     "upstream_inference_completions_cost": 0.23004
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 3359,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  }
+ ],
+ "accepted": true,
+ "director_note": "review",
+ "render_report": {
+  "tag": "final_review_37",
+  "console_errors": [],
+  "ready": true,
+  "rendered_at": "2026-12-04T17:21:59Z",
+  "load_seconds": 0,
+  "scene_duration": 24,
+  "reference_duration": 237.67,
+  "fps_estimate": 30,
+  "ui_text": []
+ },
+ "error": null,
+ "review": true,
+ "critics_piece": "final",
+ "kept_for_fix": null,
+ "run_in": "studio/lighthouse-studio.html"
+}
