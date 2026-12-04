@@ -12,7 +12,8 @@
 <div class="row"><label class="b">Choose video<input id="f" type="file" accept="video/*" hidden></label><span id="info">No video chosen.</span></div>
 <div class="row"><label>One frame every <select id="step"><option value="0.25">0.25 s</option><option value="0.5" selected>0.5 s</option><option value="1">1 s</option></select></label>
  <label>Longest side <select id="size"><option value="1280">1280 px</option><option value="1920" selected>1920 px</option><option value="3840">full size (up to 3840 px)</option></select></label>
- <label>Use the first <input id="lim" type="number" value="20" min="1" step="1" style="width:4em;font:inherit;padding:6px;background:#222;color:#eee;border:1px solid #555;border-radius:6px"> s</label>
+ <label>Start at <input id="start" type="number" value="0" min="0" step="0.5" style="width:4em;font:inherit;padding:6px;background:#222;color:#eee;border:1px solid #555;border-radius:6px"> s</label>
+ <label>and take <input id="lim" type="number" value="20" min="1" step="1" style="width:4em;font:inherit;padding:6px;background:#222;color:#eee;border:1px solid #555;border-radius:6px"> s</label>
  <button id="go" disabled>Grab frames</button></div>
 <progress id="pr" value="0" max="1" hidden></progress><div id="msg"></div><div id="strip"></div>
 <video id="v" muted playsinline preload="auto"></video>
@@ -27,15 +28,16 @@ $('#go').onclick = async () => {
   $('#go').disabled = true; $('#strip').innerHTML = ''; $('#pr').hidden = false;
   const step = +$('#step').value, max = +$('#size').value, k = Math.min(1, max / Math.max(v.videoWidth, v.videoHeight));
   const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k); const g = c.getContext('2d');
-  const end = Math.min(v.duration - 0.05, Math.max(1, +$('#lim').value || 20));
-  const times = []; for (let t = 0; t < end - 0.02; t += step) times.push(+t.toFixed(3)); times.push(+end.toFixed(3));
+  const start = Math.min(Math.max(0, +$('#start').value || 0), Math.max(0, v.duration - 1));
+  const end = Math.min(v.duration - 0.05, start + Math.max(1, +$('#lim').value || 20));
+  const times = []; for (let t = start; t < end - 0.02; t += step) times.push(+t.toFixed(3)); times.push(+end.toFixed(3));
   const frames = [];
   try {
     for (let i = 0; i < times.length; i++) { await seek(times[i]); g.drawImage(v, 0, 0, c.width, c.height); const d = c.toDataURL('image/jpeg', 0.93); frames.push({ t: times[i], jpeg: d });
       const im = new Image(); im.src = d; im.title = times[i] + ' s'; $('#strip').appendChild(im); $('#pr').value = (i + 1) / times.length; $('#msg').textContent = `Frame ${i + 1} of ${times.length}`; }
-    const out = { kind: 'video-frames', name: file.name, duration: v.duration, used_seconds: end, video_width: v.videoWidth, video_height: v.videoHeight, width: c.width, height: c.height, frames };
+    const out = { kind: 'video-frames', name: file.name, duration: v.duration, start_seconds: start, end_seconds: end, video_width: v.videoWidth, video_height: v.videoHeight, width: c.width, height: c.height, frames };
     const blob = new Blob([JSON.stringify(out)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-    a.download = file.name.replace(/\.[^.]+$/, '').slice(0, 40) + '-frames.json'; a.click();
+    a.download = file.name.replace(/\.[^.]+$/, '').slice(0, 40) + '-frames-' + Math.round(start) + 's.json'; a.click();
     $('#msg').textContent = `Saved ${frames.length} frames (${(blob.size / 1e6).toFixed(1)} MB) as ${a.download}.`;
   } catch (e) { $('#msg').textContent = 'Stopped: ' + e.message; }
   $('#go').disabled = false;
