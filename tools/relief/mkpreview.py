@@ -41,14 +41,12 @@ const F = cams.frames, DUR = F[F.length - 1].t, V = (a) => new THREE.Vector3().f
 function setTime(t) { t = Math.min(DUR, Math.max(0, t)); let i = 0; while (i < F.length - 2 && F[i + 1].t <= t) i++; const a = F[i], b = F[i + 1], u = Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t)));
   camera.position.copy(V(a.position).lerp(V(b.position), u)); const up = V(a.up).lerp(V(b.up), u).normalize(), fw = V(a.forward).lerp(V(b.forward), u).normalize();
   if (!orbiting) { camera.up.copy(up); camera.lookAt(camera.position.clone().add(fw)); pathFwd.copy(fw); } else { camera.position.copy(orbitPos); camera.up.set(0, 1, 0); controls.update(); }
-  // the two keyframes around t: the nearer one is drawn solid over the other, and the other is dissolved in on top around the midpoint
-  let j = 0; while (j < kf.length - 2 && kf[j + 1].t <= t) j++; const A = kf[j], B = kf[j + 1], v = Math.min(1, Math.max(0, (t - A.t) / (B.t - A.t)));
-  const sm = (x) => { x = Math.min(1, Math.max(0, (x - 0.35) / 0.3)); return x * x * (3 - 2 * x); }, wB = sm(v), near = v < 0.5 ? A : B, far = v < 0.5 ? B : A, wFar = v < 0.5 ? wB : 1 - wB;
-  kf.forEach((k) => { k.m.visible = false; k.m2.visible = false; });
-  far.m.visible = true; far.m.renderOrder = 0; far.m.onBeforeRender = () => {}; near.m.visible = true; near.m.renderOrder = 1; near.m.onBeforeRender = (rr) => rr.clearDepth();
+  // the two keyframes around t: the earlier one is drawn solid, the later one fades in on top over the whole interval, so there is no switch moment
+  let j = 0; while (j < kf.length - 2 && kf[j + 1].t <= t) j++; const A = kf[j], B = kf[j + 1], v = Math.min(1, Math.max(0, (t - A.t) / (B.t - A.t))), wB = v * v * (3 - 2 * v), near = v < 0.5 ? A : B;
+  kf.forEach((k) => { k.m.visible = false; k.m2.visible = false; k.m.renderOrder = 0; k.m.onBeforeRender = () => {}; });
   const mode = $('#mode').value;
-  if (mode === 'photo' && !orbiting) { near.m.material = near.photo; far.m.material = far.photo; if (wFar > 0.002) { far.m2.visible = true; far.m2.material.opacity = wFar; } }
-  else { far.m.visible = mode === 'photo'; far.m.material = far.photo; near.m.material = matFor(near, mode); }
+  if (mode === 'photo' && !orbiting) { A.m.visible = true; A.m.material = A.photo; if (wB > 0.002) { B.m2.visible = true; B.m2.material.opacity = wB; } }
+  else { near.m.visible = true; near.m.material = matFor(near, mode); }
   scene.background = mode === 'wire' || mode === 'clay' ? DARK : SKY;
   renderer.render(scene, camera); $('#sl').value = t / DUR; $('#tt').textContent = t.toFixed(1) + ' s'; }
 let playing = true, t = 0, last = performance.now();
