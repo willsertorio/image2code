@@ -285,6 +285,7 @@ function assetMap() {
   if (assetURLs) return assetURLs;
   assetURLs = {};
   for (const [p, uri] of Object.entries(DATA.assets || {})) {
+    if (!uri.startsWith('data:')) { assetURLs[p] = uri; continue; }
     const [head, b64] = uri.split(','); const mime = (head.match(/data:([^;]+)/) || [])[1] || 'application/octet-stream';
     const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
     assetURLs[p] = URL.createObjectURL(new Blob([u8], {type: mime}));

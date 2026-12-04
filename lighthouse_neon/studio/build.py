@@ -54,12 +54,14 @@ def main():
                 .replace("{RUBRIC}", (root / "rubric.md").read_text().strip())
                 .replace("{ASSETS}", (HERE / "assets.md").read_text().strip()),
             "files": {f"scene/src/{p.name}": p.read_text() for p in sorted((root / "scene" / "src").glob("*.js"))},
-            "assets": assets_of(root / "scene" / "assets"),
+            # small files are embedded; large models and the HDRI are loaded by the page from their public URLs
+            "assets": {**assets_of(root / "scene" / "assets"), **json.loads((HERE / "remote_assets.json").read_text())},
+            "id": "lighthouse-v2", "title": "Lighthouse Studio 2 (scanned rocks)",
             "queue": json.loads((HERE / "queue.json").read_text()),
             "turnText": {int(p.stem): p.read_text() for p in sorted((root / "turns").glob("[0-9]*.md"))},
-            "lastTurn": max(traj) if traj else 0,
+            "lastTurn": max(traj + [100]),  # the first autopilot run used turns 2 and up; this run starts at 101
         }
-        out = HERE / "lighthouse-studio.html"
+        out = HERE / "lighthouse-studio-2.html"
     html = (HERE / "template.html").read_text()
     data["build"] = hashlib.sha1((json.dumps(data, sort_keys=True) + html).encode()).hexdigest()[:10]
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")

@@ -27,24 +27,30 @@ Measured on the photo and converted to the 1280 x 720 frame (x from the left edg
 - Sky: warm golden-peach near the lower-right horizon, cooler and darker lavender-grey toward the upper left.
 - The camera is low and looks slightly up at the lighthouse from a distance, with a fairly long lens.
 
+# Where this run starts, and the approach
+An earlier run already built this scene; its files are the starting state you see under FILES. Its framing is right (keep the camera, the orbit limits and the positions of the lighthouse, dome, boulders and water), but it is far from photorealistic: the rocks are smooth procedural blobs with painted-on cracks, the light is flat, and tone mapping is off. Code-written rock geometry will not get there, so do not ask for more procedural rock shapes.
+This run reaches realism with real captured material:
+- Rocks are built from the scanned rock models listed under Assets, scaled, rotated, overlapped and recoloured to follow the photo. Procedural terrain remains only as a base surface under and between them.
+- Light comes from the real sky HDRI as the environment, plus one warm low directional light with soft shadows.
+- The renderer uses filmic tone mapping (ACES or AgX) with exposure tuned to the photo, shadow maps, and screen-space ambient occlusion (for example `GTAOPass` from `three/addons/postprocessing/GTAOPass.js` in an `EffectComposer` with an `OutputPass`) so rocks and the lighthouse sit in the scene with contact shadows.
+
 # Order of pieces
-1. `main.js` and camera: match the framing above first, with plain grey blockout shapes (a dome, a tapered tower, boulders, a water plane) so C-02, C-03 and C-06 can be checked before any detail. Everything later is judged from this view. main.js must import each piece module and call its `build(ctx)`; keep main.js small.
-2. Sky and light (RF-04).
-3. Rock blockout as real geometry: the dome under the lighthouse, the mid slopes, the separate foreground boulders, the cove at the bottom right (SF-10, C-03, C-05, C-06).
-4. Lighthouse and annex (RF-07, C-02), then the two people at its base (RF-08, SF-09, R-04).
-5. Rock detail and colour zones: pale grey dome, tan-brown slopes, near-black wet shoreline (RF-05, R-01).
-6. Water and shoreline wash (MO-01 to MO-04, R-01).
-7. Grass and moss patches, haze, tone mapping, grain.
-8. Orbit limits, then a final pass over every rubric criterion, all orbit views, fps, no UI.
+1. Light and renderer first, because it changes how everything else looks: environment HDRI, the warm key light with shadows, tone mapping and exposure (`main.js` and a `light.js` or `sky.js`). Judge against the photo's overall brightness, contrast and colour. Check RF-04 still holds.
+2. Rocks from scanned models, in this order, one zone per turn and one file per zone if needed to stay under 600 lines: (a) the large foreground boulders, lower left and bottom centre (C-05); (b) the pale grey dome under the lighthouse, made of fissured rounded masses (SF-10, RF-05), never hiding the lighthouse base, the annex or the people; (c) the tan mid slopes between them; (d) the dark shoreline rocks around the cove at the bottom right (C-06: water must stay visible there). Remove the old blob rocks zone by zone as the scanned ones replace them, and delete `rockmat.js` usage once nothing needs it. Keep C-03: the rock skyline must stay within 43 to 65% from the top across the whole width.
+3. Lighthouse and annex: weathering, slightly off-white paint with soft shading, crisp red lantern, correct proportions (RF-07, C-02). Then the two people as believable small figures (RF-08, SF-09, R-04).
+4. Water and shoreline wash in the cove (MO-01 to MO-04, R-01), lit by the same sky.
+5. Grass and moss patches in the rock joints, distance haze, film grain, final colour grade.
+6. Orbit views: look at them (want_orbit_views) and fix holes, open backs of scanned models, floating rocks and repeats visible from the sides. Then a final pass over every rubric criterion.
 
 # Assets Neon may use (already available at these exact paths; there are no others)
 {ASSETS}
-Neon cannot browse. If an instruction should use an asset, quote its exact path. Everything else must be procedural (geometry, noise, shaders, canvas textures).
+Neon cannot browse and knows nothing about these files except what you tell it: when an instruction uses an asset, quote its exact path and repeat its size, triangle count and what it looks like. Anything not listed must be procedural.
 
 # Writing instructions for Neon
 - One piece, one file per turn. Name what to change, what to keep unchanged, and which asset paths are allowed.
 - Be concrete and measurable: positions and sizes as % of the frame, world units, colours as hex values, which side, how many. Take the differences from the critics' notes and from what you see in the images, most visible first, at most about 6 per turn.
 - Neon sees only the photo, the current default screenshot, the file it writes and the context files. Repeat anything else it needs (for example the framing numbers, or what `ctx` contains).
+- The models and the HDRI are loaded over the network, so `build` functions must await them before `ready` is set.
 - Ask for files that stay under about 600 lines. If a reply was cut off (finish_reason "length"), split the piece into smaller files.
 - A new piece file needs a second turn (or the same turn's context) so that main.js imports it and calls build: plan that explicitly. Usually: first the piece file, then a short main.js turn that wires it in. A piece that is not imported by main.js does not show up in the render.
 - Never ask for UI, text, helpers, stats or debug overlays. Orbit only, no pan. The two people stay in the scene. 30 fps or more.

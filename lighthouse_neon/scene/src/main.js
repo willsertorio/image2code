@@ -1,43 +1,40 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import * as sky from './sky.js';
+import * as rocks from './rocks.js';
+import * as rockmat from './rockmat.js';
+import * as lighthouse from './lighthouse.js';
+import * as water from './water.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NoToneMapping;
 renderer.domElement.style.display = 'block';
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#8a8a8a');
 
 const camera = new THREE.PerspectiveCamera(
-  40,
+  22,
   window.innerWidth / window.innerHeight,
-  0.1,
-  1000
+  0.5,
+  3000
 );
-camera.position.set(0, 3, 12);
-camera.lookAt(0, 1, 0);
+camera.position.set(-14, 4, 106);
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 1, 0);
+controls.target.set(-14, 12, 0);
 controls.enablePan = false;
 controls.enableDamping = true;
+controls.minDistance = 96;
+controls.maxDistance = 118;
+controls.minPolarAngle = THREE.MathUtils.degToRad(92);
+controls.maxPolarAngle = THREE.MathUtils.degToRad(94.6);
+controls.minAzimuthAngle = THREE.MathUtils.degToRad(-14);
+controls.maxAzimuthAngle = THREE.MathUtils.degToRad(35);
 controls.update();
-
-const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 1.0);
-scene.add(hemiLight);
-
-const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
-dirLight.position.set(5, 10, 7);
-scene.add(dirLight);
-
-const box = new THREE.Mesh(
-  new THREE.BoxGeometry(2, 2, 2),
-  new THREE.MeshStandardMaterial({ color: 0xc8c8c8, roughness: 0.7, metalness: 0.1 })
-);
-box.position.set(0, 1, 0);
-scene.add(box);
 
 window.__scene = { camera, controls, renderer, scene, ready: false };
 
@@ -48,12 +45,19 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+const ctx = { scene, camera, renderer, controls, assets: { base: 'assets/' } };
+const modules = [sky, rocks, rockmat, lighthouse, water];
+
 const clock = new THREE.Clock();
+let elapsed = 0;
 
 function animate() {
   requestAnimationFrame(animate);
-  const delta = clock.getDelta();
-  box.rotation.y += delta * 0.5;
+  const delta = Math.min(clock.getDelta(), 0.1);
+  elapsed += delta;
+  for (const m of modules) {
+    m.update?.(ctx, elapsed, delta);
+  }
   controls.update();
   renderer.render(scene, camera);
   if (!window.__scene.ready) {
@@ -61,4 +65,12 @@ function animate() {
   }
 }
 
-animate();
+async function init() {
+  for (const m of modules) {
+    await m.build(ctx);
+  }
+  clock.start();
+  animate();
+}
+
+init();

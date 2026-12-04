@@ -7,7 +7,7 @@ Rules
 - Do only what the instruction asks. Do not rewrite parts of the file that it does not mention.
 - The target is the photo. When the screenshot and the photo differ, the photo is right.
 - three.js r170 is vendored. Import it as `three` and add-ons as `three/addons/...` (the import map is in index.html). No CDN links, no other libraries unless the instruction names one.
-- Use only the asset files listed in the instruction, by the paths given. Do not invent asset paths or URLs.
+- Use only the asset files listed in the instruction, by the paths given. Do not invent asset paths or URLs. Listed `.gltf` models are loaded with `GLTFLoader` (`three/addons/loaders/GLTFLoader.js`) and `.hdr` images with `RGBELoader` (`three/addons/loaders/RGBELoader.js`); other three.js add-ons under `three/addons/` may be used when the instruction names them.
 - No UI of any kind: no text, panels, buttons, sliders, stats or help overlays. The only interaction is orbiting.
 - No console errors. Keep the scene at 30 fps or more on a standard laptop.
 
