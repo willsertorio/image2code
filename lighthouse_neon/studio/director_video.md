@@ -18,6 +18,8 @@ You see the video as frames at fixed sample times: {TIMES} (seconds). In the ima
 # Rubric (checked at 1280 x 720; times are seconds into playback)
 {RUBRIC}
 
+{APPROACH}
+
 # Order of pieces
 1. Camera path and blockout. This is the hardest part and everything else is judged through it. Start with `camera.js` (DURATION and `applyCamera`), a `terrain.js` blockout in plain flat colours (large landforms, the main landmarks as simple shapes, colour-coded so they can be told apart) and a small `main.js` that wires them and implements the contract. Then iterate on the camera keyframes and the placement of the landforms until, at every sample time, the landmarks sit where the reference frame has them. Read the camera and composition criteria in the rubric and match their numbers. Describe the camera motion to Neon in words and numbers: where the camera is, how high, what it looks at, at which time.
 2. Large landforms as real geometry (ridges, cliffs, columns, slopes), with correct silhouettes at the rubric's times.

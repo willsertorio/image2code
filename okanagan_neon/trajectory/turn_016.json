@@ -1,0 +1,132 @@
+{
+ "n": 16,
+ "stage": "html",
+ "piece": "sky tuning",
+ "started_at": "2026-12-04T14:22:10Z",
+ "ended_at": "2026-12-04T14:23:13Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scene/src/sky.js",
+ "prompt": "Edit `scene/src/sky.js` (keep it under 320 lines). The sky is now visible in the scene frames and the cloud bank is wrong: it is a smooth pale DOME with a thick glowing white rim, like a snow hill. In the reference video the bank is a DARK SLATE-BLUE mass whose upper-left edge is a ragged, streaky DIAGONAL (rising from about 55% across / 20% down to the top of the frame at about 80% across), with only thin broken white wisps along that edge and a few paler patches inside.\n\nKeep exactly as they are: the JS noise functions and `createNoiseTexture`, the vertex shader, the mesh setup (SphereGeometry 1000, BackSide, no depth test/write, `name = 'sky'`, `renderOrder = -1000`, `frustumCulled = false`), `px`/`py` as computed now, the final `gl_FragColor = vec4(col, 1.0);` plus `#include <colorspace_fragment>`. Every colour is a `THREE.Color` uniform built from a hex string. At most 6 texture lookups in the fragment shader, no loops. No UI, no console output, no assets. Change ONLY the fragment shader body and the uniforms, as below.\n\nReminder of the frame mapping (1280 x 720): frame x% = 50 + 54 * px, frame y% from the top = 40.8 - 96 * py. Frame top is py = 0.42, right edge px = 0.93, the rock ridge crest is near py = 0.09.\n\n## 1. Blue gradient (paler toward the horizon)\n```\nfloat g = clamp((py - 0.07) / 0.35, 0.0, 1.0);\nvec3 skyCol = mix(uSkyHorizon, uSkyMid, smoothstep(0.0, 0.55, g));\nskyCol = mix(skyCol, uSkyZenith, smoothstep(0.45, 1.0, g));\n```\n`uSkyHorizon = '#8cc0ee'`, `uSkyMid = '#3d86dc'`, `uSkyZenith = '#1d60c8'`. So just above the left skyline (25-30% down) the sky is a pale light blue, and it deepens to saturated blue at the top.\n\n## 2. Cloud bank: replace the whole bank / cover / alpha / colour block with this\n```\nvec2 p = vec2(px, py);\nfloat nA = texture2D(uNoise, p * 0.55 + vec2(0.13, 0.37)).r;   // big shapes\nfloat nB = texture2D(uNoise, p * 1.9).g;                        // billows\nfloat nC = texture2D(uNoise, p * 6.0).b;                        // fine detail\n// streak noise stretched ALONG the bank's upper edge (edge direction is about (0.93, 0.36))\nfloat su = dot(p, vec2(0.93, 0.36));\nfloat sv = dot(p, vec2(-0.36, 0.93));\nvec3 nS = texture2D(uNoise, vec2(su * 1.3, sv * 6.5) + vec2(0.41, 0.07)).rgb;\n\nfloat edgeLine = 0.19 + 0.38 * px;          // py of the diagonal upper-left edge\nfloat d = edgeLine - py;                    // > 0 inside the bank\nd += 0.16 * (nA - 0.5) + 0.09 * (nS.r - 0.5) + 0.05 * (nB - 0.5) + 0.025 * (nC - 0.5);\nfloat leftEnd = smoothstep(0.0, 0.12, px + 0.10 * (nB - 0.5));\nfloat alpha = smoothstep(0.0, 0.07, d) * leftEnd;\n// feathered, see-through wisps near the edge, solid deeper in\nalpha *= mix(0.5 + 0.5 * smoothstep(0.3, 0.7, nS.g), 1.0, smoothstep(0.05, 0.18, d));\n\nfloat depth = smoothstep(0.0, 0.30, d);     // 0 at the edge, 1 deep inside\nvec3 body = mix(uCoreLight, uCoreDark, clamp(0.55 * depth + 0.45 * smoothstep(0.1, 0.8, px), 0.0, 1.0));\nbody *= 0.86 + 0.28 * nB;\nbody = mix(body, uCorePale, 0.5 * smoothstep(0.45, 0.75, nA));                 // paler grey-blue patches\nbody = mix(body, uCorePale, 0.35 * (1.0 - smoothstep(0.08, 0.20, py)));        // hazier near the ridge\nfloat rim = (1.0 - smoothstep(0.0, 0.05, d)) * smoothstep(0.35, 0.65, nS.b);   // thin BROKEN white edge\nfloat lobe = (1.0 - smoothstep(0.04, 0.30, px)) * (1.0 - smoothstep(0.10, 0.24, py)) * smoothstep(0.35, 0.60, nB); // sunlit lower-left end\nfloat billow = smoothstep(0.58, 0.82, nB) * (1.0 - smoothstep(0.09, 0.20, py)) * smoothstep(0.25, 0.45, px);      // a few bright billows near the base\nfloat lightAmt = clamp(0.8 * rim + 0.7 * lobe + 0.6 * billow, 0.0, 0.9);\nvec3 cloudCol = mix(body, uCloudWhite, lightAmt);\nvec3 col = mix(skyCol, cloudCol, alpha);\n```\nUniform colours: `uCoreLight = '#8497b8'`, `uCoreDark = '#566a8e'`, `uCorePale = '#a9b6cc'` (new uniform), `uCloudWhite = '#eef1f6'`.\nThere is still NO lower limit: the bank continues down to and below the horizon, so no blue shows under it. Expected look: the bank's left end is at about 52-56% across; its upper edge is a torn diagonal through roughly (55% across, 20% down), (66%, 11%), (78%, 3%) and leaves the top of the frame right of about 80%; the interior is mostly slate blue-grey (clearly darker than white, clearly lighter than the blue sky is saturated), with white only as thin broken wisps on the edge, on the lower-left end and in a few billows low down near the ridge between 65% and 90% across. No smooth arch, no continuous glowing outline.\n\n## 3. Small clouds on the left\n- Thin streak: move it UP and make it fainter and softer. Centre line `py = 0.375 + 0.03 * px + 0.008 * (noise - 0.5)`, gaussian half-thickness 0.018 (was 0.012), x range unchanged (px -0.46 to -0.06, soft ends), noise threshold `smoothstep(0.30, 0.78, streakNoise)` unchanged, maximum opacity 0.45 (was 0.7). In the frame: ragged faint wisps 25-47% across, 2-8% down.\n- Puff 1: centre (px, py) = (-0.30, 0.15), radii (0.05, 0.016), maximum opacity 0.55. In the frame: a small soft puff near 34% across, 26% down.\n- DELETE puff 2 completely (the white oval at about 55% across, 28% down). `puffsAlpha` is just puff 1.\n\n## 4. Distant mountain ridge (drawn last)\n```\nfloat ridgeTop = mix(-0.04, 0.05, smoothstep(0.50, 0.80, px)) + 0.010 * (nB - 0.5);\nfloat ridge = 1.0 - smoothstep(ridgeTop - 0.003, ridgeTop + 0.003, py);\nvec3 ridgeCol = mix(uRidgeTop, uRidgeLow, smoothstep(0.0, 0.25, ridgeTop - py));\ncol = mix(col, ridgeCol, ridge);\n```\n`uRidgeTop = '#3f5271'`, `uRidgeLow = '#5f7392'`. Its top is now about 36% down at the far right, so from 12 s on a dark blue-grey mountain band is clearly visible at 93-100% across between the cloud base and the rock shoulder. Everything below that line stays ridge colour.\n\n## Result to aim for\n- Right half of the sky: a dark slate-blue cloud bank with a ragged, streaky diagonal upper-left edge, thin broken white wisps on that edge, some paler patches and a few white billows near the ridge; it reaches the ridge with no blue gap.\n- Left half: blue sky, pale near the skyline and deep at the top, faint wisps along the very top, one tiny puff, no white oval.\n- Far right, low: a dark blue-grey mountain band from 12 s.\n- No seams, no visible noise tiling, 30 fps or more, no console errors.",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "reference/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/brush tuning_r1/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/brush tuning_r1/compare_0.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/brush tuning_r1/compare_17.jpg"
+  }
+ ],
+ "context": [],
+ "model_reply": "I updated the fragment shader and colour uniforms in `scene/src/sky.js` to replace the smooth domed cloud bank with a dark slate-blue diagonal cloud bank featuring streaky feathered edges, broken white rim wisps, internal pale patches, and low sunlit billows. I also adjusted the blue sky gradient to be paler near the horizon, softened and raised the upper-left wispy streak while removing the second puff, and raised and darkened the distant mountain ridge on the far right.\n\n```js\nimport * as THREE from 'three';\n\nfunction hash2D(ix, iy, seed) {\n  let h = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(seed, 1442695041)) | 0;\n  h = Math.imul(h ^ (h >>> 13), 1274126177);\n  h = h ^ (h >>> 16);\n  return (h >>> 0) / 4294967295;\n}\n\nfunction fade(t) {\n  return t * t * t * (t * (t * 6 - 15) + 10);\n}\n\nfunction tileableValueNoise(u, v, period, seed) {\n  const fx = u * period;\n  const fy = v * period;\n  const ix = Math.floor(fx);\n  const iy = Math.floor(fy);\n  const tx = fade(fx - ix);\n  const ty = fade(fy - iy);\n\n  const x0 = ((ix % period) + period) % period;\n  const y0 = ((iy % period) + period) % period;\n  const x1 = (x0 + 1) % period;\n  const y1 = (y0 + 1) % period;\n\n  const v00 = hash2D(x0, y0, seed);\n  const v10 = hash2D(x1, y0, seed);\n  const v01 = hash2D(x0, y1, seed);\n  const v11 = hash2D(x1, y1, seed);\n\n  const a = v00 + (v10 - v00) * tx;\n  const b = v01 + (v11 - v01) * tx;\n  return a + (b - a) * ty;\n}\n\nfunction buildFbmChannel(size, basePeriod, octaves, seed) {\n  const raw = new Float32Array(size * size);\n  let minVal = Infinity;\n  let maxVal = -Infinity;\n\n  for (let y = 0; y < size; y++) {\n    const v = y / size;\n    for (let x = 0; x < size; x++) {\n      const u = x / size;\n      let sum = 0;\n      let amp = 0.5;\n      let period = basePeriod;\n      for (let o = 0; o < octaves; o++) {\n        sum += amp * tileableValueNoise(u, v, period, seed + o * 1013);\n        period *= 2;\n        amp *= 0.5;\n      }\n      const idx = y * size + x;\n      raw[idx] = sum;\n      if (sum < minVal) minVal = sum;\n      if (sum > maxVal) maxVal = sum;\n    }\n  }\n\n  const out = new Uint8Array(size * size);\n  const scale = maxVal > minVal ? 255 / (maxVal - minVal) : 0;\n  for (let i = 0; i < raw.length; i++) {\n    const byte = Math.round((raw[i] - minVal) * scale);\n    out[i] = byte < 0 ? 0 : byte > 255 ? 255 : byte;\n  }\n  return out;\n}\n\nfunction createNoiseTexture() {\n  const size = 256;\n  const r = buildFbmChannel(size, 4, 4, 17);\n  const g = buildFbmChannel(size, 4, 4, 131);\n  const b = buildFbmChannel(size, 4, 4, 523);\n\n  const data = new Uint8Array(size * size * 4);\n  for (let i = 0; i < size * size; i++) {\n    const p = i * 4;\n    data[p] = r[i];\n    data[p + 1] = g[i];\n    data[p + 2] = b[i];\n    data[p + 3] = 255;\n  }\n\n  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat, THREE.UnsignedByteType);\n  tex.wrapS = THREE.RepeatWrapping;\n  tex.wrapT = THREE.RepeatWrapping;\n  tex.magFilter = THREE.LinearFilter;\n  tex.minFilter = THREE.LinearMipmapLinearFilter;\n  tex.generateMipmaps = true;\n  tex.needsUpdate = true;\n  return tex;\n}\n\nconst VERTEX_SHADER = /* glsl */ `\nvarying vec3 vDir;\nvoid main() {\n  vDir = position;\n  vec4 mv = viewMatrix * vec4(position, 0.0);\n  gl_Position = projectionMatrix * vec4(mv.xyz, 1.0);\n}\n`;\n\nconst FRAGMENT_SHADER = /* glsl */ `\nuniform sampler2D uNoise;\nuniform vec3 uSkyHorizon;\nuniform vec3 uSkyMid;\nuniform vec3 uSkyZenith;\nuniform vec3 uCoreLight;\nuniform vec3 uCoreDark;\nuniform vec3 uCorePale;\nuniform vec3 uCloudWhite;\nuniform vec3 uStreakWhite;\nuniform vec3 uRidgeTop;\nuniform vec3 uRidgeLow;\n\nvarying vec3 vDir;\n\nvoid main() {\n  vec3 d = normalize(vDir);\n  float k = max(-d.z, 0.05);\n  float px = d.x / k;\n  float py = d.y / k;\n\n  float g = clamp((py - 0.07) / 0.35, 0.0, 1.0);\n  vec3 skyCol = mix(uSkyHorizon, uSkyMid, smoothstep(0.0, 0.55, g));\n  skyCol = mix(skyCol, uSkyZenith, smoothstep(0.45, 1.0, g));\n\n  vec2 p = vec2(px, py);\n  float nA = texture2D(uNoise, p * 0.55 + vec2(0.13, 0.37)).r;\n  float nB = texture2D(uNoise, p * 1.9).g;\n  float nC = texture2D(uNoise, p * 6.0).b;\n  float su = dot(p, vec2(0.93, 0.36));\n  float sv = dot(p, vec2(-0.36, 0.93));\n  vec3 nS = texture2D(uNoise, vec2(su * 1.3, sv * 6.5) + vec2(0.41, 0.07)).rgb;\n\n  float edgeLine = 0.19 + 0.38 * px;\n  float bankD = edgeLine - py;\n  bankD += 0.16 * (nA - 0.5) + 0.09 * (nS.r - 0.5) + 0.05 * (nB - 0.5) + 0.025 * (nC - 0.5);\n  float leftEnd = smoothstep(0.0, 0.12, px + 0.10 * (nB - 0.5));\n  float alpha = smoothstep(0.0, 0.07, bankD) * leftEnd;\n  alpha *= mix(0.5 + 0.5 * smoothstep(0.3, 0.7, nS.g), 1.0, smoothstep(0.05, 0.18, bankD));\n\n  float depth = smoothstep(0.0, 0.30, bankD);\n  vec3 body = mix(uCoreLight, uCoreDark, clamp(0.55 * depth + 0.45 * smoothstep(0.1, 0.8, px), 0.0, 1.0));\n  body *= 0.86 + 0.28 * nB;\n  body = mix(body, uCorePale, 0.5 * smoothstep(0.45, 0.75, nA));\n  body = mix(body, uCorePale, 0.35 * (1.0 - smoothstep(0.08, 0.20, py)));\n  float rim = (1.0 - smoothstep(0.0, 0.05, bankD)) * smoothstep(0.35, 0.65, nS.b);\n  float lobe = (1.0 - smoothstep(0.04, 0.30, px)) * (1.0 - smoothstep(0.10, 0.24, py)) * smoothstep(0.35, 0.60, nB);\n  float billow = smoothstep(0.58, 0.82, nB) * (1.0 - smoothstep(0.09, 0.20, py)) * smoothstep(0.25, 0.45, px);\n  float lightAmt = clamp(0.8 * rim + 0.7 * lobe + 0.6 * billow, 0.0, 0.9);\n  vec3 cloudCol = mix(body, uCloudWhite, lightAmt);\n  vec3 col = mix(skyCol, cloudCol, alpha);\n\n  vec3 nStreakTex = texture2D(uNoise, vec2(px * 1.5, py * 12.0) + vec2(0.21, 0.43)).rgb;\n  float streakNoise = 0.6 * nStreakTex.r + 0.4 * nStreakTex.g;\n  float streakCenterY = 0.375 + 0.03 * px + 0.008 * (nStreakTex.b - 0.5);\n  float streakDy = (py - streakCenterY) / 0.018;\n  float streakBand = exp(-streakDy * streakDy);\n  float streakX = smoothstep(-0.46, -0.36, px) * (1.0 - smoothstep(-0.16, -0.06, px));\n  float streakAlpha = streakBand * streakX * smoothstep(0.30, 0.78, streakNoise) * 0.45;\n  col = mix(col, uStreakWhite, streakAlpha);\n\n  vec3 nPuffTex = texture2D(uNoise, vec2(px * 4.5, py * 9.0) + vec2(0.67, 0.19)).rgb;\n  float puffNoise1 = 0.65 * nPuffTex.r + 0.35 * nPuffTex.b;\n  vec2 p1 = (vec2(px, py) - vec2(-0.30, 0.15)) / vec2(0.05, 0.016);\n  float d1 = length(p1) + 0.45 * (puffNoise1 - 0.5);\n  float puffsAlpha = (1.0 - smoothstep(0.35, 1.0, d1)) * 0.55;\n  col = mix(col, uCloudWhite, puffsAlpha);\n\n  float ridgeTop = mix(-0.04, 0.05, smoothstep(0.50, 0.80, px)) + 0.010 * (nB - 0.5);\n  float ridge = 1.0 - smoothstep(ridgeTop - 0.003, ridgeTop + 0.003, py);\n  vec3 ridgeCol = mix(uRidgeTop, uRidgeLow, smoothstep(0.0, 0.25, ridgeTop - py));\n  col = mix(col, ridgeCol, ridge);\n\n  gl_FragColor = vec4(col, 1.0);\n  #include <colorspace_fragment>\n}\n`;\n\nexport async function build(ctx) {\n  const noiseTexture = createNoiseTexture();\n  const geometry = new THREE.SphereGeometry(1000, 48, 24);\n  const material = new THREE.ShaderMaterial({\n    vertexShader: VERTEX_SHADER,\n    fragmentShader: FRAGMENT_SHADER,\n    uniforms: {\n      uNoise: { value: noiseTexture },\n      uSkyHorizon: { value: new THREE.Color('#8cc0ee') },\n      uSkyMid: { value: new THREE.Color('#3d86dc') },\n      uSkyZenith: { value: new THREE.Color('#1d60c8') },\n      uCoreLight: { value: new THREE.Color('#8497b8') },\n      uCoreDark: { value: new THREE.Color('#566a8e') },\n      uCorePale: { value: new THREE.Color('#a9b6cc') },\n      uCloudWhite: { value: new THREE.Color('#eef1f6') },\n      uStreakWhite: { value: new THREE.Color('#eef2f8') },\n      uRidgeTop: { value: new THREE.Color('#3f5271') },\n      uRidgeLow: { value: new THREE.Color('#5f7392') },\n    },\n    side: THREE.BackSide,\n    depthWrite: false,\n    depthTest: false,\n    fog: false,\n    toneMapped: false,\n  });\n\n  const mesh = new THREE.Mesh(geometry, material);\n  mesh.name = 'sky';\n  mesh.renderOrder = -1000;\n  mesh.frustumCulled = false;\n  mesh.castShadow = false;\n  mesh.receiveShadow = false;\n\n  ctx.scene.add(mesh);\n}\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 10721,
+  "completion_tokens": 6661,
+  "total_tokens": 17382,
+  "cost": 0.132078,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.132078,
+   "upstream_inference_prompt_cost": 0.032163,
+   "upstream_inference_completions_cost": 0.099915
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 3238,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": "out/sky tuning_r1/default.png",
+ "critic_notes": [
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nDIFFERENCES (most visible first, at most 6):\n1. All times · right 50–100% of the sky, top to ridge · the video's bank is dark slate-blue/grey, clearly darker than the open sky around it, with dense, heavy mass · the scene's bank is a pale, milky grey-lilac haze, lighter than the surrounding sky and semi-transparent, so it reads as fog rather than a dark storm bank.\n2. All times · left edge of the bank, about 52–62% across and 25–45% down · the video has a crisp, ragged diagonal edge with only thin broken white slivers · the scene has a wide, soft, glowing white smear that is brightest just above the ridge at 53–58% across, so it still reads as a glowing white rim.\n3. All times · top of the frame, 25–45% across · the video has faint, ragged, streaky wisps with torn edges and uneven brightness · the scene has one smooth, sharp-edged, lilac-white lens-shaped oval that looks like a pasted ellipse.\n4. All times · bank interior, 78–90% across and 30–45% down · the video has only subtle pale patches inside dark cloud (a soft lighter band around 70–85% across, mid-height) · the scene has distinct bright white puffy cumulus blobs just above the ridge, far brighter and more defined than anything in the video.\n5. All times · open sky on the left, 0–50% across · the video is a vivid, saturated medium blue that is clearly paler toward the horizon · the scene is a darker, duller navy with a weaker gradient that brightens only just above the treeline.\n6. All times · texture of the bank · the video shows streaky, layered diagonal structure with a hard upper-left boundary running from about 55% across at mid-sky to the top-right corner · the scene is blurred and structureless with no streaks, and its boundary dissolves gradually into the blue.\n\nKEEP (what already matches and must not change):\n- The bank's overall placement: it occupies the right half of the sky, rises diagonally to the top-right corner, and reaches down to the ridge with no blue gap.\n- The dark blue-grey distant ridge at the far right edge, appearing from 12 s and visible at 17 s.\n- Clear blue sky with no clouds over the left tree line.\n- The horizontal position of the top-left cloud feature (about 25–45% across, at the very top); only its shape is wrong.",
+   "usage": {
+    "prompt_tokens": 3480,
+    "completion_tokens": 1510,
+    "total_tokens": 4990,
+    "cost": 0.08824,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.08824,
+     "upstream_inference_prompt_cost": 0.02784,
+     "upstream_inference_completions_cost": 0.0604
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 708,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  },
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nDIFFERENCES (most visible first, at most 6):\n1. All times · right 45% of frame, top down to the ridge · the video's bank is a dark, heavy slate-blue mass, clearly darker than the open sky beside it · the scene's bank is pale lavender-grey, lighter than the blue sky, and reads as thin bright haze rather than a dark storm bank.\n2. All times · bank's upper-left edge, running from about x 55% / y 30% up to x 78% / top · the video has a ragged, streaky edge with thin broken white fringes and crisp torn detail · the scene has a wide, blurred white glow (about 5–8% of frame width) that fades smoothly into the blue, with no streaks or torn shapes.\n3. All times · top-left, x 25–40%, y 3–5% · the video has faint, broad, ragged wisps at x 23–47%, y 1–10%, low in contrast and semi-transparent · the scene has one bright white, smooth-edged lens-shaped streak, which reads as a solid white oval.\n4. All times · inside the bank, x 80–89%, y 25–32% · the video has only a few dim pale patches, subtly lighter than the slate · the scene has bright white, puffy, cumulus-like blobs that are far too bright and too sharply shaped.\n5. All times · just above the ridge at the bank's left foot, x 50–60%, y 28–36% · the video keeps saturated blue sky and dark cloud right down to the ridge, with only small white scraps · the scene has a whitish, washed-out glow at the horizon.\n6. All times · open sky, left half · the video is a vivid, saturated blue that is only slightly paler low down · the scene's blue is a little duller and darker at the top, with less brightness overall.\n\nKEEP (what already matches and must not change):\n- The bank's overall footprint: it occupies the right ~45% of the sky, its diagonal edge rises from about x 55% near the ridge to about x 78% at the top, and it reaches the ridge on the right with no blue gap.\n- Clear blue sky across the left half with no extra clouds.\n- The dark blue-grey distant ridge appearing at the far right edge at 12 s and 17 s.\n- The sky's position relative to the ridge line as the camera moves.",
+   "usage": {
+    "prompt_tokens": 3480,
+    "completion_tokens": 2274,
+    "total_tokens": 5754,
+    "cost": 0.1188,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.1188,
+     "upstream_inference_prompt_cost": 0.02784,
+     "upstream_inference_completions_cost": 0.09096
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 1512,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  }
+ ],
+ "accepted": true,
+ "director_note": "The smooth dome, glowing arch and white oval are gone; the bank now has a diagonal upper edge, reaches the ridge with no blue gap, and the distant ridge shows from 12 s, at 30 fps with no errors. The bank is still too pale and milky, which I will fix in a later sky turn.",
+ "render_report": {
+  "tag": "sky tuning_r1",
+  "console_errors": [],
+  "ready": true,
+  "rendered_at": "2026-12-04T14:23:13Z",
+  "load_seconds": 0,
+  "scene_duration": 17,
+  "reference_duration": 20.03,
+  "fps_estimate": 30,
+  "ui_text": []
+ },
+ "error": null,
+ "review": null,
+ "critics_piece": "sky after tuning: dark slate-blue cloud bank on the right with a ragged, streaky diagonal upper-left edge (no smooth dome, no glowing white rim), only thin broken white edges and a few pale patches, reaching down to the ridge with no blue gap; faint wisps at the very top-left; no white oval beside the bank; sky paler toward the horizon; dark blue-grey distant ridge at the far right edge from 12 s. Ignore brush colour, tree shapes, snags and the stump-versus-snag offset.",
+ "kept_for_fix": null,
+ "run_in": "studio/lighthouse-studio.html"
+}

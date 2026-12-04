@@ -1,0 +1,132 @@
+{
+ "n": 11,
+ "stage": "html",
+ "piece": "main wiring: snags, trees, sun shadows",
+ "started_at": "2026-12-04T13:53:16Z",
+ "ended_at": "2026-12-04T13:53:49Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scene/src/main.js",
+ "prompt": "Edit `scene/src/main.js`. Keep the file's structure and the whole scene contract exactly as it is (`setTime`, `play`, `tick`, `renderAt`, `onResize`, `window.__scene`, the page styles, the background colour `#2f6fd0`, `NoToneMapping`, sRGB output). Change ONLY the six things below. No UI, no helpers, no console output, no user camera controls.\n\nBackground: two new piece modules already exist next to main.js and are not wired yet:\n- `./snags.js` exports `async function build(ctx)`. It adds the meshes named `snags` and `fallenLogs` (dead trunks, the stump, fallen logs), with castShadow and receiveShadow already set.\n- `./trees.js` exports `async function build(ctx)`. It adds the meshes named `conifers` and `isolatedPine`, with castShadow and receiveShadow already set.\n- `./terrain.js` adds a mesh named `terrain`. If `ctx.skipBlockoutLandmarks` is true, it does not add its flat blockout shapes (plain cones, cylinders, the lollipop pine). The new modules replace them.\nNeither new module has an `update` function. The existing loops already handle that.\n\nWORLD CONVENTION: metres, +Y up, the camera looks toward -Z, +X is frame-right, origin = base of the tall pale snag. The camera flies from (-5.5, 10, 17.1) at t=0 to (5.9, 10.3, 30.1) at t=17. The visible ground spans roughly x from -95 to 70 and z from -100 to 35.\n\n## 1. Imports and module list\nAdd `import * as snags from './snags.js';` and `import * as trees from './trees.js';`. Set `const modules = [terrain, snags, trees];` (terrain first).\n\n## 2. Hide the blockout shapes\nAdd `skipBlockoutLandmarks: true` to the `ctx` object, so it is set before any `build` runs.\n\n## 3. Renderer\n- Use `renderer.setPixelRatio(1)` in `createRenderer` AND in `onResize` (replace the `Math.min(devicePixelRatio, 2)` calls).\n- In `createRenderer`, add: `renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;`. The scene is static, so the shadow map is rendered only once.\n\n## 4. Lights: replace `addTemporaryLights` with `addLights(scene)`\n- Hemisphere light: sky `#cfe0ff`, ground `#4a463c`, intensity 0.95, name `hemiLight`.\n- Sun: `DirectionalLight('#fff1dc', 2.5)`, name `sunLight`. The sun is to the LEFT of the camera and slightly behind it, about 36 degrees above the horizon, so standing trunks cast shadows toward frame-right (+X) and slightly away from the camera (-Z).\n  - `sun.target.position.set(0, 6, -30)`\n  - `sun.position.set(-150, 121, 15)` (the target plus the offset (-150, 115, 45))\n  - `sun.castShadow = true`\n  - `sun.shadow.mapSize.set(4096, 4096)`\n  - `sun.shadow.camera`: `left = -90`, `right = 90`, `top = 90`, `bottom = -90`, `near = 20`, `far = 420`, then `updateProjectionMatrix()`\n  - `sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;`\n  - Add both `sun` and `sun.target` to the scene and call `sun.target.updateMatrixWorld()`.\n\n## 5. In `init()`, after all `build` calls have resolved and BEFORE the first `renderAt(0)`\n```\nconst terrainMesh = scene.getObjectByName('terrain');\nif (terrainMesh) { terrainMesh.receiveShadow = true; terrainMesh.castShadow = false; }\nrenderer.shadowMap.needsUpdate = true;\n```\nThen `renderAt(0)` and `window.__scene.ready = true`, as now.\n\n## 6. Nothing else\nDo not add fog, sky, a ground plane, a distant ridge, post-processing or new objects. They come in later files.\n\n## Result to aim for\n- No console errors, ready = true, 30 fps or more.\n- At 0 s: the tall dead snag at about 67% across with a pale grey-white upper half and a dark charred lower part. The grey-brown stump at about 78% across, cut off by the bottom edge. Dozens of thin dark and pale dead poles on the left slope, the rock face and the skyline. Pale and dark fallen logs on the foreground slope. Ragged dark green spire conifers at the far left and along the skyline. One pine with a bare trunk and a tufted top near the centre of the skyline.\n- Trunks cast thin dark shadows on the ground toward the right.\n- None of the old flat blockout cones, cylinders or the ball-on-a-stick pine remain.",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "reference/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/living trees_r1/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/living trees_r1/compare_0.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/living trees_r1/compare_12.jpg"
+  }
+ ],
+ "context": [],
+ "model_reply": "Wired the `snags` and `trees` modules into `scene/src/main.js`, enabled `skipBlockoutLandmarks` on `ctx` to hide the terrain blockout shapes, and locked the renderer pixel ratio to `1`. Configured static PCFSoft shadow mapping with updated hemisphere and directional sun lights, and enabled shadow reception on the `terrain` mesh before the initial shadow map bake and render.\n\n```js\nimport * as THREE from 'three';\nimport { DURATION, FOV, NEAR, FAR, applyCamera } from './camera.js';\nimport * as terrain from './terrain.js';\nimport * as snags from './snags.js';\nimport * as trees from './trees.js';\n\nconst modules = [terrain, snags, trees];\n\nfunction setupPageStyles() {\n  const rootStyle = document.documentElement.style;\n  rootStyle.margin = '0';\n  rootStyle.height = '100%';\n  rootStyle.overflow = 'hidden';\n  rootStyle.background = '#000';\n\n  const bodyStyle = document.body.style;\n  bodyStyle.margin = '0';\n  bodyStyle.height = '100%';\n  bodyStyle.overflow = 'hidden';\n  bodyStyle.background = '#000';\n}\n\nfunction createRenderer() {\n  const existingCanvas = document.querySelector('canvas');\n  const options = { antialias: true };\n  if (existingCanvas) {\n    options.canvas = existingCanvas;\n  }\n\n  const renderer = new THREE.WebGLRenderer(options);\n  renderer.setPixelRatio(1);\n  renderer.setSize(window.innerWidth, window.innerHeight, false);\n  renderer.outputColorSpace = THREE.SRGBColorSpace;\n  renderer.toneMapping = THREE.NoToneMapping;\n  renderer.shadowMap.enabled = true;\n  renderer.shadowMap.type = THREE.PCFSoftShadowMap;\n  renderer.shadowMap.autoUpdate = false;\n\n  const canvas = renderer.domElement;\n  canvas.style.display = 'block';\n  canvas.style.width = '100vw';\n  canvas.style.height = '100vh';\n\n  if (!existingCanvas) {\n    document.body.appendChild(canvas);\n  }\n\n  return renderer;\n}\n\nfunction addLights(scene) {\n  const hemi = new THREE.HemisphereLight('#cfe0ff', '#4a463c', 0.95);\n  hemi.name = 'hemiLight';\n  scene.add(hemi);\n\n  const sun = new THREE.DirectionalLight('#fff1dc', 2.5);\n  sun.name = 'sunLight';\n  sun.target.position.set(0, 6, -30);\n  sun.position.set(-150, 121, 15);\n  sun.castShadow = true;\n  sun.shadow.mapSize.set(4096, 4096);\n  sun.shadow.camera.left = -90;\n  sun.shadow.camera.right = 90;\n  sun.shadow.camera.top = 90;\n  sun.shadow.camera.bottom = -90;\n  sun.shadow.camera.near = 20;\n  sun.shadow.camera.far = 420;\n  sun.shadow.camera.updateProjectionMatrix();\n  sun.shadow.bias = -0.0005;\n  sun.shadow.normalBias = 0.04;\n  scene.add(sun);\n  scene.add(sun.target);\n  sun.target.updateMatrixWorld();\n}\n\nsetupPageStyles();\n\nconst renderer = createRenderer();\nconst scene = new THREE.Scene();\nscene.background = new THREE.Color('#2f6fd0');\n\nconst initialAspect = window.innerWidth / Math.max(window.innerHeight, 1);\nconst camera = new THREE.PerspectiveCamera(FOV, initialAspect, NEAR, FAR);\napplyCamera(camera, 0);\n\naddLights(scene);\n\nconst ctx = {\n  scene,\n  camera,\n  renderer,\n  skipBlockoutLandmarks: true,\n  assets: {\n    textureLoader: new THREE.TextureLoader(),\n    textures: new Map(),\n  },\n};\n\nlet time = 0;\nlet playing = true;\nlet lastNow = null;\n\nfunction renderAt(t) {\n  applyCamera(camera, t);\n  for (let i = 0; i < modules.length; i++) {\n    const mod = modules[i];\n    if (typeof mod.update === 'function') {\n      mod.update(ctx, t);\n    }\n  }\n  renderer.render(scene, camera);\n}\n\nfunction setTime(t) {\n  playing = false;\n  time = THREE.MathUtils.clamp(Number(t) || 0, 0, DURATION);\n  renderAt(time);\n}\n\nfunction play() {\n  playing = true;\n  lastNow = null;\n}\n\nfunction onResize() {\n  const width = window.innerWidth;\n  const height = Math.max(window.innerHeight, 1);\n  renderer.setPixelRatio(1);\n  renderer.setSize(width, height, false);\n  camera.aspect = width / height;\n  camera.updateProjectionMatrix();\n  renderAt(time);\n}\n\nwindow.addEventListener('resize', onResize);\n\nwindow.__scene = {\n  camera,\n  renderer,\n  scene,\n  ready: false,\n  duration: DURATION,\n  setTime,\n  play,\n};\n\nfunction tick(now) {\n  if (playing) {\n    if (lastNow !== null) {\n      const dt = Math.min(Math.max((now - lastNow) * 0.001, 0), 0.1);\n      time += dt;\n      if (time >= DURATION) {\n        time = time % DURATION;\n      }\n    }\n    lastNow = now;\n    renderAt(time);\n  }\n  requestAnimationFrame(tick);\n}\n\nasync function init() {\n  for (let i = 0; i < modules.length; i++) {\n    const mod = modules[i];\n    if (typeof mod.build === 'function') {\n      await mod.build(ctx);\n    }\n  }\n\n  const terrainMesh = scene.getObjectByName('terrain');\n  if (terrainMesh) {\n    terrainMesh.receiveShadow = true;\n    terrainMesh.castShadow = false;\n  }\n  renderer.shadowMap.needsUpdate = true;\n\n  time = 0;\n  renderAt(0);\n  window.__scene.ready = true;\n\n  playing = true;\n  lastNow = null;\n  requestAnimationFrame(tick);\n}\n\ninit();\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 7710,
+  "completion_tokens": 3365,
+  "total_tokens": 11075,
+  "cost": 0.073605,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.073605,
+   "upstream_inference_prompt_cost": 0.02313,
+   "upstream_inference_completions_cost": 0.050475
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 1783,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": "out/main wiring: snags, trees, sun shadows_r1/default.png",
+ "critic_notes": [
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nDIFFERENCES (most visible first, at most 6):\n1. t=8, 14, 17 · stump against the tall snag, 38–57% across · In the video the red-brown stump always stays right of the white snag (57% vs 51% at t=8, 46% vs 42% at t=14, 42% vs 39% at t=17). In the scene the stump slides left too fast: 52% vs 50% at t=8, overlapping the snag at about 42% at t=14, and left of it at t=17 (38% vs 39.5%). It also reads taller and thicker than the video's stump at t=8–17, and it hides the snag's base.\n2. All times · fallen logs, lower 35% of frame · The video's deadfall is thin, dark grey, crooked and half-buried in brush, so it is barely readable. The scene shows large, straight, pale cream beams (bottom 0–25% at t=0; scattered across 5–95% at t=8–17) that read as bright sticks. It also shows hard black horizontal bars at 0–25% across, 55–75% down, that look like floating beams rather than logs lying on the ground.\n3. All times · living conifers, left edge and skyline · The video has a few sparse, ragged, open-crowned pines (two tall ones at 3–10%, loose clumps at 18–50%) in a muted dark olive. The scene has a dense wall of smooth, saturated-green, Christmas-tree cones filling 0–18% across. A regular row of identical small cones continues along the skyline to about 60%. They are too many, too uniform and too clean-edged.\n4. All times · thin dead poles on the slope, 0–40% across · The video's poles are hair-thin, grey-brown, slightly crooked with branch stubs, mostly short (about 10–20% of frame height). The scene's poles are ruler-straight, pure black and bolder. Several are far too tall, for example the black pole at about 38% across at t=0 running from mid-frame to the bottom edge (27% at t=8, 21% at t=17), which has no counterpart in the video.\n5. All times · isolated pine, about 45–50% across on the skyline · The video shows a pair of irregular, tufted pines with ragged crowns in the same tone as the other trees. The scene shows one flat, umbrella-shaped dark blob on a bare stem, which reads as a different kind of tree, and with no second tree beside it.\n6. All times · trunk shadows · In the video the snag and stump throw soft dark streaks to the lower right (clearest at t=8 from the snag base, 51–56% across). In the scene no cast shadows can be told apart from the dark logs; the snag and stump bases have no visible shadow to the right.\n\nKEEP (what already matches and must not change):\n- Tall two-tone snag position over time: about 67% → 50% → 42% → 39% across, top near 35–40% down, pale upper and darker lower. This tracks the video closely.\n- Stump position and colour at t=0 (about 78–79% across, bottom edge, red-brown).\n- The two dark leaning snags at right from t=8 onward (about 88% at t=8; 74% and 83% at t=14; 68% and 77% at t=17). Their positions and lean match the video.\n- Scattered thin poles breaking the skyline on the right half, and the isolated pine's horizontal position on the skyline.\n- Standing trunks meet the ground; no standing trunk floats.",
+   "usage": {
+    "prompt_tokens": 3449,
+    "completion_tokens": 3412,
+    "total_tokens": 6861,
+    "cost": 0.164072,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.164072,
+     "upstream_inference_prompt_cost": 0.027592,
+     "upstream_inference_completions_cost": 0.13648
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 2280,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  },
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nDIFFERENCES (most visible first, at most 6):\n1. All times · left 0–17% of frame, y 20–45% · video has two or three tall, sparse, ragged conifers standing on the skyline (3–10%), mid-green with gaps and visible trunks, plus a few small ones · scene has a dense clump of about 15 neat, saturated dark-green cones that runs down the slope well below the skyline, reading as a solid dark mass. The skyline row at 20–60% is likewise an even picket of identical small cones, where the video has only a few irregular trees at 25–50%.\n2. t=8–17 · stump relative to tall snag, centre-left · video keeps the stump clearly to the right of the snag at all times (offset about 6% at t=8, 3.5% at t=14, 2.5% at t=17) · scene stump starts correctly at t=0 (79% vs snag 67%) but slides too fast: about 1% right of the snag at t=8, then about 1.5% to its left at t=14 and t=17. It is also too tall late on, about 80 px against about 45 px in the video at t=14, and a saturated red-brown where the video's is grey-brown.\n3. All times · foreground and lower slopes, bottom 35% of frame · video's fallen logs are thin, dark grey and mostly buried in brush · scene shows many bright beige straight sticks lying on bare ground (e.g. t=8 at 3–10% and 30–45%; t=17 at 40–60% and 80–95%), which read as scattered pale matchsticks, much lighter and more numerous than the video.\n4. All times · slopes and skyline · video's dead poles are thin, grey-brown, slightly crooked or leaning, with broken branch stubs · scene's poles are thick, uniformly near-black, perfectly straight lines. At t=0 an oversized black pole at 37% spans y 45–100% of the frame, and two more stand at 2% and 8%; the video has only thin poles there.\n5. t=0–17 · tall snag at 67% → 39% · video snag is strongly two-tone: bright white upper half, dark charred lower half, with a ragged top · scene snag is a nearly uniform pale grey-beige line with only a short darker base. At t=8–17 it is thin and washed out against the rock and loses the white/dark contrast.\n6. All times · ground beside trunks · video's trunk shadows are soft, short and angled down-right (e.g. t=8 from the stump at 52–56%, y 80–92%), mostly absorbed by brush · scene's shadows are hard black horizontal bars as dark as the trunks (t=0 at 2–14% y 62%, 16–30% y 75%, 64–78% y 85%), so they read as extra fallen black logs.\n\nKEEP (what already matches and must not change):\n- Tall snag horizontal position and height over time: 67% → 50% → 42.5% → 39.5%, top at about y 37%, matching the video within about 1%.\n- Dark leaning snags on the right: t=8 at 87–90%; t=14 at 73% and 83%; t=17 at 68% and 77%. Positions, lean and height match the video well.\n- Isolated tufted pine at skyline centre: 50% → 48% → 45.5% → 45%, flat-topped crown on a thin trunk, tracking the video.\n- Stump position and size at t=0 (79%, bottom edge of frame).\n- Everything is grounded: no floating trunks, logs or trees at any time.\n- Shadows fall to the right of the trunks, which is the correct direction.",
+   "usage": {
+    "prompt_tokens": 3449,
+    "completion_tokens": 3378,
+    "total_tokens": 6827,
+    "cost": 0.162712,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.162712,
+     "upstream_inference_prompt_cost": 0.027592,
+     "upstream_inference_completions_cost": 0.13512
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 2189,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  }
+ ],
+ "accepted": true,
+ "director_note": "Snags, stump, logs, conifers, pine and shadows now render with no errors at 30 fps, and both critics confirm the landmark tracks and grounding. Logs too bright, poles too bold, conifers too dense and hard shadows are queued for tuning turns.",
+ "render_report": {
+  "tag": "main wiring: snags, trees, sun shadows_r1",
+  "console_errors": [],
+  "ready": true,
+  "rendered_at": "2026-12-04T13:53:49Z",
+  "load_seconds": 0,
+  "scene_duration": 17,
+  "reference_duration": 20.03,
+  "fps_estimate": 30,
+  "ui_text": []
+ },
+ "error": null,
+ "review": null,
+ "critics_piece": "snags, stump, fallen logs, living conifers, isolated pine and cast shadows now that they are wired: tall two-tone snag and stump positions over time, thin dead poles on the slopes and skyline, ragged spire conifers at left and along the skyline, the isolated tufted pine near the skyline centre, trunk shadows falling to the right, everything grounded. Ignore the sky, clouds, missing brush and the missing distant ridge.",
+ "kept_for_fix": null,
+ "run_in": "studio/lighthouse-studio.html"
+}

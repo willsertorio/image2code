@@ -1,0 +1,68 @@
+{
+ "n": 1,
+ "stage": "html",
+ "piece": "camera",
+ "started_at": "2026-12-04T12:50:27Z",
+ "ended_at": "2026-12-04T12:51:25Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scene/src/camera.js",
+ "prompt": "Write `scene/src/camera.js` (new file, about 60-90 lines). It only defines the camera path; no scene objects, no UI.\n\nWORLD CONVENTION (shared by every file): units are metres, +Y is up, the camera looks toward -Z, +X is to the right of the frame. The world origin (0,0,0) is the base of the tall pale dead snag that stands centre-right at t=0. The rocky ridge is farther away at negative Z (crest about z = -42, elevation about 16). The ground at the origin has elevation 0.\n\nCAMERA MOTION (a drone sliding right and pulling back, with constant heading): during the 17 s the camera moves in a straight line from about 18 m in front-left of the snag to about 31 m in front-right of it, staying about 10 m above the snag's base, always facing -Z and tilted down 5.5 degrees. No roll, no shake.\n\nExports required:\n- `export const DURATION = 17;`\n- `export const FOV = 55;` (vertical field of view in degrees), `export const NEAR = 0.1;`, `export const FAR = 12000;`\n- `export const KEYFRAMES` = array of `{ t, pos:[x,y,z], yaw, pitch }` (degrees; yaw 0 = looking along -Z, positive yaw turns left; pitch negative = looking down), with exactly these values:\n  - t=0:  pos (-5.5, 10.00, 17.1), yaw 0, pitch -5.5\n  - t=4:  pos (-2.8, 10.05, 20.2), yaw 0, pitch -5.5\n  - t=8:  pos (-0.1, 10.10, 23.2), yaw 0, pitch -5.5\n  - t=12: pos ( 2.6, 10.20, 26.3), yaw 0, pitch -5.5\n  - t=17: pos ( 5.9, 10.30, 30.1), yaw 0, pitch -5.5\n- `export function applyCamera(camera, t)`: clamp t to 0..DURATION; find the keyframe segment; interpolate position with a Catmull-Rom spline through the keyframe positions (parameterised by keyframe time, with end tangents clamped so there is no overshoot) and interpolate yaw and pitch linearly. Then set `camera.position`, set `camera.rotation.set(pitchRad, yawRad, 0, 'YXZ')`, and if `camera.fov !== FOV` or near/far differ, set `camera.fov = FOV; camera.near = NEAR; camera.far = FAR; camera.updateProjectionMatrix()`. Finish with `camera.updateMatrixWorld(true)`.\n\nIt must be a pure function of t: no module-level state that changes between calls, no use of clocks or Date. Import only `three` (`import * as THREE from 'three'`) if you need it. No console output.",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "reference/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "reference/frame_0.jpg"
+  },
+  {
+   "type": "image",
+   "file": "reference/frame_17.jpg"
+  }
+ ],
+ "context": [],
+ "model_reply": "Created `scene/src/camera.js` defining the 17-second camera path, projection constants, and the five specified keyframes. Implemented `applyCamera(camera, t)` as a pure function using a time-parameterized Catmull-Rom (cubic Hermite) spline with clamped endpoint tangents for position, linear interpolation for yaw and pitch, `'YXZ'` Euler orientation, conditional projection updates, and a world matrix refresh.\n\n```js\nimport * as THREE from 'three';\n\nexport const DURATION = 17;\nexport const FOV = 55;\nexport const NEAR = 0.1;\nexport const FAR = 12000;\n\nexport const KEYFRAMES = [\n  { t: 0,  pos: [-5.5, 10.00, 17.1], yaw: 0, pitch: -5.5 },\n  { t: 4,  pos: [-2.8, 10.05, 20.2], yaw: 0, pitch: -5.5 },\n  { t: 8,  pos: [-0.1, 10.10, 23.2], yaw: 0, pitch: -5.5 },\n  { t: 12, pos: [ 2.6, 10.20, 26.3], yaw: 0, pitch: -5.5 },\n  { t: 17, pos: [ 5.9, 10.30, 30.1], yaw: 0, pitch: -5.5 },\n];\n\nfunction findSegment(tc) {\n  const lastSegment = KEYFRAMES.length - 2;\n  for (let i = 0; i < lastSegment; i++) {\n    if (tc <= KEYFRAMES[i + 1].t) {\n      return i;\n    }\n  }\n  return lastSegment;\n}\n\nfunction tangentAt(index, axis) {\n  const last = KEYFRAMES.length - 1;\n  if (index <= 0) {\n    const a = KEYFRAMES[0];\n    const b = KEYFRAMES[1];\n    return (b.pos[axis] - a.pos[axis]) / (b.t - a.t);\n  }\n  if (index >= last) {\n    const a = KEYFRAMES[last - 1];\n    const b = KEYFRAMES[last];\n    return (b.pos[axis] - a.pos[axis]) / (b.t - a.t);\n  }\n  const prev = KEYFRAMES[index - 1];\n  const next = KEYFRAMES[index + 1];\n  return (next.pos[axis] - prev.pos[axis]) / (next.t - prev.t);\n}\n\nfunction interpolateAxis(i0, i1, axis, u, dt) {\n  const p0 = KEYFRAMES[i0].pos[axis];\n  const p1 = KEYFRAMES[i1].pos[axis];\n  const m0 = tangentAt(i0, axis) * dt;\n  const m1 = tangentAt(i1, axis) * dt;\n\n  const u2 = u * u;\n  const u3 = u2 * u;\n\n  const h00 = 2 * u3 - 3 * u2 + 1;\n  const h10 = u3 - 2 * u2 + u;\n  const h01 = -2 * u3 + 3 * u2;\n  const h11 = u3 - u2;\n\n  return h00 * p0 + h10 * m0 + h01 * p1 + h11 * m1;\n}\n\nexport function applyCamera(camera, t) {\n  const tc = THREE.MathUtils.clamp(Number.isFinite(t) ? t : 0, 0, DURATION);\n  const i0 = findSegment(tc);\n  const i1 = i0 + 1;\n  const k0 = KEYFRAMES[i0];\n  const k1 = KEYFRAMES[i1];\n\n  const dt = k1.t - k0.t;\n  const u = dt > 0 ? (tc - k0.t) / dt : 0;\n\n  const x = interpolateAxis(i0, i1, 0, u, dt);\n  const y = interpolateAxis(i0, i1, 1, u, dt);\n  const z = interpolateAxis(i0, i1, 2, u, dt);\n\n  const yawRad = THREE.MathUtils.lerp(k0.yaw, k1.yaw, u) * THREE.MathUtils.DEG2RAD;\n  const pitchRad = THREE.MathUtils.lerp(k0.pitch, k1.pitch, u) * THREE.MathUtils.DEG2RAD;\n\n  camera.position.set(x, y, z);\n  camera.rotation.set(pitchRad, yawRad, 0, 'YXZ');\n\n  if (camera.fov !== FOV || camera.near !== NEAR || camera.far !== FAR) {\n    camera.fov = FOV;\n    camera.near = NEAR;\n    camera.far = FAR;\n    camera.updateProjectionMatrix();\n  }\n\n  camera.updateMatrixWorld(true);\n}\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 4865,
+  "completion_tokens": 6187,
+  "total_tokens": 11052,
+  "cost": 0.1074,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.1074,
+   "upstream_inference_prompt_cost": 0.014595,
+   "upstream_inference_completions_cost": 0.092805
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 4972,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": "out/camera_r1/default.png",
+ "critic_notes": null,
+ "accepted": false,
+ "director_note": "camera.js matches the requested keyframes and is a pure function of t. The only console error is the missing main.js, which is expected until the wiring turn.",
+ "render_report": {
+  "tag": "camera_r1",
+  "console_errors": [
+   "scene/src/main.js does not exist"
+  ],
+  "ready": false,
+  "rendered_at": "2026-12-04T12:51:25Z"
+ },
+ "error": null,
+ "review": null,
+ "critics_piece": "camera path and blockout (nothing renders yet; main.js comes after terrain.js)",
+ "kept_for_fix": true,
+ "run_in": "studio/lighthouse-studio.html"
+}

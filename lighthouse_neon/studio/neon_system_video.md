@@ -7,7 +7,7 @@ Rules
 - Do only what the instruction asks. Do not rewrite parts of the file that it does not mention.
 - The target is the reference video. When the scene frames and the reference frames differ, the reference is right.
 - three.js r170 is available. Import it as `three` and add-ons as `three/addons/...` (the import map is in index.html). No other libraries unless the instruction names one.
-- Use only the asset files listed in the instruction, by the paths given. Do not invent asset paths or URLs.
+- Use only the asset files listed in the instruction, by the paths given. Do not invent asset paths or URLs. Listed `.gltf` models are loaded with `GLTFLoader` (`three/addons/loaders/GLTFLoader.js`) and `.hdr` images with `RGBELoader` (`three/addons/loaders/RGBELoader.js`); other three.js add-ons under `three/addons/` may be used when the instruction names them.
 - No UI of any kind: no text, panels, buttons, sliders, stats or help overlays. No user camera controls.
 - No console errors. Keep the scene at 30 fps or more on a standard laptop.
 

@@ -1,0 +1,132 @@
+{
+ "n": 21,
+ "stage": "html",
+ "piece": "light and shadow direction",
+ "started_at": "2026-12-04T14:52:28Z",
+ "ended_at": "2026-12-04T14:52:57Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scene/src/main.js",
+ "prompt": "Edit `scene/src/main.js`. Keep the file's structure and the whole scene contract exactly as it is (`setTime`, `play`, `tick`, `renderAt`, `onResize`, `window.__scene`, the page styles, `renderer.setPixelRatio(1)`, `NoToneMapping`, sRGB output, the shadow map settings in `createRenderer` including `shadowMap.autoUpdate = false`, the `modules` list and its order, `skipBlockoutLandmarks: true`, the background colour, `makeInflatedDepthMaterial`). Change ONLY the numbers listed below. No UI, no helpers, no console output, no user camera controls, no fog, no tone mapping, no post-processing, no extra lights.\n\nWhy: in the reference video the sun is on the LEFT and clearly BEHIND the hill, so each standing dead trunk throws a long, DARK shadow that runs DIAGONALLY down-right in the frame (to the right and toward the viewer). Look at the reference at 4 s and 8 s: a dark line leaves the base of the tall pale snag and of the short stump and runs down to the right. In the scene the shadows are faint, hair-thin and almost horizontal, and the shaded areas are not much darker than the lit ones.\n\nWorld reminder: metres, +Y up, the camera looks toward -Z, +X is frame right, so 'toward the viewer' is +Z. Mesh names: `terrain`, `snags`, `fallenLogs`, `conifers`, `isolatedPine`, `brush`, `sky`.\n\n## 1. In `addLights`\n- Hemisphere light: `new THREE.HemisphereLight('#cfe0ff', '#7a7468', 0.85)` (was intensity 1.05). Less fill, so shadows are darker.\n- Sun: colour `'#fff0d8'`, intensity `3.9` (was 2.9).\n- `sun.target.position.set(0, 6, -30)` unchanged.\n- `sun.position.set(-120, 118, -95)` (was (-135, 116, -60)). The sun is now further behind the hill, so shadows fall toward +X AND toward +Z, about 28 degrees off the X axis in plan, which reads as a diagonal down-right line in the frame.\n- Shadow camera: left/right/top/bottom -90/90/90/-90, `near = 20`, `far = 440`, map size 4096, `bias = -0.0005`, `normalBias = 0.05`. Keep `sun.shadow.radius = 3`. Call `sun.shadow.camera.updateProjectionMatrix()` as now.\n\n## 2. In `init()`\n- Change the inflation of the snag shadow casters from `makeInflatedDepthMaterial(0.08)` to `makeInflatedDepthMaterial(0.15)`, so the shadows of the thin poles are solid dark lines a few pixels wide. Keep `snagsMesh.castShadow = true` and `snagsMesh.receiveShadow = false`.\n- Everything else in `init()` unchanged (terrain and sky flags, `renderer.shadowMap.needsUpdate = true` after the modules are built and after the custom depth material is set).\n\n## Result to aim for\n- At 4 s, 8 s and 12 s a clearly dark shadow line runs from the base of the tall pale snag and from the base of the stump diagonally to the RIGHT and DOWN the frame, at least 8% of the frame width long. The leaning dark snags at the right (from 8 s) and the thin poles on the rock face each throw a dark diagonal line to the right.\n- Shaded ground is clearly darker than sunlit ground (roughly one third of its brightness), not black.\n- The rock face stays mostly pale and sunlit on its upward-facing slabs; step faces looking toward the camera are a shade darker (mid grey, not black).\n- The upper half of the tall snag is still bright grey-white, lighter than the rock behind it.\n- No console errors, ready = true, 30 fps or more.",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "reference/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/snags visibility fix_r1/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/snags visibility fix_r1/compare_4.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/snags visibility fix_r1/compare_8.jpg"
+  }
+ ],
+ "context": [],
+ "model_reply": "Updated `addLights` to reduce hemisphere fill (`#cfe0ff`/`#7a7468`, intensity `0.85`), increase sun strength (`#fff0d8`, intensity `3.9`), move the sun further behind the hill to `(-120, 118, -95)`, and adjust the shadow camera `far` to `440` and `normalBias` to `0.05`. Also increased the snag shadow caster inflation in `init()` from `0.08` to `0.15` so standing snag shadows read as solid dark diagonal lines.\n\n```js\nimport * as THREE from 'three';\nimport { DURATION, FOV, NEAR, FAR, applyCamera } from './camera.js';\nimport * as terrain from './terrain.js';\nimport * as snags from './snags.js';\nimport * as trees from './trees.js';\nimport * as brush from './brush.js';\nimport * as sky from './sky.js';\n\nconst modules = [terrain, snags, trees, brush, sky];\n\nfunction setupPageStyles() {\n  const rootStyle = document.documentElement.style;\n  rootStyle.margin = '0';\n  rootStyle.height = '100%';\n  rootStyle.overflow = 'hidden';\n  rootStyle.background = '#000';\n\n  const bodyStyle = document.body.style;\n  bodyStyle.margin = '0';\n  bodyStyle.height = '100%';\n  bodyStyle.overflow = 'hidden';\n  bodyStyle.background = '#000';\n}\n\nfunction createRenderer() {\n  const existingCanvas = document.querySelector('canvas');\n  const options = { antialias: true };\n  if (existingCanvas) {\n    options.canvas = existingCanvas;\n  }\n\n  const renderer = new THREE.WebGLRenderer(options);\n  renderer.setPixelRatio(1);\n  renderer.setSize(window.innerWidth, window.innerHeight, false);\n  renderer.outputColorSpace = THREE.SRGBColorSpace;\n  renderer.toneMapping = THREE.NoToneMapping;\n  renderer.shadowMap.enabled = true;\n  renderer.shadowMap.type = THREE.PCFSoftShadowMap;\n  renderer.shadowMap.autoUpdate = false;\n\n  const canvas = renderer.domElement;\n  canvas.style.display = 'block';\n  canvas.style.width = '100vw';\n  canvas.style.height = '100vh';\n\n  if (!existingCanvas) {\n    document.body.appendChild(canvas);\n  }\n\n  return renderer;\n}\n\nfunction addLights(scene) {\n  const hemi = new THREE.HemisphereLight('#cfe0ff', '#7a7468', 0.85);\n  hemi.name = 'hemiLight';\n  scene.add(hemi);\n\n  const sun = new THREE.DirectionalLight('#fff0d8', 3.9);\n  sun.name = 'sunLight';\n  sun.target.position.set(0, 6, -30);\n  sun.position.set(-120, 118, -95);\n  sun.castShadow = true;\n  sun.shadow.mapSize.set(4096, 4096);\n  sun.shadow.camera.left = -90;\n  sun.shadow.camera.right = 90;\n  sun.shadow.camera.top = 90;\n  sun.shadow.camera.bottom = -90;\n  sun.shadow.camera.near = 20;\n  sun.shadow.camera.far = 440;\n  sun.shadow.camera.updateProjectionMatrix();\n  sun.shadow.radius = 3;\n  sun.shadow.bias = -0.0005;\n  sun.shadow.normalBias = 0.05;\n  scene.add(sun);\n  scene.add(sun.target);\n  sun.target.updateMatrixWorld();\n}\n\nfunction makeInflatedDepthMaterial(amount) {\n  const mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });\n  mat.customProgramCacheKey = () => 'inflated-depth-' + amount.toFixed(3);\n  mat.onBeforeCompile = (shader) => {\n    shader.vertexShader = shader.vertexShader.replace(\n      '#include <begin_vertex>',\n      '#include <begin_vertex>\\n\\ttransformed += normalize( normal ) * ' + amount.toFixed(3) + ';'\n    );\n  };\n  return mat;\n}\n\nsetupPageStyles();\n\nconst renderer = createRenderer();\nconst scene = new THREE.Scene();\nscene.background = new THREE.Color('#2f6fd0');\n\nconst initialAspect = window.innerWidth / Math.max(window.innerHeight, 1);\nconst camera = new THREE.PerspectiveCamera(FOV, initialAspect, NEAR, FAR);\napplyCamera(camera, 0);\n\naddLights(scene);\n\nconst ctx = {\n  scene,\n  camera,\n  renderer,\n  skipBlockoutLandmarks: true,\n  assets: {\n    textureLoader: new THREE.TextureLoader(),\n    textures: new Map(),\n  },\n};\n\nlet time = 0;\nlet playing = true;\nlet lastNow = null;\n\nfunction renderAt(t) {\n  applyCamera(camera, t);\n  for (let i = 0; i < modules.length; i++) {\n    const mod = modules[i];\n    if (typeof mod.update === 'function') {\n      mod.update(ctx, t);\n    }\n  }\n  renderer.render(scene, camera);\n}\n\nfunction setTime(t) {\n  playing = false;\n  time = THREE.MathUtils.clamp(Number(t) || 0, 0, DURATION);\n  renderAt(time);\n}\n\nfunction play() {\n  playing = true;\n  lastNow = null;\n}\n\nfunction onResize() {\n  const width = window.innerWidth;\n  const height = Math.max(window.innerHeight, 1);\n  renderer.setPixelRatio(1);\n  renderer.setSize(width, height, false);\n  camera.aspect = width / height;\n  camera.updateProjectionMatrix();\n  renderAt(time);\n}\n\nwindow.addEventListener('resize', onResize);\n\nwindow.__scene = {\n  camera,\n  renderer,\n  scene,\n  ready: false,\n  duration: DURATION,\n  setTime,\n  play,\n};\n\nfunction tick(now) {\n  if (playing) {\n    if (lastNow !== null) {\n      const dt = Math.min(Math.max((now - lastNow) * 0.001, 0), 0.1);\n      time += dt;\n      if (time >= DURATION) {\n        time = time % DURATION;\n      }\n    }\n    lastNow = now;\n    renderAt(time);\n  }\n  requestAnimationFrame(tick);\n}\n\nasync function init() {\n  for (let i = 0; i < modules.length; i++) {\n    const mod = modules[i];\n    if (typeof mod.build === 'function') {\n      await mod.build(ctx);\n    }\n  }\n\n  const terrainMesh = scene.getObjectByName('terrain');\n  if (terrainMesh) {\n    terrainMesh.receiveShadow = true;\n    terrainMesh.castShadow = false;\n  }\n  const skyMesh = scene.getObjectByName('sky');\n  if (skyMesh) {\n    skyMesh.castShadow = false;\n    skyMesh.receiveShadow = false;\n  }\n  const snagsMesh = scene.getObjectByName('snags');\n  if (snagsMesh) {\n    snagsMesh.castShadow = true;\n    snagsMesh.receiveShadow = false;   // the inflated caster would otherwise shade the trunks themselves\n    snagsMesh.customDepthMaterial = makeInflatedDepthMaterial(0.15);\n  }\n  renderer.shadowMap.needsUpdate = true;\n\n  time = 0;\n  renderAt(0);\n  window.__scene.ready = true;\n\n  playing = true;\n  lastNow = null;\n  requestAnimationFrame(tick);\n}\n\ninit();\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 7984,
+  "completion_tokens": 3119,
+  "total_tokens": 11103,
+  "cost": 0.070737,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.070737,
+   "upstream_inference_prompt_cost": 0.023952,
+   "upstream_inference_completions_cost": 0.046785
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 1185,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": "out/light and shadow direction_r1/default.png",
+ "critic_notes": [
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nDIFFERENCES (most visible first, at most 6):\n1. t=4–12 s · base of the tall snag and stump (scene ~35–50% across, 80–90% down) · the video shows a short dark shadow stroke running from each base steeply down-right, about 5–8% of frame width, clearly attached to the trunk foot. The scene shows a near-horizontal dark line through the snag base that extends mostly to the LEFT (t=4 ~41–61% across, t=8 ~39–50%). It reads as a lying log, not a cast shadow, and no down-right shadow from the snag or stump is readable.\n2. t=8–17 s · leaning dark snags and thin poles on the right (scene 70–100% across, 55–80% down) · the video's shadows are short, diagonal down-right, soft and of moderate darkness. The scene's dark lines are long (8–12% of width), almost perfectly horizontal, hard-edged and near-black. Several float at mid-pole height rather than starting from a base, so they read as crossbars or logs.\n3. t=8–17 s · foot of the rock face, right third (video 75–100% across, 62–78% down) · the video has a broad dark shaded band under the lowest ledge, which is the strongest shadow mass in the frame. The scene's rock stays pale right down to the brush, with no shaded band.\n4. All times · upper half of the tall snag · in the video it is bright near-white, clearly brighter than the tan rock behind it. In the scene it is light grey, only slightly lighter than the rock, and at t=12–17 s it nearly merges with the pale rock (~44–46% across, 40–60% down).\n5. All times · left hillside and foreground (0–40% across, 40–100% down) · the video shows soft mid-tone light with gentle lit and shaded variation. The scene is much darker and higher in contrast, with near-black clumps against bright patches, so it looks under-lit rather than sunlit.\n6. All times · rock step faces (50–100% across, 40–65% down) · the video's shaded step faces are short, irregular dark cracks and ledges, with dark undersides. The scene's steps are smooth, evenly graded mid-grey bands with little truly dark tone.\n\nKEEP (what already matches and must not change):\n- The rock face is pale and sunlit overall, with the brightest tone on its upper surfaces.\n- The cloud at upper right has a bright lit edge and a grey shaded body.\n- The tall snag is light in its upper half and dark in its lower half; the leaning snags and stump are dark silhouettes.\n- The sun direction implied on the rock, lit from the upper left, is consistent with the video.\n- The ridge line has a lit grassy top with a darker conifer silhouette at the left.",
+   "usage": {
+    "prompt_tokens": 4202,
+    "completion_tokens": 3055,
+    "total_tokens": 7257,
+    "cost": 0.155816,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.155816,
+     "upstream_inference_prompt_cost": 0.033616,
+     "upstream_inference_completions_cost": 0.1222
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 2138,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  },
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nDIFFERENCES (most visible first, at most 6):\n1. t=4–17 · base of the tall snag and stump (scene 40–55% across, 80–90% down) · the video shows a dark diagonal shadow running from the snag base right and down toward the viewer, steeply angled and about a quarter of the snag's height (clearest at t=4 and t=8) · the scene has no readable diagonal shadow leaving the snag or stump base. The only dark line there is thin, near-horizontal and extends mostly to the left of the base, so it reads as a fallen log.\n2. t=0–17 · rock face, right half of the scene · the video has no bold stripes on the rock, only subtle shadows · the scene's dark lines on the rock are near-horizontal dashes (e.g. t=8 at 77–87% across, 62% down; t=12 at 71–78% and 83–95%). They cross the poles at mid-height like crossbars rather than starting at the pole bases and running right and down, so they read as floating logs or \"+\" shapes, not cast shadows.\n3. t=8–17 · lower-right rock (video 80–100% across, 60–80% down) · the video shows a broad, deep blue-black shaded band under the rock ledge and behind the leaning snags, in strong contrast with the sunlit rock above · the scene's rock there stays uniformly pale beige-grey with no large shaded mass.\n4. t=0–17 · whole rock face · the video has crisp, dark, irregular step faces and cracks against bright cream slabs · the scene has soft, smooth, low-contrast tan bands. Step faces are only slightly darker than the tops and have blurry edges, so the rock looks flatter-lit.\n5. t=12–17 · tall snag upper half · the video's snag is bright white, clearly lighter than the rock and brush behind it · the scene's snag is thin, pale grey and almost the same value as the pale rock behind it. It nearly disappears at t=17 and is only clearly lighter at t=0–4.\n6. t=0–17 · leaning dark snags and thin poles on the right (scene 75–98% across) · in the video their bases sit in darker, shadowed brush · in the scene they stand on evenly lit ground with no dark shadow attached at the foot, so they look unanchored.\n\nKEEP (what already matches and must not change):\n- The rock face reads as mostly pale and sunlit, with the correct overall brightness against the darker brush foreground.\n- The left hillside shows both lit yellow-green patches and dark shaded brush, and the ridge line is darker than the sky.\n- The cloud at upper right has bright white tops and a grey shaded underside.\n- The tall snag has a light upper section and dark lower trunk at t=0–8; the stump is dark.\n- The overall sun direction is correct: light comes from the left and shaded sides face right.",
+   "usage": {
+    "prompt_tokens": 4202,
+    "completion_tokens": 2974,
+    "total_tokens": 7176,
+    "cost": 0.152576,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.152576,
+     "upstream_inference_prompt_cost": 0.033616,
+     "upstream_inference_completions_cost": 0.11896
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 2024,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  }
+ ],
+ "accepted": false,
+ "director_note": "The sun moved behind the hill but the shadows still read as near-horizontal bars, the white snag top went grey (RF-06 risk) and the left hillside got darker. Reverting to the T18 light and trying a different approach: a higher sun and a self-lit white snag.",
+ "render_report": {
+  "tag": "light and shadow direction_r1",
+  "console_errors": [],
+  "ready": true,
+  "rendered_at": "2026-12-04T14:52:57Z",
+  "load_seconds": 0,
+  "scene_duration": 17,
+  "reference_duration": 20.03,
+  "fps_estimate": 30,
+  "ui_text": []
+ },
+ "error": null,
+ "review": null,
+ "critics_piece": "lighting and cast shadows: the tall snag, the stump, the leaning dark snags and the thin poles each throw a clearly readable DARK shadow line across the ground / rock toward the right and slightly down the frame (toward the viewer); rock face still mostly pale and sunlit with darker step faces; upper half of the tall snag still clearly lighter than the rock behind it; hillside, ridge and cloud each show lit and shaded tones. Ignore brush hue, log colour, conifer shapes, sky colour and the stump-versus-snag offset.",
+ "kept_for_fix": null,
+ "run_in": "studio/lighthouse-studio.html"
+}

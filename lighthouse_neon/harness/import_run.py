@@ -8,7 +8,7 @@ Writes scene/src/*.js (the accepted state), turns/NNN.md, trajectory/turn_NNN.js
 """
 import argparse, base64, json, pathlib, shutil, sys
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+ROOT = pathlib.Path(__file__).resolve().parent.parent  # replaced by --root for another sample folder
 
 
 def save_render(r):
@@ -27,7 +27,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("run")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--root", help="sample folder to unpack into (default: lighthouse_neon)")
     a = ap.parse_args()
+    global ROOT
+    if a.root:
+        ROOT = pathlib.Path(a.root).resolve()
+    (ROOT / "turns").mkdir(parents=True, exist_ok=True)
+    (ROOT / "scene" / "src").mkdir(parents=True, exist_ok=True)
     run = json.loads(pathlib.Path(a.run).read_text())
     if run.get("kind") != "lighthouse-studio-run":
         sys.exit("Not a Lighthouse Studio run file.")

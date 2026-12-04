@@ -1,0 +1,93 @@
+{
+ "n": 26,
+ "stage": "html",
+ "piece": "final review",
+ "started_at": "2026-12-04T15:22:45Z",
+ "ended_at": "2026-12-04T15:24:07Z",
+ "builder_model": null,
+ "file": "",
+ "prompt": "(review only: critics judge \"final\")",
+ "attachments": [],
+ "context": [],
+ "model_reply": "",
+ "finish_reason": null,
+ "usage": null,
+ "file_written": false,
+ "screenshot": "out/final_review_26/default.png",
+ "critic_notes": [
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "**Rubric criteria**\n\n- **PA-05: pass.** Many fallen grey and dark logs and branches lie criss-crossed across the foreground slope at every sampled time.\n- **RF-02: pass.** A white and blue-grey cloud bank fills the right 45% of the sky and comes down to the ridge crest with no clear blue band beneath it.\n- **RF-03: pass.** The centre-right ridge is mostly pale grey bedrock, with dark tones confined to narrow ledge shadows and fallen logs.\n- **RF-05: pass.** Olive to yellow-green grass patches show between brush and logs across the foreground and left slope.\n- **RF-06: pass.** At 0 s the snag at about 67% across is bright white along its upper half, clearly lighter than the rock behind, and dark charcoal over its lower third or more.\n- **SF-01: pass.** The scene reads as a continuous burned hillside with bare snags, living conifers and tufted purplish scrub, and no sky shows through the ground.\n- **SF-03: pass.** The skyline conifers are jagged spires, widest low and tapering to points.\n- **SF-04: pass.** An isolated pine with a bare trunk and a foliage tuft at the top stands at about 50% across on the skyline at all times.\n- **CO-01: pass.** At 0 s the ridge crest across the right half sits about 31–34% down from the top.\n- **CO-03: pass (borderline).** At 0 s the short stump sits at about 79% from the left, just inside the 80% limit, and is cut off by the bottom edge.\n- **CO-04: pass.** At 0 s the ground mass covers about two-thirds of the frame, with sky only above the skyline.\n- **LI-02: pass.** Dark trunk shadows run from the snag bases toward the lower right, clearest from 6 s to 17 s.\n- **RE-03: pass.** Trunks, logs and shrubs meet the ground at their bases, with nothing floating or overhanging.\n- **RE-04: pass.** Ground, ridge and cloud bank each show both lit and shaded tones with colour variation.\n- **VC-01: pass.** The stump is right of the tall snag at 8 s, roughly aligned with it at 10–12 s, and left of it by 14–17 s.\n- **VC-02: pass.** No rock is visible at the bottom-left at 0 s; a grey outcrop enters at the bottom edge by 6 s and stays in the bottom-left quadrant from 8 s to 17 s.\n- **VC-03: pass.** A low blue-grey distant ridge shows at the far right edge behind the hill shoulder from 12 s to 17 s (first hinted at 10 s).\n- **VC-04: pass.** Terrain and sky reach all four borders at every sampled time, with no voids.\n\nVERDICT: pass\n\nDIFFERENCES (most visible first, at most 6):\n1. All times · ridge, 30–100% across, 30–65% down · the video shows warm tan-beige angular bedrock with fine fractures and diagonal cracks · the scene shows cooler grey, smooth rounded parallel terraces with regular green moss stripes, which look sculpted.\n2. All times · left skyline, 0–18% across, 8–40% down · the video shows a few sparse, lighter-green pines among thin dead snags · the scene shows a dense, very dark green cluster of conifers that is taller and more saturated, plus an extra row of small dark conifers along the centre skyline.\n3. 8–17 s · lower right of the ridge, 70–100% across, 55–75% down · the video shows a broad dark shadowed band where the ridge falls away, with dense purple-brown brush below · the scene keeps this area evenly lit pale rock and grass, with less contrast.\n4. All times · left and centre foreground slope · the video shows dense, fine purplish-brown twiggy shrubs covering most of the ground · the scene shows more open green grass with long straight pale logs and sparser, clumpier scrub.\n5. All times · tall snag · the video's upper trunk is thin weathered grey-white · the scene's is a thicker, pure bright white bar with a hard edge at the transition to dark.\n6. All times · sky · the video has a wispy cloud at upper left (25–45% across) and a crisp-edged cloud bank · the scene has a small lens-shaped cloud at upper centre and a softer, blurrier bank with a white haze low on the right.\n\nKEEP (what already matches and must not change):\n- Camera path: the tall snag drifts from about 67% across at 0 s to about 39% at 17 s, matching the video, and the stump parallax and crossing are right.\n- The 0 s framing: ridge crest height, sky-to-ground split, and the stump cut off by the bottom edge.\n- The white-over-charcoal snag, the isolated tufted pine at centre skyline, and the tall thin dark snags entering on the right from 6 s.\n- The grey outcrop entering at bottom-left from 6–8 s and the distant blue ridge at far right from 12 s.\n- The right-hand cloud bank reaching the ridge, the deep blue sky, the rightward trunk shadows, and the olive grass with scattered fallen logs.",
+   "usage": {
+    "prompt_tokens": 9301,
+    "completion_tokens": 4384,
+    "total_tokens": 13685,
+    "cost": 0.249768,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.249768,
+     "upstream_inference_prompt_cost": 0.074408,
+     "upstream_inference_completions_cost": 0.17536
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 2635,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  },
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "**Rubric criteria**\n\n- **PA-05: pass.** Many pale and dark fallen trunks and branches criss-cross the foreground slope at all times, for example bottom centre at 0–8 s.\n- **RF-02: pass.** A white and pale-grey cloud bank fills the right 40–45% of the sky and meets the ridge line across the right third, with no blue band beneath it. It is lighter and hazier than the video's cloud.\n- **RF-03: pass (borderline).** Pale grey bedrock terraces cover a little over half of the centre-right ridge, and dark tones are limited to narrow bands and logs. The rock is cool grey and smooth, not warm tan and fractured.\n- **RF-05: pass.** Olive and yellow-green grass patches lie between brush and logs on the foreground and left slope.\n- **RF-06: pass.** At 0 s the tall snag at about 67% across is bright white in its upper half, brighter than the rock behind, and dark charcoal in its lower third.\n- **SF-01: pass.** The scene reads as a continuous burned rocky hillside with snags, conifers and tufted purple-brown scrub, and no sky shows through the ground.\n- **SF-03: pass.** The skyline conifers are dark spires with jagged edges, widest low and tapering to points.\n- **SF-04: pass.** An isolated pine with a bare trunk and a flat top tuft stands at about 50% across on the skyline in every frame.\n- **CO-01: pass.** At 0 s the ridge crest across the right half sits about 32–34% down from the top.\n- **CO-03: pass (borderline).** At 0 s the short stump sits at about 79% across and runs off the bottom edge.\n- **CO-04: pass.** At 0 s the ground mass covers about 68–70% of the frame, with sky only above the skyline.\n- **LI-02: pass.** Dark trunk shadows run toward the lower right from the snag and stump, clearest at 8–17 s.\n- **RE-03: pass.** Trunks, logs and shrubs meet the ground at their bases, and nothing visibly floats.\n- **RE-04: pass.** Ground, ridge and cloud all show lit and shaded tones with colour variation.\n- **VC-01: pass (borderline).** The stump is right of the tall snag at 8 s, overlaps it at about 12–14 s, and is clearly left of it at 16–17 s. The crossing finishes close to the 14 s limit.\n- **VC-02: pass.** No rock shows at the bottom-left at 0 s. A grey outcrop enters the bottom edge by 6 s and stays in the bottom-left quadrant through 17 s.\n- **VC-03: pass.** A dark blue-grey distant ridge shows at the far right edge, about 40% down, from 12 s to 17 s.\n- **VC-04: pass.** Terrain and sky reach all four borders in every frame, with no voids.\n\nVERDICT: fail\n\nAll rubric criteria pass, but at a glance the scene still reads as a rendered landscape and would not be mistaken for the video.\n\nDIFFERENCES (most visible first, at most 6):\n1. All times · ridge, 30–100% across, 30–75% down · the video shows one broad dome of warm tan-beige bedrock, heavily fractured into blocky ledges with sharp crevice shadows · the scene shows smooth, cool-grey parallel terraces receding diagonally to the upper left, striped with green and brown bands and with almost no fracture texture.\n2. All times · sky, right 45% · the video shows a dense, darker blue-grey cloud mass with a bright white rim and a firm edge · the scene shows a paler, hazy white-grey cloud with soft edges and less contrast.\n3. All times · left skyline, 0–20% across · the video shows a few tall, sparse, lighter-green pines among many thin grey snags · the scene shows a dense cluster of very dark green spruce spires that reads as a solid dark block.\n4. 8–17 s · tall snag and short stump · in the video the stump stays right of the snag through 17 s, with the gap narrowing from about 6% to about 2.5% of frame width · in the scene the stump overlaps the snag at about 12–14 s and ends up left of it by 16 s.\n5. All times · foreground and left slope · the video shows dense, fine, grey-purple twiggy brush with muted grass · the scene shows more saturated green ground with sparser, blobbier shrubs and thicker, more evenly scattered pale logs.\n6. 8–17 s · right of the snag, 70–90% across · the video shows two tall, thin, leaning charred snags in front of the shaded rock face · the scene shows several straighter, evenly spaced black poles and bar-like dark logs on the terraces that look more regular.\n\nKEEP (what already matches and must not change):\n- Camera path and framing: the tall snag moves from about 67% to about 39% across, the skyline height is right, and the ground-to-sky ratio is about 70/30.\n- The white-over-charcoal tall snag, and the short stump cut off by the bottom edge at 0 s.\n- The grey rock outcrop that enters the bottom-left from about 6 s.\n- The distant blue-grey ridge at the far right from 12 s.\n- The isolated tufted pine at the centre of the skyline.\n- The rightward trunk shadows.\n- The cloud bank meeting the ridge on the right, with clear blue sky and a small wispy cloud on the left.\n- The olive grass patches and scattered fallen logs in the foreground.",
+   "usage": {
+    "prompt_tokens": 9301,
+    "completion_tokens": 4992,
+    "total_tokens": 14293,
+    "cost": 0.274088,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.274088,
+     "upstream_inference_prompt_cost": 0.074408,
+     "upstream_inference_completions_cost": 0.19968
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 3131,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  }
+ ],
+ "accepted": true,
+ "director_note": "review",
+ "render_report": {
+  "tag": "final_review_26",
+  "console_errors": [],
+  "ready": true,
+  "rendered_at": "2026-12-04T15:22:45Z",
+  "load_seconds": 0,
+  "scene_duration": 17,
+  "reference_duration": 20.03,
+  "fps_estimate": 30,
+  "ui_text": []
+ },
+ "error": null,
+ "review": true,
+ "critics_piece": "final",
+ "kept_for_fix": null,
+ "run_in": "studio/lighthouse-studio.html"
+}

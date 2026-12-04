@@ -1,0 +1,139 @@
+{
+ "n": 4,
+ "stage": "html",
+ "piece": "terrain landforms",
+ "started_at": "2026-12-04T13:03:34Z",
+ "ended_at": "2026-12-04T13:05:31Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scene/src/terrain.js",
+ "prompt": "Rewrite `scene/src/terrain.js` (keep it under 450 lines). Keep the file's structure and every export (`heightAt`, `zoneAt`, `LANDMARKS`, `build`). Change ONLY what is listed below. Use only `three`. No textures or assets yet, no lights, no sky, no UI, no console output, no `Math.random` (everything deterministic).\n\nWORLD CONVENTION (unchanged): metres, +Y up, the camera looks toward -Z, +X is frame-right, origin = base of the tall pale snag. The camera flies from (-5.5, 10, 17.1) at t=0 to (5.9, 10.3, 30.1) at t=17, always facing -Z, pitched down 5.5 degrees, FOV 55.\n\n## 1. New height function (replace the body of `evalTerrain`; keep returning `{ h, u, faceFade, leftHill, knoll, ledge }`)\nAdd a deterministic 2D value noise `vnoise(x, z)` returning -1..1 (integer-lattice hash with sin/fract or integer mixing, smooth interpolation) and `fbm(x, z)` = 3 octaves (amplitudes 0.5, 0.25, 0.125, frequency doubling), normalised to about -1..1. Then:\n```\nlet h = -0.06 * clamp(x, -80, 120);\nconst front = -12 + 0.9 * Math.min(0, x);\nconst u = clamp((front - z) / 30, 0, 1);\nconst faceFade = ss(-40, -15, x) * (1 - 0.7 * ss(50, 90, x));     // right shoulder now drops faster\nconst crestH = 17 + 0.05 * clamp(x, 0, 60);                        // keeps the crest level toward the right\nconst base = crestH * u * u * (3 - 2 * u);\n// stepped rock strata: flat treads and steep risers about 1.7 m high, dipping down to the right\nconst n1 = fbm(x * 0.06, z * 0.06);\nconst s = base / 1.7 + 0.05 * x + 0.5 * n1;\nconst fl = Math.floor(s);\nconst terr = (fl + ss(0.5, 0.9, s - fl) - 0.05 * x - 0.5 * n1) * 1.7;\nconst k = ss(0.03, 0.2, u);\nh += (base + (terr - base) * k) * faceFade;\nh += 2 * ss(-50, -72, z) * ss(20, 5, x);                           // far plateau (was 3)\nh += 9 * ss(-10, -55, x) * ss(15, -30, z);                         // left brushy rise (was 12)\nh += 6 * ss(-35, -70, z) * ss(-10, -35, x);                        // NEW back-left plateau: fills the valley left of the crest\nconst leftHill = 4 * Math.exp(-((x + 50) ** 2 + (z + 30) ** 2) / 400);   // was 14 at (-62,-25)\nh += leftHill;\nconst knoll = 2.5 * Math.exp(-(((x + 9) / 5) ** 2 + ((z - 9) / 4) ** 2)); // narrower: was centre -8, radius 6\nh += knoll;\nconst ledge = 1.0 * Math.exp(-(((x - 27) / 13) ** 2 + ((z + 6) / 3) ** 2));\nh += ledge;\n// small natural roughness (keep amplitudes exactly; objects are placed with heightAt)\nh += 0.30 * fbm(x * 0.12, z * 0.12) + 0.12 * fbm(x * 0.45 + 31.7, z * 0.45 - 12.3) * (0.5 + knoll + k * faceFade);\nreturn { h, u, faceFade, leftHill, knoll, ledge };\n```\nIn `zoneFromTerms`: change the lefthill test to `terms.leftHill > 1.5` and the rock test to `terms.u > 0.15 && terms.faceFade > 0.25 && x > -42`. Everything else there stays.\n\n## 2. Terrain mesh: finer near the camera, much larger overall\nReplace the uniform grid by a grid with non-uniform line spacing (still ONE indexed mesh named `terrain`, `MeshLambertMaterial({ vertexColors: true })`, `computeVertexNormals()`):\n- x lines: every 0.5 m from -70 to 80; outside that range the spacing grows by a factor 1.18 per line until the lines reach -700 on the left and 800 on the right (clamp the last line to those values).\n- z lines: every 0.5 m from -100 to 45; beyond -100 the spacing grows by 1.18 per line down to -800; beyond 45 it grows by 1.18 per line up to 90.\n- y = heightAt(x, z) at every vertex; vertex colour by zone with the same zone colours as now.\n- After `computeVertexNormals()`: for vertices in zone `rock`, `ledge` or `knoll` whose normal.y < 0.78 (the steep risers), multiply the colour by 0.70, so the strata steps read as darker lines.\nThere must be no hole or edge of the ground visible from the camera path.\n\n## 3. Landmark numbers (update both `LANDMARKS` and the shapes; all other landmarks stay exactly as they are)\n- `tallSnag`: height 12.6 (lower charred piece 5 m, upper pale piece 7.6 m). Position stays (0, 0).\n- `stump`: move to (0.5, 6.5). Height 5.5 unchanged.\n- `leftConifers`: replace the list by 7 slimmer, shorter trees, base radius = 0.13 x height: (-44,-27) h 10.5, (-41,-30) h 9.5, (-46,-31) h 9, (-38,-25) h 7, (-49,-34) h 8.5, (-36,-33) h 6.5, (-52,-38) h 8. In the video their tops are about 9% below the top of the frame at 0 s and about 18% at 17 s, standing on a skyline about 33% down; they must not touch the frame top.\n- `skylineConifers`: use base radius 0.14 x height (positions and heights unchanged).\n- `distantRidge`: box centred at (2700, -110, -3000), width 4600, height 450, depth 200, so its top is at y = 115. Colour `#3d4f6b` unchanged.\n\n## 4. Build switch\nIn `build(ctx)`: always add the terrain mesh; add the `blockoutLandmarks` group only `if (!ctx.skipBlockoutLandmarks)`.\n\n## What the result must look like (check against the reference frames)\n- t = 0 s: the rock crest runs nearly level at about 30-31% down from the top across the whole right half; the left hillside skyline (frame left edge to about 30% across) sits about 33% down and joins the crest without a deep notch.\n- t = 12 s and 17 s: the crest drops at the far right (about 39% down at the right edge at 12 s, lower at 17 s) and the dark blue-grey distant ridge shows above it in the last 2-8% of the frame width, its top about 37% down.\n- The rock face shows stepped ledges (strata) running slightly downhill to the right.\n- The grey knoll in the bottom-left stays off screen at 0 s and covers about 0-33% of the width at 8-17 s.",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "reference/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/main wiring_r1/sheet.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/main wiring_r1/compare_0.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/main wiring_r1/compare_12.jpg"
+  },
+  {
+   "type": "image",
+   "file": "out/main wiring_r1/compare_17.jpg"
+  }
+ ],
+ "context": [
+  "scene/src/camera.js",
+  "scene/src/main.js"
+ ],
+ "model_reply": "Updated `scene/src/terrain.js` with deterministic 2D value noise (`vnoise` and 3-octave `fbm`), the revised stepped-strata height function and zone tests, and a non-uniformly spaced terrain mesh with 0.5 m resolution near the camera expanding out to `[-700, 800]` in X and `[-800, 90]` in Z with darkened steep strata risers. Also updated the specified landmark dimensions/positions (`tallSnag`, `stump`, `leftConifers`, `skylineConifers`, and `distantRidge`) and added the `ctx.skipBlockoutLandmarks` guard in `build(ctx)`.\n\n```js\nimport * as THREE from 'three';\n\nconst clamp = THREE.MathUtils.clamp;\n\nfunction ss(a, b, v) {\n  const u = clamp((v - a) / (b - a), 0, 1);\n  return u * u * (3 - 2 * u);\n}\n\nfunction hash2(ix, iz) {\n  let n = Math.imul(ix, 374761393) + Math.imul(iz, 668265263);\n  n = Math.imul(n ^ (n >>> 13), 1274126177);\n  n = (n ^ (n >>> 16)) >>> 0;\n  return n / 2147483647.5 - 1;\n}\n\nfunction vnoise(x, z) {\n  const ix = Math.floor(x);\n  const iz = Math.floor(z);\n  const fx = x - ix;\n  const fz = z - iz;\n  const ux = fx * fx * (3 - 2 * fx);\n  const uz = fz * fz * (3 - 2 * fz);\n\n  const a = hash2(ix, iz);\n  const b = hash2(ix + 1, iz);\n  const c = hash2(ix, iz + 1);\n  const d = hash2(ix + 1, iz + 1);\n\n  const ab = a + (b - a) * ux;\n  const cd = c + (d - c) * ux;\n  return ab + (cd - ab) * uz;\n}\n\nfunction fbm(x, z) {\n  const sum =\n    0.5 * vnoise(x, z) +\n    0.25 * vnoise(x * 2, z * 2) +\n    0.125 * vnoise(x * 4, z * 4);\n  return sum / 0.875;\n}\n\nfunction evalTerrain(x, z) {\n  let h = -0.06 * clamp(x, -80, 120);\n  const front = -12 + 0.9 * Math.min(0, x);\n  const u = clamp((front - z) / 30, 0, 1);\n  const faceFade = ss(-40, -15, x) * (1 - 0.7 * ss(50, 90, x));\n  const crestH = 17 + 0.05 * clamp(x, 0, 60);\n  const base = crestH * u * u * (3 - 2 * u);\n  const n1 = fbm(x * 0.06, z * 0.06);\n  const s = base / 1.7 + 0.05 * x + 0.5 * n1;\n  const fl = Math.floor(s);\n  const terr = (fl + ss(0.5, 0.9, s - fl) - 0.05 * x - 0.5 * n1) * 1.7;\n  const k = ss(0.03, 0.2, u);\n  h += (base + (terr - base) * k) * faceFade;\n  h += 2 * ss(-50, -72, z) * ss(20, 5, x);\n  h += 9 * ss(-10, -55, x) * ss(15, -30, z);\n  h += 6 * ss(-35, -70, z) * ss(-10, -35, x);\n  const leftHill = 4 * Math.exp(-((x + 50) ** 2 + (z + 30) ** 2) / 400);\n  h += leftHill;\n  const knoll = 2.5 * Math.exp(-(((x + 9) / 5) ** 2 + ((z - 9) / 4) ** 2));\n  h += knoll;\n  const ledge = 1.0 * Math.exp(-(((x - 27) / 13) ** 2 + ((z + 6) / 3) ** 2));\n  h += ledge;\n  h += 0.30 * fbm(x * 0.12, z * 0.12) + 0.12 * fbm(x * 0.45 + 31.7, z * 0.45 - 12.3) * (0.5 + knoll + k * faceFade);\n  return { h, u, faceFade, leftHill, knoll, ledge };\n}\n\nfunction zoneFromTerms(x, z, terms) {\n  if (terms.knoll > 0.5) return 'knoll';\n  if (terms.ledge > 0.4) return 'ledge';\n  if (terms.u > 0.15 && terms.faceFade > 0.25 && x > -42) return 'rock';\n  if (terms.leftHill > 1.5) return 'lefthill';\n  if (x < -12) return 'leftslope';\n  if (z < 1) return 'brush';\n  return 'ground';\n}\n\nexport function heightAt(x, z) {\n  return evalTerrain(x, z).h;\n}\n\nexport function zoneAt(x, z) {\n  return zoneFromTerms(x, z, evalTerrain(x, z));\n}\n\nexport const LANDMARKS = {\n  tallSnag: { x: 0, z: 0, height: 12.6 },\n  stump: { x: 0.5, z: 6.5, height: 5.5 },\n  snagA: { x: 15, z: 1.4, height: 12, leanDeg: 8 },\n  snagB: { x: 20, z: 2, height: 10.4 },\n  faceTrunk: { x: -4.5, z: -27.5, height: 6.5, leanDeg: -10 },\n  isolatedPine: { x: -5, z: -83, height: 13 },\n  leftConifers: [\n    { x: -44, z: -27, height: 10.5 },\n    { x: -41, z: -30, height: 9.5 },\n    { x: -46, z: -31, height: 9 },\n    { x: -38, z: -25, height: 7 },\n    { x: -49, z: -34, height: 8.5 },\n    { x: -36, z: -33, height: 6.5 },\n    { x: -52, z: -38, height: 8 },\n  ],\n  skylineConifers: [\n    { x: -38, z: -78, height: 9.5 },\n    { x: -34, z: -84, height: 11 },\n    { x: -30, z: -76, height: 8.5 },\n    { x: -26, z: -88, height: 10.5 },\n    { x: -22, z: -80, height: 12 },\n    { x: -17, z: -86, height: 10 },\n    { x: -13, z: -78, height: 9 },\n    { x: -9, z: -90, height: 11.5 },\n    { x: 2, z: -84, height: 8.5 },\n    { x: 23, z: -83, height: 8 },\n  ],\n  distantRidge: { x: 2700, y: -110, z: -3000, width: 4600, height: 450, depth: 200 },\n};\n\nconst ZONE_COLORS = {\n  rock: new THREE.Color('#c9bd9e'),\n  knoll: new THREE.Color('#b9b9b4'),\n  ledge: new THREE.Color('#d6caa6'),\n  brush: new THREE.Color('#6a5560'),\n  ground: new THREE.Color('#6b7340'),\n  leftslope: new THREE.Color('#5d6a3c'),\n  lefthill: new THREE.Color('#3f5a34'),\n};\n\nfunction buildAxisLines(minVal, coreMin, coreMax, maxVal, step, growth) {\n  const neg = [];\n  let v = coreMin;\n  let s = step * growth;\n  while (v > minVal) {\n    v = Math.max(minVal, v - s);\n    neg.push(v);\n    s *= growth;\n  }\n  neg.reverse();\n\n  const lines = neg;\n  const count = Math.round((coreMax - coreMin) / step);\n  for (let i = 0; i <= count; i++) {\n    lines.push(coreMin + i * step);\n  }\n\n  v = coreMax;\n  s = step * growth;\n  while (v < maxVal) {\n    v = Math.min(maxVal, v + s);\n    lines.push(v);\n    s *= growth;\n  }\n  return lines;\n}\n\nfunction buildTerrainMesh() {\n  const xs = buildAxisLines(-700, -70, 80, 800, 0.5, 1.18);\n  const zs = buildAxisLines(-800, -100, 45, 90, 0.5, 1.18);\n\n  const nx = xs.length;\n  const nz = zs.length;\n  const cols = nx - 1;\n  const rows = nz - 1;\n  const vertCount = nx * nz;\n\n  const positions = new Float32Array(vertCount * 3);\n  const colors = new Float32Array(vertCount * 3);\n  const isRocky = new Uint8Array(vertCount);\n\n  let p = 0;\n  let vi = 0;\n  for (let iz = 0; iz < nz; iz++) {\n    const z = zs[iz];\n    for (let ix = 0; ix < nx; ix++) {\n      const x = xs[ix];\n      const terms = evalTerrain(x, z);\n      const zone = zoneFromTerms(x, z, terms);\n      const col = ZONE_COLORS[zone];\n\n      positions[p] = x;\n      positions[p + 1] = terms.h;\n      positions[p + 2] = z;\n\n      colors[p] = col.r;\n      colors[p + 1] = col.g;\n      colors[p + 2] = col.b;\n\n      if (zone === 'rock' || zone === 'ledge' || zone === 'knoll') {\n        isRocky[vi] = 1;\n      }\n      p += 3;\n      vi++;\n    }\n  }\n\n  const indices = new Uint32Array(cols * rows * 6);\n  let k = 0;\n  for (let iz = 0; iz < rows; iz++) {\n    for (let ix = 0; ix < cols; ix++) {\n      const a = iz * nx + ix;\n      const b = a + 1;\n      const c = a + nx;\n      const d = c + 1;\n\n      indices[k++] = a;\n      indices[k++] = c;\n      indices[k++] = b;\n\n      indices[k++] = b;\n      indices[k++] = c;\n      indices[k++] = d;\n    }\n  }\n\n  const geometry = new THREE.BufferGeometry();\n  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));\n  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));\n  geometry.setIndex(new THREE.BufferAttribute(indices, 1));\n  geometry.computeVertexNormals();\n\n  const normals = geometry.attributes.normal.array;\n  for (let i = 0; i < vertCount; i++) {\n    if (isRocky[i] && normals[i * 3 + 1] < 0.78) {\n      const ci = i * 3;\n      colors[ci] *= 0.70;\n      colors[ci + 1] *= 0.70;\n      colors[ci + 2] *= 0.70;\n    }\n  }\n  geometry.attributes.color.needsUpdate = true;\n\n  const material = new THREE.MeshLambertMaterial({ vertexColors: true });\n  const mesh = new THREE.Mesh(geometry, material);\n  mesh.name = 'terrain';\n  return mesh;\n}\n\nfunction buildLandmarks() {\n  const group = new THREE.Group();\n  group.name = 'blockoutLandmarks';\n  const SINK = 0.3;\n\n  // tallSnag: lower 5 m charred, upper 7.6 m pale grey-white\n  {\n    const { x, z, height } = LANDMARKS.tallSnag;\n    const snagGroup = new THREE.Group();\n    snagGroup.name = 'tallSnag';\n    snagGroup.position.set(x, heightAt(x, z) - SINK, z);\n\n    const rBot = 0.18;\n    const rTop = 0.10;\n    const lowerH = 5;\n    const upperH = height - lowerH;\n    const rMid = rBot + (rTop - rBot) * (lowerH / height);\n\n    const lowerMesh = new THREE.Mesh(\n      new THREE.CylinderGeometry(rMid, rBot, lowerH, 10),\n      new THREE.MeshLambertMaterial({ color: '#4a3f38' })\n    );\n    lowerMesh.position.y = lowerH * 0.5;\n    snagGroup.add(lowerMesh);\n\n    const upperMesh = new THREE.Mesh(\n      new THREE.CylinderGeometry(rTop, rMid, upperH, 10),\n      new THREE.MeshLambertMaterial({ color: '#ece8e0' })\n    );\n    upperMesh.position.y = lowerH + upperH * 0.5;\n    snagGroup.add(upperMesh);\n\n    group.add(snagGroup);\n  }\n\n  // stump\n  {\n    const { x, z, height } = LANDMARKS.stump;\n    const geo = new THREE.CylinderGeometry(0.20, 0.20, height, 10);\n    geo.translate(0, height * 0.5, 0);\n    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: '#8a5a40' }));\n    mesh.name = 'stump';\n    mesh.position.set(x, heightAt(x, z) - SINK, z);\n    group.add(mesh);\n  }\n\n  // snagA: leaning 8 degrees toward +X\n  {\n    const { x, z, height, leanDeg } = LANDMARKS.snagA;\n    const geo = new THREE.CylinderGeometry(0.07, 0.15, height, 10);\n    geo.translate(0, height * 0.5, 0);\n    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: '#2a2624' }));\n    mesh.name = 'snagA';\n    mesh.position.set(x, heightAt(x, z) - SINK, z);\n    mesh.rotation.z = -leanDeg * THREE.MathUtils.DEG2RAD;\n    group.add(mesh);\n  }\n\n  // snagB: vertical\n  {\n    const { x, z, height } = LANDMARKS.snagB;\n    const geo = new THREE.CylinderGeometry(0.04, 0.08, height, 8);\n    geo.translate(0, height * 0.5, 0);\n    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: '#2a2624' }));\n    mesh.name = 'snagB';\n    mesh.position.set(x, heightAt(x, z) - SINK, z);\n    group.add(mesh);\n  }\n\n  // faceTrunk: leaning 10 degrees toward -X\n  {\n    const { x, z, height, leanDeg } = LANDMARKS.faceTrunk;\n    const geo = new THREE.CylinderGeometry(0.22, 0.22, height, 10);\n    geo.translate(0, height * 0.5, 0);\n    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: '#2e2622' }));\n    mesh.name = 'faceTrunk';\n    mesh.position.set(x, heightAt(x, z) - SINK, z);\n    mesh.rotation.z = -leanDeg * THREE.MathUtils.DEG2RAD;\n    group.add(mesh);\n  }\n\n  // isolatedPine: full-height bare trunk with foliage only on top 4.5 m\n  {\n    const { x, z, height } = LANDMARKS.isolatedPine;\n    const pineGroup = new THREE.Group();\n    pineGroup.name = 'isolatedPine';\n    pineGroup.position.set(x, heightAt(x, z) - SINK, z);\n\n    const trunk = new THREE.Mesh(\n      new THREE.CylinderGeometry(0.25, 0.25, height, 10),\n      new THREE.MeshLambertMaterial({ color: '#4a3a2c' })\n    );\n    trunk.position.y = height * 0.5;\n    pineGroup.add(trunk);\n\n    const crownH = 4.5;\n    const crownRadius = 2.5;\n    const crown = new THREE.Mesh(\n      new THREE.SphereGeometry(crownRadius, 12, 10),\n      new THREE.MeshLambertMaterial({ color: '#2f5a2c' })\n    );\n    crown.scale.set(1, crownH / (crownRadius * 2), 1);\n    crown.position.y = height - crownH * 0.5;\n    pineGroup.add(crown);\n\n    group.add(pineGroup);\n  }\n\n  // leftConifers\n  {\n    const mat = new THREE.MeshLambertMaterial({ color: '#24482a' });\n    for (let i = 0; i < LANDMARKS.leftConifers.length; i++) {\n      const { x, z, height } = LANDMARKS.leftConifers[i];\n      const radius = 0.13 * height;\n      const geo = new THREE.ConeGeometry(radius, height, 8);\n      geo.translate(0, height * 0.5, 0);\n      const cone = new THREE.Mesh(geo, mat);\n      cone.name = `leftConifer_${i}`;\n      cone.position.set(x, heightAt(x, z) - SINK, z);\n      group.add(cone);\n    }\n  }\n\n  // skylineConifers\n  {\n    const mat = new THREE.MeshLambertMaterial({ color: '#2a4f2e' });\n    for (let i = 0; i < LANDMARKS.skylineConifers.length; i++) {\n      const { x, z, height } = LANDMARKS.skylineConifers[i];\n      const radius = 0.14 * height;\n      const geo = new THREE.ConeGeometry(radius, height, 8);\n      geo.translate(0, height * 0.5, 0);\n      const cone = new THREE.Mesh(geo, mat);\n      cone.name = `skylineConifer_${i}`;\n      cone.position.set(x, heightAt(x, z) - SINK, z);\n      group.add(cone);\n    }\n  }\n\n  // distantRidge\n  {\n    const { x, y, z, width, height, depth } = LANDMARKS.distantRidge;\n    const ridge = new THREE.Mesh(\n      new THREE.BoxGeometry(width, height, depth),\n      new THREE.MeshLambertMaterial({ color: '#3d4f6b' })\n    );\n    ridge.name = 'distantRidge';\n    ridge.position.set(x, y, z);\n    group.add(ridge);\n  }\n\n  return group;\n}\n\nexport async function build(ctx) {\n  ctx.scene.add(buildTerrainMesh());\n  if (!ctx.skipBlockoutLandmarks) {\n    ctx.scene.add(buildLandmarks());\n  }\n}\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 14604,
+  "completion_tokens": 14014,
+  "total_tokens": 28618,
+  "cost": 0.254022,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.254022,
+   "upstream_inference_prompt_cost": 0.043812,
+   "upstream_inference_completions_cost": 0.21021
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 8883,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": "out/terrain landforms_r1/default.png",
+ "critic_notes": [
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: pass\n\nDIFFERENCES (most visible first, at most 6):\n1. t=0–17 s · 27–35% across, 28–50% down · the video's ridge crest runs smoothly into the left hillside skyline with no dip, and the rock face tapers leftward into a thin wedge about 8% of frame height · the scene has a V-notch about 12% of frame height deep between the green left hill and the rock ridge, and the rock's left end is a blunt rounded nose about 20% of frame height tall standing above the hill.\n2. t=12 s and 17 s · 38–49% across, 60–85% down · the video's stump sits about 3–4% of frame width to the right of the tall pale snag, clearly separate · the scene's stump overlaps the snag base at 12 s and sits about 1–2% to its left at 17 s.\n3. t=8–17 s · bottom-left, 0–42% across, 80–100% down · the video's grey knoll is a low, broken, irregular outcrop that barely rises above the surrounding slope · the scene's knoll is a single smooth dome that is slightly taller and wider (reaching about 42% across at 8 s, where the video's ends near 40% and sits lower).\n4. t=0–17 s · left 0–25% across, 35–100% down · the video's left hillside is one continuous slope rising toward the left edge, with the foreground ground higher at left than at right · the scene's left hill reads as a separate rounded mound (darker hump at 5–22% across) behind a nearly flat foreground.\n5. t=17 s · far right, 95–100% across, 37–42% down · the video shows a thin, pale blue distant ridge sliver beyond the right shoulder · the scene's sliver is in the same place but dark green-black, so it reads as a nearer landform.\n6. t=0 s · 48–52% across, 36–50% down · the video has no free-standing dark pole on the upper rock face at this spot · the scene has a short dark leaning pole against the tan face, which stays visible through 17 s.\n\nKEEP (what already matches and must not change):\n- Ridge crest height at about 29–34% down across the right two-thirds of the frame, and the right shoulder descending to about 42% down at the right edge by 17 s.\n- Rock face extent: left edge at about 28–30% across and lower boundary at about 65–68% down.\n- Tall pale snag position and height at every time (about 67% → 51% → 45% → 39% across, spanning about 33–90% down), so the leftward drift matches the video.\n- Stump at 0 s (about 78% across, at the bottom edge) and its approximate height in later frames.\n- Dark leaning snags at 8–17 s (about 77–88% across), matching the video's position and tilt.\n- Tall conifers at the far-left top (0–10% across) and the row of small conifers along the crest at 30–55% across.\n- Grey knoll entering at bottom-left from 8 s and its general placement.",
+   "usage": {
+    "prompt_tokens": 3392,
+    "completion_tokens": 3821,
+    "total_tokens": 7213,
+    "cost": 0.179976,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.179976,
+     "upstream_inference_prompt_cost": 0.027136,
+     "upstream_inference_completions_cost": 0.15284
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 2846,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  },
+  {
+   "model": "anthropic/claude-fable-5.2",
+   "text": "VERDICT: fail\n\nDIFFERENCES (most visible first, at most 6):\n1. All times · left third, x 20–33%, y 140–200 · the video's skyline is continuous at about y 150–160, with the brushy hillside merging gently into the left end of the rock face and no gap · the scene has a deep V-notch of sky at x ≈ 23–28% reaching down to y ≈ 190–200, where the green hill slopes down and the rock ridge then rises as an abrupt, steep rounded bluff (about 30–40 px too deep, and the ridge end is too cliff-like).\n2. All times · rock face, x 30–100%, y 145–280 · the video shows a planar slab face with strong parallel ledges dipping down to the right and an uneven, broken crest · the scene shows a smooth, dune-like dome with a perfectly even crest sitting about 10 px higher (y ≈ 143 against ≈ 152) and only a faint brick pattern, so no stepped relief reads in the silhouette or on the face.\n3. t = 8–17 s · stump next to the tall pale snag · in the video the stump stays to the right of the snag (57% against 51% at 8 s, 49% against 45% at 12 s, 42% against 39.5% at 17 s) · in the scene it slides left across the snag (52% against 50%, then overlapping at 44.5%, then left of it at 38% against 39%). It also extends about 10–20 px too low, so it looks too close to the camera.\n4. All times · base of the rock face, x 40–100%, y 270–320 · in the video the foot of the rock runs diagonally down to the right and the rock continues into the lower right (to y ≈ 320 at x 90–100% by 8–17 s) · in the scene the face ends at a nearly horizontal line at y ≈ 270 above a flat band, with only a small detached pale patch at x 62–100%, y 285–300.\n5. t = 8–17 s · foreground knoll, lower left · the video shows a low, flat scatter of broken grey rock at x ≈ 3–30%, barely rising above the ground · the scene shows a smooth, bright convex mound that is wider (x 0–42% at 8 s, 0–30% at 17 s) with a clear domed outline.\n6. All times · left skyline conifers, x 0–48%, y 70–160 · the video has a dense, continuous row of many slender conifers and bare snags, tallest at x 0–10% and with clusters at x 15–25% and 35–47% · the scene has 4–5 oversized dark cones at x 1–15%, an empty gap at x 15–27%, a sparse row of tiny cones at x 27–55%, and one round ball-topped tree at x ≈ 45–50% that has no counterpart.\n\nKEEP (what already matches and must not change):\n- Tall pale snag: its horizontal position and its top and bottom heights track the video closely at every time (67% → 50% → 44.5% → 39%, top y ≈ 145–165).\n- Stump position at t = 0 (x ≈ 78–79%, lower right).\n- The two dark leaning snags on the right at 8–17 s: positions, lean and heights are within about 3% of the video (≈ 77–80% and 88% at 12 s; ≈ 68–70% and 77% at 17 s).\n- Right shoulder of the ridge rolling down at x 93–100% by 17 s, with the low dark distant ridge at the far right at y ≈ 172–185.\n- Overall extent of the rock face (about x 28–100%, y 145–275) and the diagonal lower-left edge of the face.\n- Knoll timing and location: absent at 0 s, entering at lower left by 8 s, top edge rising to y ≈ 295 by 17 s.\n- Leftward drift of all features between times, consistent with the video's camera motion.",
+   "usage": {
+    "prompt_tokens": 3392,
+    "completion_tokens": 4115,
+    "total_tokens": 7507,
+    "cost": 0.191736,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.191736,
+     "upstream_inference_prompt_cost": 0.027136,
+     "upstream_inference_completions_cost": 0.1646
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 2843,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "finish_reason": "stop"
+  }
+ ],
+ "accepted": true,
+ "director_note": "Turn 4 is closer to the video: smaller left conifers, a level crest, a finer and much larger mesh, a right shoulder that drops, and no errors at 30 fps. The remaining shape problems (left notch, dome-like face, horizontal rock foot, domed knoll) go into one more terrain turn.",
+ "render_report": {
+  "tag": "terrain landforms_r1",
+  "console_errors": [],
+  "ready": true,
+  "rendered_at": "2026-12-04T13:05:31Z",
+  "load_seconds": 0,
+  "scene_duration": 17,
+  "reference_duration": 20.03,
+  "fps_estimate": 30,
+  "ui_text": []
+ },
+ "error": null,
+ "review": null,
+ "critics_piece": "terrain landforms and placement: ridge crest line and right shoulder, left hillside skyline and left conifers, stepped rock face, grey foreground knoll, tall snag and stump positions, distant ridge at far right. Ignore textures, vegetation detail and sky.",
+ "kept_for_fix": null,
+ "run_in": "studio/lighthouse-studio.html"
+}

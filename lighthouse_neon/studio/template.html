@@ -774,7 +774,7 @@ async function directorStep() {
   let streak = 0; for (let i = decided.length - 1; i >= 0 && (decided[i].accepted !== true || decided[i].review); i--) if (!decided[i].review) streak++;
   const names = Object.keys(ST.files).sort(), total = names.reduce((a, f) => a + ST.files[f].length, 0);
   const lastFile = (ST.turns[ST.turns.length - 1] || {}).file;
-  const fileText = names.map(f => { const whole = total < 120000 || f === 'scene/src/main.js' || f === lastFile;
+  const fileText = names.map(f => { const whole = total < 45000 || f === 'scene/src/main.js' || f === 'scene/src/camera.js' || f === lastFile;
     return `--- ${f} (${ST.files[f].length} chars${whole ? '' : ', first 60 lines shown'})\n\`\`\`js\n${whole ? ST.files[f] : ST.files[f].split('\n').slice(0, 60).join('\n') + '\n'}\`\`\``; }).join('\n');
   const text = [
     `PROGRESS: ${ST.turns.length} turn(s) so far, limit ${S.apMax}. Spent $${ST.spent.toFixed(2)} of $${S.apBudget}. ${streak} turn(s) in a row without an accept.`,

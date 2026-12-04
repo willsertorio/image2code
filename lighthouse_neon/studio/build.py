@@ -36,9 +36,12 @@ def main():
                 .replace("{TITLE}", cfg["title"]).replace("{DURATION}", str(cfg["duration"]))
                 .replace("{TIMES}", ", ".join(str(t) for t in cfg["times"]))
                 .replace("{NEON_SYSTEM}", neon.strip()).replace("{RUBRIC}", rubric.strip())
-                .replace("{ASSETS}", (root / "assets.md").read_text().strip()),
+                .replace("{ASSETS}", (root / "assets.md").read_text().strip())
+                .replace("{APPROACH}", (root / "approach.md").read_text().strip() if (root / "approach.md").exists() else ""),
             "files": {f"scene/src/{p.name}": p.read_text() for p in sorted((root / "scene" / "src").glob("*.js"))},
-            "assets": assets_of(root / "assets"), "queue": [], "turnText": {}, "lastTurn": 0,
+            # small files are embedded; large models are loaded by the page from the public URLs in remote_assets.json
+            "assets": {**assets_of(root / "assets"), **(json.loads((root / "remote_assets.json").read_text()) if (root / "remote_assets.json").exists() else {})},
+            "queue": [], "turnText": {}, "lastTurn": cfg.get("first_turn", 0),
         }
         out = root / f"{cfg['id']}-studio.html"
     else:
