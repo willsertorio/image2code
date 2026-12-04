@@ -1,0 +1,48 @@
+# Lighthouse scene, built by Gemini 4 Neon and directed by Claude
+
+Goal: recreate `reference/photo.png` as a photorealistic, orbitable three.js scene in `scene/`. It should pass every criterion in `rubric.md` and, at the default view, be mistakable for the photo.
+
+## Roles (do not blur them)
+- **Builder: Gemini 4 Neon**, through `harness/neon.py`. Neon writes EVERY file under `scene/src/`. Claude never writes or edits those files, not even a one-line fix. If something is wrong, write a better instruction.
+- **Director: you (Claude).** You split the work into pieces, choose and download assets, write one instruction per turn, run the renderer, brief the critics, and decide what is accepted.
+- **Critics: fresh subagents each round**, briefed with `harness/critic_prompt.md`. They see images only, never code or earlier rounds.
+- Harness files (`harness/`, `scene/index.html`, `scene/vendor/`) are yours to fix if they break.
+
+## Step zero
+1. `OPENROUTER_API_KEY` must be set in the environment. Never print it, write it to a file or commit it.
+2. `python3 -m venv .venv && . .venv/bin/activate && pip install playwright && playwright install chromium`
+3. `git init` and commit the starting state.
+4. Smoke test: ask Neon for a minimal `scene/src/main.js` (grey sky, one box, the `window.__scene` contract), with the photo attached, to confirm image input works and to see how long a reply it can return. If replies get cut off, make the files smaller.
+5. Run `python3 harness/render.py --tag smoke`.
+
+## The loop, for each piece
+1. Write the instruction to `turns/NNN.md`: one piece, concrete differences to fix (from the critics), what to keep, and the asset paths allowed.
+2. `python3 harness/neon.py --file scene/src/<piece>.js --instruction turns/NNN.md --images reference/photo.png out/latest/default.png --context scene/src/main.js --piece <piece>`
+3. `python3 harness/render.py --tag <piece>_rN`. If there are console errors or the scene is not ready, send Neon the error text as the next instruction.
+4. Spawn 2 critics for the piece. Add their notes, the screenshot path and `accepted` to that turn's `trajectory/turn_NNN.json`.
+5. Accepted: `git commit`. Worse than before: `git checkout` the file and write a different instruction. Stop a piece after 6 rounds without progress and report it.
+
+## Order of pieces
+1. `main.js` + camera: match the photo's framing first, using `overlay.png`. Check C-02, C-03 and C-06 with grey blockout shapes before any detail. Everything later is judged from this view.
+2. Sky and light (RF-04).
+3. Rock blockout: the dome under the lighthouse, the mid slopes, the separate foreground boulders, the cove bottom right (SF-10, C-03, C-05, C-06).
+4. Lighthouse and annex (RF-07, C-02), then the two people at its base (RF-08, SF-09, R-04).
+5. Rock detail and colour zones: pale grey dome, tan-brown slopes, near-black wet shoreline (RF-05, R-01).
+6. Water and shoreline wash (MO-01 to MO-04, R-01).
+7. Grass and moss patches, haze, tone mapping, grain.
+8. Orbit limits, then the final pass: every rubric criterion, all orbit views, fps, no UI.
+
+## Assets
+CC0 only (Poly Haven, ambientCG). Download to `scene/assets/`, keep files small (2K textures), and add a row per asset to `scene/assets/licenses.csv` (name, source URL, licence). Neon cannot browse: list the exact local paths in the instruction.
+
+## Rules
+- Viewport for all checks: 1280 x 720.
+- The two people by the lighthouse stay in the scene.
+- No UI, orbit only, no pan, 30 fps or more.
+- Read the "How earlier attempts failed" section of `rubric.md` before writing instructions.
+
+## Checkpoints: stop and show Will
+1. After piece 1 and 3 (camera and blockout): `side_by_side.png`.
+2. After piece 7: default view and orbit views.
+3. Final: rubric table with pass or fail per criterion.
+Also stop if OpenRouter reports the credits have run out.
