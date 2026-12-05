@@ -88,8 +88,8 @@ function rubricTable(rows) {
 }
 function costTable(c) {
   if (!c) return `<div class="pending" style="margin-top:12px">Cost data pending</div>`;
-  const row = (r, cls) => `<tr class="${cls || ''}"><td>${esc(r.step)}</td><td class="num">${fmt(r.turns)}</td><td class="num">${fmt(r.tokens_in)}</td><td class="num">${fmt(r.tokens_out)}</td><td class="num">${fmt(r.tokens)}</td><td class="num">${r.cost == null ? na : '$' + Number(r.cost).toFixed(2)}</td></tr>`;
-  return `<div class="table-wrap"><table class="rubric plain"><thead><tr><th>Step</th><th class="num">Turns</th><th class="num">Input tokens</th><th class="num">Output tokens</th><th class="num">Total tokens</th><th class="num">Cost</th></tr></thead><tbody>${c.rows.map(r => row(r)).join('')}${row(c.total, 'total')}</tbody></table></div>${c.note ? `<p class="note" style="margin-top:8px">${esc(c.note)}</p>` : ''}`;
+  const row = (r, cls) => `<tr class="${cls || ''}"><td>${esc(r.step)}</td><td class="num">${fmt(r.turns)}</td><td class="num">${r.time ? esc(r.time) : na}</td><td class="num">${fmt(r.tokens_in)}</td><td class="num">${fmt(r.tokens_out)}</td><td class="num">${fmt(r.tokens)}</td><td class="num">${r.cost == null ? na : '$' + Number(r.cost).toFixed(2)}</td></tr>`;
+  return `<div class="table-wrap"><table class="rubric plain"><thead><tr><th>Step</th><th class="num">Turns</th><th class="num">Time</th><th class="num">Input tokens</th><th class="num">Output tokens</th><th class="num">Total tokens</th><th class="num">Cost</th></tr></thead><tbody>${c.rows.map(r => row(r)).join('')}${row(c.total, 'total')}</tbody></table></div>${c.note ? `<p class="note" style="margin-top:8px">${esc(c.note)}</p>` : ''}`;
 }
 function renderSample(s) {
   const total = s.files.filter(f => !f.nocount).reduce((a, f) => a + f.bytes, 0);
