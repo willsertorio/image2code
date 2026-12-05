@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Image2Code: Peggy's Cove Lighthouse</title>
+<link rel="stylesheet" href="css/docs.css">
+<style>
+/* Image2Code additions on top of the shared docs.css */
+.side { display: flex; flex-direction: column; }
+.side .dl { margin-top: auto; justify-content: center; border: 1px solid var(--line); }
+@media (max-width: 760px) { .side { flex-direction: row; } .side .dl { margin-top: 0; margin-left: 8px; flex: none; } .side .dl span { display: none; } }
+
+.refs-label { margin: 24px 0 8px; }
+.refs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.refs a { text-decoration: none; display: block; color: var(--ink); }
+.refs img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+.refs a:hover img { border-color: #4A4A4A; }
+.refs .label { display: block; margin-top: 6px; }
+@media (max-width: 479px) { .refs { grid-template-columns: 1fr 1fr; } }
+
+.doc p.note { color: var(--ink-2); margin: 0 0 4px; max-width: 68ch; }
+table.rubric td.n { white-space: nowrap; font: 400 12px/1.6 var(--mono); color: var(--ink-2); width: 1%; }
+table.rubric td.mono { font: 400 12.5px/1.6 var(--mono); color: var(--ink-2); white-space: nowrap; }
+table.rubric td.src a { text-decoration: none; }
+table.rubric td.grow { width: auto; }
+table.plain td:first-child { width: auto; }
+table.rubric tr.gate td { background: rgba(63, 140, 232, .06); }
+table.rubric tr.real td { background: rgba(232, 190, 63, .05); }
+table.rubric tr.dis td { background: rgba(248, 113, 113, .07); }
+table.rubric tr.dis td:first-child { box-shadow: inset 2px 0 0 #F87171; }
+table.rubric.judge td.c { text-align: center; white-space: nowrap; }
+table.rubric.judge th:nth-child(n+2):nth-child(-n+5) { width: 84px; white-space: normal; text-align: center; }
+table.rubric.judge th:first-child { width: 30%; }
+table.rubric.judge td.cm { width: 45%; }
+table.rubric.judge .cl .src { margin-right: 4px; }
+.page-filter { display: inline-flex; align-items: center; gap: 8px; margin: 12px 0 0; cursor: pointer; }
+.only-dis tr.agree { display: none; }
+.legend { display: flex; gap: 16px; margin: 12px 0 0; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.sub-h { margin: 22px 0 0; }
+
+/* reference vs render slider */
+.slider { position: relative; margin-top: 12px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); user-select: none; touch-action: none; cursor: ew-resize; }
+.slider img { display: block; width: 100%; height: auto; pointer-events: none; }
+.slider .top { position: absolute; inset: 0; clip-path: inset(0 0 0 var(--pos, 50%)); }
+.slider .bar { position: absolute; top: 0; bottom: 0; left: var(--pos, 50%); width: 2px; margin-left: -1px; background: #fff; }
+.slider .knob { position: absolute; top: 50%; left: var(--pos, 50%); width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%; background: rgba(20, 20, 20, .75); border: 1.5px solid #fff; display: grid; place-items: center; color: #fff; }
+.slider .tag { position: absolute; top: 10px; padding: 3px 7px; border-radius: 4px; background: rgba(14, 18, 21, .78); color: var(--ink); }
+.slider .tag.l { left: 10px; } .slider .tag.r { right: 10px; }
+
+/* the prompt sent with the reference photo */
+.prompt { display: flex; gap: 14px; align-items: center; margin: 16px 0 20px; padding: 12px 14px; background: var(--side); border: 1px solid var(--line); border-radius: 8px; }
+.prompt img { width: 52px; height: 52px; object-fit: cover; border-radius: 6px; flex: none; }
+.prompt p { margin: 4px 0 0; font-size: 15px; color: var(--ink); }
+
+/* loading state on the scene frames */
+.frame .loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: #04070A; transition: opacity .4s ease; pointer-events: none; }
+.frame .loading.done { opacity: 0; }
+.frame .spin { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #2A2A2A; border-top-color: var(--ink-2); animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .frame .spin { animation-duration: 2.4s; } }
+table.rubric td.num, table.rubric th.num { text-align: right; white-space: nowrap; font: 400 12.5px/1.6 var(--mono); }
+table.rubric tr.total td { border-top: 1px solid #4A4A4A; color: var(--ink); }
+table.rubric.merged td:first-child { width: 72%; }
+</style>
+</head>
+<body>
+<nav class="side" aria-label="Pages">
+  <span class="group">Samples</span>
+  <span id="menu" style="display:contents"></span>
+</nav>
+<main class="main"><article class="doc" id="page"></article></main>
+<script>
+// Built by build.py.
+const PROMPT = "transform this image into a photorealistic 3D scene";
+const SAMPLES = [{"id": "peggys-cove", "name": "Peggy's Cove Lighthouse", "model": "samples/model.html", "redesign": "samples/redesign.html", "ref": "img/ref.jpg", "thumb": "img/ref_thumb.jpg", "render": "img/render.jpg", "render_label": "3D render", "files": [{"name": "redesign.html", "bytes": 10407347, "type": "The whole scene in one file: player code, shaders and the baked model", "size": "9.9 MB"}, {"name": "  lighthouse.glb (inside the file)", "bytes": 7769880, "nocount": true, "type": "Baked Blender scene: 12 meshes, 267,375 triangles (rock relief, backstop, ground, lighthouse, annex, two people, handrail)", "size": "7.4 MB"}, {"name": "  Atlas (inside the model)", "bytes": 2208090, "nocount": true, "type": "Baked colour texture, 4096 x 4096 JPEG, unlit", "size": "2.1 MB"}, {"name": "  SkyTex (inside the model)", "bytes": 59377, "nocount": true, "type": "Sky picture used to clean rock edges, 1456 x 720 JPEG", "size": "58 KB"}], "sources": [{"name": "Reference photo", "source": "", "licence": "Provided with the task"}, {"name": "Widened version of the reference photo (AI outpainting, same viewpoint)", "source": "", "licence": "Generated for this sample"}, {"name": "Depth estimate of the reference photo (source of the rock relief)", "source": "", "licence": "Generated for this sample"}, {"name": "three.js r170 (loaded from jsDelivr)", "source": "https://threejs.org", "licence": "MIT"}], "rubric": [{"n": "RF-04", "d": "Reference fidelity", "v": "default view", "c": "The sky shows a smooth, plainly visible twilight gradient from warm golden-peach near the lower-right horizon to a noticeably cooler, darker muted lavender-grey in the upper-left sky, rather than appearing nearly uniform pale grey or beige."}, {"n": "RF-05", "d": "Reference fidelity", "v": "any orbit angle", "c": "The elevated rock dome beneath the lighthouse visibly renders as pale to muted weathered grey, cooler and greyer than the warm tan-to-brown lower slopes rather than brown, contrasting with dark brown to charcoal-black shoreline rocks bordering the ocean water."}, {"n": "RF-07", "d": "Reference fidelity", "v": "default view", "c": "The single-story entrance annex projects outward from the left side of the lighthouse's base."}, {"n": "RF-08", "d": "Reference fidelity", "v": "default view", "c": "The two dark-clad human figures stand close together on the rock directly in front of the base of the lighthouse's front-facing wall, beneath the lowest window."}, {"n": "SF-09", "d": "Scene fidelity", "v": "front or front-oblique orbit view, low enough that the central finial projects above the lantern roof", "c": "Both human figures form distinct upright standing silhouettes, with heads, torsos, and legs visibly extending below their torsos above the rock, and each measures between 8% and 18% of the lighthouse's visible height above the rock."}, {"n": "SF-10", "d": "Scene fidelity", "v": "any orbit angle", "c": "The visible headland is divided by recessed 3D fissures or valleys into multiple rounded bedrock domes, rather than a single continuous smooth hill marked by surface lines, or sharp jagged peaks, with distinct three-dimensional boulders protruding above the waterline."}, {"n": "C-02", "d": "Composition", "v": "default view", "c": "The lighthouse, measured vertically from its base on the rock dome to the tip of its finial, spans between 28% and 45% of the viewport height."}, {"n": "C-03", "d": "Composition", "v": "default view", "c": "The silhouette where the rocky terrain meets the sky runs continuously across 100% of the viewport width within a vertical band between 43% and 65% down from the top edge."}, {"n": "C-05", "d": "Composition", "v": "default view", "c": "Multiple distinct large foreground boulders, not a single continuous mound or slope, occupy the lower-left and bottom-center of the frame below the midground rock skyline and are cropped by the left and bottom edges of the viewport."}, {"n": "C-06", "d": "Composition", "v": "default view", "c": "Ocean water is visible in the bottom-right corner of the viewport and nowhere else, confined within the rightmost 45% and bottommost 25% of the frame where it meets the lower coastal rocks."}, {"n": "MO-01", "d": "Motion", "v": "default view", "c": "Immediately on load, with no user input, the ocean water surface animates continuously with visible waves, ripples, or shoreline wash."}, {"n": "MO-02", "d": "Motion", "v": "default view", "c": "Visible ocean ripples and shoreline wash move laterally across the horizontal water surface along or around the coastal rocks rather than moving vertically perpendicular to the sea surface."}, {"n": "MO-03", "d": "Motion", "v": "default view", "c": "Visible ocean waves or shoreline wash cycle at a calm coastal pace of roughly 1.5 to 8 seconds per cycle, neither flickering rapidly nor barely moving."}, {"n": "MO-04", "d": "Motion", "v": "default view", "c": "On load, with no user input, ocean water is visibly animated throughout at least 15 seconds of observation with no sudden jump, freeze, or loop reset."}, {"n": "R-01", "d": "Realism", "v": "any orbit angle", "c": "Neither the coastal rock terrain nor the ocean water surface displays visibly repeating texture tiles, a regular grid or parallel rows of rock grooves, or long evenly spaced parallel or concentric wave bands stretching across the sea."}, {"n": "R-04", "d": "Realism", "v": "any orbit angle", "c": "The two human figures' heads and torsos do not clip into the lighthouse wall or each other, and coastal rock neither cuts across any doorway nor rises more than halfway up to the annex roof eave against any outer wall of the lighthouse or entrance annex."}], "costs": null}];
+const ICON_BOX = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>';
+const ARROWS = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18-6-6 6-6"/><path d="m15 6 6 6-6 6"/></svg>';
+const menu = document.getElementById('menu'), page = document.getElementById('page');
+menu.innerHTML = SAMPLES.map(s => `<a href="#${s.id}" data-id="${s.id}" aria-current="page">${ICON_BOX}<span>${s.name}</span></a>`).join('');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const host = u => u.replace(/^https?:\/\//, '').replace(/\/$/, '');
+const na = '<span class="na">–</span>';
+const fmt = n => n == null ? na : Number(n).toLocaleString('en-US');
+
+function pane(label, src) {
+  return `<figure class="pane"><div class="pane-head"><span class="label">${esc(label)}</span><a href="${esc(src)}" target="_blank" rel="noopener">Open full screen</a></div><div class="frame"><iframe data-src="${esc(src)}" title="${esc(label)}" allow="fullscreen" allowfullscreen></iframe><div class="loading" aria-live="polite"><span class="spin" aria-hidden="true"></span><span class="label">Loading</span></div></div></figure>`;
+}
+function filesTable(list) {
+  const rows = list.map(f => `<tr><td class="mono" style="color:var(--ink);white-space:pre">${esc(f.name)}</td><td class="mono">${esc(f.size)}</td><td class="cm">${esc(f.type)}</td></tr>`).join('');
+  return `<div class="table-wrap"><table class="rubric plain"><thead><tr><th>Asset</th><th>Size</th><th>Type</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function sourcesTable(list) {
+  const rows = list.map(a => `<tr><td>${esc(a.name)}</td><td class="src">${a.source ? `<a href="${esc(a.source)}" target="_blank" rel="noopener">${esc(host(a.source))}</a>` : na}</td><td class="cm">${esc(a.licence)}</td></tr>`).join('');
+  return `<div class="table-wrap"><table class="rubric plain"><thead><tr><th>Source asset</th><th>Source</th><th>Licence</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function rubricTable(rows) {
+  const order = []; rows.forEach(r => { if (!order.includes(r.d)) order.push(r.d); });
+  const body = order.map(d => `<tr class="grp"><th colspan="2">${esc(d)}</th></tr>` + rows.filter(r => r.d === d).map(r =>
+    `<tr class="${r.d === 'Realism' ? 'real' : ''}"><td><strong>${esc(r.n)}</strong> &mdash; ${esc(r.c)}</td><td class="cm">${esc(r.v)}</td></tr>`).join('')).join('');
+  return `<div class="table-wrap"><table class="rubric merged"><thead><tr><th>Rubric</th><th>Checked at</th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
+function costTable(c) {
+  if (!c) return `<div class="pending" style="margin-top:12px">Cost data pending</div>`;
+  const row = (r, cls) => `<tr class="${cls || ''}"><td>${esc(r.step)}</td><td class="num">${fmt(r.turns)}</td><td class="num">${fmt(r.tokens_in)}</td><td class="num">${fmt(r.tokens_out)}</td><td class="num">${fmt(r.tokens)}</td><td class="num">${r.cost == null ? na : '$' + Number(r.cost).toFixed(2)}</td></tr>`;
+  return `<div class="table-wrap"><table class="rubric plain"><thead><tr><th>Step</th><th class="num">Turns</th><th class="num">Input tokens</th><th class="num">Output tokens</th><th class="num">Total tokens</th><th class="num">Cost</th></tr></thead><tbody>${c.rows.map(r => row(r)).join('')}${row(c.total, 'total')}</tbody></table></div>${c.note ? `<p class="note" style="margin-top:8px">${esc(c.note)}</p>` : ''}`;
+}
+function renderSample(s) {
+  const total = s.files.filter(f => !f.nocount).reduce((a, f) => a + f.bytes, 0);
+  page.className = 'doc wide';
+  page.innerHTML = `
+    <header class="title-row"><div><h1>${esc(s.name)}</h1><div class="label">${s.rubric.length} criteria</div></div></header>
+    <div class="prompt"><img src="${esc(s.thumb)}" alt="Reference photo sent with the prompt"><div><div class="label">Prompt &middot; sent with the reference photo</div><p>${esc(PROMPT)}</p></div></div>
+    <section id="compare"><div class="compare">${pane('Model version', s.model)}${pane('Redesign', s.redesign)}</div></section>
+    <section>
+      <h2>Reference vs render</h2>
+      <div class="slider" id="cmp" style="--pos:50%">
+        <img src="${esc(s.ref)}" alt="Reference photo">
+        <div class="top"><img src="${esc(s.render)}" alt="3D render"></div>
+        <div class="bar"></div><div class="knob">${ARROWS}</div>
+        <span class="tag l label">Photo</span><span class="tag r label">${esc(s.render_label)}</span>
+      </div>
+    </section>
+    <section><h2>Cost and tokens</h2>${costTable(s.costs)}</section>
+    <details class="sec"><summary><h2>Assets</h2><span class="label">1 file &middot; ${(total / 1048576).toFixed(1)} MB</span></summary>
+      ${filesTable(s.files)}
+      <div class="label sub-h">Sources and licences</div>
+      ${sourcesTable(s.sources)}
+    </details>
+    <details class="sec"><summary><h2>Rubrics</h2><span class="label">${s.rubric.length} criteria</span></summary>${rubricTable(s.rubric)}</details>`;
+  page.querySelectorAll('.frame iframe[data-src]').forEach(f => {
+    let started = false;
+    f.addEventListener('load', () => { if (!started) return; let href = ''; try { href = f.contentWindow.location.href; } catch (e) { href = 'cross-origin'; } if (href === 'about:blank') return; f.nextElementSibling?.classList.add('done'); });
+    requestAnimationFrame(() => { started = true; f.src = f.dataset.src; });
+  });
+  wireSlider(document.getElementById('cmp'));
+}
+function wireSlider(el) {
+  const set = x => { const r = el.getBoundingClientRect(); el.style.setProperty('--pos', Math.min(100, Math.max(0, (x - r.left) / r.width * 100)) + '%'); };
+  let drag = false;
+  el.addEventListener('pointerdown', e => { drag = true; el.setPointerCapture(e.pointerId); set(e.clientX); });
+  el.addEventListener('pointermove', e => { if (drag) set(e.clientX); });
+  el.addEventListener('pointerup', () => { drag = false; });
+  el.tabIndex = 0;
+  el.addEventListener('keydown', e => { const cur = parseFloat(el.style.getPropertyValue('--pos')) || 50; if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); el.style.setProperty('--pos', Math.min(100, Math.max(0, cur + (e.key === 'ArrowRight' ? 5 : -5))) + '%'); } });
+}
+renderSample(SAMPLES[0]);
+</script>
+</body>
+</html>

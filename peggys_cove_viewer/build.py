@@ -1,0 +1,136 @@
+"""Builds index.html for the Peggy's Cove viewer: one sample page in the layout of the main Image2Code site.
+Data comes from ../lighthouse_neon/rubric.md, costs.json (optional) and the files in this folder."""
+import json, os, pathlib, re
+HERE = pathlib.Path(__file__).parent
+root_index = (HERE.parent / "index.html").read_text(encoding="utf-8")
+style = re.search(r"<style>\n(.*?)</style>", root_index, re.S).group(1)
+
+rubric = []; cat = None
+for line in (HERE.parent / "lighthouse_neon/rubric.md").read_text(encoding="utf-8").splitlines():
+    if line.startswith("## "):
+        cat = line[3:].strip()
+        if cat.startswith("How earlier"): break
+    m = re.match(r"- \*\*([A-Z]+-\d+)\*\* \(([^)]*(?:\([^)]*\)[^)]*)*)\) (.*)", line)
+    if m: rubric.append({"n": m.group(1), "d": cat, "v": m.group(2), "c": m.group(3)})
+
+def size(p): return os.path.getsize(HERE / p)
+def mb(n): return f"{n/1048576:.1f} MB" if n >= 1048576 else f"{n/1024:.0f} KB"
+files = [
+    {"name": "redesign.html", "bytes": size("samples/redesign.html"), "type": "The whole scene in one file: player code, shaders and the baked model"},
+    {"name": "  lighthouse.glb (inside the file)", "bytes": 7769880, "nocount": True, "type": "Baked Blender scene: 12 meshes, 267,375 triangles (rock relief, backstop, ground, lighthouse, annex, two people, handrail)"},
+    {"name": "  Atlas (inside the model)", "bytes": 2208090, "nocount": True, "type": "Baked colour texture, 4096 x 4096 JPEG, unlit"},
+    {"name": "  SkyTex (inside the model)", "bytes": 59377, "nocount": True, "type": "Sky picture used to clean rock edges, 1456 x 720 JPEG"},
+]
+for f in files: f["size"] = mb(f["bytes"])
+sources = [
+    {"name": "Reference photo", "source": "", "licence": "Provided with the task"},
+    {"name": "Widened version of the reference photo (AI outpainting, same viewpoint)", "source": "", "licence": "Generated for this sample"},
+    {"name": "Depth estimate of the reference photo (source of the rock relief)", "source": "", "licence": "Generated for this sample"},
+    {"name": "three.js r170 (loaded from jsDelivr)", "source": "https://threejs.org", "licence": "MIT"},
+]
+costs = json.loads((HERE / "costs.json").read_text()) if (HERE / "costs.json").exists() else None
+sample = {"id": "peggys-cove", "name": "Peggy's Cove Lighthouse", "model": "samples/model.html", "redesign": "samples/redesign.html",
+          "ref": "img/ref.jpg", "thumb": "img/ref_thumb.jpg", "render": "img/render.jpg", "render_label": "3D render",
+          "files": files, "sources": sources, "rubric": rubric, "costs": costs}
+
+html = r'''<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Image2Code: Peggy's Cove Lighthouse</title>
+<link rel="stylesheet" href="css/docs.css">
+<style>
+__STYLE__table.rubric td.num, table.rubric th.num { text-align: right; white-space: nowrap; font: 400 12.5px/1.6 var(--mono); }
+table.rubric tr.total td { border-top: 1px solid #4A4A4A; color: var(--ink); }
+table.rubric.merged td:first-child { width: 72%; }
+</style>
+</head>
+<body>
+<nav class="side" aria-label="Pages">
+  <span class="group">Samples</span>
+  <span id="menu" style="display:contents"></span>
+</nav>
+<main class="main"><article class="doc" id="page"></article></main>
+<script>
+// Built by build.py.
+const PROMPT = "transform this image into a photorealistic 3D scene";
+const SAMPLES = [__SAMPLE__];
+const ICON_BOX = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>';
+const ARROWS = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18-6-6 6-6"/><path d="m15 6 6 6-6 6"/></svg>';
+const menu = document.getElementById('menu'), page = document.getElementById('page');
+menu.innerHTML = SAMPLES.map(s => `<a href="#${s.id}" data-id="${s.id}" aria-current="page">${ICON_BOX}<span>${s.name}</span></a>`).join('');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const host = u => u.replace(/^https?:\/\//, '').replace(/\/$/, '');
+const na = '<span class="na">–</span>';
+const fmt = n => n == null ? na : Number(n).toLocaleString('en-US');
+
+function pane(label, src) {
+  return `<figure class="pane"><div class="pane-head"><span class="label">${esc(label)}</span><a href="${esc(src)}" target="_blank" rel="noopener">Open full screen</a></div><div class="frame"><iframe data-src="${esc(src)}" title="${esc(label)}" allow="fullscreen" allowfullscreen></iframe><div class="loading" aria-live="polite"><span class="spin" aria-hidden="true"></span><span class="label">Loading</span></div></div></figure>`;
+}
+function filesTable(list) {
+  const rows = list.map(f => `<tr><td class="mono" style="color:var(--ink);white-space:pre">${esc(f.name)}</td><td class="mono">${esc(f.size)}</td><td class="cm">${esc(f.type)}</td></tr>`).join('');
+  return `<div class="table-wrap"><table class="rubric plain"><thead><tr><th>Asset</th><th>Size</th><th>Type</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function sourcesTable(list) {
+  const rows = list.map(a => `<tr><td>${esc(a.name)}</td><td class="src">${a.source ? `<a href="${esc(a.source)}" target="_blank" rel="noopener">${esc(host(a.source))}</a>` : na}</td><td class="cm">${esc(a.licence)}</td></tr>`).join('');
+  return `<div class="table-wrap"><table class="rubric plain"><thead><tr><th>Source asset</th><th>Source</th><th>Licence</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function rubricTable(rows) {
+  const order = []; rows.forEach(r => { if (!order.includes(r.d)) order.push(r.d); });
+  const body = order.map(d => `<tr class="grp"><th colspan="2">${esc(d)}</th></tr>` + rows.filter(r => r.d === d).map(r =>
+    `<tr class="${r.d === 'Realism' ? 'real' : ''}"><td><strong>${esc(r.n)}</strong> &mdash; ${esc(r.c)}</td><td class="cm">${esc(r.v)}</td></tr>`).join('')).join('');
+  return `<div class="table-wrap"><table class="rubric merged"><thead><tr><th>Rubric</th><th>Checked at</th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
+function costTable(c) {
+  if (!c) return `<div class="pending" style="margin-top:12px">Cost data pending</div>`;
+  const row = (r, cls) => `<tr class="${cls || ''}"><td>${esc(r.step)}</td><td class="num">${fmt(r.turns)}</td><td class="num">${fmt(r.tokens_in)}</td><td class="num">${fmt(r.tokens_out)}</td><td class="num">${fmt(r.tokens)}</td><td class="num">${r.cost == null ? na : '$' + Number(r.cost).toFixed(2)}</td></tr>`;
+  return `<div class="table-wrap"><table class="rubric plain"><thead><tr><th>Step</th><th class="num">Turns</th><th class="num">Input tokens</th><th class="num">Output tokens</th><th class="num">Total tokens</th><th class="num">Cost</th></tr></thead><tbody>${c.rows.map(r => row(r)).join('')}${row(c.total, 'total')}</tbody></table></div>${c.note ? `<p class="note" style="margin-top:8px">${esc(c.note)}</p>` : ''}`;
+}
+function renderSample(s) {
+  const total = s.files.filter(f => !f.nocount).reduce((a, f) => a + f.bytes, 0);
+  page.className = 'doc wide';
+  page.innerHTML = `
+    <header class="title-row"><div><h1>${esc(s.name)}</h1><div class="label">${s.rubric.length} criteria</div></div></header>
+    <div class="prompt"><img src="${esc(s.thumb)}" alt="Reference photo sent with the prompt"><div><div class="label">Prompt &middot; sent with the reference photo</div><p>${esc(PROMPT)}</p></div></div>
+    <section id="compare"><div class="compare">${pane('Model version', s.model)}${pane('Redesign', s.redesign)}</div></section>
+    <section>
+      <h2>Reference vs render</h2>
+      <div class="slider" id="cmp" style="--pos:50%">
+        <img src="${esc(s.ref)}" alt="Reference photo">
+        <div class="top"><img src="${esc(s.render)}" alt="3D render"></div>
+        <div class="bar"></div><div class="knob">${ARROWS}</div>
+        <span class="tag l label">Photo</span><span class="tag r label">${esc(s.render_label)}</span>
+      </div>
+    </section>
+    <section><h2>Cost and tokens</h2>${costTable(s.costs)}</section>
+    <details class="sec"><summary><h2>Assets</h2><span class="label">1 file &middot; ${(total / 1048576).toFixed(1)} MB</span></summary>
+      ${filesTable(s.files)}
+      <div class="label sub-h">Sources and licences</div>
+      ${sourcesTable(s.sources)}
+    </details>
+    <details class="sec"><summary><h2>Rubrics</h2><span class="label">${s.rubric.length} criteria</span></summary>${rubricTable(s.rubric)}</details>`;
+  page.querySelectorAll('.frame iframe[data-src]').forEach(f => {
+    let started = false;
+    f.addEventListener('load', () => { if (!started) return; let href = ''; try { href = f.contentWindow.location.href; } catch (e) { href = 'cross-origin'; } if (href === 'about:blank') return; f.nextElementSibling?.classList.add('done'); });
+    requestAnimationFrame(() => { started = true; f.src = f.dataset.src; });
+  });
+  wireSlider(document.getElementById('cmp'));
+}
+function wireSlider(el) {
+  const set = x => { const r = el.getBoundingClientRect(); el.style.setProperty('--pos', Math.min(100, Math.max(0, (x - r.left) / r.width * 100)) + '%'); };
+  let drag = false;
+  el.addEventListener('pointerdown', e => { drag = true; el.setPointerCapture(e.pointerId); set(e.clientX); });
+  el.addEventListener('pointermove', e => { if (drag) set(e.clientX); });
+  el.addEventListener('pointerup', () => { drag = false; });
+  el.tabIndex = 0;
+  el.addEventListener('keydown', e => { const cur = parseFloat(el.style.getPropertyValue('--pos')) || 50; if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); el.style.setProperty('--pos', Math.min(100, Math.max(0, cur + (e.key === 'ArrowRight' ? 5 : -5))) + '%'); } });
+}
+renderSample(SAMPLES[0]);
+</script>
+</body>
+</html>
+'''
+html = html.replace("__STYLE__", style).replace("__SAMPLE__", json.dumps(sample, ensure_ascii=False).replace("</", "<\\/"))
+(HERE / "index.html").write_text(html, encoding="utf-8")
+print("wrote index.html", len(html), "criteria", len(rubric))
