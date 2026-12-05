@@ -47,6 +47,9 @@ def run_job(job):
     for rel, code in (job.get("files") or {}).items():
         if SAFE(rel):
             p = WORK / "scripts" / rel; p.parent.mkdir(parents=True, exist_ok=True); p.write_text(code, encoding="utf-8")
+    for k, v in (job.get("env") or {}).items():                    # extra settings for the scripts, names starting with LH_ only
+        if k.startswith("LH_"):
+            os.environ[k] = str(v)
     os.environ["LH_INPUTS"] = str(WORK / "inputs"); os.environ["LH_EXPORT"] = str(WORK / "export"); os.environ["LH_WORK"] = str(WORK)
     buf = io.StringIO()
     sdir = str(WORK / "scripts" / "blender")

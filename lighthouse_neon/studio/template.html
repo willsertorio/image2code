@@ -148,13 +148,16 @@ const THREE_CDN = 'https://cdn.jsdelivr.net/npm/three@0.170.0/';
 const VIDEO = DATA.mode === 'video';
 const BLENDER = DATA.mode === 'blender';   // Neon also writes blender/*.py; a bridge on this computer runs them in Blender
 const FILE_RE = BLENDER ? /^(scene\/src\/[\w.-]+\.js|blender\/[\w.-]+\.py)$/ : /^scene\/src\/[\w.-]+\.js$/;
-const BVIEWS = [['blender_photo', 'Blender', 'Blender render from PhotoCam'], ['blender_left', 'Blender left', 'Blender render from OrbitLeftCam'], ['blender_right', 'Blender right', 'Blender render from OrbitRightCam'], ['blender_high', 'Blender high', 'Blender render from HighCam']];
+const BVIEWS = DATA.bviews || [['blender_photo', 'Blender', 'Blender render from PhotoCam'], ['blender_left', 'Blender left', 'Blender render from OrbitLeftCam'], ['blender_right', 'Blender right', 'Blender render from OrbitRightCam'], ['blender_high', 'Blender high', 'Blender render from HighCam']];
 
 /* ───────── settings (the key stays in this browser) ───────── */
 const DEF = {key:'', neon:'google/gemini-4-neon', critic:'anthropic/claude-fable-5.2', director:'anthropic/claude-fable-5.2', neonMax:60000, criticTokens:12000, directorTokens:32000, readyWait:90, apMax:40, apBudget:40, bridge:'http://127.0.0.1:8765', bridgeTok:''};
 const S = Object.assign({}, DEF);
-try { Object.assign(S, JSON.parse(localStorage.getItem('lhs.settings') || '{}')); } catch (e) {}
-const saveSettings = () => { try { localStorage.setItem('lhs.settings', JSON.stringify(S)); } catch (e) {} };
+let RAWS = {}; try { RAWS = JSON.parse(localStorage.getItem('lhs.settings') || '{}'); Object.assign(S, RAWS); } catch (e) {}
+// A page with its own bridge (DATA.bridgeDefault) keeps address and token under its own id, so two studio pages can each talk to their own Blender.
+const OWN_BRIDGE = DATA.mode === 'blender' && !!DATA.bridgeDefault;
+if (OWN_BRIDGE) { S.bridge = RAWS['bridge@' + DATA.id] || DATA.bridgeDefault; S.bridgeTok = RAWS['tok@' + DATA.id] || ''; }
+const saveSettings = () => { try { const o = Object.assign({}, S); if (OWN_BRIDGE) { o['bridge@' + DATA.id] = S.bridge; o['tok@' + DATA.id] = S.bridgeTok; if ('bridge' in RAWS) o.bridge = RAWS.bridge; else delete o.bridge; if ('bridgeTok' in RAWS) o.bridgeTok = RAWS.bridgeTok; else delete o.bridgeTok; } localStorage.setItem('lhs.settings', JSON.stringify(o)); } catch (e) {} };
 
 /* ───────── state ───────── */
 const fresh = () => ({ref: null, watchTimes: null, build: DATA.build, files: Object.assign({}, DATA.files), good: Object.assign({}, DATA.files), goodRender: null, turns: [], lastRender: null, spent: 0, memory: '', wantOrbit: false, directorLog: [], done: false});
@@ -383,13 +386,13 @@ async function bridgeCheck() {
 async function blenderRun(report, shots) {
   const files = Object.fromEntries(Object.entries(ST.files).filter(([f]) => f.startsWith('blender/')).sort());
   if (!Object.keys(files).length) return;
-  const key = JSON.stringify(files);
+  const env = {LH_REVIEW: curRef() || ''}; const key = JSON.stringify([files, env]);
   if (!ST.blender || ST.blender.key !== key) {
     log(`Blender: running ${Object.keys(files).length} script(s) through the bridge…`);
     let res;
     try {
       const r = await fetch(S.bridge, {method: 'POST', headers: {'content-type': 'application/json', 'x-token': S.bridgeTok},
-        body: JSON.stringify({files, run: ['build.py', 'export.py'], inputs: DATA.blenderInputs || {}, size: [W, H], max_samples: 96})});
+        body: JSON.stringify({files, env, run: ['build.py', 'export.py'], inputs: DATA.blenderInputs || {}, size: [W, H], max_samples: 96})});
       res = await r.json(); if (!r.ok) throw new Error(res.error || r.status);
     } catch (e) { report.console_errors.push(`Blender bridge at ${S.bridge} failed: ${e.message}. Is bridge.py running, and are its address and token in Settings?`); report.blender = {ok: false, bridge_down: true}; return; }
     ST.blender = {key, res}; adoptExports(res.exports); await save();
@@ -401,6 +404,9 @@ async function blenderRun(report, shots) {
   if (!res.ok) report.console_errors.push('Blender script error. End of the Blender log:\n' + res.log.slice(-3000));
   const R = res.renders; shots.blender_photo = R.PhotoCam; shots.blender_left = R.OrbitLeftCam; shots.blender_right = R.OrbitRightCam; shots.blender_high = R.HighCam;
 }
+const curRef = () => (DATA.refs && ST.curRef && DATA.refs[ST.curRef]) ? ST.curRef : null;
+const curPhoto = () => curRef() ? DATA.refs[curRef()] : DATA.photo;
+const curPhotoLabel = () => curRef() ? `reference sheet "${curRef()}" (front, side and top views of the asset to build)` : 'reference/photo.png';
 async function renderScene(tag) {
   for (let i = 0; ; i++) { await waitVisible(); wasHidden = false; const r = await renderOnce(tag); if (!wasHidden || i >= 3) return r; log(`Render ${tag}: the tab was hidden, rendering again.`); }
 }
@@ -440,7 +446,7 @@ async function renderOnce(tag) {
     }
   } catch (e) { report.console_errors.push('Studio could not capture the scene: ' + e.message); }
   }
-  if (shots.default && !VIDEO) {
+  if (shots.default && !VIDEO && !curRef()) {
     const photo = await loadImg(DATA.photo), def = await loadImg(shots.default);
     const pw = Math.round(H * photo.width / photo.height), px = Math.round((W - pw) / 2);
     shots.overlay = await canvasOf(W, H, x => { drawCover(x, def, 0, 0, W, H); drawCover(x, photo, px, 0, pw, H, 0.5); });
@@ -548,7 +554,7 @@ function nextNumber() { return Math.max(DATA.lastTurn || 0, ...ST.turns.map(t =>
 function pendingQueued() { const done = new Set(ST.turns.map(t => t.n)); return DATA.queue.find(q => q.n > (DATA.lastTurn || 0) && !done.has(q.n)); }
 function openTurn() { const t = ST.turns[ST.turns.length - 1]; return t && t.accepted == null ? t : null; }
 function imageOptions() {
-  const o = [{id: 'photo', label: 'photo.png', path: 'reference/photo.png', url: DATA.photo}];
+  const o = [{id: 'photo', label: curPhotoLabel(), path: 'reference/photo.png', url: curPhoto()}];
   if (ST.lastRender && ST.lastRender.shots.default) o.push({id: 'default', label: 'default.png', path: `out/${ST.lastRender.tag}/default.png`, url: ST.lastRender.shots.default});
   if (ST.lastRender && ST.lastRender.shots.overlay) o.push({id: 'overlay', label: 'overlay.png', path: `out/${ST.lastRender.tag}/overlay.png`, url: ST.lastRender.shots.overlay});
   if (BLENDER) { if (DATA.expanded) o.push({id: 'expanded', label: 'reference/expanded.jpg (the photo widened by an image model: same viewpoint, more of the surroundings)', path: 'reference/expanded.jpg', url: DATA.expanded});
@@ -648,7 +654,7 @@ async function runCritics(t) {
   const piece = t.critics_piece || t.piece || 'scene';
   const imgs = [];
   if (VIDEO) { for (const tm of (/final/.test(piece) ? spread(12) : pickTimes(t.critic_times, 5))) imgs.push([`t = ${tm} s: reference video (left), scene (right)`, await sideBySide(r, tm)]); }
-  else imgs.push(['reference/photo.png', DATA.photo], [r.report.blender_only ? 'the Blender render from the photo camera (there is no three.js scene yet)' : 'out/latest/default.png', r.shots.default], ['out/latest/overlay.png', r.shots.overlay]);
+  else imgs.push([curPhotoLabel(), curPhoto()], [r.report.blender_only ? 'the Blender render from the photo camera (there is no three.js scene yet)' : 'out/latest/default.png', r.shots.default], ['out/latest/overlay.png', r.shots.overlay]);
   if (BLENDER) { if (DATA.expanded) imgs.push(['reference/expanded.jpg: the photo widened by an image model, a guide only for what lies outside the photo', DATA.expanded]); for (const [k, , l] of BVIEWS) if (r.shots[k] && r.shots[k] !== r.shots.default) imgs.push([l, r.shots[k]]); }
   if (/water|motion/.test(piece)) [1, 2, 3].forEach(i => imgs.push([`out/latest/motion_${i}.png`, r.shots['motion_' + i]]));
   if (/orbit|final/.test(piece)) ['left', 'right', 'high', 'low', 'far'].forEach(o => r.shots['orbit_' + o] && imgs.push([`out/latest/orbit_${o}.png`, r.shots['orbit_' + o]]));
@@ -807,7 +813,8 @@ async function directorStep() {
       if (cur === o && g && Object.keys(sceneFrames(g)).length) add('contact sheet of the last ACCEPTED scene, for before and after', await sheet(sceneFrames(g)));
     } else { add('contact sheet of the reference video, every sample time', await sheet(ST.ref.frames)); for (const t of spread(8)) add(`reference video frame at t = ${t} s`, ST.ref.frames[t]); }
   } else {
-  add('reference/photo.png, the target', DATA.photo);
+  if (DATA.refs) { for (const [n, u] of Object.entries(DATA.refs)) add(`reference sheet "${n}"${n === curRef() ? ' (the asset in review now)' : ''}`, u); if (DATA.photo && !DATA.hidePhoto) add('reference/photo.png, the whole scene the assets belong to', DATA.photo); }
+  else add('reference/photo.png, the target', DATA.photo);
   if (g) add(`default view of the last ACCEPTED scene (${g.tag})`, g.shots.default);
   if (o && o.shots.default) { add(`default view after OPEN turn ${pad3(open.n)} (${o.tag})`, o.shots.default); add('overlay: the photo at 50% over that view, fitted to the frame height', o.shots.overlay); }
   else if (g) add('overlay: the photo at 50% over the accepted view, fitted to the frame height', g.shots.overlay);
@@ -828,6 +835,7 @@ async function directorStep() {
     'HISTORY (oldest first):\n' + (decided.map((t, i) => digest(t, i >= decided.length - 2)).join('\n') || '(no decided turns yet)'),
     open ? 'OPEN TURN, waiting for your decision:\n' + digest(open, true) : 'There is no open turn: "decision" must be null.',
     `FILES AS THEY ARE NOW${open && open.file_written ? " (with the open turn's change)" : ''}:\n` + (fileText || '(none)'),
+    DATA.refs ? 'ASSET IN REVIEW (the "ref" of the last turn): ' + (curRef() || 'none') : '',
     BLENDER ? 'BLENDER, last run: ' + JSON.stringify((((o && o.report) || (g && g.report) || {}).blender) || 'no Blender run yet') : '',
     'Reply with the JSON object only.'].filter(Boolean).join('\n\n');
   content.push({type: 'text', text});
@@ -849,6 +857,7 @@ async function directorStep() {
 
 async function autoTurn(j) {
   if (!FILE_RE.test(j.file || '') || !String(j.instruction || '').trim()) throw new Error('the director gave no usable file or instruction');
+  ST.curRef = (DATA.refs && DATA.refs[j.ref]) ? j.ref : null;
   fillForm(); neonTimes = j.neon_times || null; criticTimes = j.critic_times || null;
   $('#tPiece').value = j.piece || 'scene'; $('#tFile').value = j.file; $('#tCrit').value = j.critics_piece || j.piece || ''; $('#tInstr').value = j.instruction;
   renderChoices(null);
@@ -860,6 +869,7 @@ async function autoTurn(j) {
   if (!t) throw new Error('the turn could not be sent');
 }
 async function reviewTurn(j) {
+  ST.curRef = (DATA.refs && DATA.refs[j.ref]) ? j.ref : null;
   const n = nextNumber(), piece = j.critics_piece || 'final';
   const t = {n, stage: 'html', review: true, piece: j.piece || piece, critics_piece: piece, critic_times: j.critic_times || null, file: '', prompt: `(review only: critics judge "${piece}")`, attachments: [], context: [],
     builder_model: null, started_at: nowISO(), ended_at: null, model_reply: '', finish_reason: null, usage: null, file_written: false, render: null, critics: [], accepted: null, note: ''};

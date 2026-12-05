@@ -45,6 +45,29 @@ def main():
             "queue": [], "turnText": {}, "lastTurn": 300,
         }
         out = root / "lighthouse-blender-studio.html"
+    elif len(sys.argv) > 1 and sys.argv[1] == "--assets":
+        # step 1 of the asset-first process: Neon builds each solid object in Blender from its own reference sheet (../lighthouse_assets)
+        root = LH.parent / "lighthouse_assets"
+        neon = (HERE / "neon_system_assets.md").read_text()
+        rubric = (LH / "rubric.md").read_text()
+        judging = (HERE / "director.md").read_text()
+        judging = judging[judging.index("# Judging a turn"):].replace('"file": "scene/src/<name>.js",', '"ref": "handrail" | "lighthouse" | "people" | "boulders" | "rock_slab" | "rock_base" | "",   // the asset this turn or review is about; "" shows all of them\n  "file": "blender/<name>.py",').replace('"context": ["scene/src/main.js"],', '"context": ["blender/build.py"],')
+        sheets = sorted((root / "reference" / "sheets").glob("*.jpg"))
+        b64 = lambda q: base64.b64encode(q.read_bytes()).decode()
+        data = {
+            "id": "lighthouse-assets", "title": "Lighthouse Studio 5 (assets first)", "mode": "blender", "bridgeDefault": "http://127.0.0.1:8766",
+            "photo": uri(LH / "reference" / "photo.png"), "hidePhoto": True,
+            "refs": {q.stem: uri(q) for q in sheets},
+            "bviews": [["blender_photo", "Front", "model, FRONT view"], ["blender_left", "Side", "model, SIDE view"], ["blender_right", "Three-quarter", "model, THREE-QUARTER view"], ["blender_high", "Top", "model, TOP view"]],
+            "neonSystem": neon, "critic": (HERE / "critic_prompt_asset.md").read_text(), "rubric": rubric,
+            "director": (HERE / "director_assets.md").read_text().replace("{NEON_SYSTEM}", neon.strip()).replace("{JUDGING}", "\n" + judging),
+            "files": {**{f"blender/{q.name}": q.read_text() for q in sorted((root / "blender").glob("*.py"))},
+                      **{f"scene/src/{q.name}": q.read_text() for q in sorted((root / "scene" / "src").glob("*.js"))}},
+            "assets": {},
+            "blenderInputs": {f"reference/sheets/{q.name}": b64(q) for q in sheets},
+            "queue": [], "turnText": {}, "lastTurn": 400,
+        }
+        out = root / "lighthouse-assets-studio.html"
     elif len(sys.argv) > 1:
         root = pathlib.Path(sys.argv[1]).resolve()
         cfg = json.loads((root / "sample.json").read_text())
