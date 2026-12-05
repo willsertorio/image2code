@@ -12,7 +12,8 @@ Neon wrote; this runs them in an empty Blender scene, renders the check views an
 files back. It listens on this computer only (127.0.0.1) and refuses requests without the token, because whoever can
 reach it can run Python here. Stop it with Ctrl+C.
 
-Work folder: ./bridge_work next to this file (inputs, scripts, renders, exports of the last run).
+Work folder: ./bridge_work next to this file (inputs, scripts, renders, exports of the last run, and scene.blend:
+the scene as the last run built it, which you can open in Blender).
 """
 import base64, contextlib, io, json, os, pathlib, secrets, sys, time, traceback
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -20,8 +21,11 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import bpy
 
 PORT = int(os.environ.get("BRIDGE_PORT", "8765"))
-TOKEN = os.environ.get("BRIDGE_TOKEN") or secrets.token_urlsafe(9)
 WORK = pathlib.Path(__file__).resolve().parent / "bridge_work"
+TOKEN_FILE = WORK / "token.txt"          # the token is kept between starts, so the page's Settings stay valid
+WORK.mkdir(parents=True, exist_ok=True)
+TOKEN = os.environ.get("BRIDGE_TOKEN") or (TOKEN_FILE.read_text().strip() if TOKEN_FILE.exists() else "") or secrets.token_urlsafe(9)
+TOKEN_FILE.write_text(TOKEN)
 CAMS = ["PhotoCam", "OrbitLeftCam", "OrbitRightCam", "HighCam"]
 SAFE = lambda rel: ".." not in pathlib.PurePosixPath(rel).parts and not rel.startswith("/")
 
@@ -75,6 +79,13 @@ def run_job(job):
                 res["renders"][cam] = "data:image/jpeg;base64," + base64.b64encode(out.read_bytes()).decode(); res["cameras"].append(cam)
             res["stats"] = {"objects": len(bpy.data.objects), "meshes": len(bpy.data.meshes), "engine": sc.render.engine,
                             "triangles": int(sum(len(o.data.loop_triangles) or sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.data.objects if o.type == "MESH"))}
+            try:                                                     # the scene as built, to open in Blender and look around
+                for im in bpy.data.images:
+                    if im.filepath and not im.packed_file and im.source == "FILE":
+                        im.pack()
+                bpy.ops.wm.save_as_mainfile(filepath=str(WORK / "scene.blend"), check_existing=False)
+            except Exception as e:
+                print("could not save scene.blend:", e)
             for name in names[1:]:
                 run(name)
             if not res["cameras"]:
