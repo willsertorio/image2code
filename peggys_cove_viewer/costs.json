@@ -1,0 +1,45 @@
+{
+ "rows": [
+  {
+   "step": "Modelling in Blender",
+   "turns": 28,
+   "tokens_in": 3085652,
+   "tokens_out": 1192842,
+   "cost": 56.56,
+   "tokens": 4278494
+  },
+  {
+   "step": "Building the three.js scene",
+   "turns": 12,
+   "tokens_in": 1552517,
+   "tokens_out": 349206,
+   "cost": 22.87,
+   "tokens": 1901723
+  },
+  {
+   "step": "Adjustments",
+   "turns": 17,
+   "tokens_in": 3311415,
+   "tokens_out": 695583,
+   "cost": 45.49,
+   "tokens": 4006998
+  },
+  {
+   "step": "Not tied to a saved turn (retries and replaced calls)",
+   "turns": null,
+   "tokens_in": null,
+   "tokens_out": null,
+   "tokens": null,
+   "cost": 20.94
+  }
+ ],
+ "total": {
+  "step": "Total",
+  "turns": 57,
+  "tokens_in": 7949584,
+  "tokens_out": 2237631,
+  "cost": 145.86,
+  "tokens": 10187215
+ },
+ "note": "Builder, critic and director calls together, as recorded by the studio page. Token counts cover the calls saved with a turn; the last row is spend the page counted for calls whose token usage was not kept. Hand fixes made outside the studio are not model calls and are not included."
+}

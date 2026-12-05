@@ -28,6 +28,9 @@ sources = [
     {"name": "Depth estimate of the reference photo (source of the rock relief)", "source": "", "licence": "Generated for this sample"},
     {"name": "three.js r170 (loaded from jsDelivr)", "source": "https://threejs.org", "licence": "MIT"},
 ]
+grades = json.loads((HERE / "grades.json").read_text()) if (HERE / "grades.json").exists() else {}
+for r in rubric:
+    g = grades.get(r["n"], {}); r.update(m=g.get("m"), r=g.get("r"), mc=g.get("mc", ""), rc=g.get("rc", ""))
 costs = json.loads((HERE / "costs.json").read_text()) if (HERE / "costs.json").exists() else None
 sample = {"id": "peggys-cove", "name": "Peggy's Cove Lighthouse", "model": "samples/model.html", "redesign": "samples/redesign.html",
           "ref": "img/ref.jpg", "thumb": "img/ref_thumb.jpg", "render": "img/render.jpg", "render_label": "3D render",
@@ -43,7 +46,6 @@ html = r'''<!doctype html>
 <style>
 __STYLE__table.rubric td.num, table.rubric th.num { text-align: right; white-space: nowrap; font: 400 12.5px/1.6 var(--mono); }
 table.rubric tr.total td { border-top: 1px solid #4A4A4A; color: var(--ink); }
-table.rubric.merged td:first-child { width: 72%; }
 </style>
 </head>
 <body>
@@ -54,7 +56,6 @@ table.rubric.merged td:first-child { width: 72%; }
 <main class="main"><article class="doc" id="page"></article></main>
 <script>
 // Built by build.py.
-const PROMPT = "transform this image into a photorealistic 3D scene";
 const SAMPLES = [__SAMPLE__];
 const ICON_BOX = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>';
 const ARROWS = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18-6-6 6-6"/><path d="m15 6 6 6-6 6"/></svg>';
@@ -76,11 +77,14 @@ function sourcesTable(list) {
   const rows = list.map(a => `<tr><td>${esc(a.name)}</td><td class="src">${a.source ? `<a href="${esc(a.source)}" target="_blank" rel="noopener">${esc(host(a.source))}</a>` : na}</td><td class="cm">${esc(a.licence)}</td></tr>`).join('');
   return `<div class="table-wrap"><table class="rubric plain"><thead><tr><th>Source asset</th><th>Source</th><th>Licence</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
+const mark = v => v === true ? '<span class="yes" aria-label="Pass">&#10003;</span>' : v === false ? '<span class="no" aria-label="Fail">&#10007;</span>' : '<span class="na" aria-label="Not scored">–</span>';
+const score = (rows, k) => `${rows.filter(r => r[k] === true).length} / ${rows.length}`;
 function rubricTable(rows) {
   const order = []; rows.forEach(r => { if (!order.includes(r.d)) order.push(r.d); });
-  const body = order.map(d => `<tr class="grp"><th colspan="2">${esc(d)}</th></tr>` + rows.filter(r => r.d === d).map(r =>
-    `<tr class="${r.d === 'Realism' ? 'real' : ''}"><td><strong>${esc(r.n)}</strong> &mdash; ${esc(r.c)}</td><td class="cm">${esc(r.v)}</td></tr>`).join('')).join('');
-  return `<div class="table-wrap"><table class="rubric merged"><thead><tr><th>Rubric</th><th>Checked at</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  const body = order.map(d => `<tr class="grp"><th colspan="4">${esc(d)}</th></tr>` + rows.filter(r => r.d === d).map(r =>
+    `<tr class="${r.d === 'Realism' ? 'real' : ''}"><td><strong>${esc(r.n)}</strong> &mdash; ${esc(r.c)} <span class="src">(${esc(r.v)})</span></td><td class="c">${mark(r.m)}</td><td class="c">${mark(r.r)}</td><td class="cm">${r.mc ? `<p class="cl"><span class="src">Model</span> ${esc(r.mc)}</p>` : ''}${r.rc ? `<p class="cl"><span class="src">Redesign</span> ${esc(r.rc)}</p>` : ''}</td></tr>`).join('')).join('');
+  return `<div class="legend label"><span><i style="background:rgba(232,190,63,.5)"></i>Realism check</span></div>
+    <div class="table-wrap"><table class="rubric merged"><thead><tr><th>Rubric</th><th>Model version</th><th>Redesign</th><th>Comments</th></tr></thead><tbody>${body}</tbody></table></div>`;
 }
 function costTable(c) {
   if (!c) return `<div class="pending" style="margin-top:12px">Cost data pending</div>`;
@@ -92,7 +96,6 @@ function renderSample(s) {
   page.className = 'doc wide';
   page.innerHTML = `
     <header class="title-row"><div><h1>${esc(s.name)}</h1><div class="label">${s.rubric.length} criteria</div></div></header>
-    <div class="prompt"><img src="${esc(s.thumb)}" alt="Reference photo sent with the prompt"><div><div class="label">Prompt &middot; sent with the reference photo</div><p>${esc(PROMPT)}</p></div></div>
     <section id="compare"><div class="compare">${pane('Model version', s.model)}${pane('Redesign', s.redesign)}</div></section>
     <section>
       <h2>Reference vs render</h2>
@@ -109,7 +112,7 @@ function renderSample(s) {
       <div class="label sub-h">Sources and licences</div>
       ${sourcesTable(s.sources)}
     </details>
-    <details class="sec"><summary><h2>Rubrics</h2><span class="label">${s.rubric.length} criteria</span></summary>${rubricTable(s.rubric)}</details>`;
+    <details class="sec"><summary><h2>Rubrics</h2><span class="label">${s.rubric.some(r => r.m != null || r.r != null) ? `Model ${score(s.rubric, 'm')} &middot; Redesign ${score(s.rubric, 'r')} pass` : `${s.rubric.length} criteria &middot; not graded yet`}</span></summary>${rubricTable(s.rubric)}</details>`;
   page.querySelectorAll('.frame iframe[data-src]').forEach(f => {
     let started = false;
     f.addEventListener('load', () => { if (!started) return; let href = ''; try { href = f.contentWindow.location.href; } catch (e) { href = 'cross-origin'; } if (href === 'about:blank') return; f.nextElementSibling?.classList.add('done'); });
