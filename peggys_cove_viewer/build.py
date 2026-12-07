@@ -67,27 +67,27 @@ sample6 = {"id": "generated-pieces", "name": "Peggy's Cove Lighthouse", "menu": 
            "files": files6, "sources": sources6, "rubric": [dict(r, m=None, r=None, mc="", rc="") for r in rubric], "costs": costs6}
 
 overview = {"flows": [
-  {"id": "photo-first", "name": "Photo-first", "lead": "The photo is turned into the scene: its depth gives the rock, its pixels give the colour.", "steps": [
+  {"id": "photo-first", "name": "Photo-first", "lead": "The photo is turned into the scene: its depth gives the terrain, its pixels give the colour.", "steps": [
     {"t": "Photo", "d": "One reference photo."},
     {"t": "Widen the photo and estimate depth", "d": "The photo is extended sideways and a depth map is estimated from it."},
-    {"t": "Model in Blender", "d": "Rock relief raised from the depth map; lighthouse, annex, people and handrail built from code.", "row": 0},
+    {"t": "Model in Blender", "d": "Terrain raised from the depth map; the other objects built from code.", "row": 0},
     {"t": "Bake", "d": "The photo is projected onto the model and baked into one colour texture."},
-    {"t": "Build the three.js scene", "d": "Sky, sea, light and camera around the baked model.", "row": 1},
-    {"t": "Adjustments", "d": "Fixes after review: rock edges, people, annex, sea.", "row": 2}]},
-  {"id": "assets-first", "name": "Assets-first", "lead": "The photo is only a guide: every piece is modelled on its own, then put together.", "steps": [
-    {"t": "Photo", "d": "One reference photo, plus a sheet of crops for each piece."},
-    {"t": "Asset library", "d": "Lighthouse, people, handrail and rock studies built one at a time from code and reviewed alone.", "row": 0},
-    {"t": "Rock island, grey model", "d": "Domes, boulders, joints and shore sculpted from code, judged in grey from the photo's viewpoint.", "row": 1},
-    {"t": "Material", "d": "Stone textures from a free library, cracks traced from the photo, holes filled.", "row": 2},
-    {"t": "Export and three.js scene", "d": "Colour and normal textures baked, then sky, sea and light.", "row": 3}]},
-  {"id": "generated-pieces", "name": "Generated pieces", "lead": "One automatic run: the scene is planned from the photo, a 3D generator makes each piece, and the placement is corrected against the photo.", "steps": [
+    {"t": "Build the three.js scene", "d": "Sky, water, light and camera around the baked model.", "row": 1},
+    {"t": "Adjustments", "d": "Changes requested after looking at the result.", "row": 2}]},
+  {"id": "assets-first", "name": "Assets-first", "lead": "The photo is only a guide: every asset is modelled on its own, then put together.", "steps": [
+    {"t": "Photo", "d": "One reference photo, plus a sheet of crops for each asset."},
+    {"t": "Asset library", "d": "Each asset built from code, one at a time, and reviewed alone.", "row": 0},
+    {"t": "Terrain, grey model", "d": "The terrain sculpted from code and judged without colour from the photo's viewpoint.", "row": 1},
+    {"t": "Material", "d": "Textures from a free library, surface detail traced from the photo.", "row": 2},
+    {"t": "Export and three.js scene", "d": "Textures baked, then sky, water and light.", "row": 3}]},
+  {"id": "generated-pieces", "name": "Generated pieces", "lead": "One automatic run: the scene is planned from the photo, a 3D generator makes each asset, and the layout is corrected against the photo.", "steps": [
     {"t": "Photo", "d": "One reference photo. Nothing else is given."},
-    {"t": "Plan", "d": "Camera, list of pieces and their placement decided from the photo.", "row": 0},
-    {"t": "Cut out and generate each piece", "d": "An image model isolates each rock, the lighthouse and the people; a 3D generator turns each cutout into a textured mesh.", "row": 1},
-    {"t": "Prepare in Blender", "d": "Each mesh is reduced and the rock textures shifted to one stone colour."},
-    {"t": "Build the three.js scene", "d": "Pieces placed, grounded into the sea, building seated on the rock; sky, sea and light.", "row": 2},
-    {"t": "Correct against the photo", "d": "Screenshots are compared with the photo and the placement corrected, three rounds.", "row": 3},
-    {"t": "Fixes after review", "d": "Controls hidden, people moved out of the tower, sea level raised.", "row": 4}]}],
+    {"t": "Plan", "d": "Camera, list of assets and their placement decided from the photo.", "row": 0},
+    {"t": "Cut out and generate each asset", "d": "An image model isolates each asset; a 3D generator turns each cutout into a textured model.", "row": 1},
+    {"t": "Prepare in Blender", "d": "Each model is reduced and its textures adjusted to match the others."},
+    {"t": "Build the three.js scene", "d": "Models placed and grounded; sky, water and light.", "row": 2},
+    {"t": "Correct against the photo", "d": "Screenshots are compared with the photo and the layout corrected over several rounds.", "row": 3},
+    {"t": "Fixes after review", "d": "Changes requested after looking at the result.", "row": 4}]}],
   "notes": ["Photo-first is quicker and cheaper and matches the photo closely from the original viewpoint, but the rock is a relief: it falls apart when the camera moves far.",
             "Assets-first costs about twice as much, most of it on the rock, and gives a full island that holds up from other angles; the lighthouse and people are cleaner.",
             "In the first two, the rock took most of the effort. The lighthouse and people needed far fewer turns.",
@@ -119,7 +119,7 @@ ul.learn { margin: 12px 0 0; padding-left: 18px; max-width: 72ch; color: var(--i
 <body>
 <nav class="side" aria-label="Pages">
   <a href="#overview" data-id="overview"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Overview</span></a>
-  <span class="group">Peggy's Cove Lighthouse</span>
+  <span class="group">Samples</span>
   <span id="menu" style="display:contents"></span>
 </nav>
 <main class="main"><article class="doc" id="page"></article></main>
@@ -159,7 +159,7 @@ function rubricTable(rows) {
 function costTable(c) {
   if (!c) return `<div class="pending" style="margin-top:12px">Cost data pending</div>`;
   const row = (r, cls) => `<tr class="${cls || ''}"><td>${esc(r.step)}</td><td class="num">${fmt(r.turns)}</td><td class="num">${r.time ? esc(r.time) : na}</td><td class="num">${fmt(r.tokens_in)}</td><td class="num">${fmt(r.tokens_out)}</td><td class="num">${fmt(r.tokens)}</td><td class="num">${r.cost == null ? na : '$' + Number(r.cost).toFixed(2)}</td></tr>`;
-  return `<div class="table-wrap"><table class="rubric plain"><thead><tr><th>Step</th><th class="num">Turns</th><th class="num">Time</th><th class="num">Input tokens</th><th class="num">Output tokens</th><th class="num">Total tokens</th><th class="num">Cost</th></tr></thead><tbody>${c.rows.map(r => row(r)).join('')}${row(c.total, 'total')}</tbody></table></div>${c.note ? `<p class="note" style="margin-top:8px">${esc(c.note)}</p>` : ''}`;
+  return `<div class="table-wrap"><table class="rubric plain"><thead><tr><th>Step</th><th class="num">Turns</th><th class="num">Time</th><th class="num">Input tokens</th><th class="num">Output tokens</th><th class="num">Total tokens</th><th class="num">Cost</th></tr></thead><tbody>${c.rows.map(r => row(r)).join('')}${row(c.total, 'total')}</tbody></table></div>`;
 }
 function renderSample(s) {
   const total = s.files.filter(f => !f.nocount).reduce((a, f) => a + f.bytes, 0);
@@ -222,7 +222,6 @@ function renderOverview() {
       ${line('Scene file', s => size(s))}
       <tr class="total"><td>Total cost</td>${S.map(s => `<td class="num">${money(s.costs.total.cost)}</td>`).join('')}</tr>
       </tbody></table></div>
-      <p class="note" style="margin-top:8px">Working time counts each turn from instruction to decision, not the pauses between turns. The Assets-first figures stop at its saved run record of 99 turns; its last scene turns are not yet included. Generated pieces is one automatic run; writing its pipeline code is a one-time cost not counted here; see its page.</p>
     </section>
     <section><h2>What we learned</h2><ul class="learn">${OVERVIEW.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></section>`;
 }
