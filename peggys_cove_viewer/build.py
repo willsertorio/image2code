@@ -32,7 +32,7 @@ grades = json.loads((HERE / "grades.json").read_text()) if (HERE / "grades.json"
 for r in rubric:
     g = grades.get(r["n"], {}); r.update(m=g.get("m"), r=g.get("r"), mc=g.get("mc", ""), rc=g.get("rc", ""))
 costs = json.loads((HERE / "costs.json").read_text()) if (HERE / "costs.json").exists() else None
-sample = {"id": "peggys-cove", "name": "Peggy's Cove Lighthouse", "model": "samples/model.html", "redesign": "samples/redesign.html",
+sample = {"id": "photo-first", "name": "Peggy's Cove Lighthouse", "menu": "Photo-first", "sub": "Photo-first: rock relief and colour taken from the photo", "model": "samples/model.html", "redesign": "samples/redesign.html",
           "ref": "img/ref.jpg", "thumb": "img/ref_thumb.jpg", "render": "img/render.jpg", "render_label": "3D render",
           "files": files, "sources": sources, "rubric": rubric, "costs": costs}
 
@@ -48,9 +48,27 @@ sources5 = [
     {"name": "three.js (loaded from jsDelivr)", "source": "https://threejs.org", "licence": "MIT"},
 ]
 costs5 = json.loads((HERE / "costs_studio5.json").read_text())
-sample5 = {"id": "studio-5", "name": "Peggy's Cove, Studio 5", "model": "samples/model.html", "redesign": "samples/studio5.html",
+sample5 = {"id": "assets-first", "name": "Peggy's Cove Lighthouse", "menu": "Assets-first", "sub": "Assets-first: each piece modelled on its own, then assembled and textured", "model": "samples/model.html", "redesign": "samples/studio5.html",
            "ref": "img/ref.jpg", "thumb": "img/ref_thumb.jpg", "render": "img/render_studio5.jpg", "render_label": "3D render",
            "files": files5, "sources": sources5, "rubric": [dict(r, m=None, r=None, mc="", rc="") for r in rubric], "costs": costs5}
+
+overview = {"flows": [
+  {"id": "photo-first", "name": "Photo-first", "lead": "The photo is turned into the scene: its depth gives the rock, its pixels give the colour.", "steps": [
+    {"t": "Photo", "d": "One reference photo."},
+    {"t": "Widen the photo and estimate depth", "d": "The photo is extended sideways and a depth map is estimated from it."},
+    {"t": "Model in Blender", "d": "Rock relief raised from the depth map; lighthouse, annex, people and handrail built from code.", "row": 0},
+    {"t": "Bake", "d": "The photo is projected onto the model and baked into one colour texture."},
+    {"t": "Build the three.js scene", "d": "Sky, sea, light and camera around the baked model.", "row": 1},
+    {"t": "Adjustments", "d": "Fixes after review: rock edges, people, annex, sea.", "row": 2}]},
+  {"id": "assets-first", "name": "Assets-first", "lead": "The photo is only a guide: every piece is modelled on its own, then put together.", "steps": [
+    {"t": "Photo", "d": "One reference photo, plus a sheet of crops for each piece."},
+    {"t": "Asset library", "d": "Lighthouse, people, handrail and rock studies built one at a time from code and reviewed alone.", "row": 0},
+    {"t": "Rock island, grey model", "d": "Domes, boulders, joints and shore sculpted from code, judged in grey from the photo's viewpoint.", "row": 1},
+    {"t": "Material", "d": "Stone textures from a free library, cracks traced from the photo, holes filled.", "row": 2},
+    {"t": "Export and three.js scene", "d": "Colour and normal textures baked, then sky, sea and light.", "row": 3}]}],
+  "notes": ["Photo-first is quicker and cheaper and matches the photo closely from the original viewpoint, but the rock is a relief: it falls apart when the camera moves far.",
+            "Assets-first costs about twice as much, most of it on the rock, and gives a full island that holds up from other angles; the lighthouse and people are cleaner.",
+            "In both, the rock took most of the effort. The lighthouse and people needed far fewer turns."]}
 
 html = r'''<!doctype html>
 <html lang="en">
@@ -62,21 +80,34 @@ html = r'''<!doctype html>
 <style>
 __STYLE__table.rubric td.num, table.rubric th.num { text-align: right; white-space: nowrap; font: 400 12.5px/1.6 var(--mono); }
 table.rubric tr.total td { border-top: 1px solid #4A4A4A; color: var(--ink); }
+.flows { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+@media (max-width: 760px) { .flows { grid-template-columns: 1fr; } }
+.flow h2 { margin: 0 0 4px; } .flow h2 a { color: var(--ink); text-decoration: none; }
+.flow img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); margin: 12px 0 18px; }
+.flow ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 22px; }
+.flow li { position: relative; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--side); display: flex; flex-direction: column; gap: 4px; }
+.flow li.paid { border-color: #4A4A4A; }
+.flow li + li::before { content: ""; position: absolute; left: 50%; top: -23px; height: 22px; border-left: 1px solid #4A4A4A; }
+.flow li + li::after { content: ""; position: absolute; left: 50%; top: -8px; width: 7px; height: 7px; margin-left: -4px; border-right: 1px solid #4A4A4A; border-bottom: 1px solid #4A4A4A; transform: rotate(45deg); }
+.flow li span { color: var(--ink-2); font-size: 14px; } .flow li em { font-style: normal; margin-top: 4px; }
+ul.learn { margin: 12px 0 0; padding-left: 18px; max-width: 72ch; color: var(--ink-2); } ul.learn li { margin: 6px 0; }
 </style>
 </head>
 <body>
 <nav class="side" aria-label="Pages">
-  <span class="group">Samples</span>
+  <a href="#overview" data-id="overview"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Overview</span></a>
+  <span class="group">Peggy's Cove Lighthouse</span>
   <span id="menu" style="display:contents"></span>
 </nav>
 <main class="main"><article class="doc" id="page"></article></main>
 <script>
 // Built by build.py.
 const SAMPLES = __SAMPLE__;
+const OVERVIEW = __OVERVIEW__;
 const ICON_BOX = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>';
 const ARROWS = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18-6-6 6-6"/><path d="m15 6 6 6-6 6"/></svg>';
 const menu = document.getElementById('menu'), page = document.getElementById('page');
-menu.innerHTML = SAMPLES.map(s => `<a href="#${s.id}" data-id="${s.id}">${ICON_BOX}<span>${s.name}</span></a>`).join('');
+menu.innerHTML = SAMPLES.map(s => `<a href="#${s.id}" data-id="${s.id}">${ICON_BOX}<span>${s.menu}</span></a>`).join('');
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const host = u => u.replace(/^https?:\/\//, '').replace(/\/$/, '');
 const na = '<span class="na">–</span>';
@@ -111,7 +142,7 @@ function renderSample(s) {
   const total = s.files.filter(f => !f.nocount).reduce((a, f) => a + f.bytes, 0);
   page.className = 'doc wide';
   page.innerHTML = `
-    <header class="title-row"><div><h1>${esc(s.name)}</h1><div class="label">${s.rubric.length} criteria</div></div></header>
+    <header class="title-row"><div><h1>${esc(s.name)}</h1><p class="note">${esc(s.sub)}</p><div class="label">${s.rubric.length} criteria</div></div></header>
     <section id="compare"><div class="compare">${pane('Model version', s.model)}${pane('Redesign', s.redesign)}</div></section>
     <section>
       <h2>Reference vs render</h2>
@@ -145,17 +176,45 @@ function wireSlider(el) {
   el.tabIndex = 0;
   el.addEventListener('keydown', e => { const cur = parseFloat(el.style.getPropertyValue('--pos')) || 50; if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); el.style.setProperty('--pos', Math.min(100, Math.max(0, cur + (e.key === 'ArrowRight' ? 5 : -5))) + '%'); } });
 }
+function renderOverview() {
+  const money = n => '$' + Number(n).toFixed(2);
+  const col = f => { const s = SAMPLES.find(x => x.id === f.id), c = s.costs;
+    const steps = f.steps.map(st => { const r = st.row == null ? null : c.rows[st.row];
+      return `<li class="${r ? 'paid' : ''}"><strong>${esc(st.t)}</strong><span>${esc(st.d)}</span>${r ? `<em class="label">${fmt(r.turns)} turns &middot; ${esc(r.time)} &middot; ${money(r.cost)}</em>` : ''}</li>`; }).join('');
+    return `<div class="flow"><h2><a href="#${f.id}">${esc(f.name)}</a></h2><p class="note">${esc(f.lead)}</p><a href="#${f.id}"><img src="${esc(s.render)}" alt="${esc(f.name)} render"></a><ol>${steps}</ol></div>`; };
+  const S = OVERVIEW.flows.map(f => SAMPLES.find(x => x.id === f.id));
+  const line = (label, fn) => `<tr><td>${label}</td>${S.map(s => `<td class="num">${fn(s)}</td>`).join('')}</tr>`;
+  const extra = s => s.costs.rows.find(r => r.turns == null);
+  const size = s => (s.files.filter(f => !f.nocount).reduce((a, f) => a + f.bytes, 0) / 1048576).toFixed(1) + ' MB';
+  page.className = 'doc wide';
+  page.innerHTML = `
+    <header class="title-row"><div><h1>Two ways to build the same scene</h1><p class="note">The same photo of Peggy's Cove Lighthouse, turned into a 3D scene by two different processes.</p></div></header>
+    <section><div class="flows">${OVERVIEW.flows.map(col).join('')}</div></section>
+    <section><h2>Time and cost</h2>
+      <div class="table-wrap"><table class="rubric plain"><thead><tr><th></th>${OVERVIEW.flows.map(f => `<th class="num">${esc(f.name)}</th>`).join('')}</tr></thead><tbody>
+      ${line('Turns', s => fmt(s.costs.total.turns))}
+      ${line('Working time', s => esc(s.costs.total.time))}
+      ${line('Total tokens', s => fmt(s.costs.total.tokens))}
+      ${line('Retries and replaced calls', s => extra(s) ? money(extra(s).cost) : na)}
+      ${line('Scene file', s => size(s))}
+      <tr class="total"><td>Total cost</td>${S.map(s => `<td class="num">${money(s.costs.total.cost)}</td>`).join('')}</tr>
+      </tbody></table></div>
+      <p class="note" style="margin-top:8px">Working time counts each turn from instruction to decision, not the pauses between turns. The Assets-first figures stop at its saved run record of 99 turns; its last scene turns are not yet included.</p>
+    </section>
+    <section><h2>What we learned</h2><ul class="learn">${OVERVIEW.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></section>`;
+}
 function route() {
-  const s = SAMPLES.find(x => x.id === location.hash.slice(1)) || SAMPLES[0];
-  menu.querySelectorAll('a').forEach(a => a.dataset.id === s.id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-  document.title = 'Image2Code: ' + s.name;
-  renderSample(s); scrollTo(0, 0);
+  const id = location.hash.slice(1) || 'overview';
+  const s = SAMPLES.find(x => x.id === id);
+  document.querySelectorAll('nav.side a').forEach(a => a.dataset.id === (s ? s.id : 'overview') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  document.title = 'Image2Code: ' + (s ? s.name + ', ' + s.menu : 'Overview');
+  s ? renderSample(s) : renderOverview(); scrollTo(0, 0);
 }
 addEventListener('hashchange', route); route();
 </script>
 </body>
 </html>
 '''
-html = html.replace("__STYLE__", style).replace("__SAMPLE__", json.dumps([sample, sample5], ensure_ascii=False).replace("</", "<\\/"))
+html = html.replace("__OVERVIEW__", json.dumps(overview, ensure_ascii=False)).replace("__STYLE__", style).replace("__SAMPLE__", json.dumps([sample, sample5], ensure_ascii=False).replace("</", "<\\/"))
 (HERE / "index.html").write_text(html, encoding="utf-8")
 print("wrote index.html", len(html), "criteria", len(rubric))
