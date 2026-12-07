@@ -36,3 +36,7 @@ Poly Haven API (header `User-Agent: scene-pipeline` required; no key): GET https
 
 ## Pixel to world (for planning positions from the photo)
 u, v = pixel position as fractions of width and height (v down), A = width/height, t = tan(vfov/2), p = pitch_up. Ray in camera space: (x, y, z) = ((2u-1) t A, (1-2v) t, -1); rotate about the x axis by p: y' = y cos p + sin p, z' = -cos p + y sin p ... (i.e. y' = y cos p - z sin p with z = -1, z' = y sin p + z cos p). World point at range d (metres along -z): camera.pos + (x, y', z') * d / (-z').
+
+## Addition: "sea_level_m" and hidden UI
+ "sea_level_m": 2.0   // optional, default 0: the water surface is drawn at this height (covers low, flat skirts of the rock base). The wet band on rock, groundPiece depth and the camera floor follow it.
+The viewer's control panel is hidden by default; `?ui=1` in the URL or the H key shows it.

@@ -116,7 +116,7 @@ TEMPLATE = r"""<!doctype html>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#222;font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 canvas{display:block;position:relative;z-index:0}
-#panel{position:fixed;left:10px;top:10px;background:rgba(20,22,28,.72);color:#eee;padding:8px 10px;border-radius:8px;z-index:20}
+#panel{display:none;position:fixed;left:10px;top:10px;background:rgba(20,22,28,.72);color:#eee;padding:8px 10px;border-radius:8px;z-index:20}
 #panel button{font:inherit;margin:0 4px 4px 0;padding:4px 9px;border:0;border-radius:5px;background:#3a3f4b;color:#eee;cursor:pointer}
 #panel button.on{background:#d98a4a;color:#111}
 #panel label{display:block;margin:2px 0 4px;cursor:pointer}
@@ -139,12 +139,13 @@ const D = window.__DATA, L = D.layout, rad = THREE.MathUtils.degToRad;
 const SKY = L.sky || { mode: 'sunset' };
 const FOG_MODE = SKY.mode === 'fog';
 const HAS_SEA = L.sea !== false;
+const SEA_Y = L.sea_level_m ?? 0;
 const az = rad(L.sun.azimuth_deg), el = rad(L.sun.elevation_deg);
 const SUN = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
 
 // ---------- sky + sea GLSL (colours authored in sRGB, written straight to the canvas) ----------
 const GLSL = /* glsl */`
-uniform float uTime; uniform vec3 uSunDir; uniform vec3 uFogCol; uniform float uFogMode; uniform float uHasSea;
+uniform float uTime; uniform vec3 uSunDir; uniform vec3 uFogCol; uniform float uFogMode; uniform float uHasSea; uniform float uSeaLevel;
 float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float noise(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y); }
@@ -177,7 +178,7 @@ vec2 gw(vec2 q, float ang, float wl, float amp, float ph, float fp){
 vec3 sea(vec3 ro, vec3 dIn){
   float e = min(dIn.y, -0.0015);
   vec3 d = normalize(vec3(dIn.x, e, dIn.z));
-  float dist = max(ro.y, 0.5) / (-d.y);
+  float dist = max(ro.y - uSeaLevel, 0.5) / (-d.y);
   vec2 q = ro.xz + d.xz * dist;
   float fp = dist * 0.0014 / (-d.y);
   float a0 = 1.15;
@@ -228,6 +229,7 @@ const fogSrgb = new THREE.Vector3();
 const U = {
   uTime: { value: 0 }, uSunDir: { value: SUN.clone() },
   uFogCol: { value: fogSrgb }, uFogMode: { value: FOG_MODE ? 1 : 0 }, uHasSea: { value: HAS_SEA ? 1 : 0 },
+  uSeaLevel: { value: SEA_Y },
 };
 const rayVS = `varying vec3 vRay; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vRay = wp.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * wp; }`;
 const dome = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), new THREE.ShaderMaterial({
@@ -384,16 +386,17 @@ function styleRock(mat) {
   mat.metalness = 0; mat.envMapIntensity = 0.5;
   if (L.rock_tint) mat.color.set(L.rock_tint);
   if (!HAS_SEA) { mat.roughness = Math.max(mat.roughness, 0.8); mat.needsUpdate = true; return; }
+  const wetLo = (SEA_Y + 0.15).toFixed(3), wetHi = (SEA_Y + 0.9).toFixed(3);
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWetY;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWetY = (modelMatrix * vec4(transformed, 1.0)).y;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWetY;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat wetK = 1.0 - smoothstep(0.15, 0.9, vWetY);\ndiffuseColor.rgb *= mix(1.0, 0.6, wetK);')
+      .replace('#include <color_fragment>', `#include <color_fragment>\nfloat wetK = 1.0 - smoothstep(${wetLo}, ${wetHi}, vWetY);\ndiffuseColor.rgb *= mix(1.0, 0.6, wetK);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(max(roughnessFactor, 0.8), 0.4, wetK);');
   };
   mat.needsUpdate = true;
 }
-const rocks = [], pieces = {};
+const rocks = [], pieces = {}, buildings = [];
 function editWorld(holder, fn) {
   holder.traverse((o) => {
     if (!o.isMesh) return;
@@ -409,11 +412,12 @@ function editWorld(holder, fn) {
   });
 }
 function groundPiece(holder, depth) {
+  const targetY = SEA_Y - depth;
   const bb = new THREE.Box3().setFromObject(holder), H = bb.max.y - bb.min.y, y0 = bb.min.y + 0.35 * H;
-  if (bb.min.y <= -depth) return;
-  const k = (y0 + depth) / (y0 - bb.min.y);
+  if (bb.min.y <= targetY) return;
+  const k = (y0 - targetY) / (y0 - bb.min.y);
   editWorld(holder, (v, n) => {
-    if (v.y < y0) { v.y = y0 - (y0 - v.y) * k; if (n.y < -0.25) v.y = Math.min(v.y, -depth); }
+    if (v.y < y0) { v.y = y0 - (y0 - v.y) * k; if (n.y < -0.25) v.y = Math.min(v.y, targetY); }
   });
   holder.updateMatrixWorld(true);
 }
@@ -477,8 +481,47 @@ async function addPiece(p) {
   holder.rotation.y = rad(p.yaw_deg || 0);
   const pos = p.pos || [0, 0, 0];
   if (kind === 'person') {
-    const gy = groundAt(pos[0], pos[2]) ?? 0;
-    holder.position.set(pos[0], gy, pos[2]);
+    let px = pos[0], pz = pos[2];
+    let hitB = null;
+    for (const b of buildings) {
+      if (px >= b.box.min.x - 0.6 && px <= b.box.max.x + 0.6 && pz >= b.box.min.z - 0.6 && pz <= b.box.max.z + 0.6) {
+        hitB = b;
+        break;
+      }
+    }
+    let gy;
+    if (hitB) {
+      const cx = (hitB.box.min.x + hitB.box.max.x) * 0.5, cz = (hitB.box.min.z + hitB.box.max.z) * 0.5;
+      let fx = L.camera.pos[0] - cx, fz = L.camera.pos[2] - cz;
+      const fl = Math.hypot(fx, fz);
+      if (fl > 1e-6) { fx /= fl; fz /= fl; } else { fx = 0; fz = 1; }
+      const sx = -fz, sz = fx;
+      const side = (px - cx) * sx + (pz - cz) * sz;
+      const p0x = cx + side * sx, p0z = cz + side * sz;
+      const minX = hitB.box.min.x - 0.8, maxX = hitB.box.max.x + 0.8;
+      const minZ = hitB.box.min.z - 0.8, maxZ = hitB.box.max.z + 0.8;
+      const tx = fx > 1e-6 ? (maxX - p0x) / fx : fx < -1e-6 ? (minX - p0x) / fx : Infinity;
+      const tz = fz > 1e-6 ? (maxZ - p0z) / fz : fz < -1e-6 ? (minZ - p0z) / fz : Infinity;
+      const tExit = Math.min(tx, tz);
+      px = p0x + tExit * fx;
+      pz = p0z + tExit * fz;
+      gy = groundAt(px, pz) ?? 0;
+      if (gy < hitB.baseY - 1.5) {
+        let found = false;
+        for (let step = 0.5; step <= 4.0 + 1e-6 && !found; step += 0.5) {
+          for (const dir of [1, -1]) {
+            const nx = px + sx * step * dir, nz = pz + sz * step * dir;
+            const ny = groundAt(nx, nz);
+            if (ny !== null && Math.abs(ny - hitB.baseY) <= 0.6) {
+              px = nx; pz = nz; gy = ny; found = true; break;
+            }
+          }
+        }
+      }
+    } else {
+      gy = groundAt(px, pz) ?? 0;
+    }
+    holder.position.set(px, gy, pz);
   } else {
     holder.position.fromArray(pos);
   }
@@ -503,8 +546,9 @@ async function addPiece(p) {
   }
   if (kind === 'building') {
     if (p.on_piece) seatHost(pieces[p.on_piece], holder, holder.position.y, p.seat_piece !== false);
+    const bbb = new THREE.Box3().setFromObject(holder);
+    buildings.push({ box: bbb, baseY: holder.position.y });
     if (!refBuildingSet) {
-      const bbb = new THREE.Box3().setFromObject(holder);
       LH.base.copy(holder.position);
       LH.h = bbb.max.y - bbb.min.y;
       refBuildingSet = true;
@@ -730,12 +774,22 @@ for (const v of views) {
   const b = document.createElement('button'); b.textContent = v; b.onclick = () => setView(v);
   document.getElementById('btns').appendChild(b);
 }
-const cmp = document.getElementById('cmp');
+const panel = document.getElementById('panel');
+if (new URLSearchParams(location.search).get('ui') === '1') panel.style.display = 'block';
+addEventListener('keydown', (e) => {
+  if (e.key === 'h' || e.key === 'H') panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
+});
+const cmp = document.getElementById('cmp'), cmpBox = document.getElementById('cmpBox');
 if (D.photo.data) cmp.src = 'data:image/jpeg;base64,' + D.photo.data;
-document.getElementById('cmpBox').onchange = (e) => { cmp.style.display = e.target.checked ? 'block' : 'none'; };
+function setCompare(on) {
+  const show = !!on;
+  cmp.style.display = show ? 'block' : 'none';
+  cmpBox.checked = show;
+}
+cmpBox.onchange = (e) => setCompare(e.target.checked);
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
-const V = window.__viewer = { scene, camera, renderer, controls, ready: false, setView, views };
+const V = window.__viewer = { scene, camera, renderer, controls, ready: false, setView, views, setCompare };
 let loaded = false, frames = 0, t0 = performance.now(), fps = 0;
 const clock = new THREE.Clock(), stat = document.getElementById('stat');
 const showStat = () => { stat.textContent = renderer.info.render.triangles.toLocaleString() + ' triangles · ' + fps.toFixed(0) + ' fps'; };
@@ -743,11 +797,11 @@ function tick() {
   requestAnimationFrame(tick);
   U.uTime.value = clock.getElapsedTime();
   controls.update();
-  let minY = HAS_SEA ? 0.5 : -Infinity;
+  let minY = HAS_SEA ? SEA_Y + 0.5 : -Infinity;
   if (T) minY = Math.max(minY, terrainY(camera.position.x, camera.position.z) + 0.8);
   if (camera.position.y < minY) camera.position.y = minY;
   dome.position.copy(camera.position);
-  if (seaMesh) seaMesh.position.set(camera.position.x, 0, camera.position.z);
+  if (seaMesh) seaMesh.position.set(camera.position.x, SEA_Y, camera.position.z);
   renderer.render(scene, camera);
   if (loaded && !V.ready) { V.ready = true; document.getElementById('load').style.display = 'none'; showStat(); }
   if (++frames >= 20) {

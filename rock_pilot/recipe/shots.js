@@ -10,7 +10,7 @@ const fs = require('fs');
   const p = await b.newPage({ viewport: { width: +w, height: +h } });
   p.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('GPU stall due to ReadPixels')) console.log('CONSOLE', m.text().slice(0, 500)); });
   p.on('pageerror', (e) => console.log('PAGEERR', e.message.slice(0, 500)));
-  await p.goto('file://' + path.resolve(html));
+  await p.goto('file://' + path.resolve(html) + '?ui=1');
   try { await p.waitForFunction('window.__viewer && window.__viewer.ready', { timeout: 300000 }); } catch (e) { console.log('viewer never became ready'); }
   const shot = async (n) => { await p.waitForTimeout(4000); await p.screenshot({ path: path.join(out, `v_${n}.jpg`), type: 'jpeg', quality: 88 }); console.log('saved', `v_${n}.jpg`); };
   for (const n of (await p.evaluate(() => window.__viewer.views))) {
