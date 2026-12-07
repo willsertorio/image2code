@@ -1,0 +1,185 @@
+{
+  "photo": "photo.png",
+  "camera": {
+    "pos": [0, 8.6, 0],
+    "pitch_up_deg": 3.3,
+    "vfov_deg": 22
+  },
+  "sun": {
+    "azimuth_deg": -125,
+    "elevation_deg": 10
+  },
+  "exposure": 1.0,
+  "rock_tint": "#e2c8ae",
+  "sky": {
+    "mode": "sunset"
+  },
+  "sea": true,
+  "terrain": null,
+  "generate": [
+    {
+      "name": "dome",
+      "kind": "rock",
+      "desc": "The large, smooth, rounded whaleback granite dome in the right-centre midground directly beneath the lighthouse, cut by deep curved joints and crevices with small patches of dark coastal scrub, sloping down toward the sea on the right. Leave out the white lighthouse, the couple, the railing, the sky, the sea, and all foreground slabs and boulders.",
+      "faces": 500000,
+      "tris": 150000,
+      "target_rgb": [0.37, 0.33, 0.285]
+    },
+    {
+      "name": "left_ridge",
+      "kind": "rock",
+      "desc": "The low, broad, rounded granite headland ridge along the left midground horizon, extending from the left edge to the base of the lighthouse dome, with smooth weathered outcrops and sparse low brown grass along its crest. Leave out the lighthouse and its dome, the foreground boulders, the diagonal midground slabs in front of it, and the sky.",
+      "faces": 450000,
+      "tris": 150000,
+      "target_rgb": [0.37, 0.33, 0.285]
+    },
+    {
+      "name": "mid_slabs",
+      "kind": "rock",
+      "desc": "The wide diagonal belt of heavily fractured, flat-topped, stepped granite slabs stretching across the middle of the frame from the left midground down toward the lower-right shoreline, marked by parallel cracks and blocky crevices. Leave out the lighthouse and its dome behind it, the large foreground boulders at the bottom left and bottom centre, the sea, and the sky.",
+      "faces": 500000,
+      "tris": 150000,
+      "target_rgb": [0.37, 0.33, 0.285]
+    },
+    {
+      "name": "left_boulder",
+      "kind": "rock",
+      "desc": "The massive, bulky granite boulder cropping out at the far left foreground, with a rounded upper shoulder, a broad warmly sunlit front-left face, and deep horizontal cracks across its lower half. Leave out the midground slabs behind it, the dark centre-foreground boulder to its right, and the sky.",
+      "faces": 400000,
+      "tris": 60000,
+      "target_rgb": [0.37, 0.33, 0.285]
+    },
+    {
+      "name": "center_boulder",
+      "kind": "rock",
+      "desc": "The tall, upright, dome-topped granite boulder in the bottom centre-left foreground, with a narrow warmly lit left rim and a broad dark shadowed front-right face. Leave out the smaller surrounding rocks, the midground slabs behind it, the lighthouse, and the sea.",
+      "faces": 400000,
+      "tris": 60000,
+      "target_rgb": [0.37, 0.33, 0.285]
+    },
+    {
+      "name": "base",
+      "kind": "rock",
+      "desc": "The entire low weathered granite coastal landmass and rocky shoreline across the lower half of the photograph as a single continuous undulating rock shelf. Leave out the white lighthouse, the couple, the sky, and the sea water.",
+      "faces": 1000000,
+      "tris": 200000,
+      "target_rgb": [0.37, 0.33, 0.285]
+    },
+    {
+      "name": "lighthouse",
+      "kind": "building",
+      "desc": "The white tapered octagonal coastal lighthouse tower in the upper right of the photograph, including its red metal lantern room and dome roof, gallery railing, small dark vertical windows, and the small white rectangular shed attached to its left base. Leave out the couple standing in front of it, the granite dome beneath it, and the sky.",
+      "faces": 400000,
+      "tris": 40000
+    },
+    {
+      "name": "couple",
+      "kind": "person",
+      "desc": "The two people standing close together in dark clothing directly in front of the base of the white lighthouse tower. Leave out the lighthouse behind them and the granite rocks beneath their feet.",
+      "faces": 200000,
+      "tris": 15000
+    }
+  ],
+  "pieces": [
+    {
+      "name": "base",
+      "file": "meshes/base.glb",
+      "pos": [-8.0, -1.0, -70.0],
+      "yaw_deg": 0,
+      "scale": [85, 16, 100],
+      "kind": "rock",
+      "to_sea": true
+    },
+    {
+      "name": "dome",
+      "file": "meshes/dome.glb",
+      "pos": [14.0, -0.5, -104.5],
+      "yaw_deg": 0,
+      "scale": 34,
+      "kind": "rock",
+      "to_sea": true
+    },
+    {
+      "name": "left_ridge",
+      "file": "meshes/left_ridge.glb",
+      "pos": [-17.0, -0.5, -105.0],
+      "yaw_deg": 0,
+      "scale": [38, 28, 30],
+      "kind": "rock",
+      "to_sea": true
+    },
+    {
+      "name": "mid_slabs",
+      "file": "meshes/mid_slabs.glb",
+      "pos": [0.0, 0.5, -64.0],
+      "yaw_deg": 0,
+      "scale": [36, 24, 44],
+      "kind": "rock",
+      "to_sea": true
+    },
+    {
+      "name": "left_boulder",
+      "file": "meshes/left_boulder.glb",
+      "pos": [-5.5, 3.9, -22.0],
+      "yaw_deg": 0,
+      "scale": 6.8,
+      "kind": "rock",
+      "to_sea": true
+    },
+    {
+      "name": "center_boulder",
+      "file": "meshes/center_boulder.glb",
+      "pos": [-1.3, 3.6, -26.0],
+      "yaw_deg": 0,
+      "scale": 4.2,
+      "kind": "rock",
+      "to_sea": true
+    },
+    {
+      "name": "fore_boulder_left",
+      "file": "meshes/center_boulder.glb",
+      "pos": [-3.6, 3.2, -28.0],
+      "yaw_deg": 115,
+      "scale": 4.0,
+      "kind": "rock",
+      "to_sea": true
+    },
+    {
+      "name": "fore_boulder_right",
+      "file": "meshes/left_boulder.glb",
+      "pos": [2.2, 1.8, -32.0],
+      "yaw_deg": -70,
+      "scale": 4.5,
+      "kind": "rock",
+      "to_sea": true
+    },
+    {
+      "name": "shore_boulder_right",
+      "file": "meshes/center_boulder.glb",
+      "pos": [7.5, 0.5, -42.0],
+      "yaw_deg": 200,
+      "scale": 4.8,
+      "kind": "rock",
+      "to_sea": true
+    },
+    {
+      "name": "lighthouse",
+      "file": "meshes/lighthouse.glb",
+      "kind": "building",
+      "height_m": 15,
+      "pos": [13.1, 14.6, -104.5],
+      "yaw_deg": 0,
+      "on_piece": "dome"
+    },
+    {
+      "name": "couple",
+      "file": "meshes/couple.glb",
+      "kind": "person",
+      "height_m": 1.75,
+      "pos": [13.5, 0, -101.0],
+      "yaw_deg": 0
+    }
+  ],
+  "scatter": [],
+  "assets": null
+}

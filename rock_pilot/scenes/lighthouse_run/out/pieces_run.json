@@ -1,0 +1,227 @@
+{
+  "pieces": [
+    {
+      "name": "dome",
+      "kind": "rock",
+      "failed": true,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "mesh failed after 3 attempts: HTTP 403: {\"detail\":\"User is locked. Reason: Exhausted balance. Top up your balance at fal.ai/dashboard/billing.\"}",
+          "made": false,
+          "seconds": 15.56,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "-",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 15.56,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "left_ridge",
+      "kind": "rock",
+      "failed": true,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "mesh failed after 3 attempts: HTTP 403: {\"detail\":\"User is locked. Reason: Exhausted balance. Top up your balance at fal.ai/dashboard/billing.\"}",
+          "made": false,
+          "seconds": 15.53,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "-",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 15.53,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "mid_slabs",
+      "kind": "rock",
+      "failed": true,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "mesh failed after 3 attempts: HTTP 403: {\"detail\":\"User is locked. Reason: Exhausted balance. Top up your balance at fal.ai/dashboard/billing.\"}",
+          "made": false,
+          "seconds": 15.57,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "-",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 15.57,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "left_boulder",
+      "kind": "rock",
+      "failed": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "center_boulder",
+      "kind": "rock",
+      "failed": true,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "mesh failed after 3 attempts: HTTP 403: {\"detail\":\"User is locked. Reason: Exhausted balance. Top up your balance at fal.ai/dashboard/billing.\"}",
+          "made": false,
+          "seconds": 15.54,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "-",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 15.54,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "base",
+      "kind": "rock",
+      "failed": true,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "mesh failed after 3 attempts: HTTP 403: {\"detail\":\"User is locked. Reason: Exhausted balance. Top up your balance at fal.ai/dashboard/billing.\"}",
+          "made": false,
+          "seconds": 15.26,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "-",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 15.26,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "lighthouse",
+      "kind": "building",
+      "failed": true,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "mesh failed after 3 attempts: HTTP 403: {\"detail\":\"User is locked. Reason: Exhausted balance. Top up your balance at fal.ai/dashboard/billing.\"}",
+          "made": false,
+          "seconds": 15.25,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "-",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 15.25,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "couple",
+      "kind": "person",
+      "failed": true,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "mesh failed after 3 attempts: HTTP 403: {\"detail\":\"User is locked. Reason: Exhausted balance. Top up your balance at fal.ai/dashboard/billing.\"}",
+          "made": false,
+          "seconds": 15.44,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "-",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 15.44,
+      "cost_usd": 0.0
+    }
+  ],
+  "totals": {
+    "cutouts_made": 0,
+    "meshes_made": 0,
+    "prepared_made": 0,
+    "seconds": 108.14,
+    "cost_usd": 0.0
+  }
+}
