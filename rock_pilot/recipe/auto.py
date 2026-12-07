@@ -350,6 +350,11 @@ def main() -> int:
         default=3,
         help="Number of refine rounds after build 0 (default: 3)",
     )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Skip the plan stage if scene.json already exists and parses",
+    )
     args = parser.parse_args()
 
     if args.rounds < 0:
@@ -371,21 +376,22 @@ def main() -> int:
     stages: list[dict[str, Any]] = []
 
     # 1. plan
-    rc, dt, cost, tin, tout = run_neon_stage(
-        stage_name="plan",
-        piece_name="plan",
-        instruction_rel="recipe/prompts/plan.md",
-        scene_rel=scene_rel,
-        images=[f"{scene_rel}/photo.png"],
-        labels=["photo"],
-        root_dir=root_dir,
-        traj_dir=traj_dir,
-        env=env,
-    )
-    note = ""
-    if not is_valid_json(scene_json):
-        print("[plan] scene.json invalid or missing; retrying once...", flush=True)
-        rc2, dt2, cost2, tin2, tout2 = run_neon_stage(
+    if args.resume and is_valid_json(scene_json):
+        print("[plan] skipped (--resume, valid scene.json exists)", flush=True)
+        stages.append(
+            {
+                "stage": "plan",
+                "seconds": 0.0,
+                "cost": 0.0,
+                "tokens_in": 0,
+                "tokens_out": 0,
+                "ok": True,
+                "note": "skipped (--resume)",
+                "_kind": "neon",
+            }
+        )
+    else:
+        rc, dt, cost, tin, tout = run_neon_stage(
             stage_name="plan",
             piece_name="plan",
             instruction_rel="recipe/prompts/plan.md",
@@ -396,100 +402,142 @@ def main() -> int:
             traj_dir=traj_dir,
             env=env,
         )
-        rc = rc2
-        dt += dt2
-        cost += cost2
-        tin += tin2
-        tout += tout2
-        note = "retried once"
+        note = ""
+        if not is_valid_json(scene_json):
+            print("[plan] scene.json invalid or missing; retrying once...", flush=True)
+            rc2, dt2, cost2, tin2, tout2 = run_neon_stage(
+                stage_name="plan",
+                piece_name="plan",
+                instruction_rel="recipe/prompts/plan.md",
+                scene_rel=scene_rel,
+                images=[f"{scene_rel}/photo.png"],
+                labels=["photo"],
+                root_dir=root_dir,
+                traj_dir=traj_dir,
+                env=env,
+            )
+            rc = rc2
+            dt += dt2
+            cost += cost2
+            tin += tin2
+            tout += tout2
+            note = "retried once"
 
-    plan_ok = is_valid_json(scene_json)
-    if not plan_ok:
-        note = (note + "; " if note else "") + f"scene.json invalid (exit {rc})"
+        plan_ok = is_valid_json(scene_json)
+        if not plan_ok:
+            note = (note + "; " if note else "") + f"scene.json invalid (exit {rc})"
 
-    stages.append(
-        {
-            "stage": "plan",
-            "seconds": round(dt, 2),
-            "cost": round(cost, 6),
-            "tokens_in": tin,
-            "tokens_out": tout,
-            "ok": plan_ok,
-            "note": note,
-            "_kind": "neon",
-        }
-    )
+        stages.append(
+            {
+                "stage": "plan",
+                "seconds": round(dt, 2),
+                "cost": round(cost, 6),
+                "tokens_in": tin,
+                "tokens_out": tout,
+                "ok": plan_ok,
+                "note": note,
+                "_kind": "neon",
+            }
+        )
 
-    if not plan_ok:
-        write_and_print_summary(stages, out_dir)
-        return 1
+        if not plan_ok:
+            write_and_print_summary(stages, out_dir)
+            return 1
 
     # 2. pieces
     stages.append(run_pieces_stage("pieces_0", scene_dir, scene_rel, root_dir, env))
 
     # 3. build 0
-    stages.append(run_build_stage("build_0", 0, scene_rel, root_dir, env))
+    build_0 = run_build_stage("build_0", 0, scene_rel, root_dir, env)
+    stages.append(build_0)
+    if not build_0["ok"]:
+        print("[build_0] failed; stopping run", flush=True)
+        write_and_print_summary(stages, out_dir)
+        return 1
 
     # 4. refine rounds
     for r in range(1, args.rounds + 1):
         prev_rel = f"{scene_rel}/out/round_{r - 1}"
         prev_dir = out_dir / f"round_{r - 1}"
 
-        backup_path = out_dir / f"scene_round_{r - 1}.json"
-        shutil.copy2(scene_json, backup_path)
-
-        candidates = [
-            (scene_dir / "photo.png", f"{scene_rel}/photo.png", "photo"),
-            (prev_dir / "v_Photo.jpg", f"{prev_rel}/v_Photo.jpg", "build_photo_view"),
-            (prev_dir / "v_Compare.jpg", f"{prev_rel}/v_Compare.jpg", "build_compare"),
-            (prev_dir / "v_Orbit.jpg", f"{prev_rel}/v_Orbit.jpg", "build_orbit"),
-            (prev_dir / "v_Top.jpg", f"{prev_rel}/v_Top.jpg", "build_top"),
-        ]
-        images = [rel for abs_p, rel, _ in candidates if abs_p.is_file()]
-        labels = [lbl for abs_p, _, lbl in candidates if abs_p.is_file()]
-
-        rc, dt, cost, tin, tout = run_neon_stage(
-            stage_name=f"refine_{r}",
-            piece_name="refine",
-            instruction_rel="recipe/prompts/refine.md",
-            scene_rel=scene_rel,
-            images=images,
-            labels=labels,
-            root_dir=root_dir,
-            traj_dir=traj_dir,
-            env=env,
-        )
-
-        refine_ok = is_valid_json(scene_json)
-        refine_note = ""
-        if not refine_ok:
+        if not (prev_dir / "v_Photo.jpg").is_file():
             print(
-                f"[refine_{r}] scene.json invalid; restoring {backup_path.name}",
+                f"[refine_{r}] skipped (no v_Photo.jpg in {prev_dir.name})",
                 flush=True,
             )
-            shutil.copy2(backup_path, scene_json)
-            refine_note = f"invalid JSON (exit {rc}); restored {backup_path.name}"
-        elif rc != 0:
-            refine_ok = False
-            refine_note = f"exit {rc}"
+            stages.append(
+                {
+                    "stage": f"refine_{r}",
+                    "seconds": 0.0,
+                    "cost": 0.0,
+                    "tokens_in": 0,
+                    "tokens_out": 0,
+                    "ok": False,
+                    "note": f"skipped (no v_Photo.jpg in {prev_dir.name})",
+                    "_kind": "neon",
+                }
+            )
+        else:
+            backup_path = out_dir / f"scene_round_{r - 1}.json"
+            shutil.copy2(scene_json, backup_path)
 
-        stages.append(
-            {
-                "stage": f"refine_{r}",
-                "seconds": round(dt, 2),
-                "cost": round(cost, 6),
-                "tokens_in": tin,
-                "tokens_out": tout,
-                "ok": refine_ok,
-                "note": refine_note,
-                "_kind": "neon",
-            }
-        )
+            candidates = [
+                (scene_dir / "photo.png", f"{scene_rel}/photo.png", "photo"),
+                (prev_dir / "v_Photo.jpg", f"{prev_rel}/v_Photo.jpg", "build_photo_view"),
+                (prev_dir / "v_Compare.jpg", f"{prev_rel}/v_Compare.jpg", "build_compare"),
+                (prev_dir / "v_Orbit.jpg", f"{prev_rel}/v_Orbit.jpg", "build_orbit"),
+                (prev_dir / "v_Top.jpg", f"{prev_rel}/v_Top.jpg", "build_top"),
+            ]
+            images = [rel for abs_p, rel, _ in candidates if abs_p.is_file()]
+            labels = [lbl for abs_p, _, lbl in candidates if abs_p.is_file()]
+
+            rc, dt, cost, tin, tout = run_neon_stage(
+                stage_name=f"refine_{r}",
+                piece_name="refine",
+                instruction_rel="recipe/prompts/refine.md",
+                scene_rel=scene_rel,
+                images=images,
+                labels=labels,
+                root_dir=root_dir,
+                traj_dir=traj_dir,
+                env=env,
+            )
+
+            refine_ok = is_valid_json(scene_json)
+            refine_note = ""
+            if not refine_ok:
+                print(
+                    f"[refine_{r}] scene.json invalid; restoring {backup_path.name}",
+                    flush=True,
+                )
+                shutil.copy2(backup_path, scene_json)
+                refine_note = f"invalid JSON (exit {rc}); restored {backup_path.name}"
+            elif rc != 0:
+                refine_ok = False
+                refine_note = f"exit {rc}"
+
+            stages.append(
+                {
+                    "stage": f"refine_{r}",
+                    "seconds": round(dt, 2),
+                    "cost": round(cost, 6),
+                    "tokens_in": tin,
+                    "tokens_out": tout,
+                    "ok": refine_ok,
+                    "note": refine_note,
+                    "_kind": "neon",
+                }
+            )
 
         stages.append(
             run_pieces_stage(f"pieces_{r}", scene_dir, scene_rel, root_dir, env)
         )
-        stages.append(run_build_stage(f"build_{r}", r, scene_rel, root_dir, env))
+        build_r = run_build_stage(f"build_{r}", r, scene_rel, root_dir, env)
+        stages.append(build_r)
+        if not build_r["ok"]:
+            print(f"[build_{r}] failed; stopping run", flush=True)
+            write_and_print_summary(stages, out_dir)
+            return 1
 
     write_and_print_summary(stages, out_dir)
     return 0
