@@ -1,41 +1,68 @@
 {
  "rows": [
   {
-   "step": "Pipeline code and scene file (piece generation, mesh preparation, scene builder)",
-   "turns": 6,
-   "tokens_in": 53793,
-   "tokens_out": 63746,
-   "tokens": 117539,
-   "cost": 1.12,
-   "time": "10 min"
+   "step": "Plan: camera, pieces and placement decided from the photo",
+   "turns": 1,
+   "tokens_in": 4047,
+   "tokens_out": 14372,
+   "tokens": 18419,
+   "cost": 0.23,
+   "time": "2 min 05 s"
   },
   {
-   "step": "Five rock pieces: one cutout image and one generated mesh each (10 paid calls, list price)",
+   "step": "Eight cutout images and eight generated meshes, lighthouse and people included (16 paid calls, list price)",
    "turns": 0,
    "tokens_in": null,
    "tokens_out": null,
    "tokens": null,
-   "cost": 7.7,
-   "time": "8 min"
+   "cost": 12.32,
+   "time": "about 14 min"
   },
   {
-   "step": "Generator trials not used in the final scene (list price, estimate)",
+   "step": "Four scene builds with screenshots (no paid calls)",
+   "turns": 0,
+   "tokens_in": null,
+   "tokens_out": null,
+   "tokens": null,
+   "cost": 0,
+   "time": "8 min 22 s"
+  },
+  {
+   "step": "Three automatic correction rounds against the photo",
+   "turns": 3,
+   "tokens_in": 31396,
+   "tokens_out": 40948,
+   "tokens": 72344,
+   "cost": 0.71,
+   "time": "6 min 17 s"
+  },
+  {
+   "step": "Fixes after review: hidden controls, people outside the tower, sea level",
+   "turns": 2,
+   "tokens_in": 23428,
+   "tokens_out": 21858,
+   "tokens": 45286,
+   "cost": 0.4,
+   "time": "3 min 11 s"
+  },
+  {
+   "step": "Not part of a clean run: corrections made blind while the generator account was out of balance",
    "turns": null,
    "tokens_in": null,
    "tokens_out": null,
    "tokens": null,
-   "cost": 7.45,
+   "cost": 0.52,
    "time": null
   }
  ],
  "total": {
   "step": "Total",
   "turns": 6,
-  "tokens_in": 53793,
-  "tokens_out": 63746,
-  "tokens": 117539,
-  "cost": 16.27,
-  "time": "18 min"
+  "tokens_in": 58871,
+  "tokens_out": 77178,
+  "tokens": 136049,
+  "cost": 14.18,
+  "time": "34 min"
  },
- "note": "Image and 3D-generation calls are counted at list price, not from an invoice; the trials row is an estimate. Time counts each code turn from instruction to reply, plus the generation run for the five pieces (run in parallel). Not included: the director's own work, which has no cost record here (a hand-built prototype of this pipeline and the placement of the pieces, tuned by comparing screenshots with the photo over several rounds), and the code turns spent on a second, unfinished scene. The lighthouse, people and handrail are reused from the Assets-first scene."
+ "note": "One automatic run from the photo alone, with no hand tuning and nothing reused from earlier scenes: plan, pieces and three correction rounds cost $13.26 and took about 30 minutes; the total adds the review fixes and the blind corrections. Image and 3D-generation calls are counted at list price, not from an invoice. The run was split in two sittings by an account balance problem, so the time of the cutout and mesh step is partly an estimate. Build time is mostly screenshots rendered without a graphics card. Not included: writing the pipeline code itself, a one-time cost of $1.83 over 10 code turns, and the director's earlier hand-built prototype of that pipeline, which has no cost record."
 }
