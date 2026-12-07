@@ -1,28 +1,28 @@
 {
   "photo": "photo.png",
   "camera": {
-    "pos": [0, 26, 0],
-    "pitch_up_deg": -1.5,
+    "pos": [0, 36, 0],
+    "pitch_up_deg": -5.5,
     "vfov_deg": 28
   },
   "sun": {
     "azimuth_deg": -35,
     "elevation_deg": 55
   },
-  "exposure": 1.0,
+  "exposure": 1.15,
   "sky": {
     "mode": "fog",
-    "color": "#f5f0ec",
-    "density": 0.009
+    "color": "#eef2ea",
+    "density": 0.007
   },
   "sea": false,
   "terrain": {
-    "color": "#1f2b22",
+    "color": "#182d26",
     "x": [-230, 230],
     "z": [-30, -400],
-    "y_at_near": -20,
-    "rise_per_m": 0.28,
-    "cross_rise_per_m": 0.12,
+    "y_at_near": -22,
+    "rise_per_m": 0.16,
+    "cross_rise_per_m": 0.08,
     "noise_m": 5,
     "seed": 3
   },
@@ -55,28 +55,28 @@
         "meshes/pine_*.png",
         "meshes/firtall_*.png"
       ],
-      "weights": [3, 2, 3],
+      "weights": [4, 1, 4],
       "count": 1500,
       "x": [-200, 200],
       "z": [-35, -340],
-      "height_m": [16, 36],
+      "height_m": [18, 40],
       "min_gap_m": 3.5,
       "seed": 1,
-      "tint": "#b9c7bd"
+      "tint": "#9adac8"
     },
     {
       "files": [
         "meshes/fir_*.png",
         "meshes/pine_*.png"
       ],
-      "weights": [3, 1],
+      "weights": [5, 1],
       "count": 600,
       "x": [-190, 190],
       "z": [-32, -240],
-      "height_m": [5, 11],
+      "height_m": [6, 13],
       "min_gap_m": 2.5,
       "seed": 2,
-      "tint": "#b9c7bd"
+      "tint": "#9adac8"
     }
   ],
   "assets": null

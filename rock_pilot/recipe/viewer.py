@@ -7,11 +7,26 @@ Axes: Y up, metres, sea/zero at y = 0, the photographer looks along -z.
 Every GLB, tree card PNG, the photo and scene.json are embedded; only three.js comes from a CDN.
 """
 import argparse, base64, glob, io, json, os
-from PIL import Image
+from PIL import Image, ImageChops
 
 
 def b64(data):
     return base64.b64encode(data).decode("ascii")
+
+
+def dilate_card_png(path):
+    """Dilate foliage RGB into transparent pixels while preserving original alpha."""
+    im = Image.open(path).convert("RGBA")
+    orig_alpha = im.getchannel("A")
+    cur = im
+    for step in (1, 1, 2, 2, 4, 4, 8, 8):
+        for dx, dy in ((step, 0), (-step, 0), (0, step), (0, -step)):
+            shifted = ImageChops.offset(cur, dx, dy)
+            cur = Image.alpha_composite(shifted, cur)
+    cur.putalpha(orig_alpha)
+    buf = io.BytesIO()
+    cur.save(buf, "PNG", optimize=True)
+    return buf.getvalue()
 
 
 def expand_scatter_globs(layout, root):
@@ -62,7 +77,7 @@ def main():
     for f in files:
         if f.lower().endswith(".png"):
             if f not in cards:
-                raw = open(os.path.join(root, f), "rb").read()
+                raw = dilate_card_png(os.path.join(root, f))
                 cards[f] = b64(raw)
                 total_raw += len(raw)
                 print(f"  card  {f:28s} {len(raw) / 1e6:6.2f} MB")
@@ -100,14 +115,14 @@ TEMPLATE = r"""<!doctype html>
 <title>Scene viewer</title>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#222;font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-canvas{display:block}
-#panel{position:fixed;left:10px;top:10px;background:rgba(20,22,28,.72);color:#eee;padding:8px 10px;border-radius:8px;z-index:5}
+canvas{display:block;position:relative;z-index:0}
+#panel{position:fixed;left:10px;top:10px;background:rgba(20,22,28,.72);color:#eee;padding:8px 10px;border-radius:8px;z-index:20}
 #panel button{font:inherit;margin:0 4px 4px 0;padding:4px 9px;border:0;border-radius:5px;background:#3a3f4b;color:#eee;cursor:pointer}
 #panel button.on{background:#d98a4a;color:#111}
-#panel label{display:block;margin:2px 0 4px}
+#panel label{display:block;margin:2px 0 4px;cursor:pointer}
 #stat{opacity:.75;font-size:11px}
-#cmp{position:fixed;top:0;left:50%;height:100%;transform:translateX(-50%);opacity:.5;pointer-events:none;display:none;z-index:2}
-#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#ddd;z-index:4;pointer-events:none}
+#cmp{position:fixed;top:0;left:50%;height:100%;transform:translateX(-50%);opacity:.5;pointer-events:none;display:none;z-index:10}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#ddd;z-index:15;pointer-events:none}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head><body>
@@ -455,7 +470,7 @@ async function addScatter(S) {
     const key = cx + ',' + cz;
     if (!grid.has(key)) grid.set(key, []);
     grid.get(key).push([x, z]);
-    perFile[pickFile()].push({ x, z, h: hMin + rng() * (hMax - hMin), xz: 0.85 + rng() * 0.30, yaw: rng() * Math.PI * 2, br: 0.8 + rng() * 0.3 });
+    perFile[pickFile()].push({ x, z, h: hMin + rng() * (hMax - hMin), xz: 0.85 + rng() * 0.30, yaw: rng() * Math.PI * 2, br: 0.8 + rng() * 0.3, hue: rng() * 2 - 1 });
     placed++;
   }
 
@@ -470,13 +485,30 @@ async function addScatter(S) {
       const geo = buildCardGeometry(aspect);
       const mat = new THREE.MeshStandardMaterial({
         map: tex,
-        alphaTest: 0.45,
+        alphaTest: 0.5,
+        alphaToCoverage: true,
         side: THREE.DoubleSide,
         roughness: 1,
         metalness: 0,
         color: tint,
         fog: true,
       });
+      mat.onBeforeCompile = (sh) => {
+        sh.fragmentShader = sh.fragmentShader.replace(
+          '#include <map_fragment>',
+          `#include <map_fragment>
+          #ifdef USE_MAP
+            vec2 cardTexSize = vec2(textureSize(map, 0));
+            vec2 cardDx = dFdx(vMapUv * cardTexSize);
+            vec2 cardDy = dFdy(vMapUv * cardTexSize);
+            float cardMip = max(0.0, 0.5 * log2(max(max(dot(cardDx, cardDx), dot(cardDy, cardDy)), 1e-6)));
+            diffuseColor.a *= 1.0 + 0.6 * cardMip;
+            float vGrad = mix(0.75, 1.0, clamp(vMapUv.y, 0.0, 1.0));
+            float trunkShade = mix(0.86, 1.0, smoothstep(0.0, 0.55, abs(vMapUv.x - 0.5) * 2.0));
+            diffuseColor.rgb *= vGrad * trunkShade;
+          #endif`
+        );
+      };
       const im = new THREE.InstancedMesh(geo, mat, list.length);
       im.frustumCulled = false;
       im.castShadow = true;
@@ -484,7 +516,7 @@ async function addScatter(S) {
       im.customDepthMaterial = new THREE.MeshDepthMaterial({
         depthPacking: THREE.RGBADepthPacking,
         map: tex,
-        alphaTest: 0.45,
+        alphaTest: 0.5,
       });
       for (let i = 0; i < list.length; i++) {
         const it = list[i], sy = it.h, sxz = it.h * it.xz;
@@ -493,7 +525,10 @@ async function addScatter(S) {
         vS.set(sxz, sy, sxz);
         mInst.compose(vP, qY, vS);
         im.setMatrixAt(i, mInst);
-        im.setColorAt(i, cTmp.setScalar(0.75 + (it.br - 0.8) * (0.35 / 0.3)));
+        const r = Math.max(0.8, it.br * (1.0 + 0.06 * it.hue));
+        const g = Math.max(0.8, it.br * (1.0 + 0.02 * it.hue));
+        const b = Math.max(0.8, it.br * (1.0 - 0.07 * it.hue));
+        im.setColorAt(i, cTmp.setRGB(r, g, b));
       }
       im.instanceMatrix.needsUpdate = true;
       if (im.instanceColor) im.instanceColor.needsUpdate = true;
@@ -638,9 +673,15 @@ function setView(name) {
     tgt = new THREE.Vector3(wx, wy, wz - 60);
     fov = 45;
   } else if (name === 'Top') {
-    const c = sceneBox.getCenter(new THREE.Vector3()), s = sceneBox.getSize(new THREE.Vector3());
-    tgt = new THREE.Vector3(c.x, 0, c.z);
-    pos = new THREE.Vector3(c.x, Math.max(s.x, s.z) * 0.75 / Math.tan(rad(20)), c.z + 0.5);
+    if (FOG_MODE) {
+      const gx = P.x, gz = P.z - 150, gy = groundAt(gx, gz) ?? 0;
+      tgt = new THREE.Vector3(gx, gy, gz);
+      pos = new THREE.Vector3(gx, gy + 140, gz + 0.5);
+    } else {
+      const c = sceneBox.getCenter(new THREE.Vector3()), s = sceneBox.getSize(new THREE.Vector3());
+      tgt = new THREE.Vector3(c.x, 0, c.z);
+      pos = new THREE.Vector3(c.x, Math.max(s.x, s.z) * 0.75 / Math.tan(rad(20)), c.z + 0.5);
+    }
   } else {
     name = 'Photo'; pos = P; fov = L.camera.vfov_deg;
     tgt = P.clone().add(new THREE.Vector3(0, Math.sin(p), -Math.cos(p)).multiplyScalar(60));
