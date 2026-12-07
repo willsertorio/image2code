@@ -28,7 +28,7 @@
    "time": "5 h 36 min"
   },
   {
-   "step": "Export and three.js scene (unfinished)",
+   "step": "Export and three.js scene (first five turns)",
    "turns": 5,
    "tokens_in": 1261952,
    "tokens_out": 186739,
@@ -55,5 +55,5 @@
   "cost": 266.22,
   "time": "16 h 24 min"
  },
- "note": "Builder, critic and director calls together, as recorded by the studio page. Token counts cover the calls saved with a turn; the last row is spend the page counted for calls whose token usage was not kept. Time is the sum of each turn from the instruction being sent to the decision on it; pauses between turns are not counted. The last step stopped at the turn limit after two scene turns, so the scene shown is unfinished: the baked normal map is empty and the sea is a first pass."
+ "note": "Builder, critic and director calls together, as recorded by the studio page. Token counts cover the calls saved with a turn; the row before the total is spend the page counted for calls whose token usage was not kept. Time is the sum of each turn from the instruction being sent to the decision on it; pauses between turns are not counted. The figures come from the run record saved after 99 turns; the later turns of the export and three.js step, which produced the scene shown, are not yet included."
 }

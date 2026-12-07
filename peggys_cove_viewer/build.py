@@ -38,9 +38,7 @@ sample = {"id": "peggys-cove", "name": "Peggy's Cove Lighthouse", "model": "samp
 
 files5 = [
     {"name": "studio5.html", "bytes": size("samples/studio5.html"), "type": "The whole scene in one file: player code, shaders and the baked model"},
-    {"name": "  lighthouse.glb (inside the file)", "bytes": 16600000, "nocount": True, "type": "Baked Blender scene; the rock island alone is 249,997 triangles, plus lighthouse, annex, two people and handrail"},
-    {"name": "  Rock_color (inside the model)", "bytes": 0, "nocount": True, "size": "4096 x 4096", "type": "Baked rock colour texture"},
-    {"name": "  Rock_normal (inside the model)", "bytes": 0, "nocount": True, "size": "4096 x 4096", "type": "Baked rock normal map (empty in this export: a known fault)"},
+    {"name": "  lighthouse.glb (inside the file)", "bytes": 21705000, "nocount": True, "type": "Baked Blender scene: rock island with baked colour and normal textures, lighthouse, annex, two people and handrail"},
 ]
 for f in files5: f.setdefault("size", mb(f["bytes"]))
 sources5 = [
