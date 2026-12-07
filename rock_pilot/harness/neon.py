@@ -75,6 +75,7 @@ def main():
     ap.add_argument("--piece", default="")
     ap.add_argument("--model", default=os.environ.get("NEON_MODEL", ""))
     ap.add_argument("--max-tokens", type=int, default=60000)
+    ap.add_argument("--reasoning", default="", help="reasoning effort: low, medium or high (default: the model's own)")
     ap.add_argument("--turn", type=int, default=0, help="turn number (default: next free)")
     ap.add_argument("--dry-run", action="store_true", help="build the request and print its size, send nothing")
     a = ap.parse_args()
@@ -97,6 +98,9 @@ def main():
     content.append({"type": "text", "text": "\n".join(parts)})
     body = {"messages": [{"role": "system", "content": system}, {"role": "user", "content": content}],
             "max_tokens": a.max_tokens}
+
+    if a.reasoning:
+        body["reasoning"] = {"effort": a.reasoning}
 
     if a.dry_run:
         print(f"dry run: {len(json.dumps(body)) / 1e6:.2f} MB request, {len(a.images)} image(s), target {a.file}")

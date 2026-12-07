@@ -288,59 +288,8 @@ def rotate_verts_y(verts: np.ndarray, yaw_deg: float) -> np.ndarray:
     return out
 
 
-def raycast_triangles(
-    ray_origin: np.ndarray,
-    ray_dir: np.ndarray,
-    verts: np.ndarray,
-    tris: np.ndarray,
-    front_only: bool = True,
-) -> float | None:
-    """Vectorized Moller-Trumbore ray-triangle intersection returning closest positive t or None."""
-    if len(tris) == 0:
-        return None
-    v0 = verts[tris[:, 0]]
-    v1 = verts[tris[:, 1]]
-    v2 = verts[tris[:, 2]]
-    e1 = v1 - v0
-    e2 = v2 - v0
-
-    pvec = np.cross(ray_dir[None, :], e2)
-    det = np.einsum("ij,ij->i", e1, pvec)
-    if front_only:
-        mask = det > 1e-9
-    else:
-        mask = np.abs(det) > 1e-9
-    if not np.any(mask):
-        return None
-
-    inv_det = 1.0 / det[mask]
-    tvec = ray_origin[None, :] - v0[mask]
-    u = np.einsum("ij,ij->i", tvec, pvec[mask]) * inv_det
-    u_ok = (u >= -1e-6) & (u <= 1.0 + 1e-6)
-    if not np.any(u_ok):
-        return None
-
-    e1_m = e1[mask][u_ok]
-    e2_m = e2[mask][u_ok]
-    tvec_m = tvec[u_ok]
-    inv_det_m = inv_det[u_ok]
-    u_m = u[u_ok]
-
-    qvec = np.cross(tvec_m, e1_m)
-    v = np.einsum("j,ij->i", ray_dir, qvec) * inv_det_m
-    v_ok = (v >= -1e-6) & (u_m + v <= 1.0 + 1e-6)
-    if not np.any(v_ok):
-        return None
-
-    t = np.einsum("ij,ij->i", e2_m[v_ok], qvec[v_ok]) * inv_det_m[v_ok]
-    pos_t = t[t > 1e-4]
-    if len(pos_t) == 0:
-        return None
-    return float(pos_t.min())
-
-
-def classify_glb_images(gltf: dict[str, Any]) -> dict[int, str]:
-    """Classify each glTF image index as baseColor, normal, or metallicRoughness."""
+def classify_glb_images(gltf: dict[str, Any]) -> tuple[dict[int, str], set[int]]:
+    """Classify each glTF image index as baseColor, normal, or metallicRoughness, and return active set."""
     textures = gltf.get("textures", [])
     materials = gltf.get("materials", [])
     images = gltf.get("images", [])
@@ -368,9 +317,8 @@ def classify_glb_images(gltf: dict[str, Any]) -> dict[int, str]:
         mark(pbr.get("baseColorTexture"), "baseColor")
         mark(pbr.get("metallicRoughnessTexture"), "metallicRoughness")
         mark(mat.get("normalTexture"), "normal")
-        mark(mat.get("occlusionTexture"), "metallicRoughness")
-        mark(mat.get("emissiveTexture"), "baseColor")
 
+    active_images = set(roles_by_image.keys())
     result: dict[int, str] = {}
     for img_idx, img in enumerate(images):
         roles = roles_by_image.get(img_idx, set())
@@ -381,29 +329,31 @@ def classify_glb_images(gltf: dict[str, Any]) -> dict[int, str]:
         elif "metallicRoughness" in roles:
             result[img_idx] = "metallicRoughness"
         else:
-            name = str(img.get("name", "")).lower()
-            if "norm" in name or "nrm" in name:
-                result[img_idx] = "normal"
-            elif (
-                "rough" in name
-                or "metal" in name
-                or "orm" in name
-                or "arm" in name
-                or "ao" in name
-                or "occ" in name
-            ):
-                result[img_idx] = "metallicRoughness"
-            else:
-                result[img_idx] = "baseColor"
-    return result
+            result[img_idx] = "dropped"
+    return result, active_images
+
+
+def make_tiny_jpeg() -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (1, 1), (128, 128, 128)).save(buf, format="JPEG", quality=50)
+    return buf.getvalue()
 
 
 def reencode_glb_textures(
     raw_glb: bytes, label: str = ""
-) -> tuple[bytes, np.ndarray, np.ndarray, dict[str, Any]]:
-    """Parse GLB, extract geometry, re-encode embedded textures to JPEG, and repack GLB."""
+) -> tuple[bytes, np.ndarray, np.ndarray, dict[str, Any], list[float] | None]:
+    """Parse GLB, drop occlusion/emissive maps, re-encode textures to JPEG, and return avg baseColor."""
     gltf, bin_chunk = parse_glb(raw_glb)
     verts, tris, bounds = extract_glb_geometry(gltf, bin_chunk)
+
+    dropped_maps = 0
+    for mat in gltf.get("materials", []):
+        if "occlusionTexture" in mat:
+            mat.pop("occlusionTexture", None)
+            dropped_maps += 1
+        if "emissiveTexture" in mat:
+            mat.pop("emissiveTexture", None)
+            dropped_maps += 1
 
     images = gltf.get("images", [])
     buffer_views = gltf.setdefault("bufferViews", [])
@@ -426,20 +376,24 @@ def reencode_glb_textures(
             if "values" in sparse and "bufferView" in sparse["values"]:
                 accessor_bvs.add(int(sparse["values"]["bufferView"]))
 
-    role_map = classify_glb_images(gltf)
+    role_map, active_images = classify_glb_images(gltf)
     role_specs: dict[str, tuple[int, int, int | None]] = {
-        "baseColor": (2048, 88, None),
-        "normal": (2048, 92, 0),
-        "metallicRoughness": (1024, 85, 0),
+        "baseColor": (2048, 82, None),
+        "normal": (2048, 82, 0),
+        "metallicRoughness": (1024, 80, 0),
     }
 
     replaced_bvs: dict[int, bytes] = {}
+    base_color_means: list[np.ndarray] = []
+    tiny_jpg = make_tiny_jpeg()
     prefix = f"[{label}] " if label else ""
-    print(f"{prefix}Re-encoding {len(images)} embedded GLB texture(s):")
+    print(
+        f"{prefix}Re-encoding {len(images)} embedded GLB texture(s)"
+        f"{f' (dropped {dropped_maps} occlusion/emissive ref(s))' if dropped_maps else ''}:"
+    )
 
     for img_idx, img in enumerate(images):
-        role = role_map.get(img_idx, "baseColor")
-        max_size, quality, subsampling = role_specs[role]
+        role = role_map.get(img_idx, "dropped")
 
         if "bufferView" in img:
             bv_idx = int(img["bufferView"])
@@ -455,33 +409,44 @@ def reencode_glb_textures(
         else:
             raise ValueError(f"Image {img_idx} has neither embedded bufferView nor data URI")
 
-        with Image.open(io.BytesIO(orig_bytes)) as im:
-            orig_w, orig_h = im.size
-            rgb = im.convert("RGB")
-            longest = max(orig_w, orig_h)
-            if longest > max_size:
-                scale = max_size / float(longest)
-                new_size = (
-                    max(1, int(round(orig_w * scale))),
-                    max(1, int(round(orig_h * scale))),
-                )
-                rgb = rgb.resize(new_size, Image.Resampling.LANCZOS)
-            new_w, new_h = rgb.size
-            buf = io.BytesIO()
-            save_kwargs: dict[str, Any] = {
-                "format": "JPEG",
-                "quality": quality,
-                "optimize": True,
-            }
-            if subsampling is not None:
-                save_kwargs["subsampling"] = subsampling
-            rgb.save(buf, **save_kwargs)
-            new_bytes = buf.getvalue()
+        if img_idx not in active_images or role == "dropped":
+            new_bytes = tiny_jpg
+            print(
+                f"  {prefix}image[{img_idx}] (dropped): {fmt_size(len(orig_bytes))} -> {fmt_size(len(new_bytes))}"
+            )
+        else:
+            max_size, quality, subsampling = role_specs[role]
+            with Image.open(io.BytesIO(orig_bytes)) as im:
+                orig_w, orig_h = im.size
+                rgb = im.convert("RGB")
+                if role == "baseColor":
+                    small = rgb.resize((64, 64), Image.Resampling.BILINEAR)
+                    arr = np.asarray(small, dtype=np.float64) / 255.0
+                    base_color_means.append(arr.reshape(-1, 3).mean(axis=0))
+                longest = max(orig_w, orig_h)
+                if longest > max_size:
+                    scale = max_size / float(longest)
+                    new_size = (
+                        max(1, int(round(orig_w * scale))),
+                        max(1, int(round(orig_h * scale))),
+                    )
+                    rgb = rgb.resize(new_size, Image.Resampling.LANCZOS)
+                new_w, new_h = rgb.size
+                buf = io.BytesIO()
+                save_kwargs: dict[str, Any] = {
+                    "format": "JPEG",
+                    "quality": quality,
+                    "optimize": True,
+                }
+                if subsampling is not None:
+                    save_kwargs["subsampling"] = subsampling
+                rgb.save(buf, **save_kwargs)
+                new_bytes = buf.getvalue()
 
-        print(
-            f"  {prefix}image[{img_idx}] ({role}): {orig_w}x{orig_h} -> {new_w}x{new_h}, "
-            f"JPEG q={quality}: {fmt_size(len(orig_bytes))} -> {fmt_size(len(new_bytes))}"
-        )
+            print(
+                f"  {prefix}image[{img_idx}] ({role}): {orig_w}x{orig_h} -> {new_w}x{new_h}, "
+                f"JPEG q={quality}: {fmt_size(len(orig_bytes))} -> {fmt_size(len(new_bytes))}"
+            )
 
         img["mimeType"] = "image/jpeg"
         img.pop("uri", None)
@@ -521,8 +486,13 @@ def reencode_glb_textures(
     buffers[0]["byteLength"] = len(new_bin)
     buffers[0].pop("uri", None)
 
+    avg_rgb = (
+        np.mean(base_color_means, axis=0).tolist()
+        if base_color_means
+        else None
+    )
     packed = pack_glb(gltf, bytes(new_bin))
-    return packed, verts, tris, bounds
+    return packed, verts, tris, bounds, avg_rgb
 
 
 def build_compare_photo(
@@ -552,31 +522,43 @@ def camera_basis(pitch_up_deg: float) -> tuple[np.ndarray, np.ndarray, np.ndarra
     return right, up, fwd
 
 
-def project_world_to_pixel(
-    point: np.ndarray,
+def project_verts_pixel_box(
+    verts: np.ndarray,
     cam_pos: np.ndarray,
     pitch_up_deg: float,
     vfov_deg: float,
     photo_w: int,
     photo_h: int,
-) -> tuple[float, float, float]:
-    """Project a 3D world point to photo pixel coordinates (px, py, depth_along_axis)."""
+) -> tuple[float, float, float, float]:
+    """Project an (N, 3) vertex array to its bounding pixel box [x0, y0, x1, y1]."""
     right, up, fwd = camera_basis(pitch_up_deg)
     tan_half_v = math.tan(0.5 * math.radians(vfov_deg))
     aspect = float(photo_w) / float(max(photo_h, 1))
     tan_half_h = aspect * tan_half_v
 
-    rel = point - cam_pos
-    x_cam = float(np.dot(rel, right))
-    y_cam = float(np.dot(rel, up))
-    depth = float(np.dot(rel, fwd))
-    if depth <= 1e-6:
-        return (float("nan"), float("nan"), depth)
-    ndc_x = x_cam / (depth * tan_half_h)
-    ndc_y = y_cam / (depth * tan_half_v)
+    rel = verts - cam_pos[None, :]
+    x_cam = rel @ right
+    y_cam = rel @ up
+    depth = rel @ fwd
+    valid = depth > 0.1
+    if not np.any(valid):
+        return (float("nan"), float("nan"), float("nan"), float("nan"))
+    ndc_x = x_cam[valid] / (depth[valid] * tan_half_h)
+    ndc_y = y_cam[valid] / (depth[valid] * tan_half_v)
     px = (ndc_x + 1.0) * 0.5 * photo_w
     py = (1.0 - ndc_y) * 0.5 * photo_h
-    return (px, py, depth)
+    return (float(px.min()), float(py.min()), float(px.max()), float(py.max()))
+
+
+def resolve_piece_path(work: Path, file_rel: str) -> tuple[Path, str]:
+    """Prefer <stem>_d<suffix> if it exists beside <file_rel>."""
+    orig = work / file_rel
+    decimated = orig.with_name(f"{orig.stem}_d{orig.suffix}")
+    if decimated.is_file():
+        return decimated, str(decimated.relative_to(work)).replace("\\", "/")
+    if orig.is_file():
+        return orig, file_rel
+    raise FileNotFoundError(f"Missing piece GLB: {orig} (also checked {decimated})")
 
 
 HTML_TEMPLATE = r"""<!DOCTYPE html>
@@ -746,8 +728,8 @@ const viewerState = {
 };
 window.__viewer = viewerState;
 
-// Low warm sun: elevation 9 deg, azimuth 55 deg left of viewing direction and behind camera
-const sunElev = 9.0 * DEG;
+// Low warm sun: elevation 12 deg, azimuth 55 deg left of viewing direction and behind camera
+const sunElev = 12.0 * DEG;
 const sunLeftFromBehind = 55.0 * DEG;
 const sunDir = new THREE.Vector3(
   -Math.sin(sunLeftFromBehind) * Math.cos(sunElev),
@@ -766,8 +748,8 @@ const seaUniforms = {
   uSeaD: { value: waterZ }
 };
 
-// Lights
-const sunLight = new THREE.DirectionalLight('#FFD2AC', 3.4);
+// Lights: stronger sun (+30%) and lower hemisphere fill (-30%) for crisp rock relief
+const sunLight = new THREE.DirectionalLight('#FFD2AC', 5.5);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(4096, 4096);
 sunLight.shadow.bias = -0.0003;
@@ -776,7 +758,7 @@ sunLight.shadow.radius = 2.5;
 scene.add(sunLight);
 scene.add(sunLight.target);
 
-const hemiLight = new THREE.HemisphereLight('#C2BCC6', '#8C7868', 1.25);
+const hemiLight = new THREE.HemisphereLight('#C2BCC6', '#8C7868', 0.8);
 scene.add(hemiLight);
 
 const LH_NOISE = /* glsl */ `
@@ -816,7 +798,6 @@ vec3 lhSky(vec3 d) {
   vec3 zenith = vec3(158.0, 154.0, 166.0) / 255.0;
   if (el >= 45.0) return zenith;
 
-  // Warm horizon in the viewing direction (-Z -> az = 0)
   float az = atan(d.x, -d.z);
   float warmAz = 0.0;
   float w = pow(0.5 + 0.5 * cos(az - warmAz), 3.0);
@@ -901,21 +882,6 @@ vec2 lhWaveSlope(vec2 q, float fp, float dist, float sinElev) {
              + lhWv(q, a0 + 0.12,  0.55, 0.030, 5.7, fp);
 
   return swell * swellGraze + med * medFade + small * smallFade;
-}
-
-float lhWvH(vec2 q, float ang, float L, float s, float ph) {
-  float k = 6.2832 / L;
-  float w = sqrt(9.81 * k);
-  vec2 dr = vec2(cos(ang), sin(ang));
-  return (s / k) * sin(k * dot(dr, q) - w * uTime + ph);
-}
-
-float lhWaveHeight(vec2 q) {
-  float a0 = atan(-0.50, -0.85);
-  return lhWvH(q, a0 - 0.48, 38.0, 0.032, 0.0)
-       + lhWvH(q, a0 + 0.38, 26.0, 0.036, 1.7)
-       + lhWvH(q, a0 - 0.75, 17.0, 0.048, 3.9)
-       + lhWvH(q, a0 + 0.20, 11.0, 0.066, 5.2);
 }
 `;
 
@@ -1211,6 +1177,7 @@ function configureRockMaterial(origMat, maxAniso) {
   mat.metalness = 0.0;
   mat.metalnessMap = null;
   mat.envMapIntensity = 0.6;
+  mat.flatShading = false;
 
   mat.customProgramCacheKey = () => 'mesh-rock-v2';
   mat.onBeforeCompile = (shader) => {
@@ -1256,11 +1223,226 @@ function configureRockMaterial(origMat, maxAniso) {
     roughness: 0.88,
     metalness: 0.0,
     envMapIntensity: 0.6,
+    flatShading: false,
     normalMap: mat.normalMap || null,
     normalScale: new THREE.Vector2(1.2, 1.2)
   });
 
   return { rockMat: mat, clayMat };
+}
+
+function hash2D(ix, iz) {
+  const n = Math.sin(ix * 127.1 + iz * 311.7) * 43758.5453123;
+  return n - Math.floor(n);
+}
+
+function valueNoise2D(x, z) {
+  const ix = Math.floor(x);
+  const iz = Math.floor(z);
+  const fx = x - ix;
+  const fz = z - iz;
+  const ux = fx * fx * (3.0 - 2.0 * fx);
+  const uz = fz * fz * (3.0 - 2.0 * fz);
+  const a = hash2D(ix, iz);
+  const b = hash2D(ix + 1, iz);
+  const c = hash2D(ix, iz + 1);
+  const d = hash2D(ix + 1, iz + 1);
+  return (a + (b - a) * ux) + ((c + (d - c) * ux) - (a + (b - a) * ux)) * uz;
+}
+
+function ridgedNoise2D(x, z) {
+  return 1.0 - Math.abs(2.0 * valueNoise2D(x, z) - 1.0);
+}
+
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0.0, Math.min(1.0, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3.0 - 2.0 * t);
+}
+
+function createGraniteBumpTexture() {
+  const size = 256;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const v = y / size;
+      const n1 = valueNoise2D(u * 12.0, v * 12.0);
+      const n2 = valueNoise2D(u * 28.0 + 17.3, v * 28.0 + 9.1);
+      const n3 = valueNoise2D(u * 64.0 + 41.7, v * 64.0 + 23.4);
+      const val = Math.max(0, Math.min(255, Math.round((0.55 * n1 + 0.30 * n2 + 0.15 * n3) * 255)));
+      const idx = (y * size + x) * 4;
+      data[idx] = val;
+      data[idx + 1] = val;
+      data[idx + 2] = val;
+      data[idx + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function buildGroundMesh(pieceFootprints, camY, maxAniso) {
+  const margin = 15.0;
+  let minX = 0.0, maxX = 0.0, minZ = 0.0, maxZ = 0.0;
+  for (const fp of pieceFootprints) {
+    minX = Math.min(minX, fp.minX);
+    maxX = Math.max(maxX, fp.maxX);
+    minZ = Math.min(minZ, fp.minZ);
+    maxZ = Math.max(maxZ, fp.maxZ);
+  }
+  minX = Math.floor(minX - margin);
+  maxX = Math.ceil(maxX + margin);
+  minZ = Math.floor(minZ - margin);
+  maxZ = Math.ceil(maxZ + margin);
+
+  const spanX = Math.max(10, maxX - minX);
+  const spanZ = Math.max(10, maxZ - minZ);
+  const segX = Math.min(360, Math.max(40, Math.round(spanX * 1.5)));
+  const segZ = Math.min(360, Math.max(40, Math.round(spanZ * 1.5)));
+
+  const geo = new THREE.PlaneGeometry(spanX, spanZ, segX, segZ);
+  geo.rotateX(-Math.PI / 2);
+
+  const cxGrid = 0.5 * (minX + maxX);
+  const czGrid = 0.5 * (minZ + maxZ);
+  const camGroundY = camY - 1.7;
+
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const wx = pos.getX(i) + cxGrid;
+    const wz = pos.getZ(i) + czGrid;
+
+    let minPieceDist = Infinity;
+    let idwSum = 0.0;
+    let idwWeight = 0.0;
+    let insideBlend = 0.0;
+    let insideHeightSum = 0.0;
+
+    for (const fp of pieceFootprints) {
+      const dx = (wx - fp.cx) / Math.max(fp.rx, 1.0);
+      const dz = (wz - fp.cz) / Math.max(fp.rz, 1.0);
+      const ellipR = Math.hypot(dx, dz);
+      const approxDist = Math.max(0.0, (ellipR - 1.0) * Math.min(fp.rx, fp.rz));
+      if (approxDist < minPieceDist) minPieceDist = approxDist;
+
+      const targetH = fp.minY + 0.5;
+      if (ellipR < 1.15) {
+        const wIn = 1.0 - smoothstep(0.80, 1.15, ellipR);
+        insideHeightSum += targetH * wIn;
+        insideBlend += wIn;
+      }
+      const w = 1.0 / (approxDist * approxDist + 9.0);
+      idwSum += targetH * w;
+      idwWeight += w;
+    }
+
+    // Camera region: under and behind camera
+    const camDx = wx;
+    const camDz = wz >= 0.0 ? Math.max(0.0, wz - 4.0) : wz;
+    const camDist = Math.hypot(camDx, camDz);
+    const minDist = Math.min(minPieceDist, camDist);
+    const wCam = 1.0 / (camDist * camDist + 12.0);
+    idwSum += camGroundY * wCam;
+    idwWeight += wCam;
+
+    let h = idwWeight > 0.0 ? idwSum / idwWeight : camGroundY;
+    if (insideBlend > 0.0) {
+      const hIn = insideHeightSum / insideBlend;
+      const tIn = Math.min(1.0, insideBlend);
+      h = h * (1.0 - tIn) + hIn * tIn;
+    }
+
+    // Ridged rock relief: 1.2 m at 6 m wavelength + 0.3 m at 1.5 m wavelength
+    const r6 = (ridgedNoise2D(wx / 6.0 + 3.1, wz / 6.0 + 7.4) - 0.5) * 1.2;
+    const r15 = (ridgedNoise2D(wx / 1.5 + 19.7, wz / 1.5 + 11.2) - 0.5) * 0.3;
+    const noiseMask = (1.0 - Math.min(1.0, insideBlend) * 0.75) * smoothstep(1.5, 5.0, camDist);
+    h += (r6 + r15) * noiseMask;
+
+    // Slope into the sea within 12 m beyond the pieces
+    const seaFade = smoothstep(4.0, 12.0, minDist);
+    h = h * (1.0 - seaFade) + (-2.0) * seaFade;
+
+    pos.setXYZ(i, wx, h, wz);
+  }
+  geo.computeVertexNormals();
+
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    uv.setXY(i, pos.getX(i) * 0.12, pos.getZ(i) * 0.12);
+  }
+
+  const bumpTex = createGraniteBumpTexture();
+  bumpTex.anisotropy = maxAniso;
+
+  const rgb = Array.isArray(CONFIG.ground_color_rgb) && CONFIG.ground_color_rgb.length === 3
+    ? CONFIG.ground_color_rgb
+    : [0.32, 0.30, 0.28];
+  const groundColor = new THREE.Color(rgb[0], rgb[1], rgb[2]);
+
+  const groundMat = new THREE.MeshStandardMaterial({
+    color: groundColor,
+    roughness: 0.9,
+    metalness: 0.0,
+    envMapIntensity: 0.55,
+    flatShading: false,
+    bumpMap: bumpTex,
+    bumpScale: 0.35
+  });
+
+  groundMat.customProgramCacheKey = () => 'mesh-ground-v1';
+  groundMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uWaterZ = { value: waterZ };
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vRockWorldPos;`
+      )
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        vRockWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float uWaterZ;
+        varying vec3 vRockWorldPos;`
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        float rockWet = 1.0 - smoothstep(uWaterZ, uWaterZ + 0.4, vRockWorldPos.y);
+        diffuseColor.rgb *= mix(1.0, 0.58, rockWet);`
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, 0.35, rockWet);`
+      );
+  };
+  groundMat.needsUpdate = true;
+
+  const clayMat = new THREE.MeshStandardMaterial({
+    color: 0xa6aab0,
+    roughness: 0.9,
+    metalness: 0.0,
+    envMapIntensity: 0.55,
+    flatShading: false,
+    bumpMap: bumpTex,
+    bumpScale: 0.35
+  });
+
+  const groundMesh = new THREE.Mesh(geo, groundMat);
+  groundMesh.name = 'GeneratedGround';
+  groundMesh.userData.pieceName = 'ground';
+  groundMesh.castShadow = true;
+  groundMesh.receiveShadow = true;
+  return { groundMesh, groundMat, clayMat };
 }
 
 function fitShadowCameraToBox(light, box, direction) {
@@ -1321,7 +1503,7 @@ function fitShadowCameraToBox(light, box, direction) {
 const raycaster = new THREE.Raycaster();
 const downDir = new THREE.Vector3(0, -1, 0);
 
-function raycastSurfaceY(meshes, x, z, startY = 200.0) {
+function raycastSurfaceY(meshes, x, z, startY = 500.0) {
   raycaster.set(new THREE.Vector3(x, startY, z), downDir);
   const hits = raycaster.intersectObjects(meshes, false);
   if (hits.length > 0) {
@@ -1381,6 +1563,57 @@ function projectWorldToPhotoPixel(worldPt) {
   };
 }
 
+function findLighthouseSpotOnDome(domeMeshes, domeBox) {
+  const basePx = SCENE.anchor.base_px;
+  const uBase = Number(basePx[0]) / Number(CONFIG.photo_w);
+  const vBase = Number(basePx[1]) / Number(CONFIG.photo_h);
+  const anchorRay = photoRayAtFraction(uBase, vBase);
+  const camBasis = photoCameraBasis();
+
+  const domeCenter = new THREE.Vector3();
+  const domeSize = new THREE.Vector3();
+  domeBox.getCenter(domeCenter);
+  domeBox.getSize(domeSize);
+
+  const domeDist = domeCenter.clone().sub(camBasis.camPos).dot(camBasis.fwd);
+  const colPt = anchorRay.origin.clone().addScaledVector(anchorRay.dirPerDepth, domeDist);
+
+  const halfSize = 0.5 * Math.max(domeSize.x, domeSize.z);
+  const nearRadius = 0.35 * halfSize;
+  const nearRadiusSq = nearRadius * nearRadius;
+
+  let bestNear = null;
+  let bestAny = null;
+
+  for (let x = domeBox.min.x; x <= domeBox.max.x + 1e-4; x += 1.0) {
+    for (let z = domeBox.min.z; z <= domeBox.max.z + 1e-4; z += 1.0) {
+      const y = raycastSurfaceY(domeMeshes, x, z, 500.0);
+      if (y === null) continue;
+      if (bestAny === null || y > bestAny.y) {
+        bestAny = { x, y, z };
+      }
+      const dx = x - colPt.x;
+      const dz = z - colPt.z;
+      if (dx * dx + dz * dz <= nearRadiusSq) {
+        if (bestNear === null || y > bestNear.y) {
+          bestNear = { x, y, z };
+        }
+      }
+    }
+  }
+
+  if (bestNear !== null) {
+    return { spot: bestNear, method: 'dome-grid-near-column' };
+  }
+  if (bestAny !== null) {
+    return { spot: bestAny, method: 'dome-grid-highest' };
+  }
+  return {
+    spot: { x: domeCenter.x, y: domeBox.max.y, z: domeCenter.z },
+    method: 'dome-box-fallback'
+  };
+}
+
 function findLighthouseSpotSingleModel(meshes, box) {
   const minX = box.min.x;
   const maxX = box.max.x;
@@ -1390,7 +1623,6 @@ function findLighthouseSpotSingleModel(meshes, box) {
   const dZ = maxZ - minZ;
   const centerX = 0.5 * (minX + maxX);
   const centerZ = 0.5 * (minZ + maxZ);
-  const startY = box.max.y + 50.0;
 
   const step = Math.max(0.5, Math.min(1.0, Math.min(wX, dZ) / 70.0));
   const nx = Math.max(4, Math.floor(wX / step) + 1);
@@ -1510,7 +1742,7 @@ function findLighthouseSpotSingleModel(meshes, box) {
       const tx = best.x + dx * fineStep;
       const tz = best.z + dz * fineStep;
       if (tx <= minRightX || tz >= centerZ) continue;
-      const hitY = raycastSurfaceY(meshes, tx, tz, startY);
+      const hitY = raycastSurfaceY(meshes, tx, tz, 500.0);
       if (hitY === null) continue;
       if (refined === null || hitY > refined.y) {
         refined = { x: tx, y: hitY, z: tz };
@@ -1519,7 +1751,7 @@ function findLighthouseSpotSingleModel(meshes, box) {
   }
 
   if (refined === null) {
-    const directY = raycastSurfaceY(meshes, best.x, best.z, startY);
+    const directY = raycastSurfaceY(meshes, best.x, best.z, 500.0);
     refined = { x: best.x, y: directY !== null ? directY : best.y, z: best.z };
   }
 
@@ -1590,9 +1822,9 @@ function setActiveButton(activeBtn) {
   }
 }
 
-function setCameraProjection(fovDeg) {
+function setCameraProjection(fovDeg, nearPlane = 0.1) {
   camera.fov = fovDeg;
-  camera.near = 0.1;
+  camera.near = nearPlane;
   camera.far = Math.max(6000, sceneSpan * 40);
   camera.updateProjectionMatrix();
 }
@@ -1626,6 +1858,7 @@ let triangleCount = 0;
 let rockCenter = new THREE.Vector3(0, 1.0, 0);
 let rockBox = new THREE.Box3();
 let rockMeshes = [];
+let surfaceMeshes = [];
 const rockMaterialPairs = [];
 const assetMaterialPairs = [];
 const lhSinkDepth = 0.3;
@@ -1634,6 +1867,26 @@ let lhWorldAnchor = new THREE.Vector3(0, 2.0, -50.0);
 let lhWorldBaseY = 1.7;
 let lhWorldTopY = 17.9;
 let photoCameraOrigin = new THREE.Vector3(0, Number(SCENE.camera_height_above_sea_m), 0);
+
+function maxPieceRadiusFrom(target) {
+  if (rockBox.isEmpty()) return Math.max(widthM * 0.5, 30.0);
+  const corners = [
+    new THREE.Vector3(rockBox.min.x, rockBox.min.y, rockBox.min.z),
+    new THREE.Vector3(rockBox.min.x, rockBox.min.y, rockBox.max.z),
+    new THREE.Vector3(rockBox.min.x, rockBox.max.y, rockBox.min.z),
+    new THREE.Vector3(rockBox.min.x, rockBox.max.y, rockBox.max.z),
+    new THREE.Vector3(rockBox.max.x, rockBox.min.y, rockBox.min.z),
+    new THREE.Vector3(rockBox.max.x, rockBox.min.y, rockBox.max.z),
+    new THREE.Vector3(rockBox.max.x, rockBox.max.y, rockBox.min.z),
+    new THREE.Vector3(rockBox.max.x, rockBox.max.y, rockBox.max.z)
+  ];
+  let maxR = 20.0;
+  for (const c of corners) {
+    const d = c.distanceTo(target);
+    if (d > maxR) maxR = d;
+  }
+  return maxR;
+}
 
 function applyPhotoView() {
   activeView = 'photo';
@@ -1645,7 +1898,7 @@ function applyPhotoView() {
     const pitchRad = Number(SCENE.pitch_up_deg || 0.0) * DEG;
     const optDir = new THREE.Vector3(0.0, Math.sin(pitchRad), -Math.cos(pitchRad)).normalize();
 
-    setCameraProjection(vfovDeg);
+    setCameraProjection(vfovDeg, 0.1);
     camera.position.set(0.0, camY, 0.0);
     camera.rotation.set(pitchRad, 0.0, 0.0, 'XYZ');
     controls.target.copy(camera.position).addScaledVector(optDir, 60.0);
@@ -1654,7 +1907,6 @@ function applyPhotoView() {
     return;
   }
 
-  // Fallback single-model.glb Photo view
   const vfovRad = vfovDeg * DEG;
   const tanHalfV = Math.tan(0.5 * vfovRad);
 
@@ -1691,7 +1943,7 @@ function applyPhotoView() {
 
   const optDir = new THREE.Vector3(0.0, Math.sin(pitch), -Math.cos(pitch)).normalize();
 
-  setCameraProjection(vfovDeg);
+  setCameraProjection(vfovDeg, 0.1);
   camera.position.set(camX, camY, camZ);
   camera.rotation.set(pitch, 0.0, 0.0, 'XYZ');
   controls.target.copy(camera.position).addScaledVector(optDir, 60.0);
@@ -1703,9 +1955,10 @@ function applyFarView() {
   activeView = 'far';
   setCompareVisible(false);
   setActiveButton(btnFar);
-  setCameraProjection(40);
+  setCameraProjection(40, 0.2);
   const target = lhWorldAnchor;
-  const dist = 140.0;
+  const maxR = maxPieceRadiusFrom(target);
+  const dist = Math.max(140.0, maxR * 2.2);
   const elev = 20.0 * DEG;
   const horiz = dist * Math.cos(elev);
   const vert = dist * Math.sin(elev);
@@ -1722,9 +1975,10 @@ function applyDroneView() {
   activeView = 'drone';
   setCompareVisible(false);
   setActiveButton(btnDrone);
-  setCameraProjection(40);
+  setCameraProjection(40, 0.2);
   const target = lhWorldAnchor;
-  const dist = 80.0;
+  const maxR = maxPieceRadiusFrom(target);
+  const dist = Math.max(85.0, maxR * 1.65);
   const elev = 42.0 * DEG;
   const horiz = dist * Math.cos(elev);
   const vert = dist * Math.sin(elev);
@@ -1741,7 +1995,7 @@ function applyStandingView() {
   activeView = 'standing';
   setCompareVisible(false);
   setActiveButton(btnStanding);
-  setCameraProjection(40);
+  setCameraProjection(40, 0.2);
 
   let dirX = photoCameraOrigin.x - lhWorldAnchor.x;
   let dirZ = photoCameraOrigin.z - lhWorldAnchor.z;
@@ -1754,45 +2008,14 @@ function applyStandingView() {
     dirZ = 1.0;
   }
 
-  const startY = rockBox.max.y + 50.0;
-  const candidateDistances = [12.0, 11.0, 13.0, 10.0, 14.0, 9.0, 15.0, 8.0, 16.0, 7.0, 6.0, 5.0, 4.0, 3.0];
+  const standX = lhWorldAnchor.x + dirX * 14.0;
+  const standZ = lhWorldAnchor.z + dirZ * 14.0;
+  const hitY = raycastSurfaceY(surfaceMeshes, standX, standZ, 500.0);
+  const groundY = hitY !== null ? hitY : Math.max(lhSurfaceY, waterZ);
+  const lhMidY = 0.5 * (lhWorldBaseY + lhWorldTopY);
 
-  let standX = lhWorldAnchor.x + dirX * 12.0;
-  let standZ = lhWorldAnchor.z + dirZ * 12.0;
-  let hitY = null;
-  let fallbackHit = null;
-
-  for (const d of candidateDistances) {
-    const tx = lhWorldAnchor.x + dirX * d;
-    const tz = lhWorldAnchor.z + dirZ * d;
-    const y = raycastSurfaceY(rockMeshes, tx, tz, startY);
-    if (y !== null) {
-      if (fallbackHit === null) {
-        fallbackHit = { x: tx, z: tz, y };
-      }
-      if (y >= waterZ) {
-        standX = tx;
-        standZ = tz;
-        hitY = y;
-        break;
-      }
-    }
-  }
-
-  if (hitY === null) {
-    if (fallbackHit !== null) {
-      standX = fallbackHit.x;
-      standZ = fallbackHit.z;
-      hitY = Math.max(fallbackHit.y, waterZ);
-    } else {
-      standX = lhWorldAnchor.x + dirX * 4.0;
-      standZ = lhWorldAnchor.z + dirZ * 4.0;
-      hitY = Math.max(lhSurfaceY, waterZ);
-    }
-  }
-
-  camera.position.set(standX, hitY + 1.7, standZ);
-  controls.target.set(lhWorldAnchor.x, lhWorldBaseY + 2.5, lhWorldAnchor.z);
+  camera.position.set(standX, groundY + 1.7, standZ);
+  controls.target.set(lhWorldAnchor.x, lhMidY, lhWorldAnchor.z);
   syncControlsAfterPreset();
 }
 
@@ -1800,7 +2023,7 @@ function applyTopView() {
   activeView = 'top';
   setCompareVisible(false);
   setActiveButton(btnTop);
-  setCameraProjection(40);
+  setCameraProjection(40, 0.2);
   const topTarget = MULTI_PIECE ? rockCenter : lhWorldAnchor;
   const topHeight = Math.max(150.0, 1.55 * sceneSpan);
   controls.target.copy(topTarget);
@@ -1850,8 +2073,12 @@ function registerRockMeshes(root, pieceName, maxAniso) {
     if (!obj.isMesh) return;
     obj.userData.pieceName = pieceName;
     rockMeshes.push(obj);
+    surfaceMeshes.push(obj);
 
     const geom = obj.geometry;
+    if (geom && !geom.attributes.normal) {
+      geom.computeVertexNormals();
+    }
     triangleCount += geom.index
       ? Math.round(geom.index.count / 3)
       : Math.round(geom.attributes.position.count / 3);
@@ -1879,6 +2106,10 @@ async function init() {
   assemblyGroup.name = 'RockAssembly';
   scene.add(assemblyGroup);
 
+  const pieceFootprints = [];
+  let domeBox = null;
+  let groundMeshRef = null;
+
   if (MULTI_PIECE) {
     const camBasis = photoCameraBasis();
 
@@ -1897,40 +2128,43 @@ async function init() {
       pieceGroup.name = 'Piece_' + pCfg.name;
       pieceGroup.add(pieceRoot);
 
+      // Apply yaw BEFORE measuring width, depth and height
       const yawDeg = Number(pCfg.yaw_deg || 0.0);
       pieceRoot.rotation.y = yawDeg * DEG;
       pieceGroup.updateMatrixWorld(true);
 
       const rawBox = new THREE.Box3().setFromObject(pieceGroup);
       const rawWidth = rawBox.max.x - rawBox.min.x;
+      const rawHeight = rawBox.max.y - rawBox.min.y;
       const [x0, y0, x1, y1] = pCfg.box_px.map(Number);
       const distM = Number(pCfg.distance_m);
 
       const targetWidthM = (x1 - x0) * 2.0 * distM * camBasis.tanHalfH;
-      const scaleFactor = targetWidthM / Math.max(rawWidth, 1e-6);
-      pieceGroup.scale.setScalar(scaleFactor);
+      const targetHeightM = (y1 - y0) * 2.0 * distM * camBasis.tanHalfV;
+      const scaleX = targetWidthM / Math.max(rawWidth, 1e-6);
+
+      const scaledHeightM = scaleX * rawHeight;
+      let extraScaleY = 1.0;
+      if (Math.abs(scaledHeightM - targetHeightM) / Math.max(targetHeightM, 1e-6) > 0.15) {
+        extraScaleY = THREE.MathUtils.clamp(targetHeightM / Math.max(scaledHeightM, 1e-6), 0.7, 1.6);
+      }
+
+      pieceGroup.scale.set(scaleX, scaleX * extraScaleY, scaleX);
       pieceGroup.updateMatrixWorld(true);
 
       const scaledBox = new THREE.Box3().setFromObject(pieceGroup);
       const uc = 0.5 * (x0 + x1);
-      const rayTop = photoRayAtFraction(uc, y0);
-      const topFrontPt = camBasis.camPos.clone().addScaledVector(rayTop.dirPerDepth, distM);
+      const vc = 0.5 * (y0 + y1);
+      const rayCenter = photoRayAtFraction(uc, vc);
+      const centerPt = camBasis.camPos.clone().addScaledVector(rayCenter.dirPerDepth, distM);
 
       const cxScaled = 0.5 * (scaledBox.min.x + scaledBox.max.x);
-      let posX = topFrontPt.x - cxScaled;
-      let posY = topFrontPt.y - scaledBox.max.y;
-      let posZ = topFrontPt.z - scaledBox.max.z;
+      const cyScaled = 0.5 * (scaledBox.min.y + scaledBox.max.y);
+      const czScaled = 0.5 * (scaledBox.min.z + scaledBox.max.z);
 
-      let baseY = posY + scaledBox.min.y;
-      let loweredBy = 0.0;
-      if (baseY > -0.5) {
-        loweredBy = baseY - (-0.5);
-        posY -= loweredBy;
-        baseY = -0.5;
-        console.log(
-          `[piece ${pCfg.name}] base floated above y=-0.5; lowered by ${loweredBy.toFixed(2)} m to y=-0.50 m`
-        );
-      }
+      const posX = centerPt.x - cxScaled;
+      const posY = centerPt.y - cyScaled;
+      const posZ = centerPt.z - czScaled;
 
       pieceGroup.position.set(posX, posY, posZ);
       pieceGroup.updateMatrixWorld(true);
@@ -1941,15 +2175,51 @@ async function init() {
       const finalBox = new THREE.Box3().setFromObject(pieceGroup);
       const finalSize = new THREE.Vector3();
       finalBox.getSize(finalSize);
+      const finalCenter = new THREE.Vector3();
+      finalBox.getCenter(finalCenter);
+
+      pieceFootprints.push({
+        name: pCfg.name,
+        minX: finalBox.min.x,
+        maxX: finalBox.max.x,
+        minY: finalBox.min.y,
+        maxY: finalBox.max.y,
+        minZ: finalBox.min.z,
+        maxZ: finalBox.max.z,
+        cx: finalCenter.x,
+        cz: finalCenter.z,
+        rx: 0.5 * finalSize.x,
+        rz: 0.5 * finalSize.z
+      });
+
+      if (String(pCfg.name || '').toLowerCase() === 'dome') {
+        domeBox = finalBox.clone();
+      }
+
       viewerState.pieces.push({
         name: pCfg.name,
         file: pCfg.file,
-        scale: scaleFactor,
+        scale: [scaleX, scaleX * extraScaleY, scaleX],
         position: [posX, posY, posZ],
-        size: [finalSize.x, finalSize.y, finalSize.z],
-        loweredBy
+        size: [finalSize.x, finalSize.y, finalSize.z]
       });
     }
+
+    // Build procedural rock ground under and between pieces
+    const { groundMesh, groundMat, clayMat } = buildGroundMesh(
+      pieceFootprints,
+      Number(SCENE.camera_height_above_sea_m),
+      maxAniso
+    );
+    scene.add(groundMesh);
+    groundMesh.updateMatrixWorld(true);
+    groundMeshRef = groundMesh;
+    surfaceMeshes.push(groundMesh);
+    rockMaterialPairs.push({ mesh: groundMesh, rockMat: groundMat, clayMat });
+    const gGeom = groundMesh.geometry;
+    triangleCount += gGeom.index
+      ? Math.round(gGeom.index.count / 3)
+      : Math.round(gGeom.attributes.position.count / 3);
   } else {
     const glbBuffer = decodeBase64ToArrayBuffer(GLB_B64);
     const gltf = await new Promise((resolve, reject) => {
@@ -1995,38 +2265,20 @@ async function init() {
   const targetY = visibleMinY + Math.max(rockBox.max.y - visibleMinY, 0.3) / 3.0;
   rockCenter.set(centerXZ.x, targetY, centerXZ.z);
 
-  // Locate lighthouse anchor on the rock
+  // Locate lighthouse anchor
   let lhSpot = null;
   let lhHitPiece = null;
   if (MULTI_PIECE) {
-    const basePx = SCENE.anchor.base_px;
-    const uBase = Number(basePx[0]) / Number(CONFIG.photo_w);
-    const vBase = Number(basePx[1]) / Number(CONFIG.photo_h);
-    const anchorRay = photoRayAtFraction(uBase, vBase);
-    raycaster.set(anchorRay.origin, anchorRay.dir);
-    const hits = raycaster.intersectObjects(rockMeshes, false);
-
-    let chosenHit = null;
-    for (const h of hits) {
-      if (String(h.object.userData.pieceName || '').toLowerCase() === 'dome') {
-        chosenHit = h;
-        break;
-      }
-    }
-    if (!chosenHit && hits.length > 0) {
-      chosenHit = hits[0];
-    }
-
-    if (chosenHit) {
-      lhSpot = { x: chosenHit.point.x, y: chosenHit.point.y, z: chosenHit.point.z };
-      lhHitPiece = chosenHit.object.userData.pieceName || 'unknown';
+    const domeMeshes = rockMeshes.filter(
+      (m) => String(m.userData.pieceName || '').toLowerCase() === 'dome'
+    );
+    if (domeMeshes.length > 0 && domeBox) {
+      const found = findLighthouseSpotOnDome(domeMeshes, domeBox);
+      lhSpot = found.spot;
+      lhHitPiece = found.method;
     } else {
-      const domeCfg = SCENE.pieces.find((p) => String(p.name || '').toLowerCase() === 'dome');
-      const fallbackDist = domeCfg ? Number(domeCfg.distance_m) : Number(SCENE.pieces[0].distance_m);
-      const fallbackPt = anchorRay.origin.clone().addScaledVector(anchorRay.dirPerDepth, fallbackDist);
-      lhSpot = { x: fallbackPt.x, y: fallbackPt.y, z: fallbackPt.z };
-      lhHitPiece = 'fallback-ray';
-      console.warn('Anchor ray missed all pieces; falling back to ray at distance ' + fallbackDist + ' m');
+      lhSpot = { x: rockCenter.x, y: rockBox.max.y, z: rockCenter.z };
+      lhHitPiece = 'no-dome-fallback';
     }
   } else {
     lhSpot = findLighthouseSpotSingleModel(rockMeshes, rockBox);
@@ -2039,6 +2291,10 @@ async function init() {
   lhWorldTopY = lhWorldBaseY + Number(SCENE.anchor.height_m || 16.2);
 
   const shadowBox = rockBox.clone();
+  if (groundMeshRef) {
+    shadowBox.union(new THREE.Box3().setFromObject(groundMeshRef));
+  }
+
   const assetClayMat = new THREE.MeshStandardMaterial({
     color: 0xb2b6bc,
     roughness: 0.88,
@@ -2074,7 +2330,6 @@ async function init() {
     );
     assetsRoot.updateMatrixWorld(true);
 
-    const snapStartY = rockBox.max.y + 50.0;
     const snapNodes = [];
     collectSnapNodes(assetsRoot, snapNodes);
     for (const node of snapNodes) {
@@ -2083,7 +2338,7 @@ async function init() {
       if (box.isEmpty()) continue;
       const cx = 0.5 * (box.min.x + box.max.x);
       const cz = 0.5 * (box.min.z + box.max.z);
-      const hitY = raycastSurfaceY(rockMeshes, cx, cz, snapStartY);
+      const hitY = raycastSurfaceY(surfaceMeshes, cx, cz, 500.0);
       if (hitY !== null) {
         const deltaY = (hitY - 0.03) - box.min.y;
         const worldPos = new THREE.Vector3();
@@ -2214,18 +2469,23 @@ async function init() {
   };
 
   if (MULTI_PIECE) {
+    const baseWorld = new THREE.Vector3(lhWorldAnchor.x, lhSurfaceY, lhWorldAnchor.z);
     const topWorld = new THREE.Vector3(lhWorldAnchor.x, lhWorldTopY, lhWorldAnchor.z);
+    const predBase = projectWorldToPhotoPixel(baseWorld);
     const predTop = projectWorldToPhotoPixel(topWorld);
     viewerState.lighthouseCheck = {
       hitPiece: lhHitPiece,
       baseWorld: [lhSpot.x, lhSpot.y, lhSpot.z],
       topY: lhWorldTopY,
+      predictedBasePx: [predBase.x, predBase.y],
       predictedTopPx: [predTop.x, predTop.y],
+      targetBasePx: SCENE.anchor.base_px,
       targetTopPx: SCENE.anchor.top_px
     };
     console.log(
-      `Lighthouse hit '${lhHitPiece}' at (${lhSpot.x.toFixed(2)}, ${lhSpot.y.toFixed(2)}, ${lhSpot.z.toFixed(2)}); ` +
-      `predicted top_px=(${predTop.x.toFixed(1)}, ${predTop.y.toFixed(1)}) vs anchor.top_px=(${SCENE.anchor.top_px[0]}, ${SCENE.anchor.top_px[1]})`
+      `Lighthouse placed via '${lhHitPiece}' at (${lhSpot.x.toFixed(2)}, ${lhSpot.y.toFixed(2)}, ${lhSpot.z.toFixed(2)}); ` +
+      `base_px=(${predBase.x.toFixed(1)}, ${predBase.y.toFixed(1)}) vs (${SCENE.anchor.base_px[0]}, ${SCENE.anchor.base_px[1]}), ` +
+      `top_px=(${predTop.x.toFixed(1)}, ${predTop.y.toFixed(1)}) vs (${SCENE.anchor.top_px[0]}, ${SCENE.anchor.top_px[1]})`
     );
   }
 
@@ -2367,15 +2627,13 @@ def main() -> None:
     )
 
     assets_bytes = b""
-    lh_asset_height_m: float | None = None
     if assets_path is not None:
         print(f"Embedding assets GLB from {assets_path}...")
         assets_bytes = assets_path.read_bytes()
         try:
             a_gltf, a_bin = parse_glb(assets_bytes)
             _, _, lh_bounds = extract_glb_geometry(a_gltf, a_bin, name_filter="lighthouse")
-            lh_asset_height_m = float(lh_bounds["extents"][1])
-            print(f"Lighthouse asset height from {assets_path.name}: {lh_asset_height_m:.2f} m")
+            print(f"Lighthouse asset height from {assets_path.name}: {float(lh_bounds['extents'][1]):.2f} m")
         except Exception as exc:
             print(f"Note: could not measure lighthouse node height in {assets_path.name}: {exc}")
     else:
@@ -2389,6 +2647,7 @@ def main() -> None:
     glb_b64 = ""
     shrunk_single_len = 0
     normalized_pieces: list[dict[str, Any]] = []
+    ground_color_rgb: list[float] = [0.32, 0.30, 0.28]
 
     if multi_piece:
         print(f"Multi-piece mode: assembling {len(raw_pieces)} rock piece(s)")
@@ -2397,8 +2656,8 @@ def main() -> None:
         tan_half_v = math.tan(0.5 * math.radians(vfov_deg))
         tan_half_h = photo_aspect * tan_half_v
 
-        file_cache: dict[str, tuple[bytes, np.ndarray, np.ndarray, dict[str, Any]]] = {}
-        placed_meshes: list[tuple[str, np.ndarray, np.ndarray]] = []
+        file_cache: dict[str, tuple[bytes, np.ndarray, np.ndarray, dict[str, Any], list[float] | None]] = {}
+        piece_avg_colors: list[list[float]] = []
         total_verts = 0
         total_tris = 0
 
@@ -2407,7 +2666,7 @@ def main() -> None:
                 if req not in piece:
                     raise KeyError(f"pieces[{idx}] is missing required key: {req}")
             name = str(piece["name"])
-            file_rel = str(piece["file"])
+            orig_file_rel = str(piece["file"])
             box_px = [float(v) for v in piece["box_px"]]
             if len(box_px) != 4:
                 raise ValueError(f"pieces[{idx}] ({name}) box_px must have 4 values, got {len(box_px)}")
@@ -2415,127 +2674,105 @@ def main() -> None:
             dist_m = float(piece["distance_m"])
             yaw_deg = float(piece.get("yaw_deg", 0.0))
 
-            piece_path = work / file_rel
-            if not piece_path.is_file():
-                raise FileNotFoundError(f"Missing piece GLB for '{name}': {piece_path}")
+            piece_path, chosen_rel = resolve_piece_path(work, orig_file_rel)
+            if chosen_rel != orig_file_rel:
+                print(f"  [{name}] Using decimated mesh {chosen_rel} instead of {orig_file_rel}")
 
-            if file_rel not in file_cache:
+            if chosen_rel not in file_cache:
                 raw_bytes = piece_path.read_bytes()
-                shrunk_bytes, p_verts, p_tris, p_bounds = reencode_glb_textures(
+                shrunk_bytes, p_verts, p_tris, p_bounds, avg_rgb = reencode_glb_textures(
                     raw_bytes, label=name
                 )
                 print(
-                    f"  [{name}] GLB {file_rel}: {fmt_size(len(raw_bytes))} -> {fmt_size(len(shrunk_bytes))} "
+                    f"  [{name}] GLB {chosen_rel}: {fmt_size(len(raw_bytes))} -> {fmt_size(len(shrunk_bytes))} "
                     f"({p_bounds['vertices']:,} verts, {p_bounds['triangles']:,} tris)"
                 )
-                file_cache[file_rel] = (shrunk_bytes, p_verts, p_tris, p_bounds)
-                piece_files_b64[file_rel] = base64.b64encode(shrunk_bytes).decode("ascii")
-                piece_files_raw_len[file_rel] = len(shrunk_bytes)
+                file_cache[chosen_rel] = (shrunk_bytes, p_verts, p_tris, p_bounds, avg_rgb)
+                piece_files_b64[chosen_rel] = base64.b64encode(shrunk_bytes).decode("ascii")
+                piece_files_raw_len[chosen_rel] = len(shrunk_bytes)
+                if avg_rgb is not None:
+                    piece_avg_colors.append(avg_rgb)
 
-            _, base_verts, p_tris, p_bounds = file_cache[file_rel]
+            _, base_verts, _, p_bounds, _ = file_cache[chosen_rel]
             total_verts += p_bounds["vertices"]
             total_tris += p_bounds["triangles"]
 
+            # Apply yaw BEFORE measuring width, depth and height
             rot_verts = rotate_verts_y(base_verts, yaw_deg)
             r_min = rot_verts.min(axis=0)
             r_max = rot_verts.max(axis=0)
             raw_width = float(r_max[0] - r_min[0])
+            raw_height = float(r_max[1] - r_min[1])
+
             target_width_m = (x1 - x0) * 2.0 * dist_m * tan_half_h
-            scale = target_width_m / max(raw_width, 1e-6)
+            target_height_m = (y1 - y0) * 2.0 * dist_m * tan_half_v
+            scale_x = target_width_m / max(raw_width, 1e-6)
+            scaled_height_m = scale_x * raw_height
+
+            extra_scale_y = 1.0
+            if abs(scaled_height_m - target_height_m) / max(target_height_m, 1e-6) > 0.15:
+                extra_scale_y = max(0.7, min(1.6, target_height_m / max(scaled_height_m, 1e-6)))
+            scale_y = scale_x * extra_scale_y
 
             uc = 0.5 * (x0 + x1)
+            vc = 0.5 * (y0 + y1)
             ndc_xc = 2.0 * uc - 1.0
-            ndc_y0 = 1.0 - 2.0 * y0
-            dir_per_depth = right_vec * (ndc_xc * tan_half_h) + up_vec * (ndc_y0 * tan_half_v) + fwd_vec
-            top_front_pt = cam_pos + dist_m * dir_per_depth
+            ndc_yc = 1.0 - 2.0 * vc
+            dir_per_depth = right_vec * (ndc_xc * tan_half_h) + up_vec * (ndc_yc * tan_half_v) + fwd_vec
+            center_pt = cam_pos + dist_m * dir_per_depth
 
-            cx_scaled = scale * 0.5 * float(r_min[0] + r_max[0])
-            pos_x = float(top_front_pt[0]) - cx_scaled
-            pos_y = float(top_front_pt[1]) - scale * float(r_max[1])
-            pos_z = float(top_front_pt[2]) - scale * float(r_max[2])
+            cx_scaled = scale_x * 0.5 * float(r_min[0] + r_max[0])
+            cy_scaled = scale_y * 0.5 * float(r_min[1] + r_max[1])
+            cz_scaled = scale_x * 0.5 * float(r_min[2] + r_max[2])
 
-            base_y = pos_y + scale * float(r_min[1])
-            if base_y > -0.5:
-                drop = base_y - (-0.5)
-                pos_y -= drop
-                new_top_y = pos_y + scale * float(r_max[1])
-                print(
-                    f"  NOTE [{name}]: base would float at y={base_y:.2f} m (> -0.5 m); "
-                    f"lowered by {drop:.2f} m so base sits at y=-0.50 m (top now at y={new_top_y:.2f} m)"
-                )
+            pos_x = float(center_pt[0]) - cx_scaled
+            pos_y = float(center_pt[1]) - cy_scaled
+            pos_z = float(center_pt[2]) - cz_scaled
 
-            world_verts = rot_verts * scale + np.array([pos_x, pos_y, pos_z], dtype=np.float64)
+            world_verts = np.empty_like(rot_verts)
+            world_verts[:, 0] = rot_verts[:, 0] * scale_x + pos_x
+            world_verts[:, 1] = rot_verts[:, 1] * scale_y + pos_y
+            world_verts[:, 2] = rot_verts[:, 2] * scale_x + pos_z
+
             w_min = world_verts.min(axis=0)
             w_max = world_verts.max(axis=0)
             w_size = w_max - w_min
-            placed_meshes.append((name, world_verts, p_tris))
+
+            pred_box = project_verts_pixel_box(
+                world_verts, cam_pos, pitch_up_deg, vfov_deg, photo_w, photo_h
+            )
+            want_box = (x0 * photo_w, y0 * photo_h, x1 * photo_w, y1 * photo_h)
 
             print(
-                f"  Piece '{name}' ({file_rel}, yaw={yaw_deg:.1f} deg, dist={dist_m:.2f} m): "
-                f"scale={scale:.4f}, pos=({pos_x:.2f}, {pos_y:.2f}, {pos_z:.2f}) m, "
+                f"  Piece '{name}' ({chosen_rel}, yaw={yaw_deg:.1f} deg, dist={dist_m:.2f} m): "
+                f"scale=({scale_x:.4f}, {scale_y:.4f}, {scale_x:.4f}) [extra_y={extra_scale_y:.3f}], "
+                f"pos=({pos_x:.2f}, {pos_y:.2f}, {pos_z:.2f}) m, "
                 f"size=({w_size[0]:.2f} x {w_size[1]:.2f} x {w_size[2]:.2f}) m, "
-                f"y=[{w_min[1]:.2f}, {w_max[1]:.2f}] m, z=[{w_min[2]:.2f}, {w_max[2]:.2f}] m"
+                f"y=[{w_min[1]:.2f}, {w_max[1]:.2f}] m"
+            )
+            print(
+                f"    pixel box: predicted=[{pred_box[0]:.1f}, {pred_box[1]:.1f}, {pred_box[2]:.1f}, {pred_box[3]:.1f}] "
+                f"vs wanted=[{want_box[0]:.1f}, {want_box[1]:.1f}, {want_box[2]:.1f}, {want_box[3]:.1f}]"
             )
 
             normalized_pieces.append(
                 {
                     "name": name,
-                    "file": file_rel,
+                    "file": chosen_rel,
                     "box_px": box_px,
                     "distance_m": dist_m,
                     "yaw_deg": yaw_deg,
                 }
             )
 
+        if piece_avg_colors:
+            mean_rgb = np.mean(piece_avg_colors, axis=0) * 0.65
+            ground_color_rgb = [float(max(0.0, min(1.0, c))) for c in mean_rgb]
+        print(
+            f"Ground material base RGB (piece avg -35%): "
+            f"({ground_color_rgb[0]:.3f}, {ground_color_rgb[1]:.3f}, {ground_color_rgb[2]:.3f})"
+        )
         print(f"Total assembled rock geometry: {total_verts:,} vertices, {total_tris:,} triangles")
-
-        # Raycast anchor.base_px against placed pieces (preferring "dome") and check lighthouse top pixel
-        u_base = float(anchor["base_px"][0]) / float(photo_w)
-        v_base = float(anchor["base_px"][1]) / float(photo_h)
-        ndc_xb = 2.0 * u_base - 1.0
-        ndc_yb = 1.0 - 2.0 * v_base
-        ray_dir_unnorm = right_vec * (ndc_xb * tan_half_h) + up_vec * (ndc_yb * tan_half_v) + fwd_vec
-        ray_dir = ray_dir_unnorm / float(np.linalg.norm(ray_dir_unnorm))
-
-        dome_hit: tuple[float, str, np.ndarray] | None = None
-        any_hit: tuple[float, str, np.ndarray] | None = None
-        for p_name, p_verts, p_tris in placed_meshes:
-            t_hit = raycast_triangles(cam_pos, ray_dir, p_verts, p_tris, front_only=True)
-            if t_hit is None:
-                t_hit = raycast_triangles(cam_pos, ray_dir, p_verts, p_tris, front_only=False)
-            if t_hit is None:
-                continue
-            pt = cam_pos + ray_dir * t_hit
-            if p_name.lower() == "dome":
-                if dome_hit is None or t_hit < dome_hit[0]:
-                    dome_hit = (t_hit, p_name, pt)
-            if any_hit is None or t_hit < any_hit[0]:
-                any_hit = (t_hit, p_name, pt)
-
-        chosen = dome_hit if dome_hit is not None else any_hit
-        lh_height_m = lh_asset_height_m if lh_asset_height_m is not None else float(anchor["height_m"])
-        if chosen is not None:
-            hit_dist, hit_name, hit_pt = chosen
-            lh_top_pt = np.array([hit_pt[0], hit_pt[1] - 0.3 + lh_height_m, hit_pt[2]], dtype=np.float64)
-            pred_bx, pred_by, _ = project_world_to_pixel(
-                hit_pt, cam_pos, pitch_up_deg, vfov_deg, photo_w, photo_h
-            )
-            pred_tx, pred_ty, _ = project_world_to_pixel(
-                lh_top_pt, cam_pos, pitch_up_deg, vfov_deg, photo_w, photo_h
-            )
-            target_tx = float(anchor["top_px"][0])
-            target_ty = float(anchor["top_px"][1])
-            print(
-                f"Lighthouse anchor ray hit '{hit_name}' at ({hit_pt[0]:.2f}, {hit_pt[1]:.2f}, {hit_pt[2]:.2f}) m "
-                f"(ray dist={hit_dist:.2f} m, base_px check=({pred_bx:.1f}, {pred_by:.1f}))"
-            )
-            print(
-                f"Lighthouse scale check (height={lh_height_m:.2f} m, sink=0.30 m, top y={lh_top_pt[1]:.2f} m): "
-                f"predicted top_px=({pred_tx:.1f}, {pred_ty:.1f}) vs anchor.top_px=({target_tx:.1f}, {target_ty:.1f}) "
-                f"[delta=({pred_tx - target_tx:+.1f}, {pred_ty - target_ty:+.1f}) px]"
-            )
-        else:
-            print("WARNING: Lighthouse anchor ray did not intersect any placed piece!")
     else:
         model_path = work / "model.glb"
         if not model_path.is_file():
@@ -2544,7 +2781,7 @@ def main() -> None:
             )
         print(f"Single-model fallback mode: loading and shrinking {model_path}...")
         raw_glb = model_path.read_bytes()
-        shrunk_glb, _, _, bounds = reencode_glb_textures(raw_glb)
+        shrunk_glb, _, _, bounds, _ = reencode_glb_textures(raw_glb)
         shrunk_single_len = len(shrunk_glb)
         glb_b64 = base64.b64encode(shrunk_glb).decode("ascii")
 
@@ -2566,6 +2803,7 @@ def main() -> None:
         "photo_w": int(photo_w),
         "photo_h": int(photo_h),
         "photo_aspect": float(photo_aspect),
+        "ground_color_rgb": ground_color_rgb,
         "scene": {
             "vfov_deg": vfov_deg,
             "pitch_up_deg": pitch_up_deg,
