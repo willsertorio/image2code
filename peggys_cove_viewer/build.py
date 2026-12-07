@@ -52,6 +52,21 @@ sample5 = {"id": "assets-first", "name": "Peggy's Cove Lighthouse", "menu": "Ass
            "ref": "img/ref.jpg", "thumb": "img/ref_thumb.jpg", "render": "img/render_studio5.jpg", "render_label": "3D render",
            "files": files5, "sources": sources5, "rubric": [dict(r, m=None, r=None, mc="", rc="") for r in rubric], "costs": costs5}
 
+files6 = [
+    {"name": "generated.html", "bytes": size("samples/generated.html"), "type": "The whole scene in one file: player code, shaders, five rock meshes and the building assets"},
+]
+for f in files6: f.setdefault("size", mb(f["bytes"]))
+sources6 = [
+    {"name": "Reference photo", "source": "", "licence": "Provided with the task"},
+    {"name": "Rock meshes and textures: generated from cutouts of the reference photo", "source": "", "licence": "Generated for this sample"},
+    {"name": "Lighthouse, people and handrail: reused from the Assets-first scene", "source": "", "licence": "Generated for this sample"},
+    {"name": "three.js r170 (loaded from jsDelivr)", "source": "https://threejs.org", "licence": "MIT"},
+]
+costs6 = json.loads((HERE / "costs_generated.json").read_text())
+sample6 = {"id": "generated-pieces", "name": "Peggy's Cove Lighthouse", "menu": "Generated pieces", "sub": "Generated pieces: each rock is cut out of the photo, turned into a mesh by a 3D generator, then placed in the scene", "model": "samples/model.html", "redesign": "samples/generated.html",
+           "ref": "img/ref.jpg", "thumb": "img/ref_thumb.jpg", "render": "img/render_generated.jpg", "render_label": "3D render",
+           "files": files6, "sources": sources6, "rubric": [dict(r, m=None, r=None, mc="", rc="") for r in rubric], "costs": costs6}
+
 overview = {"flows": [
   {"id": "photo-first", "name": "Photo-first", "lead": "The photo is turned into the scene: its depth gives the rock, its pixels give the colour.", "steps": [
     {"t": "Photo", "d": "One reference photo."},
@@ -65,10 +80,17 @@ overview = {"flows": [
     {"t": "Asset library", "d": "Lighthouse, people, handrail and rock studies built one at a time from code and reviewed alone.", "row": 0},
     {"t": "Rock island, grey model", "d": "Domes, boulders, joints and shore sculpted from code, judged in grey from the photo's viewpoint.", "row": 1},
     {"t": "Material", "d": "Stone textures from a free library, cracks traced from the photo, holes filled.", "row": 2},
-    {"t": "Export and three.js scene", "d": "Colour and normal textures baked, then sky, sea and light.", "row": 3}]}],
+    {"t": "Export and three.js scene", "d": "Colour and normal textures baked, then sky, sea and light.", "row": 3}]},
+  {"id": "generated-pieces", "name": "Generated pieces", "lead": "The photo is cut into rock pieces; a 3D generator makes each one, and code only places them.", "steps": [
+    {"t": "Photo", "d": "One reference photo."},
+    {"t": "Cut out each rock piece", "d": "An image model isolates each rock as a single object in neutral light, from the photo's viewpoint."},
+    {"t": "Generate a mesh per piece", "d": "A 3D generator turns each cutout into a textured mesh with real cracks and joints.", "row": 1},
+    {"t": "Prepare in Blender", "d": "Each mesh is reduced and its texture shifted to one stone colour."},
+    {"t": "Place and build the three.js scene", "d": "Pieces placed from the photo's camera, grounded into the sea, building seated on the rock; sky, sea and light.", "row": 0}]}],
   "notes": ["Photo-first is quicker and cheaper and matches the photo closely from the original viewpoint, but the rock is a relief: it falls apart when the camera moves far.",
             "Assets-first costs about twice as much, most of it on the rock, and gives a full island that holds up from other angles; the lighthouse and people are cleaner.",
-            "In both, the rock took most of the effort. The lighthouse and people needed far fewer turns."]}
+            "In the first two, the rock took most of the effort. The lighthouse and people needed far fewer turns.",
+            "Generated pieces is by far the cheapest and fastest for rock: the generator gives real cracked stone that code never reached. Its limits: the pieces were placed by hand against the photo, they do not yet join into one continuous coast, and the generator fails on some subjects (conifer trees came out as bare trunks)."]}
 
 html = r'''<!doctype html>
 <html lang="en">
@@ -80,8 +102,8 @@ html = r'''<!doctype html>
 <style>
 __STYLE__table.rubric td.num, table.rubric th.num { text-align: right; white-space: nowrap; font: 400 12.5px/1.6 var(--mono); }
 table.rubric tr.total td { border-top: 1px solid #4A4A4A; color: var(--ink); }
-.flows { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
-@media (max-width: 760px) { .flows { grid-template-columns: 1fr; } }
+.flows { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+@media (max-width: 1000px) { .flows { grid-template-columns: 1fr; } }
 .flow h2 { margin: 0 0 4px; } .flow h2 a { color: var(--ink); text-decoration: none; }
 .flow img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); margin: 12px 0 18px; }
 .flow ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 22px; }
@@ -188,7 +210,7 @@ function renderOverview() {
   const size = s => (s.files.filter(f => !f.nocount).reduce((a, f) => a + f.bytes, 0) / 1048576).toFixed(1) + ' MB';
   page.className = 'doc wide';
   page.innerHTML = `
-    <header class="title-row"><div><h1>Two ways to build the same scene</h1><p class="note">The same photo of Peggy's Cove Lighthouse, turned into a 3D scene by two different processes.</p></div></header>
+    <header class="title-row"><div><h1>Three ways to build the same scene</h1><p class="note">The same photo of Peggy's Cove Lighthouse, turned into a 3D scene by three different processes.</p></div></header>
     <section><div class="flows">${OVERVIEW.flows.map(col).join('')}</div></section>
     <section><h2>Time and cost</h2>
       <div class="table-wrap"><table class="rubric plain"><thead><tr><th></th>${OVERVIEW.flows.map(f => `<th class="num">${esc(f.name)}</th>`).join('')}</tr></thead><tbody>
@@ -199,7 +221,7 @@ function renderOverview() {
       ${line('Scene file', s => size(s))}
       <tr class="total"><td>Total cost</td>${S.map(s => `<td class="num">${money(s.costs.total.cost)}</td>`).join('')}</tr>
       </tbody></table></div>
-      <p class="note" style="margin-top:8px">Working time counts each turn from instruction to decision, not the pauses between turns. The Assets-first figures stop at its saved run record of 99 turns; its last scene turns are not yet included.</p>
+      <p class="note" style="margin-top:8px">Working time counts each turn from instruction to decision, not the pauses between turns. The Assets-first figures stop at its saved run record of 99 turns; its last scene turns are not yet included. Generated pieces reuses the lighthouse and people from Assets-first and does not count the director's own prototype and placement work; see its page.</p>
     </section>
     <section><h2>What we learned</h2><ul class="learn">${OVERVIEW.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></section>`;
 }
@@ -215,6 +237,6 @@ addEventListener('hashchange', route); route();
 </body>
 </html>
 '''
-html = html.replace("__OVERVIEW__", json.dumps(overview, ensure_ascii=False)).replace("__STYLE__", style).replace("__SAMPLE__", json.dumps([sample, sample5], ensure_ascii=False).replace("</", "<\\/"))
+html = html.replace("__OVERVIEW__", json.dumps(overview, ensure_ascii=False)).replace("__STYLE__", style).replace("__SAMPLE__", json.dumps([sample, sample5, sample6], ensure_ascii=False).replace("</", "<\\/"))
 (HERE / "index.html").write_text(html, encoding="utf-8")
 print("wrote index.html", len(html), "criteria", len(rubric))

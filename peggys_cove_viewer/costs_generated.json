@@ -1,0 +1,41 @@
+{
+ "rows": [
+  {
+   "step": "Pipeline code and scene file (piece generation, mesh preparation, scene builder)",
+   "turns": 6,
+   "tokens_in": 53793,
+   "tokens_out": 63746,
+   "tokens": 117539,
+   "cost": 1.12,
+   "time": "10 min"
+  },
+  {
+   "step": "Five rock pieces: one cutout image and one generated mesh each (10 paid calls, list price)",
+   "turns": 0,
+   "tokens_in": null,
+   "tokens_out": null,
+   "tokens": null,
+   "cost": 7.7,
+   "time": "8 min"
+  },
+  {
+   "step": "Generator trials not used in the final scene (list price, estimate)",
+   "turns": null,
+   "tokens_in": null,
+   "tokens_out": null,
+   "tokens": null,
+   "cost": 7.45,
+   "time": null
+  }
+ ],
+ "total": {
+  "step": "Total",
+  "turns": 6,
+  "tokens_in": 53793,
+  "tokens_out": 63746,
+  "tokens": 117539,
+  "cost": 16.27,
+  "time": "18 min"
+ },
+ "note": "Image and 3D-generation calls are counted at list price, not from an invoice; the trials row is an estimate. Time counts each code turn from instruction to reply, plus the generation run for the five pieces (run in parallel). Not included: the director's own work, which has no cost record here (a hand-built prototype of this pipeline and the placement of the pieces, tuned by comparing screenshots with the photo over several rounds), and the code turns spent on a second, unfinished scene. The lighthouse, people and handrail are reused from the Assets-first scene."
+}
