@@ -36,6 +36,24 @@ sample = {"id": "peggys-cove", "name": "Peggy's Cove Lighthouse", "model": "samp
           "ref": "img/ref.jpg", "thumb": "img/ref_thumb.jpg", "render": "img/render.jpg", "render_label": "3D render",
           "files": files, "sources": sources, "rubric": rubric, "costs": costs}
 
+files5 = [
+    {"name": "studio5.html", "bytes": size("samples/studio5.html"), "type": "The whole scene in one file: player code, shaders and the baked model"},
+    {"name": "  lighthouse.glb (inside the file)", "bytes": 16600000, "nocount": True, "type": "Baked Blender scene; the rock island alone is 249,997 triangles, plus lighthouse, annex, two people and handrail"},
+    {"name": "  Rock_color (inside the model)", "bytes": 0, "nocount": True, "size": "4096 x 4096", "type": "Baked rock colour texture"},
+    {"name": "  Rock_normal (inside the model)", "bytes": 0, "nocount": True, "size": "4096 x 4096", "type": "Baked rock normal map (empty in this export: a known fault)"},
+]
+for f in files5: f.setdefault("size", mb(f["bytes"]))
+sources5 = [
+    {"name": "Reference photo", "source": "", "licence": "Provided with the task"},
+    {"name": "Rock textures: rock_boulder_dry, rock_01, seaside_rock", "source": "https://polyhaven.com", "licence": "CC0"},
+    {"name": "Crack mask traced from the reference photo", "source": "", "licence": "Generated for this sample"},
+    {"name": "three.js (loaded from jsDelivr)", "source": "https://threejs.org", "licence": "MIT"},
+]
+costs5 = json.loads((HERE / "costs_studio5.json").read_text())
+sample5 = {"id": "studio-5", "name": "Peggy's Cove, Studio 5", "model": "samples/model.html", "redesign": "samples/studio5.html",
+           "ref": "img/ref.jpg", "thumb": "img/ref_thumb.jpg", "render": "img/render_studio5.jpg", "render_label": "3D render",
+           "files": files5, "sources": sources5, "rubric": [dict(r, m=None, r=None, mc="", rc="") for r in rubric], "costs": costs5}
+
 html = r'''<!doctype html>
 <html lang="en">
 <head>
@@ -56,11 +74,11 @@ table.rubric tr.total td { border-top: 1px solid #4A4A4A; color: var(--ink); }
 <main class="main"><article class="doc" id="page"></article></main>
 <script>
 // Built by build.py.
-const SAMPLES = [__SAMPLE__];
+const SAMPLES = __SAMPLE__;
 const ICON_BOX = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>';
 const ARROWS = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18-6-6 6-6"/><path d="m15 6 6 6-6 6"/></svg>';
 const menu = document.getElementById('menu'), page = document.getElementById('page');
-menu.innerHTML = SAMPLES.map(s => `<a href="#${s.id}" data-id="${s.id}" aria-current="page">${ICON_BOX}<span>${s.name}</span></a>`).join('');
+menu.innerHTML = SAMPLES.map(s => `<a href="#${s.id}" data-id="${s.id}">${ICON_BOX}<span>${s.name}</span></a>`).join('');
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const host = u => u.replace(/^https?:\/\//, '').replace(/\/$/, '');
 const na = '<span class="na">–</span>';
@@ -129,11 +147,17 @@ function wireSlider(el) {
   el.tabIndex = 0;
   el.addEventListener('keydown', e => { const cur = parseFloat(el.style.getPropertyValue('--pos')) || 50; if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); el.style.setProperty('--pos', Math.min(100, Math.max(0, cur + (e.key === 'ArrowRight' ? 5 : -5))) + '%'); } });
 }
-renderSample(SAMPLES[0]);
+function route() {
+  const s = SAMPLES.find(x => x.id === location.hash.slice(1)) || SAMPLES[0];
+  menu.querySelectorAll('a').forEach(a => a.dataset.id === s.id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  document.title = 'Image2Code: ' + s.name;
+  renderSample(s); scrollTo(0, 0);
+}
+addEventListener('hashchange', route); route();
 </script>
 </body>
 </html>
 '''
-html = html.replace("__STYLE__", style).replace("__SAMPLE__", json.dumps(sample, ensure_ascii=False).replace("</", "<\\/"))
+html = html.replace("__STYLE__", style).replace("__SAMPLE__", json.dumps([sample, sample5], ensure_ascii=False).replace("</", "<\\/"))
 (HERE / "index.html").write_text(html, encoding="utf-8")
 print("wrote index.html", len(html), "criteria", len(rubric))
