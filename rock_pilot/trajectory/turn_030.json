@@ -1,0 +1,49 @@
+{
+ "n": 30,
+ "stage": "recipe",
+ "piece": "lighthouse-scene",
+ "started_at": "2026-12-07T16:18:47Z",
+ "ended_at": "2026-12-07T16:19:12Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scenes/lighthouse/scene.json",
+ "prompt": "Write `rock_pilot/scenes/lighthouse/scene.json` for the attached photograph, following SPEC.md exactly (valid JSON, no comments). `lighthouse_layout_tuned.json` is the placement I already tuned against the photo by comparing screenshots: keep its camera, sun, exposure, rock_tint, every piece position/yaw/scale and the assets block exactly, change each piece file to `meshes/<file>` and keep assets file `assets.glb`. Add: sky mode sunset, sea true, terrain null, scatter [], and a `generate` list with one entry per distinct mesh (dome, slabs, land, b_big, b_point), kind rock, target_rgb [0.37, 0.33, 0.285], each with a precise `desc` of that object in the photo so an image model can isolate it:\n- dome: the pale jointed granite dome on which the lighthouse stands, from its flat top down to its skirt of broken slabs, as one solid rock with bare flat rock where the lighthouse stood (faces 600000, tris 150000)\n- slabs: the wide belt of low, flat, stepped granite slabs with long parallel joints that crosses the middle of the photo between the foreground boulders and the dome (600000 / 150000)\n- land: the whole rocky headland as one landmass, without the lighthouse (1000000 / 200000)\n- b_big: the very large smooth rounded boulder at the far left of the foreground with a long horizontal crack near its bottom (400000 / 60000)\n- b_point: the tall wedge-shaped boulder at the bottom centre with a flat sloping front face and a pointed top (400000 / 60000)\nReturn the complete file.\n",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "scenes/lighthouse/photo.png"
+  }
+ ],
+ "context": [
+  "/tmp/claude-0/s/987796648373/scratchpad/SPEC.md",
+  "/tmp/claude-0/s/987796648373/scratchpad/lighthouse_layout_tuned.json"
+ ],
+ "model_reply": "Created `scenes/lighthouse/scene.json` with the tuned camera, sun, exposure, `rock_tint`, piece transforms, and `assets` block preserved, updating piece paths to `meshes/<file>`. Added `sky` (`sunset`), `sea` (`true`), `terrain` (`null`), `scatter` (`[]`), and the five `generate` entries (`dome`, `slabs`, `land`, `b_big`, `b_point`) with their descriptions, face/tri budgets, and `target_rgb`.\n\n```json\n{\n  \"photo\": \"photo.png\",\n  \"camera\": {\n    \"pos\": [0, 8.6, 0],\n    \"pitch_up_deg\": 3.3,\n    \"vfov_deg\": 22\n  },\n  \"sun\": {\n    \"azimuth_deg\": -125,\n    \"elevation_deg\": 10\n  },\n  \"exposure\": 1.0,\n  \"rock_tint\": \"#e2c8ae\",\n  \"sky\": {\n    \"mode\": \"sunset\"\n  },\n  \"sea\": true,\n  \"terrain\": null,\n  \"generate\": [\n    {\n      \"name\": \"dome\",\n      \"kind\": \"rock\",\n      \"desc\": \"the pale jointed granite dome on which the lighthouse stands, from its flat top down to its skirt of broken slabs, as one solid rock with bare flat rock where the lighthouse stood\",\n      \"faces\": 600000,\n      \"tris\": 150000,\n      \"target_rgb\": [0.37, 0.33, 0.285]\n    },\n    {\n      \"name\": \"slabs\",\n      \"kind\": \"rock\",\n      \"desc\": \"the wide belt of low, flat, stepped granite slabs with long parallel joints that crosses the middle of the photo between the foreground boulders and the dome\",\n      \"faces\": 600000,\n      \"tris\": 150000,\n      \"target_rgb\": [0.37, 0.33, 0.285]\n    },\n    {\n      \"name\": \"land\",\n      \"kind\": \"rock\",\n      \"desc\": \"the whole rocky headland as one landmass, without the lighthouse\",\n      \"faces\": 1000000,\n      \"tris\": 200000,\n      \"target_rgb\": [0.37, 0.33, 0.285]\n    },\n    {\n      \"name\": \"b_big\",\n      \"kind\": \"rock\",\n      \"desc\": \"the very large smooth rounded boulder at the far left of the foreground with a long horizontal crack near its bottom\",\n      \"faces\": 400000,\n      \"tris\": 60000,\n      \"target_rgb\": [0.37, 0.33, 0.285]\n    },\n    {\n      \"name\": \"b_point\",\n      \"kind\": \"rock\",\n      \"desc\": \"the tall wedge-shaped boulder at the bottom centre with a flat sloping front face and a pointed top\",\n      \"faces\": 400000,\n      \"tris\": 60000,\n      \"target_rgb\": [0.37, 0.33, 0.285]\n    }\n  ],\n  \"pieces\": [\n    {\n      \"name\": \"base\",\n      \"file\": \"meshes/land.glb\",\n      \"pos\": [-8, 0.5, -66],\n      \"yaw_deg\": 0,\n      \"scale\": [150, 85, 95],\n      \"kind\": \"rock\"\n    },\n    {\n      \"name\": \"left_back\",\n      \"file\": \"meshes/slabs.glb\",\n      \"pos\": [-30, 0, -112],\n      \"yaw_deg\": 250,\n      \"scale\": [80, 170, 60],\n      \"kind\": \"rock\"\n    },\n    {\n      \"name\": \"dome\",\n      \"file\": \"meshes/dome.glb\",\n      \"pos\": [20, 4.5, -113],\n      \"yaw_deg\": 0,\n      \"scale\": [46, 37.5, 36],\n      \"kind\": \"rock\"\n    },\n    {\n      \"name\": \"slabs\",\n      \"file\": \"meshes/slabs.glb\",\n      \"pos\": [0, 2, -55],\n      \"yaw_deg\": 90,\n      \"scale\": 40,\n      \"kind\": \"rock\"\n    },\n    {\n      \"name\": \"b_big\",\n      \"file\": \"meshes/b_big.glb\",\n      \"pos\": [-6.5, 3, -19],\n      \"yaw_deg\": 0,\n      \"scale\": 7,\n      \"kind\": \"rock\"\n    },\n    {\n      \"name\": \"b_point\",\n      \"file\": \"meshes/b_point.glb\",\n      \"pos\": [-1.0, 4.6, -16],\n      \"yaw_deg\": 0,\n      \"scale\": 3.6,\n      \"kind\": \"rock\"\n    },\n    {\n      \"name\": \"b_big2\",\n      \"file\": \"meshes/b_big.glb\",\n      \"pos\": [2.5, 3, -17],\n      \"yaw_deg\": 200,\n      \"scale\": 3,\n      \"kind\": \"rock\"\n    },\n    {\n      \"name\": \"b_point2\",\n      \"file\": \"meshes/b_point.glb\",\n      \"pos\": [-3.4, 4.2, -21],\n      \"yaw_deg\": 140,\n      \"scale\": 4,\n      \"kind\": \"rock\"\n    },\n    {\n      \"name\": \"b_big3\",\n      \"file\": \"meshes/b_big.glb\",\n      \"pos\": [4.5, 2.5, -25],\n      \"yaw_deg\": 110,\n      \"scale\": [7, 4, 6],\n      \"kind\": \"rock\"\n    }\n  ],\n  \"scatter\": [],\n  \"assets\": {\n    \"file\": \"assets.glb\",\n    \"lighthouse_pos\": [15.0, 15.2, -114.4],\n    \"on_piece\": \"dome\",\n    \"sink_m\": 0\n  }\n}\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 3871,
+  "completion_tokens": 2586,
+  "total_tokens": 6457,
+  "cost": 0.050403,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.050403,
+   "upstream_inference_prompt_cost": 0.011613,
+   "upstream_inference_completions_cost": 0.03879
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 1003,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": null,
+ "critic_notes": null,
+ "accepted": null
+}

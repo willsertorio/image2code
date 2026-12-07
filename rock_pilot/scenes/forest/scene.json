@@ -1,0 +1,113 @@
+{
+  "photo": "photo.png",
+  "camera": {
+    "pos": [0, 30, 0],
+    "pitch_up_deg": -1.5,
+    "vfov_deg": 28
+  },
+  "sun": {
+    "azimuth_deg": -35,
+    "elevation_deg": 55
+  },
+  "exposure": 1.0,
+  "sky": {
+    "mode": "fog",
+    "color": "#f5f0ec",
+    "density": 0.0075
+  },
+  "sea": false,
+  "terrain": {
+    "color": "#1f2b22",
+    "x": [-230, 230],
+    "z": [-30, -430],
+    "y_at_near": -22,
+    "rise_per_m": 0.11,
+    "cross_rise_per_m": 0.09,
+    "noise_m": 5,
+    "seed": 3
+  },
+  "generate": [
+    {
+      "name": "pine_tall",
+      "kind": "tree",
+      "desc": "a tall mature ponderosa pine with a long bare trunk and open irregular crown, as at the centre of the photo",
+      "faces": 300000,
+      "tris": 7000
+    },
+    {
+      "name": "fir_dense",
+      "kind": "tree",
+      "desc": "a dense dark green fir with a full conical crown, as in the lower foreground",
+      "faces": 300000,
+      "tris": 7000
+    },
+    {
+      "name": "conifer_spire",
+      "kind": "tree",
+      "desc": "a slender young conifer with a narrow spire",
+      "faces": 300000,
+      "tris": 7000
+    },
+    {
+      "name": "tree_yellow",
+      "kind": "tree",
+      "desc": "the small yellow-green tree at lower centre",
+      "faces": 300000,
+      "tris": 4000
+    },
+    {
+      "name": "shrub_dark",
+      "kind": "tree",
+      "desc": "a broad rounded dark green tree or shrub of the understory as at the bottom edge",
+      "faces": 300000,
+      "tris": 4000
+    }
+  ],
+  "pieces": [],
+  "scatter": [
+    {
+      "files": [
+        "meshes/pine_tall.glb",
+        "meshes/fir_dense.glb",
+        "meshes/conifer_spire.glb"
+      ],
+      "weights": [3, 3, 2],
+      "count": 420,
+      "x": [-200, 200],
+      "z": [-45, -420],
+      "height_m": [18, 38],
+      "min_gap_m": 6,
+      "seed": 1,
+      "tint": "#c9d2c8"
+    },
+    {
+      "files": [
+        "meshes/shrub_dark.glb",
+        "meshes/fir_dense.glb",
+        "meshes/conifer_spire.glb"
+      ],
+      "weights": [4, 1, 1],
+      "count": 250,
+      "x": [-190, 190],
+      "z": [-40, -320],
+      "height_m": [5, 10],
+      "min_gap_m": 3.5,
+      "seed": 2,
+      "tint": "#c9d2c8"
+    },
+    {
+      "files": [
+        "meshes/tree_yellow.glb"
+      ],
+      "weights": [1],
+      "count": 12,
+      "x": [-140, 140],
+      "z": [-55, -240],
+      "height_m": [8, 14],
+      "min_gap_m": 14,
+      "seed": 3,
+      "tint": "#c9d2c8"
+    }
+  ],
+  "assets": null
+}

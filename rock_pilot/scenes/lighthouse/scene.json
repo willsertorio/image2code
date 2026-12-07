@@ -1,0 +1,142 @@
+{
+  "photo": "photo.png",
+  "camera": {
+    "pos": [0, 8.6, 0],
+    "pitch_up_deg": 3.3,
+    "vfov_deg": 22
+  },
+  "sun": {
+    "azimuth_deg": -125,
+    "elevation_deg": 10
+  },
+  "exposure": 1.0,
+  "rock_tint": "#e2c8ae",
+  "sky": {
+    "mode": "sunset"
+  },
+  "sea": true,
+  "terrain": null,
+  "generate": [
+    {
+      "name": "dome",
+      "kind": "rock",
+      "desc": "the pale jointed granite dome on which the lighthouse stands, from its flat top down to its skirt of broken slabs, as one solid rock with bare flat rock where the lighthouse stood",
+      "faces": 600000,
+      "tris": 150000,
+      "target_rgb": [0.37, 0.33, 0.285]
+    },
+    {
+      "name": "slabs",
+      "kind": "rock",
+      "desc": "the wide belt of low, flat, stepped granite slabs with long parallel joints that crosses the middle of the photo between the foreground boulders and the dome",
+      "faces": 600000,
+      "tris": 150000,
+      "target_rgb": [0.37, 0.33, 0.285]
+    },
+    {
+      "name": "land",
+      "kind": "rock",
+      "desc": "the whole rocky headland as one landmass, without the lighthouse",
+      "faces": 1000000,
+      "tris": 200000,
+      "target_rgb": [0.37, 0.33, 0.285]
+    },
+    {
+      "name": "b_big",
+      "kind": "rock",
+      "desc": "the very large smooth rounded boulder at the far left of the foreground with a long horizontal crack near its bottom",
+      "faces": 400000,
+      "tris": 60000,
+      "target_rgb": [0.37, 0.33, 0.285]
+    },
+    {
+      "name": "b_point",
+      "kind": "rock",
+      "desc": "the tall wedge-shaped boulder at the bottom centre with a flat sloping front face and a pointed top",
+      "faces": 400000,
+      "tris": 60000,
+      "target_rgb": [0.37, 0.33, 0.285]
+    }
+  ],
+  "pieces": [
+    {
+      "name": "base",
+      "file": "meshes/land.glb",
+      "pos": [-8, 0.5, -66],
+      "yaw_deg": 0,
+      "scale": [150, 85, 95],
+      "kind": "rock"
+    },
+    {
+      "name": "left_back",
+      "file": "meshes/slabs.glb",
+      "pos": [-30, 0, -112],
+      "yaw_deg": 250,
+      "scale": [80, 170, 60],
+      "kind": "rock"
+    },
+    {
+      "name": "dome",
+      "file": "meshes/dome.glb",
+      "pos": [20, 4.5, -113],
+      "yaw_deg": 0,
+      "scale": [46, 37.5, 36],
+      "kind": "rock"
+    },
+    {
+      "name": "slabs",
+      "file": "meshes/slabs.glb",
+      "pos": [0, 2, -55],
+      "yaw_deg": 90,
+      "scale": 40,
+      "kind": "rock"
+    },
+    {
+      "name": "b_big",
+      "file": "meshes/b_big.glb",
+      "pos": [-6.5, 3, -19],
+      "yaw_deg": 0,
+      "scale": 7,
+      "kind": "rock"
+    },
+    {
+      "name": "b_point",
+      "file": "meshes/b_point.glb",
+      "pos": [-1.0, 4.6, -16],
+      "yaw_deg": 0,
+      "scale": 3.6,
+      "kind": "rock"
+    },
+    {
+      "name": "b_big2",
+      "file": "meshes/b_big.glb",
+      "pos": [2.5, 3, -17],
+      "yaw_deg": 200,
+      "scale": 3,
+      "kind": "rock"
+    },
+    {
+      "name": "b_point2",
+      "file": "meshes/b_point.glb",
+      "pos": [-3.4, 4.2, -21],
+      "yaw_deg": 140,
+      "scale": 4,
+      "kind": "rock"
+    },
+    {
+      "name": "b_big3",
+      "file": "meshes/b_big.glb",
+      "pos": [4.5, 2.5, -25],
+      "yaw_deg": 110,
+      "scale": [7, 4, 6],
+      "kind": "rock"
+    }
+  ],
+  "scatter": [],
+  "assets": {
+    "file": "assets.glb",
+    "lighthouse_pos": [15.0, 15.2, -114.4],
+    "on_piece": "dome",
+    "sink_m": 0
+  }
+}

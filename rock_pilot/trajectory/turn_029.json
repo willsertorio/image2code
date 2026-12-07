@@ -1,0 +1,48 @@
+{
+ "n": 29,
+ "stage": "recipe",
+ "piece": "forest-scene",
+ "started_at": "2026-12-07T16:18:47Z",
+ "ended_at": "2026-12-07T16:19:48Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scenes/forest/scene.json",
+ "prompt": "Write `rock_pilot/scenes/forest/scene.json` for the attached photograph (a foggy conifer hillside seen from a high viewpoint across a valley), following SPEC.md exactly (valid JSON, no comments). It drives the pipeline: `generate` lists the objects that are cut out of the photo and turned into 3D meshes; `scatter` instances them on a `terrain`; the viewer adds fog.\n\nDecide from the photo:\n- camera: the photographer stands high, looking slightly down onto treetops that fill the lower two thirds of the frame, the slope rising to the right and away; near trees at the bottom are roughly 60-90 m away and the fog swallows trees beyond about 300 m. Choose pos (height above the near ground), pitch_up_deg (negative = down) and vfov_deg (a short telephoto, about 25-32) so that with your terrain the tree line and the sky/fog boundary fall where they do in the photo (treetops reach about 45% of the frame height on the left and about 70% at centre-right).\n- sky: mode fog, a warm white (the photo's sky is almost white with a faint pink/cream tint), density so trees at 250 m are nearly gone. sea false. sun: high and diffuse (elevation about 55), exposure about 1.0.\n- terrain: dark green-brown forest floor, rising away from the camera and to the right.\n- generate: 5 single trees of kind \"tree\" that characterise this forest, each described so an image model can find and isolate it: (1) a tall mature ponderosa pine with a long bare trunk and open irregular crown, as at the centre of the photo; (2) a dense dark green fir with a full conical crown, as in the lower foreground; (3) a slender young conifer with a narrow spire; (4) the small yellow-green tree at lower centre; (5) a broad rounded dark green tree/shrub of the understory as at the bottom edge. faces 300000, tris 7000 for conifers and 4000 for the small ones, no target_rgb.\n- scatter: two or three groups: the main forest (about 420 trees, mostly the pine, fir and spire, heights 18-38 m, min_gap 6), an understory group (rounded tree and small ones, 5-10 m, about 250), and a sparse group for the yellow tree (about 12, 8-14 m). x and z ranges must cover the whole camera frustum out to about 420 m with margin, and start close enough that treetops fill the bottom of the frame. Slightly darken with tint \"#c9d2c8\".\n- pieces: [], assets: null.\nReturn the complete file.\n",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "scenes/forest/photo.png"
+  }
+ ],
+ "context": [
+  "/tmp/claude-0/s/987796648373/scratchpad/SPEC.md"
+ ],
+ "model_reply": "Created `scenes/forest/scene.json` with a high-viewpoint short-telephoto camera, rising hillside terrain, warm-white exponential fog, five tree assets to generate from the photo, and three scatter groups for the main conifer canopy, dark understory, and sparse yellow-green trees.\n\n```json\n{\n  \"photo\": \"photo.png\",\n  \"camera\": {\n    \"pos\": [0, 30, 0],\n    \"pitch_up_deg\": -1.5,\n    \"vfov_deg\": 28\n  },\n  \"sun\": {\n    \"azimuth_deg\": -35,\n    \"elevation_deg\": 55\n  },\n  \"exposure\": 1.0,\n  \"sky\": {\n    \"mode\": \"fog\",\n    \"color\": \"#f5f0ec\",\n    \"density\": 0.0075\n  },\n  \"sea\": false,\n  \"terrain\": {\n    \"color\": \"#1f2b22\",\n    \"x\": [-230, 230],\n    \"z\": [-30, -430],\n    \"y_at_near\": -22,\n    \"rise_per_m\": 0.11,\n    \"cross_rise_per_m\": 0.09,\n    \"noise_m\": 5,\n    \"seed\": 3\n  },\n  \"generate\": [\n    {\n      \"name\": \"pine_tall\",\n      \"kind\": \"tree\",\n      \"desc\": \"a tall mature ponderosa pine with a long bare trunk and open irregular crown, as at the centre of the photo\",\n      \"faces\": 300000,\n      \"tris\": 7000\n    },\n    {\n      \"name\": \"fir_dense\",\n      \"kind\": \"tree\",\n      \"desc\": \"a dense dark green fir with a full conical crown, as in the lower foreground\",\n      \"faces\": 300000,\n      \"tris\": 7000\n    },\n    {\n      \"name\": \"conifer_spire\",\n      \"kind\": \"tree\",\n      \"desc\": \"a slender young conifer with a narrow spire\",\n      \"faces\": 300000,\n      \"tris\": 7000\n    },\n    {\n      \"name\": \"tree_yellow\",\n      \"kind\": \"tree\",\n      \"desc\": \"the small yellow-green tree at lower centre\",\n      \"faces\": 300000,\n      \"tris\": 4000\n    },\n    {\n      \"name\": \"shrub_dark\",\n      \"kind\": \"tree\",\n      \"desc\": \"a broad rounded dark green tree or shrub of the understory as at the bottom edge\",\n      \"faces\": 300000,\n      \"tris\": 4000\n    }\n  ],\n  \"pieces\": [],\n  \"scatter\": [\n    {\n      \"files\": [\n        \"meshes/pine_tall.glb\",\n        \"meshes/fir_dense.glb\",\n        \"meshes/conifer_spire.glb\"\n      ],\n      \"weights\": [3, 3, 2],\n      \"count\": 420,\n      \"x\": [-200, 200],\n      \"z\": [-45, -420],\n      \"height_m\": [18, 38],\n      \"min_gap_m\": 6,\n      \"seed\": 1,\n      \"tint\": \"#c9d2c8\"\n    },\n    {\n      \"files\": [\n        \"meshes/shrub_dark.glb\",\n        \"meshes/fir_dense.glb\",\n        \"meshes/conifer_spire.glb\"\n      ],\n      \"weights\": [4, 1, 1],\n      \"count\": 250,\n      \"x\": [-190, 190],\n      \"z\": [-40, -320],\n      \"height_m\": [5, 10],\n      \"min_gap_m\": 3.5,\n      \"seed\": 2,\n      \"tint\": \"#c9d2c8\"\n    },\n    {\n      \"files\": [\n        \"meshes/tree_yellow.glb\"\n      ],\n      \"weights\": [1],\n      \"count\": 12,\n      \"x\": [-140, 140],\n      \"z\": [-55, -240],\n      \"height_m\": [8, 14],\n      \"min_gap_m\": 14,\n      \"seed\": 3,\n      \"tint\": \"#c9d2c8\"\n    }\n  ],\n  \"assets\": null\n}\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 3072,
+  "completion_tokens": 6055,
+  "total_tokens": 9127,
+  "cost": 0.100041,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.100041,
+   "upstream_inference_prompt_cost": 0.009216,
+   "upstream_inference_completions_cost": 0.090825
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 4930,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": null,
+ "critic_notes": null,
+ "accepted": null
+}
