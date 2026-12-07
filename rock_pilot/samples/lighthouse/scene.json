@@ -1,0 +1,8 @@
+{
+  "vfov_deg": 22,
+  "pitch_up_deg": 3.3,
+  "camera_height_above_sea_m": 8.6,
+  "anchor": {"what": "lighthouse", "base_px": [0.725, 0.50], "top_px": [0.73, 0.14], "height_m": 16.2},
+  "sea_px_box": [0.88, 0.93, 1.0, 1.0],
+  "assets": {"lighthouse_base_at": "anchor"}
+}
