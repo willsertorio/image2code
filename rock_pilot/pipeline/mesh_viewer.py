@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a self-contained Three.js HTML viewer for a generated 3D rock."""
+"""Build a self-contained Three.js HTML viewer for a textured 3D rock mesh."""
 
 from __future__ import annotations
 
@@ -8,224 +8,17 @@ import base64
 import io
 import json
 import math
+import struct
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import distance_transform_edt
 
 
-def srgb_to_linear(c: np.ndarray) -> np.ndarray:
-    """Convert sRGB values in [0, 1] to linear RGB."""
-    return np.where(c <= 0.04045, c / 12.92, np.power((c + 0.055) / 1.055, 2.4))
-
-
-def gaussian_blur_fft(arr: np.ndarray, sigma: float) -> np.ndarray:
-    """Exact 2D isotropic Gaussian blur on float32 array using numpy FFT."""
-    if sigma <= 0.0:
-        return arr.astype(np.float32, copy=True)
-
-    h, w = arr.shape
-    pad = min(int(math.ceil(3.0 * sigma)), min(h, w) - 1)
-    if pad > 0:
-        padded = np.pad(arr.astype(np.float32), pad, mode="reflect")
-    else:
-        padded = arr.astype(np.float32, copy=False)
-
-    hp, wp = padded.shape
-    fy = np.fft.fftfreq(hp)[:, None]
-    fx = np.fft.rfftfreq(wp)[None, :]
-    kernel_f = np.exp(-2.0 * (math.pi * sigma) ** 2 * (fy * fy + fx * fx))
-    blurred = np.fft.irfft2(np.fft.rfft2(padded) * kernel_f, s=(hp, wp))
-    if pad > 0:
-        blurred = blurred[pad : pad + h, pad : pad + w]
-    return blurred.astype(np.float32, copy=False)
-
-
-def build_normal_map(height: np.ndarray, pixel_size: float, out_size: int = 2048) -> bytes:
-    """Compute world-space normal map in three.js axes (x, z, -y) from heightfield."""
-    dh_drow, dh_dcol = np.gradient(height.astype(np.float32), pixel_size)
-
-    # Blender (x=east, y=north, z=up) -> three.js (x=east, y=up, z=south)
-    # row increases southward (+Z in three.js), col increases eastward (+X in three.js)
-    nx = -dh_dcol
-    ny = np.ones_like(height, dtype=np.float32)
-    nz = -dh_drow
-
-    inv_len = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz)
-    nx *= inv_len
-    ny *= inv_len
-    nz *= inv_len
-
-    rgb = np.empty((height.shape[0], height.shape[1], 3), dtype=np.uint8)
-    rgb[..., 0] = np.clip(np.rint((nx * 0.5 + 0.5) * 255.0), 0.0, 255.0).astype(np.uint8)
-    rgb[..., 1] = np.clip(np.rint((ny * 0.5 + 0.5) * 255.0), 0.0, 255.0).astype(np.uint8)
-    rgb[..., 2] = np.clip(np.rint((nz * 0.5 + 0.5) * 255.0), 0.0, 255.0).astype(np.uint8)
-
-    img = Image.fromarray(rgb, mode="RGB")
-    if img.size != (out_size, out_size):
-        img = img.resize((out_size, out_size), Image.Resampling.BILINEAR)
-
-    buf = io.BytesIO()
-    img.save(buf, format="PNG", compress_level=6)
-    return buf.getvalue()
-
-
-def build_cavity_map(
-    height: np.ndarray,
-    joints_img: Image.Image,
-    mask_img: Image.Image,
-    size_m: float,
-    out_size: int = 1024,
-) -> bytes:
-    """Compute AO-like cavity map from heightfield minus 0.5 m Gaussian blur + joints."""
-    h_img = Image.fromarray(height.astype(np.float32), mode="F")
-    if h_img.size != (out_size, out_size):
-        h_img = h_img.resize((out_size, out_size), Image.Resampling.BILINEAR)
-    h_small = np.asarray(h_img, dtype=np.float32)
-
-    sigma_px = 0.5 / (size_m / float(out_size))
-    h_blur = gaussian_blur_fft(h_small, sigma_px)
-    diff = h_small - h_blur
-
-    # Negative diff = hollow/crevice; map to darker cavity while keeping flats/ridges near 1.0
-    cavity_h = np.exp(np.minimum(diff, 0.0) / 0.25)
-    cavity_h = np.clip(cavity_h, 0.12, 1.0)
-
-    j_gray = joints_img.convert("L")
-    if j_gray.size != (out_size, out_size):
-        j_gray = j_gray.resize((out_size, out_size), Image.Resampling.BILINEAR)
-    joints = np.asarray(j_gray, dtype=np.float32) / 255.0
-
-    m_gray = mask_img.convert("L")
-    if m_gray.size != (out_size, out_size):
-        m_gray = m_gray.resize((out_size, out_size), Image.Resampling.BILINEAR)
-    mask = np.asarray(m_gray, dtype=np.float32) / 255.0
-
-    cavity = cavity_h * (1.0 - 0.65 * joints)
-    # Keep outside-mask padding neutral so shoreline edges don't bleed artifacts
-    cavity = cavity * mask + (1.0 - mask) * np.minimum(cavity_h, 0.85)
-    cavity_u8 = np.clip(np.rint(cavity * 255.0), 0.0, 255.0).astype(np.uint8)
-
-    buf = io.BytesIO()
-    Image.fromarray(cavity_u8, mode="L").save(buf, format="JPEG", quality=86, subsampling=0)
-    return buf.getvalue()
-
-
-def build_detail_texture(detail_img: Image.Image, out_size: int = 1024) -> tuple[bytes, list[float]]:
-    """Resize detail image to 1024 JPEG and compute its linear mean RGB."""
-    rgb_img = detail_img.convert("RGB")
-    if rgb_img.size != (out_size, out_size):
-        rgb_img = rgb_img.resize((out_size, out_size), Image.Resampling.LANCZOS)
-
-    arr = np.asarray(rgb_img, dtype=np.float32) / 255.0
-    lin = srgb_to_linear(arr)
-    mean_lin = np.maximum(lin.mean(axis=(0, 1)), 1e-4)
-
-    buf = io.BytesIO()
-    rgb_img.save(buf, format="JPEG", quality=86)
-    return buf.getvalue(), [float(mean_lin[0]), float(mean_lin[1]), float(mean_lin[2])]
-
-
-def build_graded_albedo(albedo_img: Image.Image, max_size: int = 2048, quality: int = 90) -> bytes:
-    """Encode graded albedo image as JPEG (quality 90, at most 2048 on longest side)."""
-    rgb_img = albedo_img.convert("RGB")
-    w, h = rgb_img.size
-    longest = max(w, h)
-    if longest > max_size:
-        scale = max_size / float(longest)
-        new_size = (max(1, int(round(w * scale))), max(1, int(round(h * scale))))
-        rgb_img = rgb_img.resize(new_size, Image.Resampling.LANCZOS)
-
-    buf = io.BytesIO()
-    rgb_img.save(buf, format="JPEG", quality=quality)
-    return buf.getvalue()
-
-
-def build_compare_photo(
-    photo_img: Image.Image, target_width: int = 960, quality: int = 85
-) -> tuple[bytes, float]:
-    """Encode reference photograph as JPEG (at most 960 wide) and return (bytes, aspect)."""
-    rgb_img = photo_img.convert("RGB")
-    w, h = rgb_img.size
-    aspect = float(w) / float(max(h, 1))
-    if w > target_width:
-        new_h = max(1, int(round(h * (target_width / float(w)))))
-        rgb_img = rgb_img.resize((target_width, new_h), Image.Resampling.LANCZOS)
-
-    buf = io.BytesIO()
-    rgb_img.save(buf, format="JPEG", quality=quality)
-    return buf.getvalue(), aspect
-
-
-def world_to_three(
-    pt_world: list[float] | tuple[float, float, float],
-    tile_center_xy: tuple[float, float],
-) -> list[float]:
-    """Convert world (x, y, z) shifted by tile centre into three.js (x, z, -y)."""
-    cx, cy = tile_center_xy
-    wx, wy, wz = float(pt_world[0]), float(pt_world[1]), float(pt_world[2])
-    return [wx - cx, wz, -(wy - cy)]
-
-
-def find_lighthouse_spot(
-    height: np.ndarray,
-    mask_img: Image.Image,
-    size_m: float,
-    blur_m: float = 3.0,
-    min_edge_dist_m: float = 12.0,
-) -> dict[str, float]:
-    """Find the broadest high area of the rock (>= min_edge_dist_m from outline)."""
-    h, w = height.shape
-    pixel_size_x = size_m / float(w)
-    pixel_size_y = size_m / float(h)
-    pixel_size = 0.5 * (pixel_size_x + pixel_size_y)
-
-    m_gray = mask_img.convert("L")
-    if m_gray.size != (w, h):
-        m_gray = m_gray.resize((w, h), Image.Resampling.BILINEAR)
-    mask_bool = np.asarray(m_gray, dtype=np.uint8) >= 128
-
-    # Pad with 1-px False border so image edges count as outline too
-    padded_mask = np.pad(mask_bool, 1, mode="constant", constant_values=False)
-    dist_m = distance_transform_edt(padded_mask)[1:-1, 1:-1] * pixel_size
-
-    sigma_px = blur_m / pixel_size
-    h_blur = gaussian_blur_fft(height, sigma_px)
-
-    valid = dist_m >= min_edge_dist_m
-    if not np.any(valid):
-        max_d = float(dist_m.max())
-        if max_d > 0.0:
-            valid = dist_m >= (0.7 * max_d)
-            print(
-                f"Warning: max distance from outline is {max_d:.2f} m (< {min_edge_dist_m:.1f} m); "
-                f"falling back to >= {0.7 * max_d:.2f} m"
-            )
-        else:
-            valid = np.ones((h, w), dtype=bool)
-            print("Warning: empty mask; falling back to full heightfield for lighthouse spot")
-
-    scores = np.where(valid, h_blur, -np.inf)
-    best_idx = int(np.argmax(scores))
-    best_r, best_c = divmod(best_idx, w)
-
-    # Three.js coordinates: +X east (col), +Z south (row), +Y up (height)
-    lh_x = ((best_c + 0.5) / float(w) - 0.5) * size_m
-    lh_z = ((best_r + 0.5) / float(h) - 0.5) * size_m
-    lh_y = float(height[best_r, best_c])
-    lh_blur_y = float(h_blur[best_r, best_c])
-    lh_edge_dist = float(dist_m[best_r, best_c])
-
-    return {
-        "x": float(lh_x),
-        "y": lh_y,
-        "z": float(lh_z),
-        "blur_y": lh_blur_y,
-        "edge_dist_m": lh_edge_dist,
-        "row": int(best_r),
-        "col": int(best_c),
-    }
+GLB_MAGIC = b"glTF"
+CHUNK_TYPE_JSON = 0x4E4F534A
+CHUNK_TYPE_BIN = 0x004E4942
 
 
 def fmt_size(n_bytes: int) -> str:
@@ -234,12 +27,405 @@ def fmt_size(n_bytes: int) -> str:
     return f"{n_bytes / 1024:.1f} KB ({n_bytes:,} B)"
 
 
+def parse_glb(data: bytes) -> tuple[dict[str, Any], bytes]:
+    """Parse a glTF 2.0 binary (.glb) buffer into (json_dict, bin_bytes)."""
+    if len(data) < 12:
+        raise ValueError(f"GLB too short ({len(data)} bytes)")
+
+    magic, version, total_len = struct.unpack_from("<4sII", data, 0)
+    if magic != GLB_MAGIC:
+        raise ValueError(f"Invalid GLB magic: {magic!r}")
+    if version != 2:
+        raise ValueError(f"Unsupported glTF version: {version}")
+    if total_len > len(data):
+        raise ValueError(f"GLB truncated: header length {total_len} > file size {len(data)}")
+
+    offset = 12
+    json_chunk: bytes | None = None
+    bin_chunk = b""
+
+    while offset + 8 <= total_len:
+        chunk_len, chunk_type = struct.unpack_from("<II", data, offset)
+        offset += 8
+        if offset + chunk_len > total_len:
+            raise ValueError(f"GLB chunk extends past file end at offset {offset}")
+        chunk_data = data[offset : offset + chunk_len]
+        offset += chunk_len
+        if chunk_type == CHUNK_TYPE_JSON:
+            json_chunk = chunk_data
+        elif chunk_type == CHUNK_TYPE_BIN:
+            bin_chunk = chunk_data
+
+    if json_chunk is None:
+        raise ValueError("GLB is missing required JSON chunk")
+
+    gltf = json.loads(json_chunk.decode("utf-8").rstrip("\x00 "))
+    return gltf, bin_chunk
+
+
+def pack_glb(gltf: dict[str, Any], bin_chunk: bytes) -> bytes:
+    """Serialize (json_dict, bin_bytes) into a 4-byte-aligned glTF 2.0 GLB."""
+    json_bytes = json.dumps(gltf, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    json_pad = (-len(json_bytes)) % 4
+    if json_pad:
+        json_bytes += b" " * json_pad
+
+    bin_pad = (-len(bin_chunk)) % 4
+    if bin_pad:
+        bin_chunk = bin_chunk + (b"\x00" * bin_pad)
+
+    total_len = 12 + 8 + len(json_bytes) + (8 + len(bin_chunk) if bin_chunk else 0)
+    out = bytearray()
+    out.extend(struct.pack("<4sII", GLB_MAGIC, 2, total_len))
+    out.extend(struct.pack("<II", len(json_bytes), CHUNK_TYPE_JSON))
+    out.extend(json_bytes)
+    if bin_chunk:
+        out.extend(struct.pack("<II", len(bin_chunk), CHUNK_TYPE_BIN))
+        out.extend(bin_chunk)
+    return bytes(out)
+
+
+def node_local_matrix(node: dict[str, Any]) -> np.ndarray:
+    """Compute a glTF node's 4x4 local transform matrix."""
+    if "matrix" in node:
+        return np.asarray(node["matrix"], dtype=np.float64).reshape((4, 4)).T
+
+    t = np.asarray(node.get("translation", [0.0, 0.0, 0.0]), dtype=np.float64)
+    q = np.asarray(node.get("rotation", [0.0, 0.0, 0.0, 1.0]), dtype=np.float64)
+    s = np.asarray(node.get("scale", [1.0, 1.0, 1.0]), dtype=np.float64)
+
+    qn = float(np.linalg.norm(q))
+    if qn > 0.0:
+        q = q / qn
+    x, y, z, w = float(q[0]), float(q[1]), float(q[2]), float(q[3])
+    xx, yy, zz = x * x, y * y, z * z
+    xy, xz, yz = x * y, x * z, y * z
+    wx, wy, wz = w * x, w * y, w * z
+
+    rot = np.array(
+        [
+            [1.0 - 2.0 * (yy + zz), 2.0 * (xy - wz), 2.0 * (xz + wy), 0.0],
+            [2.0 * (xy + wz), 1.0 - 2.0 * (xx + zz), 2.0 * (yz - wx), 0.0],
+            [2.0 * (xz - wy), 2.0 * (yz + wx), 1.0 - 2.0 * (xx + yy), 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+        ],
+        dtype=np.float64,
+    )
+    mat = rot.copy()
+    mat[:3, 0] *= s[0]
+    mat[:3, 1] *= s[1]
+    mat[:3, 2] *= s[2]
+    mat[:3, 3] = t
+    return mat
+
+
+def read_position_accessor(gltf: dict[str, Any], bin_chunk: bytes, acc_idx: int) -> np.ndarray:
+    """Read a VEC3 float32 POSITION accessor into an (N, 3) float32 numpy array."""
+    acc = gltf["accessors"][acc_idx]
+    if acc.get("componentType") != 5126 or acc.get("type") != "VEC3":
+        raise ValueError(
+            f"Unsupported POSITION accessor format: componentType={acc.get('componentType')}, "
+            f"type={acc.get('type')}"
+        )
+    count = int(acc["count"])
+    if count == 0:
+        return np.zeros((0, 3), dtype=np.float32)
+
+    bv = gltf["bufferViews"][int(acc["bufferView"])]
+    base_offset = int(bv.get("byteOffset", 0)) + int(acc.get("byteOffset", 0))
+    stride = int(bv.get("byteStride", 12))
+
+    if stride == 12:
+        return np.frombuffer(bin_chunk, dtype="<f4", count=count * 3, offset=base_offset).reshape(
+            (count, 3)
+        )
+
+    span = (count - 1) * stride + 12
+    raw = np.frombuffer(bin_chunk, dtype=np.uint8, count=span, offset=base_offset)
+    strided = np.lib.stride_tricks.as_strided(raw, shape=(count, 12), strides=(stride, 1))
+    return np.ascontiguousarray(strided).view("<f4").reshape((count, 3))
+
+
+def inspect_mesh_bounds(gltf: dict[str, Any], bin_chunk: bytes) -> dict[str, Any]:
+    """Compute world-space bounding box and triangle/vertex counts for the GLB scene."""
+    meshes = gltf.get("meshes", [])
+    nodes = gltf.get("nodes", [])
+    accessors = gltf.get("accessors", [])
+
+    mesh_instances: list[tuple[int, np.ndarray]] = []
+
+    def visit_node(node_idx: int, parent_mat: np.ndarray) -> None:
+        node = nodes[node_idx]
+        world_mat = parent_mat @ node_local_matrix(node)
+        if "mesh" in node:
+            mesh_instances.append((int(node["mesh"]), world_mat))
+        for child_idx in node.get("children", []):
+            visit_node(int(child_idx), world_mat)
+
+    scenes = gltf.get("scenes", [])
+    if scenes:
+        scene_idx = int(gltf.get("scene", 0))
+        root_nodes = scenes[scene_idx].get("nodes", [])
+        for r_idx in root_nodes:
+            visit_node(int(r_idx), np.eye(4, dtype=np.float64))
+    elif nodes:
+        child_set = {int(c) for n in nodes for c in n.get("children", [])}
+        for i in range(len(nodes)):
+            if i not in child_set:
+                visit_node(i, np.eye(4, dtype=np.float64))
+    else:
+        for i in range(len(meshes)):
+            mesh_instances.append((i, np.eye(4, dtype=np.float64)))
+
+    if not mesh_instances:
+        raise ValueError("GLB contains no mesh instances")
+
+    pos_cache: dict[int, np.ndarray] = {}
+    min_xyz = np.array([np.inf, np.inf, np.inf], dtype=np.float64)
+    max_xyz = np.array([-np.inf, -np.inf, -np.inf], dtype=np.float64)
+    total_verts = 0
+    total_tris = 0
+
+    for mesh_idx, world_mat in mesh_instances:
+        mesh = meshes[mesh_idx]
+        rot_scale = world_mat[:3, :3].T
+        trans = world_mat[:3, 3]
+        for prim in mesh.get("primitives", []):
+            attrs = prim.get("attributes", {})
+            if "POSITION" not in attrs:
+                continue
+            pos_acc = int(attrs["POSITION"])
+            if pos_acc not in pos_cache:
+                pos_cache[pos_acc] = read_position_accessor(gltf, bin_chunk, pos_acc)
+            verts = pos_cache[pos_acc]
+            if len(verts) == 0:
+                continue
+
+            total_verts += int(len(verts))
+            mode = int(prim.get("mode", 4))
+            if mode == 4:
+                if "indices" in prim:
+                    idx_count = int(accessors[int(prim["indices"])]["count"])
+                    total_tris += idx_count // 3
+                else:
+                    total_tris += len(verts) // 3
+
+            world_verts = verts.astype(np.float64) @ rot_scale + trans
+            min_xyz = np.minimum(min_xyz, world_verts.min(axis=0))
+            max_xyz = np.maximum(max_xyz, world_verts.max(axis=0))
+
+    if not np.all(np.isfinite(min_xyz)):
+        raise ValueError("Could not determine mesh bounding box from POSITION accessors")
+
+    extents = max_xyz - min_xyz
+    return {
+        "min": min_xyz.tolist(),
+        "max": max_xyz.tolist(),
+        "extents": extents.tolist(),
+        "vertices": total_verts,
+        "triangles": total_tris,
+    }
+
+
+def classify_glb_images(gltf: dict[str, Any]) -> dict[int, str]:
+    """Classify each glTF image index as baseColor, normal, or metallicRoughness."""
+    textures = gltf.get("textures", [])
+    materials = gltf.get("materials", [])
+    images = gltf.get("images", [])
+
+    roles_by_image: dict[int, set[str]] = {}
+
+    def mark(tex_info: Any, role: str) -> None:
+        if not isinstance(tex_info, dict) or "index" not in tex_info:
+            return
+        tex_idx = int(tex_info["index"])
+        if not (0 <= tex_idx < len(textures)):
+            return
+        tex = textures[tex_idx]
+        src = tex.get("source")
+        if src is None:
+            for ext in tex.get("extensions", {}).values():
+                if isinstance(ext, dict) and "source" in ext:
+                    src = ext["source"]
+                    break
+        if src is not None:
+            roles_by_image.setdefault(int(src), set()).add(role)
+
+    for mat in materials:
+        pbr = mat.get("pbrMetallicRoughness", {})
+        mark(pbr.get("baseColorTexture"), "baseColor")
+        mark(pbr.get("metallicRoughnessTexture"), "metallicRoughness")
+        mark(mat.get("normalTexture"), "normal")
+        mark(mat.get("occlusionTexture"), "metallicRoughness")
+        mark(mat.get("emissiveTexture"), "baseColor")
+
+    result: dict[int, str] = {}
+    for img_idx, img in enumerate(images):
+        roles = roles_by_image.get(img_idx, set())
+        if "normal" in roles:
+            result[img_idx] = "normal"
+        elif "baseColor" in roles:
+            result[img_idx] = "baseColor"
+        elif "metallicRoughness" in roles:
+            result[img_idx] = "metallicRoughness"
+        else:
+            name = str(img.get("name", "")).lower()
+            if "norm" in name or "nrm" in name:
+                result[img_idx] = "normal"
+            elif "rough" in name or "metal" in name or "orm" in name or "arm" in name:
+                result[img_idx] = "metallicRoughness"
+            else:
+                result[img_idx] = "baseColor"
+    return result
+
+
+def reencode_glb_textures(raw_glb: bytes) -> tuple[bytes, dict[str, Any]]:
+    """Parse GLB, inspect mesh bounds, re-encode embedded textures to JPEG, and repack GLB."""
+    gltf, bin_chunk = parse_glb(raw_glb)
+    bounds = inspect_mesh_bounds(gltf, bin_chunk)
+
+    images = gltf.get("images", [])
+    buffer_views = gltf.setdefault("bufferViews", [])
+    buffers = gltf.get("buffers", [])
+    if not buffers:
+        raise ValueError("GLB has no buffers")
+
+    for bv_idx, bv in enumerate(buffer_views):
+        if int(bv.get("buffer", 0)) != 0:
+            raise ValueError(f"bufferView {bv_idx} references external buffer {bv.get('buffer')}")
+
+    # Track bufferViews used by accessors so we never overwrite geometry data
+    accessor_bvs: set[int] = set()
+    for acc in gltf.get("accessors", []):
+        if "bufferView" in acc:
+            accessor_bvs.add(int(acc["bufferView"]))
+        sparse = acc.get("sparse")
+        if isinstance(sparse, dict):
+            if "indices" in sparse and "bufferView" in sparse["indices"]:
+                accessor_bvs.add(int(sparse["indices"]["bufferView"]))
+            if "values" in sparse and "bufferView" in sparse["values"]:
+                accessor_bvs.add(int(sparse["values"]["bufferView"]))
+
+    role_map = classify_glb_images(gltf)
+    role_specs: dict[str, tuple[int, int, int | None]] = {
+        "baseColor": (2048, 88, None),
+        "normal": (2048, 92, 0),
+        "metallicRoughness": (1024, 85, 0),
+    }
+
+    replaced_bvs: dict[int, bytes] = {}
+    print(f"Re-encoding {len(images)} embedded GLB texture(s):")
+
+    for img_idx, img in enumerate(images):
+        role = role_map.get(img_idx, "baseColor")
+        max_size, quality, subsampling = role_specs[role]
+
+        if "bufferView" in img:
+            bv_idx = int(img["bufferView"])
+            bv = buffer_views[bv_idx]
+            bv_off = int(bv.get("byteOffset", 0))
+            bv_len = int(bv["byteLength"])
+            orig_bytes = bin_chunk[bv_off : bv_off + bv_len]
+        elif "uri" in img and str(img["uri"]).startswith("data:"):
+            uri = str(img["uri"])
+            _, b64_part = uri.split(",", 1)
+            orig_bytes = base64.b64decode(b64_part)
+            bv_idx = -1
+        else:
+            raise ValueError(f"Image {img_idx} has neither embedded bufferView nor data URI")
+
+        with Image.open(io.BytesIO(orig_bytes)) as im:
+            orig_w, orig_h = im.size
+            rgb = im.convert("RGB")
+            longest = max(orig_w, orig_h)
+            if longest > max_size:
+                scale = max_size / float(longest)
+                new_size = (
+                    max(1, int(round(orig_w * scale))),
+                    max(1, int(round(orig_h * scale))),
+                )
+                rgb = rgb.resize(new_size, Image.Resampling.LANCZOS)
+            new_w, new_h = rgb.size
+            buf = io.BytesIO()
+            save_kwargs: dict[str, Any] = {
+                "format": "JPEG",
+                "quality": quality,
+                "optimize": True,
+            }
+            if subsampling is not None:
+                save_kwargs["subsampling"] = subsampling
+            rgb.save(buf, **save_kwargs)
+            new_bytes = buf.getvalue()
+
+        print(
+            f"  image[{img_idx}] ({role}): {orig_w}x{orig_h} -> {new_w}x{new_h}, "
+            f"JPEG q={quality}: {fmt_size(len(orig_bytes))} -> {fmt_size(len(new_bytes))}"
+        )
+
+        img["mimeType"] = "image/jpeg"
+        img.pop("uri", None)
+
+        if bv_idx >= 0 and bv_idx not in accessor_bvs and bv_idx not in replaced_bvs:
+            replaced_bvs[bv_idx] = new_bytes
+        else:
+            new_bv_idx = len(buffer_views)
+            buffer_views.append({"buffer": 0, "byteOffset": 0, "byteLength": len(new_bytes)})
+            img["bufferView"] = new_bv_idx
+            replaced_bvs[new_bv_idx] = new_bytes
+
+    new_bin = bytearray()
+    for bv_idx, bv in enumerate(buffer_views):
+        pad = (-len(new_bin)) % 4
+        if pad:
+            new_bin.extend(b"\x00" * pad)
+        new_offset = len(new_bin)
+
+        if bv_idx in replaced_bvs:
+            chunk = replaced_bvs[bv_idx]
+            bv["byteOffset"] = new_offset
+            bv["byteLength"] = len(chunk)
+            bv.pop("byteStride", None)
+        else:
+            old_offset = int(bv.get("byteOffset", 0))
+            old_len = int(bv["byteLength"])
+            chunk = bin_chunk[old_offset : old_offset + old_len]
+            bv["byteOffset"] = new_offset
+
+        new_bin.extend(chunk)
+
+    tail_pad = (-len(new_bin)) % 4
+    if tail_pad:
+        new_bin.extend(b"\x00" * tail_pad)
+
+    buffers[0]["byteLength"] = len(new_bin)
+    buffers[0].pop("uri", None)
+
+    packed = pack_glb(gltf, bytes(new_bin))
+    return packed, bounds
+
+
+def build_compare_photo(
+    photo_img: Image.Image, target_width: int = 960, quality: int = 85
+) -> tuple[bytes, int, int, float]:
+    """Encode reference photo as JPEG (at most 960 wide) and return (bytes, orig_w, orig_h, aspect)."""
+    rgb_img = photo_img.convert("RGB")
+    orig_w, orig_h = rgb_img.size
+    aspect = float(orig_w) / float(max(orig_h, 1))
+    if orig_w > target_width:
+        new_h = max(1, int(round(orig_h * (target_width / float(orig_w)))))
+        rgb_img = rgb_img.resize((target_width, new_h), Image.Resampling.LANCZOS)
+
+    buf = io.BytesIO()
+    rgb_img.save(buf, format="JPEG", quality=quality)
+    return buf.getvalue(), orig_w, orig_h, aspect
+
+
 HTML_TEMPLATE = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Rock Viewer</title>
+<title>Rock Mesh Viewer</title>
 <style>
   html, body {
     margin: 0;
@@ -352,21 +538,15 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-const META = __META_JSON__;
-const DETAIL_MEAN = __DETAIL_MEAN_JSON__;
+const CONFIG = __CONFIG_JSON__;
 const GLB_B64 = "__GLB_B64__";
-const ALBEDO_B64 = "__ALBEDO_B64__";
 const ASSETS_B64 = "__ASSETS_B64__";
-const NORMAL_B64 = "__NORMAL_B64__";
-const CAVITY_B64 = "__CAVITY_B64__";
-const DETAIL_B64 = "__DETAIL_B64__";
 const PHOTO_B64 = "__PHOTO_B64__";
 
-const isPhotoMode = META.mode === 'photo' && !!META.photo_camera;
-const photoCamera = isPhotoMode ? META.photo_camera : null;
-const sizeM = Number(META.size_m);
-const waterZ = Number(META.water_z);
-const lhSpot = META.lighthouse_spot || { x: 0, y: waterZ + 2.0, z: 0 };
+const SCENE = CONFIG.scene;
+const widthM = Number(CONFIG.width_m);
+const frontDeg = Number(CONFIG.front_deg);
+const waterZ = 0.0;
 const DEG = Math.PI / 180.0;
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -382,7 +562,7 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 
 const camera = new THREE.PerspectiveCamera(
-  isPhotoMode ? Number(photoCamera.vfov_deg) : 22,
+  Number(SCENE.vfov_deg),
   window.innerWidth / window.innerHeight,
   0.1,
   6000
@@ -392,7 +572,7 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.07;
 controls.minDistance = 1.5;
-controls.maxDistance = isPhotoMode ? Math.max(2.5 * sizeM, 250.0) : 2.5 * sizeM;
+controls.maxDistance = Math.max(3.0 * widthM, 400.0);
 controls.maxPolarAngle = Math.PI * 0.495;
 
 const viewerState = {
@@ -404,15 +584,14 @@ const viewerState = {
 };
 window.__viewer = viewerState;
 
-// Shared low evening sun vector:
-// Photo mode: low (8 deg), 115 deg clockwise from viewing direction (right and somewhat behind camera)
-// Default mode: elevation 9 deg, azimuth 0.60 rad
-const sunElev = isPhotoMode ? 8.0 * DEG : 9.0 * DEG;
-const sunAz = isPhotoMode ? ((Number(photoCamera.yaw_deg) || 0.0) + 115.0) * DEG : 0.60;
+// Low warm sun: elevation 9 deg, from the left-front of the Photo view
+// (azimuth 55 deg left of the viewing direction, behind the camera on +Z side)
+const sunElev = 9.0 * DEG;
+const sunLeftFromBehind = 55.0 * DEG;
 const sunDir = new THREE.Vector3(
-  Math.sin(sunAz) * Math.cos(sunElev),
+  -Math.sin(sunLeftFromBehind) * Math.cos(sunElev),
   Math.sin(sunElev),
-  -Math.cos(sunAz) * Math.cos(sunElev)
+  Math.cos(sunLeftFromBehind) * Math.cos(sunElev)
 ).normalize();
 
 const uTime = { value: 0.0 };
@@ -431,7 +610,7 @@ const sunLight = new THREE.DirectionalLight('#FFD2AC', 3.4);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(4096, 4096);
 sunLight.shadow.bias = -0.0003;
-sunLight.shadow.normalBias = Math.max(0.015, sizeM * 0.00055);
+sunLight.shadow.normalBias = Math.max(0.02, widthM * 0.0006);
 sunLight.shadow.radius = 2.5;
 scene.add(sunLight);
 scene.add(sunLight.target);
@@ -610,7 +789,6 @@ vec3 lhSeaWaves(vec3 ro, vec3 dIn) {
   if (dot(r, uUp) < 0.02) r = normalize(r + uUp * (0.02 - dot(r, uUp)));
   vec3 refl = lhToLinear(mix(lhSky(normalize(r + uUp * 0.06)), vec3(0.60, 0.60, 0.68), 0.10));
 
-  // body colour: dark blue-grey, lighter on wave faces turned toward the sun and toward the viewer
   vec2 sunH = normalize(vec2(dot(uSunDir, uRight), dot(uSunDir, uFwd)));
   float face = -dot(sl, sunH);
   float tilt = -(sl.x * dot(d, uRight) + sl.y * dot(d, uFwd));
@@ -620,11 +798,9 @@ vec3 lhSeaWaves(vec3 ro, vec3 dIn) {
 
   vec3 col = mix(body, refl, fr);
 
-  // broad wind patches, low contrast
   col *= 0.94 + 0.12 * lhNoise(q / 45.0 + uTime * 0.010);
   col *= mix(vec3(0.50, 0.58, 0.74), vec3(1.0), smoothstep(60.0, 320.0, dist));
 
-  // sun path: soft sheen plus sharp glitter toward the sun
   float rs = max(dot(r, uSunDir), 0.0);
   col += lhToLinear(vec3(1.0, 0.86, 0.70)) * (0.14 * pow(rs, 24.0) + 0.90 * pow(rs, 260.0));
 
@@ -649,7 +825,6 @@ vec3 lhSeaOpen(vec3 ro, vec3 dIn) {
   vec2 q = vec2(dot(p, uRight), dot(p, uFwd));
   float fp = dist * 0.00055 / (-e);
 
-  // Beyond ~250 m keep only the large swell, faded gently with distance and grazing angle
   float lhA0 = atan(-0.50, -0.85);
   float lhMedFade = 1.0 - smoothstep(220.0, 380.0, dist);
   vec2 lhSl =
@@ -855,190 +1030,72 @@ function decodeBase64ToArrayBuffer(b64) {
   return bytes.buffer;
 }
 
-function loadImageTexture(mime, b64, options) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      const tex = new THREE.Texture(img);
-      tex.colorSpace = options.colorSpace;
-      tex.wrapS = options.wrap;
-      tex.wrapT = options.wrap;
-      tex.flipY = options.flipY;
-      tex.generateMipmaps = true;
-      tex.minFilter = THREE.LinearMipmapLinearFilter;
-      tex.magFilter = THREE.LinearFilter;
-      tex.anisotropy = options.anisotropy;
-      tex.needsUpdate = true;
-      resolve(tex);
-    };
-    img.onerror = (err) => reject(new Error('Failed to decode embedded texture: ' + err));
-    img.src = 'data:' + mime + ';base64,' + b64;
-  });
-}
+function configureRockMaterial(origMat, maxAniso) {
+  const mat = origMat && origMat.isMeshStandardMaterial
+    ? origMat.clone()
+    : new THREE.MeshStandardMaterial({ color: 0x8a7d72 });
 
-function createRockMaterial(baseMap, baseColor, worldNormalTex, cavityTex, detailTex) {
-  const mat = new THREE.MeshStandardMaterial({
-    map: baseMap || null,
-    color: baseColor ? baseColor.clone() : new THREE.Color(0xffffff),
-    roughness: 0.85,
-    metalness: 0.0
-  });
-  mat.customProgramCacheKey = () => 'rock-textured-v1';
+  if (mat.map) mat.map.anisotropy = maxAniso;
+  if (mat.normalMap) {
+    mat.normalMap.anisotropy = maxAniso;
+    mat.normalScale.set(1.2, 1.2);
+  }
+  if (mat.roughnessMap) mat.roughnessMap.anisotropy = maxAniso;
+
+  mat.roughness = Math.max(mat.roughness || 1.0, 0.75);
+  mat.metalness = 0.0;
+  mat.metalnessMap = null;
+  mat.envMapIntensity = 0.6;
+
+  mat.customProgramCacheKey = () => 'mesh-rock-v1';
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uWorldNormalMap = { value: worldNormalTex };
-    shader.uniforms.uCavityMap = { value: cavityTex };
-    shader.uniforms.uDetailMap = { value: detailTex };
-    shader.uniforms.uDetailMean = { value: new THREE.Vector3(DETAIL_MEAN[0], DETAIL_MEAN[1], DETAIL_MEAN[2]) };
     shader.uniforms.uWaterZ = { value: waterZ };
 
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
         `#include <common>
-        varying vec3 vRockWorldPos;
-        varying vec3 vRockWorldNormal;
-        varying vec2 vRockUv;`
+        varying vec3 vRockWorldPos;`
       )
       .replace(
         '#include <project_vertex>',
         `#include <project_vertex>
-        vRockWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
-        vRockWorldNormal = normalize(mat3(modelMatrix) * objectNormal);
-        vRockUv = uv;`
+        vRockWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`
       );
 
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
-        uniform sampler2D uWorldNormalMap;
-        uniform sampler2D uCavityMap;
-        uniform sampler2D uDetailMap;
-        uniform vec3 uDetailMean;
         uniform float uWaterZ;
-        varying vec3 vRockWorldPos;
-        varying vec3 vRockWorldNormal;
-        varying vec2 vRockUv;
-
-        const mat2 ROCK_ROT37 = mat2(0.7986355, -0.6018150, 0.6018150, 0.7986355);
-        const vec3 ROCK_LUMA = vec3(0.2126, 0.7152, 0.0722);
-
-        vec3 rockTriWeights(vec3 n) {
-          vec3 w = pow(abs(n), vec3(4.0));
-          return w / max(w.x + w.y + w.z, 1e-5);
-        }
-
-        vec3 rockSampleDetail2Scale(vec2 p) {
-          vec3 c1 = texture2D(uDetailMap, p / 1.5).rgb;
-          vec3 c2 = texture2D(uDetailMap, (ROCK_ROT37 * p) / 6.0).rgb;
-          return c1 * 0.6 + c2 * 0.4;
-        }
-
-        vec3 rockSampleTriplanar(vec3 wp, vec3 w) {
-          vec3 cx = rockSampleDetail2Scale(wp.zy);
-          vec3 cy = rockSampleDetail2Scale(wp.xz);
-          vec3 cz = rockSampleDetail2Scale(wp.xy);
-          return cx * w.x + cy * w.y + cz * w.z;
-        }`
+        varying vec3 vRockWorldPos;`
       )
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
-        vec3 rockGeoN = normalize(vRockWorldNormal);
-        vec3 rockTriW = rockTriWeights(rockGeoN);
-        float rockCamDist = distance(cameraPosition, vRockWorldPos);
-
-        vec3 rockDetailLin = rockSampleTriplanar(vRockWorldPos, rockTriW);
-        vec3 rockDetailRatio = rockDetailLin / uDetailMean;
-        vec3 rockDetailFactor = clamp(vec3(1.0) + (rockDetailRatio - vec3(1.0)) * 1.8, 0.4, 1.6);
-        float rockDetailWeight = mix(1.0, 0.4, smoothstep(25.0, 80.0, rockCamDist));
-        diffuseColor.rgb *= mix(vec3(1.0), rockDetailFactor, rockDetailWeight);
-
-        float rockCavity = texture2D(uCavityMap, vRockUv).r;
-        diffuseColor.rgb *= mix(1.0, rockCavity, 0.6);
-
-        float rockWet = 1.0 - smoothstep(uWaterZ, uWaterZ + 0.35, vRockWorldPos.y);
-        diffuseColor.rgb *= mix(1.0, 0.6, rockWet);`
+        diffuseColor.rgb *= 1.25;
+        float rockWet = 1.0 - smoothstep(uWaterZ, uWaterZ + 0.4, vRockWorldPos.y);
+        diffuseColor.rgb *= mix(1.0, 0.58, rockWet);`
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        roughnessFactor = clamp(roughnessFactor + (1.0 - rockCavity) * 0.15, 0.0, 1.0);
-        roughnessFactor = mix(roughnessFactor, 0.4, rockWet);`
-      )
-      .replace(
-        '#include <normal_fragment_maps>',
-        `#include <normal_fragment_maps>
-        vec3 rockMapN = normalize(texture2D(uWorldNormalMap, vRockUv).xyz * 2.0 - 1.0);
-        float rockSteepBlend = smoothstep(0.62, 0.28, rockGeoN.y);
-        vec3 rockWorldN = normalize(mix(rockMapN, rockGeoN, rockSteepBlend));
-
-        if (rockCamDist < 15.5) {
-          float microFade = 1.0 - smoothstep(3.0, 15.0, rockCamDist);
-          vec3 upRef = abs(rockWorldN.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-          vec3 tanT = normalize(cross(upRef, rockWorldN));
-          vec3 tanB = cross(rockWorldN, tanT);
-          float eps = 0.004;
-          float meanLum = max(dot(uDetailMean, ROCK_LUMA), 0.05);
-          float h0 = dot(rockDetailLin, ROCK_LUMA) / meanLum;
-          float hT = dot(rockSampleTriplanar(vRockWorldPos + tanT * eps, rockTriW), ROCK_LUMA) / meanLum;
-          float hB = dot(rockSampleTriplanar(vRockWorldPos + tanB * eps, rockTriW), ROCK_LUMA) / meanLum;
-          vec3 detailGrad = tanT * (hT - h0) + tanB * (hB - h0);
-          rockWorldN = normalize(rockWorldN - detailGrad * (0.42 * microFade));
-        }
-
-        normal = normalize(mat3(viewMatrix) * rockWorldN);`
+        roughnessFactor = max(roughnessFactor, 0.75);
+        roughnessFactor = mix(roughnessFactor, 0.35, rockWet);`
       );
   };
-  return mat;
-}
+  mat.needsUpdate = true;
 
-function createClayMaterial(worldNormalTex) {
-  const mat = new THREE.MeshStandardMaterial({
+  const clayMat = new THREE.MeshStandardMaterial({
     color: 0xb2b6bc,
     roughness: 0.88,
-    metalness: 0.0
+    metalness: 0.0,
+    envMapIntensity: 0.6,
+    normalMap: mat.normalMap || null,
+    normalScale: new THREE.Vector2(1.2, 1.2)
   });
-  mat.customProgramCacheKey = () => 'rock-clay-v1';
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uWorldNormalMap = { value: worldNormalTex };
 
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-        varying vec3 vRockWorldPos;
-        varying vec3 vRockWorldNormal;
-        varying vec2 vRockUv;`
-      )
-      .replace(
-        '#include <project_vertex>',
-        `#include <project_vertex>
-        vRockWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
-        vRockWorldNormal = normalize(mat3(modelMatrix) * objectNormal);
-        vRockUv = uv;`
-      );
-
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-        uniform sampler2D uWorldNormalMap;
-        varying vec3 vRockWorldPos;
-        varying vec3 vRockWorldNormal;
-        varying vec2 vRockUv;`
-      )
-      .replace(
-        '#include <normal_fragment_maps>',
-        `#include <normal_fragment_maps>
-        vec3 rockGeoN = normalize(vRockWorldNormal);
-        vec3 rockMapN = normalize(texture2D(uWorldNormalMap, vRockUv).xyz * 2.0 - 1.0);
-        float rockSteepBlend = smoothstep(0.62, 0.28, rockGeoN.y);
-        vec3 rockWorldN = normalize(mix(rockMapN, rockGeoN, rockSteepBlend));
-        normal = normalize(mat3(viewMatrix) * rockWorldN);`
-      );
-  };
-  return mat;
+  return { rockMat: mat, clayMat };
 }
 
 function fitShadowCameraToBox(light, box, direction) {
@@ -1048,7 +1105,7 @@ function fitShadowCameraToBox(light, box, direction) {
   box.getSize(size);
   const radius = size.length() * 0.5;
 
-  light.position.copy(center).addScaledVector(direction, Math.max(radius * 2.5, sizeM * 1.5));
+  light.position.copy(center).addScaledVector(direction, Math.max(radius * 2.5, widthM * 1.5));
   light.target.position.copy(center);
   light.updateMatrixWorld(true);
   light.target.updateMatrixWorld(true);
@@ -1106,6 +1163,158 @@ function raycastSurfaceY(meshes, x, z, startY = 200.0) {
   return null;
 }
 
+function findLighthouseSpotOnRock(meshes, box) {
+  // Fast exact vertical-ray heightfield over a 1 m grid across the mesh,
+  // then refine and verify the peak and 4 m edge clearance with THREE.Raycaster.
+  const minX = box.min.x;
+  const maxX = box.max.x;
+  const minZ = box.min.z;
+  const maxZ = box.max.z;
+  const wX = maxX - minX;
+  const dZ = maxZ - minZ;
+  const centerX = 0.5 * (minX + maxX);
+  const centerZ = 0.5 * (minZ + maxZ);
+  const startY = box.max.y + 50.0;
+
+  const step = Math.max(0.5, Math.min(1.0, Math.min(wX, dZ) / 70.0));
+  const nx = Math.max(4, Math.floor(wX / step) + 1);
+  const nz = Math.max(4, Math.floor(dZ / step) + 1);
+  const gridY = new Float32Array(nx * nz);
+  gridY.fill(-1e9);
+
+  const vA = new THREE.Vector3();
+  const vB = new THREE.Vector3();
+  const vC = new THREE.Vector3();
+
+  for (const mesh of meshes) {
+    const geom = mesh.geometry;
+    const pos = geom.attributes.position;
+    if (!pos) continue;
+    const idx = geom.index;
+    const triCount = idx ? Math.floor(idx.count / 3) : Math.floor(pos.count / 3);
+    const mw = mesh.matrixWorld;
+
+    for (let t = 0; t < triCount; t++) {
+      const i0 = idx ? idx.getX(t * 3) : t * 3;
+      const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+      const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+
+      vA.fromBufferAttribute(pos, i0).applyMatrix4(mw);
+      vB.fromBufferAttribute(pos, i1).applyMatrix4(mw);
+      vC.fromBufferAttribute(pos, i2).applyMatrix4(mw);
+
+      const tMinX = Math.min(vA.x, vB.x, vC.x);
+      const tMaxX = Math.max(vA.x, vB.x, vC.x);
+      const tMinZ = Math.min(vA.z, vB.z, vC.z);
+      const tMaxZ = Math.max(vA.z, vB.z, vC.z);
+
+      const ix0 = Math.max(0, Math.ceil((tMinX - minX) / step));
+      const ix1 = Math.min(nx - 1, Math.floor((tMaxX - minX) / step));
+      if (ix0 > ix1) continue;
+      const iz0 = Math.max(0, Math.ceil((tMinZ - minZ) / step));
+      const iz1 = Math.min(nz - 1, Math.floor((tMaxZ - minZ) / step));
+      if (iz0 > iz1) continue;
+
+      const denom = (vB.z - vC.z) * (vA.x - vC.x) + (vC.x - vB.x) * (vA.z - vC.z);
+      if (Math.abs(denom) < 1e-10) continue;
+      const invDenom = 1.0 / denom;
+
+      for (let iz = iz0; iz <= iz1; iz++) {
+        const pz = minZ + iz * step;
+        const rowOff = iz * nx;
+        for (let ix = ix0; ix <= ix1; ix++) {
+          const px = minX + ix * step;
+          const w0 = ((vB.z - vC.z) * (px - vC.x) + (vC.x - vB.x) * (pz - vC.z)) * invDenom;
+          if (w0 < -1e-5) continue;
+          const w1 = ((vC.z - vA.z) * (px - vC.x) + (vA.x - vC.x) * (pz - vC.z)) * invDenom;
+          if (w1 < -1e-5) continue;
+          const w2 = 1.0 - w0 - w1;
+          if (w2 < -1e-5) continue;
+
+          const y = w0 * vA.y + w1 * vB.y + w2 * vC.y;
+          const cell = rowOff + ix;
+          if (y > gridY[cell]) {
+            gridY[cell] = y;
+          }
+        }
+      }
+    }
+  }
+
+  const edgeClearM = 4.0;
+  const edgeCells = Math.ceil(edgeClearM / step);
+  const edgeR2 = edgeClearM * edgeClearM;
+  const minRightX = centerX + 0.10 * wX;
+
+  function hasClearance(ix, iz, minYThresh) {
+    if (ix < edgeCells || ix >= nx - edgeCells || iz < edgeCells || iz >= nz - edgeCells) {
+      return false;
+    }
+    for (let dz = -edgeCells; dz <= edgeCells; dz++) {
+      const zOff = (iz + dz) * nx;
+      const dzM = dz * step;
+      for (let dx = -edgeCells; dx <= edgeCells; dx++) {
+        const dxM = dx * step;
+        if (dxM * dxM + dzM * dzM > edgeR2) continue;
+        if (gridY[zOff + ix + dx] <= minYThresh) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  let best = null;
+  // Pass 1: back-right quarter, >= 4 m from above-water rock edge
+  // Pass 2: back-right quarter, >= 4 m from mesh edge (any height)
+  // Pass 3: back-right quarter, any point on mesh
+  // Pass 4: anywhere on rock above water
+  for (let pass = 0; pass < 4 && best === null; pass++) {
+    for (let iz = 0; iz < nz; iz++) {
+      const pz = minZ + iz * step;
+      if (pass < 3 && pz >= centerZ) continue;
+      for (let ix = 0; ix < nx; ix++) {
+        const px = minX + ix * step;
+        if (pass < 3 && px <= minRightX) continue;
+        const y = gridY[iz * nx + ix];
+        if (y <= -1e8) continue;
+        if (pass === 0 && (y <= waterZ || !hasClearance(ix, iz, waterZ))) continue;
+        if (pass === 1 && !hasClearance(ix, iz, -1e8)) continue;
+        if (best === null || y > best.y) {
+          best = { x: px, y, z: pz };
+        }
+      }
+    }
+  }
+
+  if (best === null) {
+    best = { x: centerX + 0.15 * wX, y: Math.max(box.max.y * 0.5, waterZ + 1.0), z: centerZ - 0.15 * dZ };
+  }
+
+  // Refine around the grid peak with THREE.Raycaster and verify 4 m mesh edge clearance
+  let refined = null;
+  const fineStep = 0.5;
+  for (let dz = -1; dz <= 1; dz++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const tx = best.x + dx * fineStep;
+      const tz = best.z + dz * fineStep;
+      if (tx <= minRightX || tz >= centerZ) continue;
+      const hitY = raycastSurfaceY(meshes, tx, tz, startY);
+      if (hitY === null) continue;
+      if (refined === null || hitY > refined.y) {
+        refined = { x: tx, y: hitY, z: tz };
+      }
+    }
+  }
+
+  if (refined === null) {
+    const directY = raycastSurfaceY(meshes, best.x, best.z, startY);
+    refined = { x: best.x, y: directY !== null ? directY : best.y, z: best.z };
+  }
+
+  return refined;
+}
+
 function findNodeByPattern(root, regex) {
   if (regex.test(root.name || '')) return root;
   for (const child of root.children) {
@@ -1145,8 +1354,8 @@ let activeView = 'photo';
 
 function updateCompareOverlayLayout() {
   if (!PHOTO_B64 || !compareOverlay) return;
-  const aspect = (photoCamera && Number(photoCamera.aspect) > 0)
-    ? Number(photoCamera.aspect)
+  const aspect = Number(CONFIG.photo_aspect) > 0
+    ? Number(CONFIG.photo_aspect)
     : (compareOverlay.naturalWidth > 0 && compareOverlay.naturalHeight > 0
         ? compareOverlay.naturalWidth / compareOverlay.naturalHeight
         : 1.5);
@@ -1172,7 +1381,7 @@ function setActiveButton(activeBtn) {
 function setCameraProjection(fovDeg) {
   camera.fov = fovDeg;
   camera.near = 0.1;
-  camera.far = 6000;
+  camera.far = Math.max(6000, widthM * 40);
   camera.updateProjectionMatrix();
 }
 
@@ -1195,79 +1404,76 @@ function syncControlsAfterPreset() {
 
 let modelLoaded = false;
 let triangleCount = 0;
-let rockCenter = new THREE.Vector3(0, waterZ + 1.0, 0);
+let rockCenter = new THREE.Vector3(0, 1.0, 0);
 let rockBox = new THREE.Box3();
 let rockMeshes = [];
 const rockMaterialPairs = [];
 const assetMaterialPairs = [];
-const lhSinkDepth = isPhotoMode ? 0.4 : 0.5;
-let lhWorldAnchor = new THREE.Vector3(lhSpot.x, lhSpot.y, lhSpot.z);
-let lhWorldBaseY = lhSpot.y - lhSinkDepth;
-let lhWorldTopY = lhSpot.y + 15.7;
+const lhSinkDepth = 0.4;
+let lhSurfaceY = 2.0;
+let lhWorldAnchor = new THREE.Vector3(0, 2.0, 0);
+let lhWorldBaseY = 1.6;
+let lhWorldTopY = 17.8;
 
 function applyPhotoView() {
   activeView = 'photo';
   setActiveButton(btnPhoto);
 
-  if (isPhotoMode && photoCamera) {
-    setCameraProjection(Number(photoCamera.vfov_deg));
+  const vfovDeg = Number(SCENE.vfov_deg);
+  const vfovRad = vfovDeg * DEG;
+  const tanHalfV = Math.tan(0.5 * vfovRad);
 
-    const camPos = new THREE.Vector3(
-      Number(photoCamera.pos[0]),
-      Number(photoCamera.pos[1]),
-      Number(photoCamera.pos[2])
-    );
-    const yaw = (Number(photoCamera.yaw_deg) || 0.0) * DEG;
-    const pitch = (Number(photoCamera.pitch_up_deg) || 0.0) * DEG;
+  const photoW = Number(CONFIG.photo_w);
+  const photoH = Number(CONFIG.photo_h);
+  const photoAspect = Number(CONFIG.photo_aspect);
 
-    const optDir = new THREE.Vector3(
-      Math.sin(yaw) * Math.cos(pitch),
-      Math.sin(pitch),
-      -Math.cos(yaw) * Math.cos(pitch)
-    ).normalize();
+  const basePx = SCENE.anchor.base_px;
+  const topPx = SCENE.anchor.top_px;
+  const anchorHeightM = Number(SCENE.anchor.height_m);
+  const camY = Number(SCENE.camera_height_above_sea_m);
 
-    const toAnchor = new THREE.Vector3().subVectors(lhWorldAnchor, camPos);
-    const anchorAlong = toAnchor.dot(optDir);
-    const targetDist = anchorAlong > 2.0 ? Math.min(100.0, anchorAlong) : 100.0;
+  // Normalized camera-space ray slopes for the lighthouse base and top in the photo
+  const sBase = (1.0 - 2.0 * (Number(basePx[1]) / photoH)) * tanHalfV;
+  const sTop = (1.0 - 2.0 * (Number(topPx[1]) / photoH)) * tanHalfV;
+  const sX = (2.0 * (Number(basePx[0]) / photoW) - 1.0) * photoAspect * tanHalfV;
 
-    if (controls.maxDistance < targetDist * 1.5) {
-      controls.maxDistance = targetDist * 1.5;
-    }
+  const thetaBase = Math.atan(sBase);
+  const thetaTop = Math.atan(sTop);
+  const deltaTheta = Math.max(Math.abs(thetaTop - thetaBase), 1e-4);
+  const T = Math.tan(deltaTheta);
 
-    camera.position.copy(camPos);
-    controls.target.copy(camPos).addScaledVector(optDir, targetDist);
-    syncControlsAfterPreset();
-    return;
+  // Solve horizontal distance D along +Z so lighthouse's angular height matches the photo
+  const lyBase = lhSurfaceY;
+  const a = lyBase - camY;
+  const b = lyBase + anchorHeightM - camY;
+  const disc = Math.max(anchorHeightM * anchorHeightM - 4.0 * T * T * a * b, 0.0);
+  const distZ = (anchorHeightM + Math.sqrt(disc)) / (2.0 * T);
+
+  // Pitch so the lighthouse base sits at anchor.base_px[1]
+  const alphaBase = Math.atan2(a, distZ);
+  const pitch = alphaBase - thetaBase;
+
+  // Depth along camera forward axis to the lighthouse base
+  const zCamBase = a * Math.sin(pitch) + distZ * Math.cos(pitch);
+
+  // Sideways shift so the lighthouse sits at anchor.base_px[0]
+  const camX = lhWorldAnchor.x - sX * zCamBase;
+  const camZ = lhWorldAnchor.z + distZ;
+
+  const optDir = new THREE.Vector3(
+    0.0,
+    Math.sin(pitch),
+    -Math.cos(pitch)
+  ).normalize();
+
+  const targetDist = Math.max(zCamBase, 10.0);
+  if (controls.maxDistance < targetDist * 2.0) {
+    controls.maxDistance = targetDist * 2.0;
   }
 
-  setCameraProjection(22);
-
-  const dist = 1.1 * sizeM;
-  const swX = -Math.SQRT1_2;
-  const swZ = Math.SQRT1_2;
-  const camX = lhWorldAnchor.x + swX * dist;
-  const camY = waterZ + 4.0;
-  const camZ = lhWorldAnchor.z + swZ * dist;
-
-  // View direction from camera to lighthouse (horizontal NE)
-  const viewDir = new THREE.Vector3(lhWorldAnchor.x - camX, 0.0, lhWorldAnchor.z - camZ).normalize();
-  const rightDir = new THREE.Vector3(-viewDir.z, 0.0, viewDir.x);
-
-  const halfH = dist * Math.tan(0.5 * camera.fov * DEG);
-  const halfW = halfH * camera.aspect;
-
-  // Shift target left so the lighthouse stands in the right third of the frame
-  const targetShiftLeft = 0.42 * halfW;
-  const lhHeight = Math.max(lhWorldTopY - lhWorldBaseY, 4.0);
-  const desiredTargetY = lhWorldBaseY + 0.36 * lhHeight;
-  const targetY = Math.max(desiredTargetY, lhWorldTopY - 0.80 * halfH);
-
+  setCameraProjection(vfovDeg);
   camera.position.set(camX, camY, camZ);
-  controls.target.set(
-    lhWorldAnchor.x - rightDir.x * targetShiftLeft,
-    targetY,
-    lhWorldAnchor.z - rightDir.z * targetShiftLeft
-  );
+  controls.target.copy(camera.position).addScaledVector(optDir, targetDist);
   syncControlsAfterPreset();
 }
 
@@ -1276,8 +1482,8 @@ function applyFarView() {
   setCompareVisible(false);
   setActiveButton(btnFar);
   setCameraProjection(40);
-  const target = isPhotoMode ? lhWorldAnchor : rockCenter;
-  const dist = (isPhotoMode ? 1.0 : 0.9) * sizeM;
+  const target = lhWorldAnchor;
+  const dist = 1.0 * widthM;
   const elev = 20.0 * DEG;
   const horiz = dist * Math.cos(elev);
   const vert = dist * Math.sin(elev);
@@ -1295,8 +1501,8 @@ function applyDroneView() {
   setCompareVisible(false);
   setActiveButton(btnDrone);
   setCameraProjection(40);
-  const target = isPhotoMode ? lhWorldAnchor : rockCenter;
-  const dist = (isPhotoMode ? 0.6 : 0.72) * sizeM;
+  const target = lhWorldAnchor;
+  const dist = 0.6 * widthM;
   const elev = 42.0 * DEG;
   const horiz = dist * Math.cos(elev);
   const vert = dist * Math.sin(elev);
@@ -1315,20 +1521,19 @@ function applyStandingView() {
   setActiveButton(btnStanding);
   setCameraProjection(40);
 
-  // 12 m south-west of the lighthouse base (three.js axes: -X west, +Z south)
   const swX = -Math.SQRT1_2;
   const swZ = Math.SQRT1_2;
+  const startY = rockBox.max.y + 50.0;
 
   let standX = lhWorldAnchor.x + swX * 12.0;
   let standZ = lhWorldAnchor.z + swZ * 12.0;
   let hitY = null;
   let fallbackHit = null;
 
-  // Cast straight down from y = 200 against ROCK mesh only; step 2 m inward on miss
   for (let d = 12.0; d >= 2.0; d -= 2.0) {
     const tx = lhWorldAnchor.x + swX * d;
     const tz = lhWorldAnchor.z + swZ * d;
-    const y = raycastSurfaceY(rockMeshes, tx, tz, 200.0);
+    const y = raycastSurfaceY(rockMeshes, tx, tz, startY);
     if (y !== null) {
       if (fallbackHit === null) {
         fallbackHit = { x: tx, z: tz, y };
@@ -1350,7 +1555,7 @@ function applyStandingView() {
     } else {
       standX = lhWorldAnchor.x + swX * 4.0;
       standZ = lhWorldAnchor.z + swZ * 4.0;
-      hitY = Math.max(lhWorldBaseY, waterZ);
+      hitY = Math.max(lhSurfaceY, waterZ);
     }
   }
 
@@ -1364,11 +1569,11 @@ function applyTopView() {
   setCompareVisible(false);
   setActiveButton(btnTop);
   setCameraProjection(40);
-  controls.target.copy(rockCenter);
+  controls.target.copy(lhWorldAnchor);
   camera.position.set(
-    rockCenter.x,
-    rockCenter.y + 1.55 * sizeM,
-    rockCenter.z + 0.008 * sizeM
+    lhWorldAnchor.x,
+    lhWorldAnchor.y + 1.55 * widthM,
+    lhWorldAnchor.z + 0.008 * widthM
   );
   syncControlsAfterPreset();
 }
@@ -1389,7 +1594,7 @@ chkClay.addEventListener('change', () => {
   }
 });
 
-if (isPhotoMode && PHOTO_B64) {
+if (PHOTO_B64) {
   lblCompare.style.display = 'inline-flex';
   compareOverlay.onload = updateCompareOverlayLayout;
   compareOverlay.src = 'data:image/jpeg;base64,' + PHOTO_B64;
@@ -1414,100 +1619,79 @@ async function init() {
     loader.parse(glbBuffer, '', resolve, reject);
   });
 
-  const root = gltf.scene;
-  root.updateMatrixWorld(true);
+  const rockRoot = gltf.scene;
+  const rockGroup = new THREE.Group();
+  rockGroup.name = 'RockGroup';
+  rockGroup.add(rockRoot);
 
-  let baseFlipY = false;
-  root.traverse((obj) => {
-    if (obj.isMesh) {
-      rockMeshes.push(obj);
-      const origMat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
-      if (origMat && origMat.map) {
-        baseFlipY = origMat.map.flipY;
-      }
-    }
-  });
+  // Rotate about Y first if --front-deg is set
+  rockRoot.rotation.y = frontDeg * DEG;
+  rockGroup.updateMatrixWorld(true);
 
-  const texPromises = [
-    loadImageTexture('image/png', NORMAL_B64, {
-      colorSpace: THREE.NoColorSpace,
-      wrap: THREE.ClampToEdgeWrapping,
-      flipY: baseFlipY,
-      anisotropy: maxAniso
-    }),
-    loadImageTexture('image/jpeg', CAVITY_B64, {
-      colorSpace: THREE.NoColorSpace,
-      wrap: THREE.ClampToEdgeWrapping,
-      flipY: baseFlipY,
-      anisotropy: maxAniso
-    }),
-    loadImageTexture('image/jpeg', DETAIL_B64, {
-      colorSpace: THREE.SRGBColorSpace,
-      wrap: THREE.RepeatWrapping,
-      flipY: true,
-      anisotropy: maxAniso
-    }),
-    ALBEDO_B64
-      ? loadImageTexture('image/jpeg', ALBEDO_B64, {
-          colorSpace: THREE.SRGBColorSpace,
-          wrap: THREE.ClampToEdgeWrapping,
-          flipY: false,
-          anisotropy: maxAniso
-        })
-      : Promise.resolve(null)
-  ];
+  // Uniform scale so horizontal width seen from the front (+X/-X) equals widthM
+  const rawBox = new THREE.Box3().setFromObject(rockGroup);
+  const rawWidth = rawBox.max.x - rawBox.min.x;
+  const scaleFactor = widthM / Math.max(rawWidth, 1e-6);
+  rockGroup.scale.setScalar(scaleFactor);
+  rockGroup.updateMatrixWorld(true);
 
-  const [worldNormalTex, cavityTex, detailTex, gradedAlbedoTex] = await Promise.all(texPromises);
+  // Translate so lowest point sits at y = -3, centred in x (and z), front edge toward +z
+  const scaledBox = new THREE.Box3().setFromObject(rockGroup);
+  rockGroup.position.set(
+    -0.5 * (scaledBox.min.x + scaledBox.max.x),
+    -3.0 - scaledBox.min.y,
+    -0.5 * (scaledBox.min.z + scaledBox.max.z)
+  );
+  rockGroup.updateMatrixWorld(true);
 
-  const clayMat = createClayMaterial(worldNormalTex);
-  const assetClayMat = new THREE.MeshStandardMaterial({
-    color: 0xb2b6bc,
-    roughness: 0.88,
-    metalness: 0.0
-  });
-
+  const processedMaterials = new Map();
   triangleCount = 0;
-  for (const mesh of rockMeshes) {
-    const geom = mesh.geometry;
+
+  rockRoot.traverse((obj) => {
+    if (!obj.isMesh) return;
+    rockMeshes.push(obj);
+
+    const geom = obj.geometry;
     triangleCount += geom.index
       ? Math.round(geom.index.count / 3)
       : Math.round(geom.attributes.position.count / 3);
 
-    const origMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-    let baseMap = origMat && origMat.map ? origMat.map : null;
-    let baseColor = origMat && origMat.color ? origMat.color : null;
-    if (gradedAlbedoTex) {
-      baseMap = gradedAlbedoTex;
-      baseColor = new THREE.Color(0xffffff);
-    } else if (baseMap) {
-      baseMap.anisotropy = maxAniso;
+    const origMat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+    let mats = processedMaterials.get(origMat);
+    if (!mats) {
+      mats = configureRockMaterial(origMat, maxAniso);
+      processedMaterials.set(origMat, mats);
     }
-    const rockMat = createRockMaterial(baseMap, baseColor, worldNormalTex, cavityTex, detailTex);
 
-    mesh.material = rockMat;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    rockMaterialPairs.push({ mesh, rockMat, clayMat });
-  }
+    obj.material = mats.rockMat;
+    obj.castShadow = true;
+    obj.receiveShadow = true;
+    rockMaterialPairs.push({ mesh: obj, rockMat: mats.rockMat, clayMat: mats.clayMat });
+  });
 
-  scene.add(root);
-  root.updateMatrixWorld(true);
+  scene.add(rockGroup);
+  rockGroup.updateMatrixWorld(true);
 
-  rockBox.setFromObject(root);
+  rockBox.setFromObject(rockGroup);
   const centerXZ = new THREE.Vector3();
   rockBox.getCenter(centerXZ);
   const visibleMinY = Math.max(rockBox.min.y, waterZ);
   const targetY = visibleMinY + Math.max(rockBox.max.y - visibleMinY, 0.3) / 3.0;
   rockCenter.set(centerXZ.x, targetY, centerXZ.z);
 
-  // Lighthouse anchor from anchor_world (photo mode) or Python heightfield analysis (default mode)
-  const spotHitY = raycastSurfaceY(rockMeshes, lhSpot.x, lhSpot.z, 200.0);
-  const spotSurfY = spotHitY !== null ? spotHitY : lhSpot.y;
-  lhWorldAnchor.set(lhSpot.x, spotSurfY, lhSpot.z);
-  lhWorldBaseY = spotSurfY - lhSinkDepth;
-  lhWorldTopY = lhWorldBaseY + 16.2;
+  // Find lighthouse spot in back-right quarter (>= 4 m from mesh edge)
+  const lhSpot = findLighthouseSpotOnRock(rockMeshes, rockBox);
+  lhSurfaceY = lhSpot.y;
+  lhWorldAnchor.set(lhSpot.x, lhSurfaceY, lhSpot.z);
+  lhWorldBaseY = lhSurfaceY - lhSinkDepth;
+  lhWorldTopY = lhWorldBaseY + Number(SCENE.anchor.height_m || 16.2);
 
   const shadowBox = rockBox.clone();
+  const assetClayMat = new THREE.MeshStandardMaterial({
+    color: 0xb2b6bc,
+    roughness: 0.88,
+    metalness: 0.0
+  });
 
   if (ASSETS_B64) {
     const assetsBuffer = decodeBase64ToArrayBuffer(ASSETS_B64);
@@ -1516,12 +1700,8 @@ async function init() {
     });
 
     const assetsRoot = assetsGltf.scene;
-    if (isPhotoMode && photoCamera && Number(photoCamera.yaw_deg)) {
-      assetsRoot.rotation.y = -Number(photoCamera.yaw_deg) * DEG;
-    }
     assetsRoot.updateMatrixWorld(true);
 
-    // Measure lighthouse base centre in the asset's frame
     let lhBaseCenterX = -0.7;
     let lhBaseCenterZ = 3.0;
     let lhLocalBaseY = 10.2;
@@ -1535,15 +1715,14 @@ async function init() {
       }
     }
 
-    // Translate the whole group so the lighthouse base sits lhSinkDepth into the rock surface
     assetsRoot.position.set(
       lhSpot.x - lhBaseCenterX,
-      (spotSurfY - lhSinkDepth) - lhLocalBaseY,
+      (lhSurfaceY - lhSinkDepth) - lhLocalBaseY,
       lhSpot.z - lhBaseCenterZ
     );
     assetsRoot.updateMatrixWorld(true);
 
-    // Snap people and handrail individually to the rock surface below them
+    const snapStartY = rockBox.max.y + 50.0;
     const snapNodes = [];
     collectSnapNodes(assetsRoot, snapNodes);
     for (const node of snapNodes) {
@@ -1552,7 +1731,7 @@ async function init() {
       if (box.isEmpty()) continue;
       const cx = 0.5 * (box.min.x + box.max.x);
       const cz = 0.5 * (box.min.z + box.max.z);
-      const hitY = raycastSurfaceY(rockMeshes, cx, cz, 200.0);
+      const hitY = raycastSurfaceY(rockMeshes, cx, cz, snapStartY);
       if (hitY !== null) {
         const deltaY = (hitY - 0.03) - box.min.y;
         const worldPos = new THREE.Vector3();
@@ -1567,25 +1746,24 @@ async function init() {
     }
 
     assetsRoot.traverse((obj) => {
-      if (obj.isMesh) {
-        const geom = obj.geometry;
-        triangleCount += geom.index
-          ? Math.round(geom.index.count / 3)
-          : Math.round(geom.attributes.position.count / 3);
+      if (!obj.isMesh) return;
+      const geom = obj.geometry;
+      triangleCount += geom.index
+        ? Math.round(geom.index.count / 3)
+        : Math.round(geom.attributes.position.count / 3);
 
-        obj.castShadow = true;
-        obj.receiveShadow = true;
+      obj.castShadow = true;
+      obj.receiveShadow = true;
 
-        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        for (const m of mats) {
-          if (m && m.map) m.map.anisotropy = maxAniso;
-        }
-        assetMaterialPairs.push({
-          mesh: obj,
-          origMat: obj.material,
-          clayMat: assetClayMat
-        });
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        if (m && m.map) m.map.anisotropy = maxAniso;
       }
+      assetMaterialPairs.push({
+        mesh: obj,
+        origMat: obj.material,
+        clayMat: assetClayMat
+      });
     });
 
     scene.add(assetsRoot);
@@ -1603,7 +1781,6 @@ async function init() {
         lhWorldBaseY = lhWorldBox.min.y;
         lhWorldTopY = lhWorldBox.max.y;
 
-        // Measure base footprint radius from lower vertices of the lighthouse
         const vTmp = new THREE.Vector3();
         let maxR2 = 0.0;
         lhNode.traverse((obj) => {
@@ -1629,7 +1806,6 @@ async function init() {
       }
     }
 
-    // Add a 0.6 m high dark concrete cylindrical plinth slightly wider than the base
     const plinthHeight = 0.6;
     const plinthRadius = lhBaseRadius + 0.35;
     const plinthGeo = new THREE.CylinderGeometry(plinthRadius, plinthRadius, plinthHeight, 32);
@@ -1666,6 +1842,8 @@ async function init() {
     shadowBox.union(new THREE.Box3().setFromObject(plinthMesh));
   }
 
+  viewerState.lhSpot = { x: lhWorldAnchor.x, y: lhSurfaceY, z: lhWorldAnchor.z };
+
   fitShadowCameraToBox(sunLight, shadowBox, sunDir);
   applyPhotoView();
 
@@ -1689,7 +1867,6 @@ function animate(now) {
 
   uTime.value = now * 0.001;
 
-  // Dynamically limit polar angle so camera can never go below the sea
   updateMaxPolarAngle();
   controls.update();
 
@@ -1734,9 +1911,21 @@ requestAnimationFrame(animate);
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Build a self-contained Three.js HTML viewer from work folder assets."
+        description="Build a self-contained Three.js HTML viewer for a textured 3D rock mesh."
     )
-    parser.add_argument("--work", required=True, help="Work folder containing rock.glb and maps.")
+    parser.add_argument("--work", required=True, help="Work folder containing model.glb, photo.png, scene.json.")
+    parser.add_argument(
+        "--width-m",
+        type=float,
+        default=80.0,
+        help="Target horizontal width of the rock seen from the front in metres (default: 80).",
+    )
+    parser.add_argument(
+        "--front-deg",
+        type=float,
+        default=0.0,
+        help="Optional Y-axis rotation in degrees applied before scaling/placement (default: 0).",
+    )
     parser.add_argument(
         "--assets",
         default=None,
@@ -1748,15 +1937,11 @@ def main() -> None:
     if not work.is_dir():
         raise FileNotFoundError(f"Work folder not found: {work}")
 
-    required = {
-        "glb": work / "rock.glb",
-        "height": work / "height.npy",
-        "mask": work / "mask.png",
-        "joints": work / "joints.png",
-        "detail": work / "detail.png",
-        "meta": work / "meta.json",
-    }
-    for name, path in required.items():
+    model_path = work / "model.glb"
+    scene_path = work / "scene.json"
+    photo_path = work / "photo.png"
+
+    for name, path in (("model.glb", model_path), ("scene.json", scene_path), ("photo.png", photo_path)):
         if not path.is_file():
             raise FileNotFoundError(f"Missing required input ({name}): {path}")
 
@@ -1768,166 +1953,44 @@ def main() -> None:
         default_assets = work / "assets.glb"
         assets_path = default_assets if default_assets.is_file() else None
 
-    albedo_graded_path = work / "albedo_graded.png"
-    has_graded_albedo = albedo_graded_path.is_file()
+    scene_cfg = json.loads(scene_path.read_text(encoding="utf-8"))
+    for key in ("vfov_deg", "anchor", "camera_height_above_sea_m"):
+        if key not in scene_cfg:
+            raise KeyError(f"scene.json is missing required key: {key}")
+    anchor = scene_cfg["anchor"]
+    for key in ("base_px", "top_px", "height_m"):
+        if key not in anchor:
+            raise KeyError(f"scene.json anchor is missing required key: {key}")
 
-    meta = json.loads(required["meta"].read_text(encoding="utf-8"))
-    for key in ("size_m", "res", "water_z"):
-        if key not in meta:
-            raise KeyError(f"meta.json is missing required key: {key}")
+    print(f"Loading and shrinking {model_path}...")
+    raw_glb = model_path.read_bytes()
+    shrunk_glb, bounds = reencode_glb_textures(raw_glb)
 
-    size_m = float(meta["size_m"])
-    res = int(meta["res"])
-    water_z = float(meta["water_z"])
-    pixel_size = size_m / float(res)
-
-    layout_path = work / "layout.json"
-    is_photo_mode = (
-        meta.get("mode") == "photo"
-        and "camera" in meta
-        and "anchor_world" in meta
-        and layout_path.is_file()
-    )
-
+    bmin = bounds["min"]
+    bmax = bounds["max"]
+    bext = bounds["extents"]
+    print(f"GLB size: {fmt_size(len(raw_glb))} -> {fmt_size(len(shrunk_glb))}")
     print(
-        f"Loaded meta.json: mode={'photo' if is_photo_mode else 'default'}, "
-        f"size_m={size_m:.3f}, res={res}, water_z={water_z:.3f}, pixel_size={pixel_size:.5f} m"
+        f"Mesh geometry: {bounds['vertices']:,} vertices, {bounds['triangles']:,} triangles"
     )
+    print("Mesh bounding box (model space):")
+    print(f"  min     = ({bmin[0]:.4f}, {bmin[1]:.4f}, {bmin[2]:.4f})")
+    print(f"  max     = ({bmax[0]:.4f}, {bmax[1]:.4f}, {bmax[2]:.4f})")
+    print(f"  extents = ({bext[0]:.4f}, {bext[1]:.4f}, {bext[2]:.4f})  [X=width, Y=height, Z=depth]")
+    print("  up axis = +Y (glTF standard Y-up)")
 
-    height = np.load(required["height"]).astype(np.float32)
-    if height.ndim != 2:
-        raise ValueError(f"Expected 2D height.npy, got shape {height.shape}")
-    if not np.all(np.isfinite(height)):
-        finite_min = float(np.nanmin(height[np.isfinite(height)])) if np.any(np.isfinite(height)) else water_z
-        height = np.where(np.isfinite(height), height, finite_min).astype(np.float32)
-    print(f"Loaded height.npy: shape={height.shape}, min={float(height.min()):.3f} m, max={float(height.max()):.3f} m")
-
-    photo_bytes = b""
-    photo_aspect_from_img: float | None = None
-
-    if is_photo_mode:
-        layout = json.loads(layout_path.read_text(encoding="utf-8"))
-        for key in ("tile_min_xy", "camera", "anchor_world"):
-            if key not in layout:
-                raise KeyError(f"layout.json is missing required key: {key}")
-
-        tile_min_xy = layout["tile_min_xy"]
-        tile_center_xy = (
-            float(tile_min_xy[0]) + 0.5 * size_m,
-            float(tile_min_xy[1]) + 0.5 * size_m,
+    print(f"Encoding compare photo JPEG (max 960 wide) from {photo_path}...")
+    with Image.open(photo_path) as photo_img:
+        photo_bytes, photo_w, photo_h, photo_aspect = build_compare_photo(
+            photo_img, target_width=960, quality=85
         )
-
-        cam_cfg = {**meta["camera"], **layout["camera"]}
-        for key in ("pos", "pitch_up_deg", "vfov_deg"):
-            if key not in cam_cfg:
-                raise KeyError(f"camera configuration is missing required key: {key}")
-
-        anchor_world = layout.get("anchor_world", meta["anchor_world"])
-        cam_three = world_to_three(cam_cfg["pos"], tile_center_xy)
-        anchor_three = world_to_three(anchor_world, tile_center_xy)
-
-        photo_path = work / "photo.png"
-        if photo_path.is_file():
-            print(f"Encoding compare photo JPEG (960 wide) from {photo_path}...")
-            with Image.open(photo_path) as photo_img:
-                photo_bytes, photo_aspect_from_img = build_compare_photo(
-                    photo_img, target_width=960, quality=85
-                )
-        else:
-            print(f"Warning: {photo_path} not found; Compare overlay will be unavailable")
-
-        photo_aspect = float(
-            cam_cfg.get("aspect", photo_aspect_from_img if photo_aspect_from_img is not None else 1.5)
-        )
-        yaw_deg = float(cam_cfg.get("yaw_deg", 0.0))
-        pitch_up_deg = float(cam_cfg["pitch_up_deg"])
-        vfov_deg = float(cam_cfg["vfov_deg"])
-
-        print(
-            f"Photo-scale layout: tile_min_xy=({float(tile_min_xy[0]):.2f}, {float(tile_min_xy[1]):.2f}), "
-            f"tile_center=({tile_center_xy[0]:.2f}, {tile_center_xy[1]:.2f})"
-        )
-        print(
-            f"Photo camera: world={cam_cfg['pos']} -> three=({cam_three[0]:.2f}, {cam_three[1]:.2f}, {cam_three[2]:.2f}), "
-            f"yaw={yaw_deg:.2f} deg, pitch_up={pitch_up_deg:.2f} deg, vfov={vfov_deg:.2f} deg, aspect={photo_aspect:.4f}"
-        )
-        print(
-            f"Anchor: world={anchor_world} -> three=({anchor_three[0]:.2f}, {anchor_three[1]:.2f}, {anchor_three[2]:.2f})"
-        )
-
-        meta_payload = {
-            "mode": "photo",
-            "size_m": size_m,
-            "res": res,
-            "water_z": water_z,
-            "lighthouse_spot": {
-                "x": anchor_three[0],
-                "y": anchor_three[1],
-                "z": anchor_three[2],
-            },
-            "photo_camera": {
-                "pos": cam_three,
-                "yaw_deg": yaw_deg,
-                "pitch_up_deg": pitch_up_deg,
-                "vfov_deg": vfov_deg,
-                "aspect": photo_aspect,
-            },
-        }
-    else:
-        print("Finding broadest high area for lighthouse placement (3 m blur, >= 12 m from outline)...")
-        with Image.open(required["mask"]) as mask_img:
-            lh_spot = find_lighthouse_spot(
-                height,
-                mask_img=mask_img,
-                size_m=size_m,
-                blur_m=3.0,
-                min_edge_dist_m=12.0,
-            )
-        print(
-            f"Lighthouse spot: x={lh_spot['x']:.2f} m, z={lh_spot['z']:.2f} m, "
-            f"surface_y={lh_spot['y']:.2f} m, blur3m_y={lh_spot['blur_y']:.2f} m, "
-            f"edge_dist={lh_spot['edge_dist_m']:.2f} m (row={lh_spot['row']}, col={lh_spot['col']})"
-        )
-
-        meta_payload = {
-            "mode": "default",
-            "size_m": size_m,
-            "res": res,
-            "water_z": water_z,
-            "lighthouse_spot": {
-                "x": lh_spot["x"],
-                "y": lh_spot["y"],
-                "z": lh_spot["z"],
-            },
-        }
-
-    print("Building 2048x2048 world-space normal map PNG...")
-    normal_bytes = build_normal_map(height, pixel_size=pixel_size, out_size=2048)
-
-    print("Building 1024x1024 cavity map JPEG...")
-    with Image.open(required["joints"]) as joints_img, Image.open(required["mask"]) as mask_img:
-        cavity_bytes = build_cavity_map(
-            height,
-            joints_img=joints_img,
-            mask_img=mask_img,
-            size_m=size_m,
-            out_size=1024,
-        )
-
-    print("Preparing 1024x1024 detail texture JPEG...")
-    with Image.open(required["detail"]) as detail_img:
-        detail_bytes, detail_mean = build_detail_texture(detail_img, out_size=1024)
     print(
-        f"Detail linear mean RGB: ({detail_mean[0]:.4f}, {detail_mean[1]:.4f}, {detail_mean[2]:.4f})"
+        f"Photo: {photo_w}x{photo_h} (aspect={photo_aspect:.4f}), "
+        f"vfov={float(scene_cfg['vfov_deg']):.2f} deg, "
+        f"cam_h={float(scene_cfg['camera_height_above_sea_m']):.2f} m, "
+        f"anchor base_px={anchor['base_px']}, top_px={anchor['top_px']}, height_m={float(anchor['height_m']):.2f}"
     )
-
-    albedo_bytes = b""
-    if has_graded_albedo:
-        print(f"Encoding graded albedo JPEG (max 2048, quality 90) from {albedo_graded_path}...")
-        with Image.open(albedo_graded_path) as albedo_img:
-            albedo_bytes = build_graded_albedo(albedo_img, max_size=2048, quality=90)
-    else:
-        print("No albedo_graded.png found; using texture embedded inside rock.glb")
+    print(f"Placement options: width_m={args.width_m:.2f} m, front_deg={args.front_deg:.2f} deg")
 
     assets_bytes = b""
     if assets_path is not None:
@@ -1936,26 +1999,32 @@ def main() -> None:
     else:
         print("No assets.glb found; viewer will display rock only")
 
-    glb_bytes = required["glb"].read_bytes()
+    config_payload = {
+        "width_m": float(args.width_m),
+        "front_deg": float(args.front_deg),
+        "photo_w": int(photo_w),
+        "photo_h": int(photo_h),
+        "photo_aspect": float(photo_aspect),
+        "scene": {
+            "vfov_deg": float(scene_cfg["vfov_deg"]),
+            "camera_height_above_sea_m": float(scene_cfg["camera_height_above_sea_m"]),
+            "anchor": {
+                "base_px": [float(anchor["base_px"][0]), float(anchor["base_px"][1])],
+                "top_px": [float(anchor["top_px"][0]), float(anchor["top_px"][1])],
+                "height_m": float(anchor["height_m"]),
+            },
+        },
+    }
 
-    glb_b64 = base64.b64encode(glb_bytes).decode("ascii")
-    albedo_b64 = base64.b64encode(albedo_bytes).decode("ascii") if albedo_bytes else ""
+    glb_b64 = base64.b64encode(shrunk_glb).decode("ascii")
     assets_b64 = base64.b64encode(assets_bytes).decode("ascii") if assets_bytes else ""
-    normal_b64 = base64.b64encode(normal_bytes).decode("ascii")
-    cavity_b64 = base64.b64encode(cavity_bytes).decode("ascii")
-    detail_b64 = base64.b64encode(detail_bytes).decode("ascii")
-    photo_b64 = base64.b64encode(photo_bytes).decode("ascii") if photo_bytes else ""
+    photo_b64 = base64.b64encode(photo_bytes).decode("ascii")
 
     html = (
         HTML_TEMPLATE
-        .replace("__META_JSON__", json.dumps(meta_payload))
-        .replace("__DETAIL_MEAN_JSON__", json.dumps(detail_mean))
+        .replace("__CONFIG_JSON__", json.dumps(config_payload))
         .replace("__GLB_B64__", glb_b64)
-        .replace("__ALBEDO_B64__", albedo_b64)
         .replace("__ASSETS_B64__", assets_b64)
-        .replace("__NORMAL_B64__", normal_b64)
-        .replace("__CAVITY_B64__", cavity_b64)
-        .replace("__DETAIL_B64__", detail_b64)
         .replace("__PHOTO_B64__", photo_b64)
     )
 
@@ -1964,16 +2033,10 @@ def main() -> None:
     out_path.write_bytes(html_bytes)
 
     print("Embedded part sizes:")
-    print(f"  rock.glb     : raw {fmt_size(len(glb_bytes))} | base64 {fmt_size(len(glb_b64))}")
-    if albedo_bytes:
-        print(f"  albedo.jpg   : raw {fmt_size(len(albedo_bytes))} | base64 {fmt_size(len(albedo_b64))}")
+    print(f"  model.glb    : raw {fmt_size(len(shrunk_glb))} | base64 {fmt_size(len(glb_b64))}")
     if assets_bytes:
         print(f"  assets.glb   : raw {fmt_size(len(assets_bytes))} | base64 {fmt_size(len(assets_b64))}")
-    print(f"  normal.png   : raw {fmt_size(len(normal_bytes))} | base64 {fmt_size(len(normal_b64))}")
-    print(f"  cavity.jpg   : raw {fmt_size(len(cavity_bytes))} | base64 {fmt_size(len(cavity_b64))}")
-    print(f"  detail.jpg   : raw {fmt_size(len(detail_bytes))} | base64 {fmt_size(len(detail_b64))}")
-    if photo_bytes:
-        print(f"  photo.jpg    : raw {fmt_size(len(photo_bytes))} | base64 {fmt_size(len(photo_b64))}")
+    print(f"  photo.jpg    : raw {fmt_size(len(photo_bytes))} | base64 {fmt_size(len(photo_b64))}")
     print(f"Wrote {out_path}: {fmt_size(len(html_bytes))}")
 
 
