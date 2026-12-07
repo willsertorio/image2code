@@ -4,14 +4,40 @@
     python viewer.py <scene_folder> --out <viewer.html>
 
 Axes: Y up, metres, sea/zero at y = 0, the photographer looks along -z.
-Every GLB, the photo and scene.json are embedded; only three.js comes from a CDN.
+Every GLB, tree card PNG, the photo and scene.json are embedded; only three.js comes from a CDN.
 """
-import argparse, base64, io, json, os
+import argparse, base64, glob, io, json, os
 from PIL import Image
 
 
 def b64(data):
     return base64.b64encode(data).decode("ascii")
+
+
+def expand_scatter_globs(layout, root):
+    for g in layout.get("scatter", []) or []:
+        raw_files = g.get("files", [])
+        raw_weights = g.get("weights")
+        has_weights = isinstance(raw_weights, list) and len(raw_weights) == len(raw_files)
+        new_files, new_weights = [], []
+        for idx, entry in enumerate(raw_files):
+            w = raw_weights[idx] if has_weights else 1
+            if glob.has_magic(entry):
+                matches = sorted(glob.glob(os.path.join(root, entry)))
+                if not matches:
+                    raise FileNotFoundError(f"scatter glob matched no files: {entry}")
+                for m in matches:
+                    rel = os.path.relpath(m, root).replace(os.sep, "/")
+                    new_files.append(rel)
+                    if has_weights:
+                        new_weights.append(w)
+            else:
+                new_files.append(entry)
+                if has_weights:
+                    new_weights.append(w)
+        g["files"] = new_files
+        if has_weights:
+            g["weights"] = new_weights
 
 
 def main():
@@ -22,6 +48,7 @@ def main():
     root = os.path.abspath(a.scene_dir)
     scene_path = os.path.join(root, "scene.json")
     layout = json.load(open(scene_path))
+    expand_scatter_globs(layout, root)
 
     files = [p["file"] for p in layout.get("pieces", [])]
     for g in layout.get("scatter", []) or []:
@@ -30,13 +57,21 @@ def main():
         files.append(layout["assets"]["file"])
 
     glbs = {}
+    cards = {}
     total_raw = 0
     for f in files:
-        if f not in glbs:
-            raw = open(os.path.join(root, f), "rb").read()
-            glbs[f] = b64(raw)
-            total_raw += len(raw)
-            print(f"  glb   {f:28s} {len(raw) / 1e6:6.2f} MB")
+        if f.lower().endswith(".png"):
+            if f not in cards:
+                raw = open(os.path.join(root, f), "rb").read()
+                cards[f] = b64(raw)
+                total_raw += len(raw)
+                print(f"  card  {f:28s} {len(raw) / 1e6:6.2f} MB")
+        else:
+            if f not in glbs:
+                raw = open(os.path.join(root, f), "rb").read()
+                glbs[f] = b64(raw)
+                total_raw += len(raw)
+                print(f"  glb   {f:28s} {len(raw) / 1e6:6.2f} MB")
 
     photo = {"data": "", "w": 3, "h": 2}
     if layout.get("photo"):
@@ -50,8 +85,8 @@ def main():
         photo = {"data": b64(raw_p), "w": im.width, "h": im.height}
         print(f"  photo {layout['photo']:28s} {len(raw_p) / 1e6:6.2f} MB ({im.width}x{im.height})")
 
-    print(f"  total embedded                     {total_raw / 1e6:6.2f} MB ({len(glbs)} meshes)")
-    data = json.dumps({"layout": layout, "glbs": glbs, "photo": photo}).replace("</", "<\\/")
+    print(f"  total embedded                     {total_raw / 1e6:6.2f} MB ({len(glbs)} meshes, {len(cards)} cards)")
+    data = json.dumps({"layout": layout, "glbs": glbs, "cards": cards, "photo": photo}).replace("</", "<\\/")
     html = TEMPLATE.replace("/*__DATA__*/null", data)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, "w") as f:
@@ -262,8 +297,8 @@ if (T) {
   sceneBox.expandByObject(mesh);
 }
 
-// ---------- models (load each GLB once) ----------
-const loader = new GLTFLoader(), glbCache = new Map();
+// ---------- models (load each GLB / card once) ----------
+const loader = new GLTFLoader(), glbCache = new Map(), cardCache = new Map();
 function loadGLB(file) {
   if (!glbCache.has(file)) {
     glbCache.set(file, (async () => {
@@ -274,6 +309,52 @@ function loadGLB(file) {
     })());
   }
   return glbCache.get(file);
+}
+function loadCard(file) {
+  if (!cardCache.has(file)) {
+    cardCache.set(file, new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const tex = new THREE.Texture(img);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.generateMipmaps = true;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+        tex.needsUpdate = true;
+        resolve({ tex, aspect: img.naturalWidth / Math.max(1, img.naturalHeight) });
+      };
+      img.onerror = () => reject(new Error('card load failed: ' + file));
+      img.src = 'data:image/png;base64,' + D.cards[file];
+    }));
+  }
+  return cardCache.get(file);
+}
+function buildCardGeometry(aspect) {
+  const hw = aspect * 0.5;
+  const pos = [], nor = [], uv = [], idx = [];
+  for (let k = 0; k < 3; k++) {
+    const a = rad(k * 60), ca = Math.cos(a), sa = Math.sin(a);
+    let nx = -sa * 0.35, ny = 1.0, nz = ca * 0.35;
+    const nl = Math.hypot(nx, ny, nz);
+    nx /= nl; ny /= nl; nz /= nl;
+    const b = k * 4;
+    pos.push(
+      -hw * ca, 0, -hw * sa,
+       hw * ca, 0,  hw * sa,
+       hw * ca, 1,  hw * sa,
+      -hw * ca, 1, -hw * sa
+    );
+    for (let i = 0; i < 4; i++) nor.push(nx, ny, nz);
+    uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  return geo;
 }
 function cloneGLB(src) {
   const c = src.clone(true);
@@ -341,7 +422,7 @@ async function addPiece(p) {
   pieces[p.name] = holder; sceneBox.expandByObject(holder);
 }
 
-// ---------- scatter (instanced trees) ----------
+// ---------- scatter (instanced trees: GLB meshes or PNG cards) ----------
 function makeRng(seed) {
   let a = (seed >>> 0) || 1;
   return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
@@ -384,6 +465,42 @@ async function addScatter(S) {
 
   await Promise.all(files.map(async (file, fi) => {
     const list = perFile[fi]; if (!list.length) return;
+    if (file.toLowerCase().endsWith('.png')) {
+      const { tex, aspect } = await loadCard(file);
+      const geo = buildCardGeometry(aspect);
+      const mat = new THREE.MeshStandardMaterial({
+        map: tex,
+        alphaTest: 0.45,
+        side: THREE.DoubleSide,
+        roughness: 1,
+        metalness: 0,
+        color: tint,
+        fog: true,
+      });
+      const im = new THREE.InstancedMesh(geo, mat, list.length);
+      im.frustumCulled = false;
+      im.castShadow = true;
+      im.receiveShadow = false;
+      im.customDepthMaterial = new THREE.MeshDepthMaterial({
+        depthPacking: THREE.RGBADepthPacking,
+        map: tex,
+        alphaTest: 0.45,
+      });
+      for (let i = 0; i < list.length; i++) {
+        const it = list[i], sy = it.h, sxz = it.h * it.xz;
+        vP.set(it.x, (T ? terrainY(it.x, it.z) : 0) - 0.2, it.z);
+        qY.setFromAxisAngle(up, it.yaw);
+        vS.set(sxz, sy, sxz);
+        mInst.compose(vP, qY, vS);
+        im.setMatrixAt(i, mInst);
+        im.setColorAt(i, cTmp.setScalar(0.75 + (it.br - 0.8) * (0.35 / 0.3)));
+      }
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      scene.add(im);
+      return;
+    }
+
     const src = await loadGLB(file);
     const bb = new THREE.Box3().setFromObject(src), c = bb.getCenter(new THREE.Vector3());
     const meshH = Math.max(0.01, bb.max.y - bb.min.y);

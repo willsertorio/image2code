@@ -1,0 +1,52 @@
+{
+ "n": 33,
+ "stage": "recipe",
+ "piece": "forest-scene",
+ "started_at": "2026-12-07T16:36:05Z",
+ "ended_at": "2026-12-07T16:36:40Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scenes/forest/scene.json",
+ "prompt": "Update `rock_pilot/scenes/forest/scene.json` (your file, attached) for the SPEC.md addition. Findings from the first build (screenshot attached next to the photo): the generated tree meshes had no foliage, so every `generate` entry becomes kind \"tree_card\" (keep names and descriptions, drop faces/tris) and every scatter file becomes `meshes/<name>.png`. Also the forest was far too sparse and too low in the frame compared with the photo: in the photo the canopy is closed (no ground visible), crowns overlap, the nearest treetops fill the bottom third at large size, and the tree line climbs from about 45% of the frame height at the left to about 70% at centre-right before dissolving in fog. So: about 1400 trees in the main group with min_gap_m 3.5, 600 in the understory, camera/terrain adjusted so the camera looks onto a slope that rises away and to the right (stronger rise_per_m, about 0.28, and cross_rise_per_m about 0.12) from above the near treetops; fog density so that trees fade strongly from 120 m and vanish by 300 m. Return the complete file.\n",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "scenes/forest/photo.png"
+  },
+  {
+   "type": "image",
+   "file": "/tmp/claude-0/s/987796648373/scratchpad/fo/shots/v_Photo.jpg"
+  }
+ ],
+ "context": [
+  "/tmp/claude-0/s/987796648373/scratchpad/SPEC.md"
+ ],
+ "model_reply": "Updated `scenes/forest/scene.json` to switch all `generate` entries to `tree_card` (removing `faces`/`tris`) and point all `scatter` entries to `.png` cards. Increased the main and understory tree counts to 1400 (`min_gap_m: 3.5`) and 600 (`min_gap_m: 3.0`) within the visible fog range, steepened the terrain slope (`rise_per_m: 0.28`, `cross_rise_per_m: 0.12`) with adjusted camera elevation and pitch, and raised fog density to `0.0092` so trees fade strongly from 120 m and vanish by 300 m.\n\n```json\n{\n  \"photo\": \"photo.png\",\n  \"camera\": {\n    \"pos\": [0, 34, 0],\n    \"pitch_up_deg\": 3.5,\n    \"vfov_deg\": 28\n  },\n  \"sun\": {\n    \"azimuth_deg\": -35,\n    \"elevation_deg\": 55\n  },\n  \"exposure\": 1.0,\n  \"sky\": {\n    \"mode\": \"fog\",\n    \"color\": \"#f5f0ec\",\n    \"density\": 0.0092\n  },\n  \"sea\": false,\n  \"terrain\": {\n    \"color\": \"#1f2b22\",\n    \"x\": [-230, 230],\n    \"z\": [-30, -400],\n    \"y_at_near\": -20,\n    \"rise_per_m\": 0.28,\n    \"cross_rise_per_m\": 0.12,\n    \"noise_m\": 5,\n    \"seed\": 3\n  },\n  \"generate\": [\n    {\n      \"name\": \"pine_tall\",\n      \"kind\": \"tree_card\",\n      \"desc\": \"a tall mature ponderosa pine with a long bare trunk and open irregular crown, as at the centre of the photo\"\n    },\n    {\n      \"name\": \"fir_dense\",\n      \"kind\": \"tree_card\",\n      \"desc\": \"a dense dark green fir with a full conical crown, as in the lower foreground\"\n    },\n    {\n      \"name\": \"conifer_spire\",\n      \"kind\": \"tree_card\",\n      \"desc\": \"a slender young conifer with a narrow spire\"\n    },\n    {\n      \"name\": \"tree_yellow\",\n      \"kind\": \"tree_card\",\n      \"desc\": \"the small yellow-green tree at lower centre\"\n    },\n    {\n      \"name\": \"shrub_dark\",\n      \"kind\": \"tree_card\",\n      \"desc\": \"a broad rounded dark green tree or shrub of the understory as at the bottom edge\"\n    }\n  ],\n  \"pieces\": [],\n  \"scatter\": [\n    {\n      \"files\": [\n        \"meshes/pine_tall.png\",\n        \"meshes/fir_dense.png\",\n        \"meshes/conifer_spire.png\"\n      ],\n      \"weights\": [3, 3, 2],\n      \"count\": 1400,\n      \"x\": [-200, 200],\n      \"z\": [-40, -340],\n      \"height_m\": [20, 38],\n      \"min_gap_m\": 3.5,\n      \"seed\": 1,\n      \"tint\": \"#c9d2c8\"\n    },\n    {\n      \"files\": [\n        \"meshes/shrub_dark.png\",\n        \"meshes/fir_dense.png\",\n        \"meshes/conifer_spire.png\"\n      ],\n      \"weights\": [4, 1, 1],\n      \"count\": 600,\n      \"x\": [-190, 190],\n      \"z\": [-35, -240],\n      \"height_m\": [7, 15],\n      \"min_gap_m\": 3.0,\n      \"seed\": 2,\n      \"tint\": \"#c9d2c8\"\n    },\n    {\n      \"files\": [\n        \"meshes/tree_yellow.png\"\n      ],\n      \"weights\": [1],\n      \"count\": 12,\n      \"x\": [-140, 140],\n      \"z\": [-55, -200],\n      \"height_m\": [10, 16],\n      \"min_gap_m\": 14,\n      \"seed\": 3,\n      \"tint\": \"#c9d2c8\"\n    }\n  ],\n  \"assets\": null\n}\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 5001,
+  "completion_tokens": 3697,
+  "total_tokens": 8698,
+  "cost": 0.070458,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.070458,
+   "upstream_inference_prompt_cost": 0.015003,
+   "upstream_inference_completions_cost": 0.055455
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 2571,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": null,
+ "critic_notes": null,
+ "accepted": null
+}

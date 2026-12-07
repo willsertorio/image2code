@@ -47,6 +47,14 @@ TAIL_BY_KIND = {
         + " Show the whole tree from the ground to the tip, full trunk and all branches, "
         "crisp needles, natural green, and no neighbouring trees."
     ),
+    "tree_card": (
+        TAIL_COMMON
+        + " Show the whole tree from the ground to the tip, full trunk and all branches, "
+        "crisp needles, natural green, and no neighbouring trees. "
+        "No ground, no soil, no grass, no base disc: the trunk simply ends at the bottom. "
+        "Dense complete foliage, strictly side view at eye level, perfectly uniform pure "
+        "white (#FFFFFF) background."
+    ),
 }
 
 _print_lock = threading.Lock()
@@ -117,6 +125,78 @@ def make_cutout(photo_uri: str, desc: str, kind: str, out_path: Path) -> None:
             if attempt < MAX_RETRIES:
                 time.sleep(2 * attempt)
     raise RuntimeError(f"cutout failed after {MAX_RETRIES} attempts: {last_err}")
+
+
+def make_tree_card(cutout_path: Path, out_path: Path) -> None:
+    with Image.open(cutout_path) as im:
+        rgb = im.convert("RGB")
+        w, h = rgb.size
+        try:
+            import numpy as np
+
+            arr = np.asarray(rgb, dtype=np.float32)
+            min_c = arr.min(axis=2)
+            alpha = np.clip((255.0 - min_c) / 40.0, 0.0, 1.0)
+
+            mask_unpre = alpha > 0.05
+            a_safe = np.where(mask_unpre, alpha, 1.0)[..., None]
+            unpre = (arr - 255.0 * (1.0 - a_safe)) / a_safe
+            out_rgb = np.where(mask_unpre[..., None], np.clip(unpre, 0.0, 255.0), arr)
+
+            alpha = np.where(alpha < 0.08, 0.0, alpha)
+
+            ys, xs = np.where(alpha > 0.1)
+            if ys.size == 0:
+                raise RuntimeError("Empty tree card after alpha thresholding")
+            x0, x1 = int(xs.min()), int(xs.max()) + 1
+            y0, y1 = int(ys.min()), int(ys.max()) + 1
+
+            rgba = np.empty((y1 - y0, x1 - x0, 4), dtype=np.uint8)
+            rgba[..., :3] = np.round(out_rgb[y0:y1, x0:x1]).astype(np.uint8)
+            rgba[..., 3] = np.round(alpha[y0:y1, x0:x1] * 255.0).astype(np.uint8)
+            card = Image.fromarray(rgba, mode="RGBA")
+        except ImportError:
+            pixels = list(rgb.getdata())
+            rgba_data = []
+            x0, y0, x1, y1 = w, h, -1, -1
+            for idx, (r, g, b) in enumerate(pixels):
+                a = (255.0 - min(r, g, b)) / 40.0
+                if a < 0.0:
+                    a = 0.0
+                elif a > 1.0:
+                    a = 1.0
+                if a > 0.05:
+                    r_out = int(round(max(0.0, min(255.0, (r - 255.0 * (1.0 - a)) / a))))
+                    g_out = int(round(max(0.0, min(255.0, (g - 255.0 * (1.0 - a)) / a))))
+                    b_out = int(round(max(0.0, min(255.0, (b - 255.0 * (1.0 - a)) / a))))
+                else:
+                    r_out, g_out, b_out = r, g, b
+                if a < 0.08:
+                    a = 0.0
+                if a > 0.1:
+                    y, x = divmod(idx, w)
+                    if x < x0:
+                        x0 = x
+                    if x > x1:
+                        x1 = x
+                    if y < y0:
+                        y0 = y
+                    if y > y1:
+                        y1 = y
+                rgba_data.append((r_out, g_out, b_out, int(round(a * 255.0))))
+            if x1 < 0:
+                raise RuntimeError("Empty tree card after alpha thresholding")
+            full = Image.new("RGBA", (w, h))
+            full.putdata(rgba_data)
+            card = full.crop((x0, y0, x1 + 1, y1 + 1))
+
+    cw, ch = card.size
+    new_h = 1024
+    new_w = max(1, int(round(cw * new_h / ch)))
+    card = card.resize((new_w, new_h), Image.Resampling.LANCZOS)
+    tmp_path = out_path.with_suffix(".tmp.png")
+    card.save(tmp_path, format="PNG")
+    os.replace(tmp_path, out_path)
 
 
 def _fal_request(url: str, body: dict | None = None) -> dict:
@@ -228,6 +308,7 @@ def process_piece(
     cutout_path = scene_dir / "cutouts" / f"{name}.png"
     raw_path = scene_dir / "raw" / f"{name}.glb"
     mesh_path = scene_dir / "meshes" / f"{name}.glb"
+    card_path = scene_dir / "meshes" / f"{name}.png"
 
     result = {
         "name": name,
@@ -259,6 +340,26 @@ def process_piece(
     else:
         result["cutout"] = "ok"
         log(f"[{name}] cutout skipped (exists, 0.0s)")
+
+    if kind == "tree_card":
+        result["mesh"] = "-"
+        if force or not card_path.exists():
+            t0 = time.time()
+            try:
+                make_tree_card(cutout_path, card_path)
+                elapsed = time.time() - t0
+                result["prepared"] = "ok"
+                log(f"[{name}] card ok ({elapsed:.1f}s)")
+            except Exception as exc:
+                elapsed = time.time() - t0
+                result["prepared"] = str(exc)
+                result["failed"] = True
+                log(f"[{name}] card FAILED ({elapsed:.1f}s): {exc}")
+                return result
+        else:
+            result["prepared"] = "ok"
+            log(f"[{name}] card skipped (exists, 0.0s)")
+        return result
 
     # Step 2: Mesh
     if force or not raw_path.exists():
