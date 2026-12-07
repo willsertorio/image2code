@@ -1,0 +1,43 @@
+{
+ "n": 41,
+ "stage": "recipe",
+ "piece": "prep.py",
+ "started_at": "2026-12-07T17:07:11Z",
+ "ended_at": "2026-12-07T17:07:34Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "recipe/prep.py",
+ "prompt": "Update `rock_pilot/recipe/prep.py` (your file, attached): accept kinds \"building\" and \"person\" as well: decimate to the target triangles, smooth shading only for person (buildings keep flat/auto-smooth: use `mesh.shade_auto_smooth` if available else leave normals as imported), leave colours alone, downscale textures above 2048 px, export as before. Everything else unchanged. Return the complete file.\n",
+ "attachments": [],
+ "context": [
+  "recipe/SPEC.md"
+ ],
+ "model_reply": "Updated `recipe/prep.py` to accept `\"building\"` and `\"person\"` kinds in addition to `\"rock\"` and `\"tree\"`. Buildings use `mesh.shade_auto_smooth()` if available (otherwise keeping imported normals) while `\"person\"` uses smooth shading, and both kinds skip colour adjustment and cap textures at 2048 px.\n\n```python\n\"\"\"Prepare a generated rock, tree, building, or person mesh: decimate, optionally unify colour, export a light GLB.\n\nusage: <blender python> prep.py src.glb dst.glb <target tris> <r|-> <g|-> <b|-> <kind>\n  kind: rock, tree, building, or person\n  r g b: target mean base colour in sRGB 0..1, or '-' to leave colour unchanged\n\"\"\"\n\nimport os\nimport sys\nimport bpy\nimport numpy as np\n\n\ndef parse_args():\n    argv = sys.argv\n    if \"--\" in argv:\n        a = argv[argv.index(\"--\") + 1 :]\n    else:\n        a = argv[1:]\n    if len(a) != 7:\n        raise SystemExit(\n            \"usage: prep.py src.glb dst.glb <target tris> <r|-> <g|-> <b|-> <kind>\"\n        )\n    src, dst = a[0], a[1]\n    target_tris = int(a[2])\n    rgb_args = a[3:6]\n    if \"-\" in rgb_args:\n        target_rgb = None\n    else:\n        target_rgb = np.array([float(x) for x in rgb_args], dtype=np.float32)\n    kind = a[6].lower()\n    if kind not in (\"rock\", \"tree\", \"building\", \"person\"):\n        raise ValueError(\n            f\"kind must be 'rock', 'tree', 'building', or 'person', got {kind!r}\"\n        )\n    return src, dst, target_tris, target_rgb, kind\n\n\ndef count_tris(mesh_obj):\n    mesh_obj.data.calc_loop_triangles()\n    return len(mesh_obj.data.loop_triangles)\n\n\ndef main():\n    src, dst, target_tris, target_rgb, kind = parse_args()\n\n    bpy.ops.wm.read_factory_settings(use_empty=True)\n    bpy.ops.import_scene.gltf(filepath=src)\n\n    meshes = [o for o in bpy.data.objects if o.type == \"MESH\"]\n    if not meshes:\n        raise RuntimeError(f\"No mesh objects found in {src}\")\n\n    tris_before = {o.name: count_tris(o) for o in meshes}\n    total_before = sum(tris_before.values())\n    total_after = 0\n\n    for o in meshes:\n        n_before = tris_before[o.name]\n        share = target_tris * (n_before / max(total_before, 1))\n        ratio = min(1.0, share / max(n_before, 1))\n        if ratio < 1.0:\n            mod = o.modifiers.new(\"Decimate\", \"DECIMATE\")\n            mod.decimate_type = \"COLLAPSE\"\n            mod.ratio = ratio\n            bpy.context.view_layer.objects.active = o\n            bpy.ops.object.modifier_apply(modifier=mod.name)\n\n        if kind == \"building\":\n            if hasattr(o.data, \"shade_auto_smooth\"):\n                o.data.shade_auto_smooth()\n        else:\n            for p in o.data.polygons:\n                p.use_smooth = True\n\n        n_after = count_tris(o)\n        total_after += n_after\n        print(f\"mesh {o.name}: {n_before} -> {n_after} tris\")\n\n    print(f\"total tris: {total_before} -> {total_after}\")\n\n    max_dim = 1024 if kind == \"tree\" else 2048\n    processed_images = set()\n\n    for mat in bpy.data.materials:\n        if kind == \"tree\":\n            mat.use_backface_culling = False\n        if not mat.use_nodes or not mat.node_tree:\n            continue\n        for node in mat.node_tree.nodes:\n            if node.type != \"BSDF_PRINCIPLED\":\n                continue\n            links = node.inputs[\"Base Color\"].links\n            if not links or links[0].from_node.type != \"TEX_IMAGE\":\n                continue\n            img = links[0].from_node.image\n            if img is None or img.name in processed_images:\n                continue\n            processed_images.add(img.name)\n\n            w, h = img.size\n            px = np.empty(w * h * 4, dtype=np.float32)\n            img.pixels.foreach_get(px)\n            px = px.reshape(-1, 4)\n            rgb = px[:, :3]\n\n            if target_rgb is not None and kind not in (\"building\", \"person\"):\n                lum = rgb.mean(axis=1)\n                mask = lum > 0.05\n                mean = rgb[mask].mean(axis=0) if np.any(mask) else rgb.mean(axis=0)\n                gain = np.clip(target_rgb / np.maximum(mean, 1e-6), 0.5, 2.4)\n                rgb[:] = np.clip(rgb * gain, 0.0, 1.0)\n                print(\n                    f\"colour {img.name}: mean {mean.round(3).tolist()} -> gain {gain.round(3).tolist()}\"\n                )\n                img.pixels.foreach_set(px.ravel())\n                img.update()\n\n            if max(w, h) > max_dim:\n                scale = max_dim / max(w, h)\n                new_w = max(1, int(round(w * scale)))\n                new_h = max(1, int(round(h * scale)))\n                img.scale(new_w, new_h)\n                print(f\"resize {img.name}: {w}x{h} -> {new_w}x{new_h}\")\n\n            img.pack()\n\n    if kind == \"tree\":\n        bpy.context.view_layer.update()\n        min_z = min(\n            (o.matrix_world @ v.co).z\n            for o in meshes\n            for v in o.data.vertices\n        )\n        for o in bpy.data.objects:\n            if o.parent is None:\n                o.location.z -= min_z\n        bpy.context.view_layer.update()\n        print(f\"grounded tree: shifted z by {-min_z:.4f}\")\n\n    dst_dir = os.path.dirname(os.path.abspath(dst))\n    if dst_dir:\n        os.makedirs(dst_dir, exist_ok=True)\n\n    bpy.ops.export_scene.gltf(\n        filepath=dst,\n        export_format=\"GLB\",\n        export_image_format=\"JPEG\",\n        export_jpeg_quality=88,\n    )\n\n    size_mb = os.path.getsize(dst) / (1024 * 1024)\n    print(f\"exported {dst}: {size_mb:.2f} MB\")\n\n\nif __name__ == \"__main__\":\n    main()\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 3987,
+  "completion_tokens": 2396,
+  "total_tokens": 6383,
+  "cost": 0.047901,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.047901,
+   "upstream_inference_prompt_cost": 0.011961,
+   "upstream_inference_completions_cost": 0.03594
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 638,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": null,
+ "critic_notes": null,
+ "accepted": null
+}

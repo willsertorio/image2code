@@ -1,7 +1,7 @@
-"""Prepare a generated rock or tree mesh: decimate, optionally unify colour, export a light GLB.
+"""Prepare a generated rock, tree, building, or person mesh: decimate, optionally unify colour, export a light GLB.
 
 usage: <blender python> prep.py src.glb dst.glb <target tris> <r|-> <g|-> <b|-> <kind>
-  kind: rock or tree
+  kind: rock, tree, building, or person
   r g b: target mean base colour in sRGB 0..1, or '-' to leave colour unchanged
 """
 
@@ -29,8 +29,10 @@ def parse_args():
     else:
         target_rgb = np.array([float(x) for x in rgb_args], dtype=np.float32)
     kind = a[6].lower()
-    if kind not in ("rock", "tree"):
-        raise ValueError(f"kind must be 'rock' or 'tree', got {kind!r}")
+    if kind not in ("rock", "tree", "building", "person"):
+        raise ValueError(
+            f"kind must be 'rock', 'tree', 'building', or 'person', got {kind!r}"
+        )
     return src, dst, target_tris, target_rgb, kind
 
 
@@ -64,8 +66,12 @@ def main():
             bpy.context.view_layer.objects.active = o
             bpy.ops.object.modifier_apply(modifier=mod.name)
 
-        for p in o.data.polygons:
-            p.use_smooth = True
+        if kind == "building":
+            if hasattr(o.data, "shade_auto_smooth"):
+                o.data.shade_auto_smooth()
+        else:
+            for p in o.data.polygons:
+                p.use_smooth = True
 
         n_after = count_tris(o)
         total_after += n_after
@@ -98,7 +104,7 @@ def main():
             px = px.reshape(-1, 4)
             rgb = px[:, :3]
 
-            if target_rgb is not None:
+            if target_rgb is not None and kind not in ("building", "person"):
                 lum = rgb.mean(axis=1)
                 mask = lum > 0.05
                 mean = rgb[mask].mean(axis=0) if np.any(mask) else rgb.mean(axis=0)

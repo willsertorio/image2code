@@ -417,23 +417,99 @@ function groundPiece(holder, depth) {
   });
   holder.updateMatrixWorld(true);
 }
+const ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0);
+function groundAt(x, z, objs = rocks) {
+  if (objs.length) {
+    ray.set(new THREE.Vector3(x, 500, z), DOWN);
+    const h = ray.intersectObjects(objs, true);
+    if (h.length) return h[0].point.y;
+  }
+  return T ? terrainY(x, z) : null;
+}
+function seatHost(host, obj, targetY, seatPiece = true) {
+  if (!host) return;
+  const lb = new THREE.Box3().setFromObject(obj), lc = lb.getCenter(new THREE.Vector3());
+  const R = 0.5 * Math.max(lb.max.x - lb.min.x, lb.max.z - lb.min.z) + 2.5;
+  if (seatPiece) {
+    const pb = new THREE.Box3().setFromObject(host), pc = pb.getCenter(new THREE.Vector3()), ps = pb.getSize(new THREE.Vector3());
+    const nx = Math.floor(0.7 * ps.x), nz = Math.floor(0.7 * ps.z), x0 = pc.x - nx / 2, z0 = pc.z - nz / 2, G = [];
+    for (let i = 0; i <= nx; i++) { G.push([]); for (let j = 0; j <= nz; j++) G[i].push(groundAt(x0 + i, z0 + j, [host]) ?? -99); }
+    const r = Math.ceil(R - 2.5); let best = -Infinity, bi = 0, bj = 0;
+    for (let i = r; i <= nx - r; i++) for (let j = r; j <= nz - r; j++) {
+      let mn = Infinity; for (let a = -r; a <= r; a++) for (let c = -r; c <= r; c++) mn = Math.min(mn, G[i + a][j + c]);
+      const sc = mn - 0.15 * Math.hypot(x0 + i - lc.x, z0 + j - lc.z);
+      if (sc > best) { best = sc; bi = i; bj = j; }
+    }
+    host.position.x += lc.x - (x0 + bi); host.position.z += lc.z - (z0 + bj); host.updateMatrixWorld(true);
+  }
+  const hs = [];
+  for (let x = lc.x - R + 2.5; x <= lc.x + R - 2.5; x += 0.75) for (let z = lc.z - R + 2.5; z <= lc.z + R - 2.5; z += 0.75) {
+    const y = groundAt(x, z, [host]); if (y !== null) hs.push(y);
+  }
+  if (hs.length) {
+    hs.sort((a, b) => a - b);
+    host.position.y += targetY - hs[Math.floor(hs.length * 0.8)]; host.updateMatrixWorld(true);
+    if (HAS_SEA) groundPiece(host, 2.5);
+    editWorld(host, (v, n) => {
+      const d = Math.hypot(v.x - lc.x, v.z - lc.z); if (d > R || n.y < 0.2 || v.y > targetY) return;
+      const w = 1 - Math.min(1, Math.max(0, (d - R + 3) / 3));
+      v.y += Math.min(1.2, targetY + 0.1 - v.y) * w * w * (3 - 2 * w);
+    });
+    host.updateMatrixWorld(true);
+  }
+}
+const LH = { base: new THREE.Vector3(0, 10, -100), h: 16 };
+let refBuildingSet = false;
 async function addPiece(p) {
+  const kind = p.kind || 'rock';
   const g = cloneGLB(await loadGLB(p.file));
   g.updateMatrixWorld(true);
   const bb = new THREE.Box3().setFromObject(g), c = bb.getCenter(new THREE.Vector3());
+  const rawH = Math.max(1e-4, bb.max.y - bb.min.y);
   g.position.sub(new THREE.Vector3(c.x, bb.min.y, c.z));
   const holder = new THREE.Group(); holder.name = p.name; holder.add(g);
-  const s = p.scale ?? 1; Array.isArray(s) ? holder.scale.fromArray(s) : holder.scale.setScalar(s);
+  if ((kind === 'building' || kind === 'person') && p.height_m != null) {
+    holder.scale.setScalar(p.height_m / rawH);
+  } else {
+    const s = p.scale ?? 1;
+    Array.isArray(s) ? holder.scale.fromArray(s) : holder.scale.setScalar(s);
+  }
   holder.rotation.y = rad(p.yaw_deg || 0);
-  holder.position.fromArray(p.pos || [0, 0, 0]);
+  const pos = p.pos || [0, 0, 0];
+  if (kind === 'person') {
+    const gy = groundAt(pos[0], pos[2]) ?? 0;
+    holder.position.set(pos[0], gy, pos[2]);
+  } else {
+    holder.position.fromArray(pos);
+  }
   holder.traverse((o) => {
     if (!o.isMesh) return;
     o.castShadow = o.receiveShadow = true;
     if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
-    if ((p.kind || 'rock') === 'rock') { (Array.isArray(o.material) ? o.material : [o.material]).forEach(styleRock); rocks.push(o); }
+    if (kind === 'rock') {
+      (Array.isArray(o.material) ? o.material : [o.material]).forEach(styleRock);
+      rocks.push(o);
+    } else if (kind === 'building') {
+      (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => {
+        m.metalness = 0;
+        m.roughness = Math.max(m.roughness ?? 0.6, 0.6);
+        m.needsUpdate = true;
+      });
+    }
   });
   scene.add(holder); holder.updateMatrixWorld(true);
-  if ((p.to_sea === true || (p.to_sea !== false && HAS_SEA)) && (p.kind || 'rock') === 'rock') groundPiece(holder, p.sea_depth ?? 2.5);
+  if (kind === 'rock' && (p.to_sea === true || (p.to_sea !== false && HAS_SEA))) {
+    groundPiece(holder, p.sea_depth ?? 2.5);
+  }
+  if (kind === 'building') {
+    if (p.on_piece) seatHost(pieces[p.on_piece], holder, holder.position.y, p.seat_piece !== false);
+    if (!refBuildingSet) {
+      const bbb = new THREE.Box3().setFromObject(holder);
+      LH.base.copy(holder.position);
+      LH.h = bbb.max.y - bbb.min.y;
+      refBuildingSet = true;
+    }
+  }
   pieces[p.name] = holder; sceneBox.expandByObject(holder);
 }
 
@@ -565,22 +641,12 @@ async function addScatter(S) {
   }));
 }
 
-// ---------- ground / assets ----------
-const ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0);
-function groundAt(x, z, objs = rocks) {
-  if (objs.length) {
-    ray.set(new THREE.Vector3(x, 500, z), DOWN);
-    const h = ray.intersectObjects(objs, true);
-    if (h.length) return h[0].point.y;
-  }
-  return T ? terrainY(x, z) : null;
-}
+// ---------- assets ----------
 function byName(root, name) {
   let hit = null;
   root.traverse((o) => { if (!hit && o.name && o.name.toLowerCase().startsWith(name)) hit = o; });
   return hit;
 }
-const LH = { base: new THREE.Vector3(0, 10, -100), h: 16 };
 async function addAssets(A) {
   const g = cloneGLB(await loadGLB(A.file)); scene.add(g); g.updateMatrixWorld(true);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
@@ -600,38 +666,8 @@ async function addAssets(A) {
   target.y -= A.sink_m || 0;
   g.position.add(target.clone().sub(base)); g.updateMatrixWorld(true);
   LH.base.copy(target); LH.h = bb.max.y - bb.min.y;
-  const lb = new THREE.Box3().setFromObject(lh), lc = lb.getCenter(new THREE.Vector3());
-  const R = 0.5 * Math.max(lb.max.x - lb.min.x, lb.max.z - lb.min.z) + 2.5;
   const host = pieces[A.on_piece];
-  if (host && A.seat_piece !== false) {
-    const pb = new THREE.Box3().setFromObject(host), pc = pb.getCenter(new THREE.Vector3()), ps = pb.getSize(new THREE.Vector3());
-    const nx = Math.floor(0.7 * ps.x), nz = Math.floor(0.7 * ps.z), x0 = pc.x - nx / 2, z0 = pc.z - nz / 2, G = [];
-    for (let i = 0; i <= nx; i++) { G.push([]); for (let j = 0; j <= nz; j++) G[i].push(groundAt(x0 + i, z0 + j, [host]) ?? -99); }
-    const r = Math.ceil(R - 2.5); let best = -Infinity, bi = 0, bj = 0;
-    for (let i = r; i <= nx - r; i++) for (let j = r; j <= nz - r; j++) {
-      let mn = Infinity; for (let a = -r; a <= r; a++) for (let c = -r; c <= r; c++) mn = Math.min(mn, G[i + a][j + c]);
-      const sc = mn - 0.15 * Math.hypot(x0 + i - lc.x, z0 + j - lc.z);
-      if (sc > best) { best = sc; bi = i; bj = j; }
-    }
-    host.position.x += lc.x - (x0 + bi); host.position.z += lc.z - (z0 + bj); host.updateMatrixWorld(true);
-  }
-  if (host) {
-    const hs = [];
-    for (let x = lc.x - R + 2.5; x <= lc.x + R - 2.5; x += 0.75) for (let z = lc.z - R + 2.5; z <= lc.z + R - 2.5; z += 0.75) {
-      const y = groundAt(x, z, [host]); if (y !== null) hs.push(y);
-    }
-    if (hs.length) {
-      hs.sort((a, b) => a - b);
-      host.position.y += target.y - hs[Math.floor(hs.length * 0.8)]; host.updateMatrixWorld(true);
-      if (HAS_SEA) groundPiece(host, 2.5);
-      editWorld(host, (v, n) => {
-        const d = Math.hypot(v.x - lc.x, v.z - lc.z); if (d > R || n.y < 0.2 || v.y > target.y) return;
-        const w = 1 - Math.min(1, Math.max(0, (d - R + 3) / 3));
-        v.y += Math.min(1.2, target.y + 0.1 - v.y) * w * w * (3 - 2 * w);
-      });
-      host.updateMatrixWorld(true);
-    }
-  }
+  seatHost(host, lh, target.y, A.seat_piece !== false);
   for (const n of ['person', 'handrail']) {
     const o = byName(g, n); if (!o) continue;
     const ob = new THREE.Box3().setFromObject(o), oc = ob.getCenter(new THREE.Vector3());
@@ -644,20 +680,20 @@ async function addAssets(A) {
 }
 
 // ---------- views ----------
-const HAS_ASSETS = !!L.assets;
-const views = HAS_ASSETS ? ['Photo', 'Orbit', 'Back', 'Drone', 'Standing', 'Top'] : ['Photo', 'Orbit', 'Drone', 'Walk', 'Top'];
+const HAS_REF = !!L.assets || (L.pieces || []).some((p) => p.kind === 'building');
+const views = HAS_REF ? ['Photo', 'Orbit', 'Back', 'Drone', 'Standing', 'Top'] : ['Photo', 'Orbit', 'Drone', 'Walk', 'Top'];
 function setView(name) {
   const P = new THREE.Vector3().fromArray(L.camera.pos), p = rad(L.camera.pitch_up_deg || 0);
-  const mid = HAS_ASSETS
+  const mid = HAS_REF
     ? LH.base.clone().add(new THREE.Vector3(0, LH.h / 2, 0))
     : new THREE.Vector3(P.x, groundAt(P.x, P.z - 150) ?? 0, P.z - 150);
   let pos, tgt = mid, fov = 40;
   const polar = (dist, azDeg, elDeg) => mid.clone().add(new THREE.Vector3(
     Math.sin(rad(azDeg)) * Math.cos(rad(elDeg)), Math.sin(rad(elDeg)), Math.cos(rad(azDeg)) * Math.cos(rad(elDeg))).multiplyScalar(dist));
-  if (name === 'Orbit') pos = HAS_ASSETS ? polar(120, 45, 25) : polar(140, 45, 30);
+  if (name === 'Orbit') pos = HAS_REF ? polar(120, 45, 25) : polar(140, 45, 30);
   else if (name === 'Back') pos = polar(110, 200, 6);
   else if (name === 'Drone') {
-    if (HAS_ASSETS) pos = polar(70, -12, 48);
+    if (HAS_REF) pos = polar(70, -12, 48);
     else {
       const gy = groundAt(P.x, P.z - 60) ?? P.y;
       pos = new THREE.Vector3(P.x, gy + 95, P.z - 30);
@@ -721,9 +757,15 @@ function tick() {
 }
 (async () => {
   setView('Photo'); tick();
-  await Promise.all((L.pieces || []).map(addPiece));
-  for (const s of L.scatter || []) await addScatter(s);
+  const allPieces = L.pieces || [];
+  const rockPieces = allPieces.filter((p) => (p.kind || 'rock') !== 'building' && p.kind !== 'person');
+  const buildingPieces = allPieces.filter((p) => p.kind === 'building');
+  const personPieces = allPieces.filter((p) => p.kind === 'person');
+  await Promise.all(rockPieces.map(addPiece));
+  for (const p of buildingPieces) await addPiece(p);
+  for (const p of personPieces) await addPiece(p);
   if (L.assets) await addAssets(L.assets);
+  for (const s of L.scatter || []) await addScatter(s);
   if (sceneBox.isEmpty()) sceneBox.set(new THREE.Vector3(-50, 0, -150), new THREE.Vector3(50, 30, 0));
   const sc = sunLight.shadow.camera;
   if (T) {

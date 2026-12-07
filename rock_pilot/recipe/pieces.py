@@ -55,6 +55,23 @@ TAIL_BY_KIND = {
         "Dense complete foliage, strictly side view at eye level, perfectly uniform pure "
         "white (#FFFFFF) background."
     ),
+    "building": (
+        " Show the complete building alone, standing on nothing (no rock, no ground, "
+        "no base), with every wall, roof, window, door and railing kept exactly in its "
+        "true colours. Same viewpoint as the photograph but with verticals straight, "
+        "centred with a white margin on every side and filling about 75 percent of a "
+        "square frame. Soft neutral shadowless overcast light with no coloured light, "
+        "no hard shadows, no fog or haze. Remove everything else. Pure white background, "
+        "no shadow, no text."
+    ),
+    "person": (
+        " Show the people exactly as in the photograph (same clothes and pose), full "
+        "body from head to feet, standing on nothing (no rock, no ground, no base), "
+        "enlarged to fill 75 percent of the frame height and centred with a white margin "
+        "on every side. Soft neutral shadowless light with no coloured light, no hard "
+        "shadows, no fog or haze. Remove everything else. Pure white background, no "
+        "shadow, no text."
+    ),
 }
 
 _print_lock = threading.Lock()
@@ -303,7 +320,7 @@ def process_piece(
     desc = entry["desc"]
     faces = entry.get("faces", 400000)
     tris = entry.get("tris", 150000)
-    target_rgb = entry.get("target_rgb")
+    target_rgb = None if kind in ("building", "person") else entry.get("target_rgb")
 
     cutout_path = scene_dir / "cutouts" / f"{name}.png"
     raw_path = scene_dir / "raw" / f"{name}.glb"
@@ -312,11 +329,16 @@ def process_piece(
 
     result = {
         "name": name,
+        "kind": kind,
         "cutout": "skipped",
         "mesh": "skipped",
         "prepared": "skipped",
         "cutout_made": False,
         "mesh_made": False,
+        "prepared_made": False,
+        "cutout_s": 0.0,
+        "mesh_s": 0.0,
+        "prepared_s": 0.0,
         "failed": False,
     }
 
@@ -328,10 +350,12 @@ def process_piece(
             elapsed = time.time() - t0
             result["cutout"] = "ok"
             result["cutout_made"] = True
+            result["cutout_s"] = elapsed
             log(f"[{name}] cutout ok ({elapsed:.1f}s)")
         except Exception as exc:
             elapsed = time.time() - t0
             result["cutout"] = str(exc)
+            result["cutout_s"] = elapsed
             result["mesh"] = "-"
             result["prepared"] = "-"
             result["failed"] = True
@@ -349,10 +373,13 @@ def process_piece(
                 make_tree_card(cutout_path, card_path)
                 elapsed = time.time() - t0
                 result["prepared"] = "ok"
+                result["prepared_made"] = True
+                result["prepared_s"] = elapsed
                 log(f"[{name}] card ok ({elapsed:.1f}s)")
             except Exception as exc:
                 elapsed = time.time() - t0
                 result["prepared"] = str(exc)
+                result["prepared_s"] = elapsed
                 result["failed"] = True
                 log(f"[{name}] card FAILED ({elapsed:.1f}s): {exc}")
                 return result
@@ -369,10 +396,12 @@ def process_piece(
             elapsed = time.time() - t0
             result["mesh"] = "ok"
             result["mesh_made"] = True
+            result["mesh_s"] = elapsed
             log(f"[{name}] mesh ok ({elapsed:.1f}s)")
         except Exception as exc:
             elapsed = time.time() - t0
             result["mesh"] = str(exc)
+            result["mesh_s"] = elapsed
             result["prepared"] = "-"
             result["failed"] = True
             log(f"[{name}] mesh FAILED ({elapsed:.1f}s): {exc}")
@@ -388,10 +417,13 @@ def process_piece(
             make_prepared(blender_py, prep_script, raw_path, mesh_path, tris, target_rgb, kind)
             elapsed = time.time() - t0
             result["prepared"] = "ok"
+            result["prepared_made"] = True
+            result["prepared_s"] = elapsed
             log(f"[{name}] prepared ok ({elapsed:.1f}s)")
         except Exception as exc:
             elapsed = time.time() - t0
             result["prepared"] = str(exc)
+            result["prepared_s"] = elapsed
             result["failed"] = True
             log(f"[{name}] prepared FAILED ({elapsed:.1f}s): {exc}")
             return result
@@ -400,6 +432,78 @@ def process_piece(
         log(f"[{name}] prepared skipped (exists, 0.0s)")
 
     return result
+
+
+def write_run_report(scene_dir: Path, ordered: list[dict]) -> Path:
+    out_dir = scene_dir / "out"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    report_path = out_dir / "pieces_run.json"
+
+    pieces = []
+    total_seconds = 0.0
+    total_cost = 0.0
+    n_cutouts = 0
+    n_meshes = 0
+    n_prepared = 0
+
+    for r in ordered:
+        c_cost = COST_CUTOUT if r["cutout_made"] else 0.0
+        m_cost = COST_MESH if r["mesh_made"] else 0.0
+        p_cost = 0.0
+        piece_seconds = r["cutout_s"] + r["mesh_s"] + r["prepared_s"]
+        piece_cost = c_cost + m_cost + p_cost
+
+        total_seconds += piece_seconds
+        total_cost += piece_cost
+        if r["cutout_made"]:
+            n_cutouts += 1
+        if r["mesh_made"]:
+            n_meshes += 1
+        if r["prepared_made"]:
+            n_prepared += 1
+
+        pieces.append(
+            {
+                "name": r["name"],
+                "kind": r["kind"],
+                "failed": r["failed"],
+                "steps": {
+                    "cutout": {
+                        "status": r["cutout"],
+                        "made": r["cutout_made"],
+                        "seconds": round(r["cutout_s"], 2),
+                        "cost_usd": round(c_cost, 2),
+                    },
+                    "mesh": {
+                        "status": r["mesh"],
+                        "made": r["mesh_made"],
+                        "seconds": round(r["mesh_s"], 2),
+                        "cost_usd": round(m_cost, 2),
+                    },
+                    "prepared": {
+                        "status": r["prepared"],
+                        "made": r["prepared_made"],
+                        "seconds": round(r["prepared_s"], 2),
+                        "cost_usd": round(p_cost, 2),
+                    },
+                },
+                "seconds": round(piece_seconds, 2),
+                "cost_usd": round(piece_cost, 2),
+            }
+        )
+
+    report = {
+        "pieces": pieces,
+        "totals": {
+            "cutouts_made": n_cutouts,
+            "meshes_made": n_meshes,
+            "prepared_made": n_prepared,
+            "seconds": round(total_seconds, 2),
+            "cost_usd": round(total_cost, 2),
+        },
+    }
+    report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    return report_path
 
 
 def main() -> int:
@@ -429,6 +533,7 @@ def main() -> int:
 
     if not entries:
         print("No pieces to generate.")
+        write_run_report(scene_dir, [])
         return 0
 
     photo_path = scene_dir / scene["photo"]
@@ -488,6 +593,8 @@ def main() -> int:
         f"\nList-price cost: {n_cutouts} cutout(s) (${cost_cutouts:.2f}) + "
         f"{n_meshes} mesh(es) (${cost_meshes:.2f}) = ${total_cost:.2f}"
     )
+
+    write_run_report(scene_dir, ordered)
 
     return 1 if any(r["failed"] for r in ordered) else 0
 
