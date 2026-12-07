@@ -1,8 +1,61 @@
 {
-  "vfov_deg": 22,
-  "pitch_up_deg": 3.3,
-  "camera_height_above_sea_m": 8.6,
-  "anchor": {"what": "lighthouse", "base_px": [0.725, 0.50], "top_px": [0.73, 0.14], "height_m": 16.2},
-  "sea_px_box": [0.88, 0.93, 1.0, 1.0],
-  "assets": {"lighthouse_base_at": "anchor"}
+ "vfov_deg": 22,
+ "pitch_up_deg": 3.3,
+ "camera_height_above_sea_m": 8.6,
+ "anchor": {
+  "what": "lighthouse",
+  "base_px": [
+   0.725,
+   0.5
+  ],
+  "top_px": [
+   0.73,
+   0.14
+  ],
+  "height_m": 16.2
+ },
+ "sea_px_box": [
+  0.88,
+  0.93,
+  1.0,
+  1.0
+ ],
+ "assets": {
+  "lighthouse_base_at": "anchor"
+ },
+ "pieces": [
+  {
+   "name": "dome",
+   "file": "dome.glb",
+   "box_px": [
+    0.45,
+    0.5,
+    1.02,
+    0.8
+   ],
+   "distance_m": 110
+  },
+  {
+   "name": "slabs",
+   "file": "slabs.glb",
+   "box_px": [
+    0.12,
+    0.57,
+    1.02,
+    0.9
+   ],
+   "distance_m": 60
+  },
+  {
+   "name": "boulders",
+   "file": "boulders.glb",
+   "box_px": [
+    -0.05,
+    0.58,
+    0.56,
+    1.05
+   ],
+   "distance_m": 24
+  }
+ ]
 }
