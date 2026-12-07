@@ -205,6 +205,31 @@ function wetRock(mat) {
   mat.needsUpdate = true;
 }
 const rocks = [], pieces = {}, sceneBox = new THREE.Box3();
+// edit a piece's vertices in world space: fn(v, n) mutates v (n = world normal)
+function editWorld(holder, fn) {
+  holder.traverse((o) => {
+    if (!o.isMesh) return;
+    const pos = o.geometry.attributes.position, nor = o.geometry.attributes.normal;
+    const m = o.matrixWorld, inv = m.clone().invert(), nm = new THREE.Matrix3().getNormalMatrix(m);
+    const v = new THREE.Vector3(), n = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(m);
+      n.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize();
+      fn(v, n); v.applyMatrix4(inv); pos.setXYZ(i, v.x, v.y, v.z);
+    }
+    pos.needsUpdate = true; o.geometry.computeVertexNormals(); o.geometry.computeBoundingBox(); o.geometry.computeBoundingSphere();
+  });
+}
+// no piece may hover: stretch its lower third down below the sea and drop its underside
+function groundPiece(holder, depth) {
+  const bb = new THREE.Box3().setFromObject(holder), H = bb.max.y - bb.min.y, y0 = bb.min.y + 0.35 * H;
+  if (bb.min.y <= -depth) return;
+  const k = (y0 + depth) / (y0 - bb.min.y);
+  editWorld(holder, (v, n) => {
+    if (v.y < y0) { v.y = y0 - (y0 - v.y) * k; if (n.y < -0.25) v.y = Math.min(v.y, -depth); }
+  });
+  holder.updateMatrixWorld(true);
+}
 async function addPiece(p) {
   const g = await loadGLB(p.file);
   g.updateMatrixWorld(true);
@@ -221,6 +246,7 @@ async function addPiece(p) {
     if ((p.kind || 'rock') === 'rock') { (Array.isArray(o.material) ? o.material : [o.material]).forEach(wetRock); rocks.push(o); }
   });
   scene.add(holder); holder.updateMatrixWorld(true);
+  if (p.to_sea !== false && (p.kind || 'rock') === 'rock') groundPiece(holder, p.sea_depth ?? 2.5);
   pieces[p.name] = holder; sceneBox.expandByObject(holder);
 }
 const ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0);
@@ -254,10 +280,42 @@ async function addAssets(A) {
   target.y -= A.sink_m || 0;
   g.position.add(target.clone().sub(base)); g.updateMatrixWorld(true);
   LH.base.copy(target); LH.h = bb.max.y - bb.min.y;
+  const lb = new THREE.Box3().setFromObject(lh), lc = lb.getCenter(new THREE.Vector3());
+  const R = 0.5 * Math.max(lb.max.x - lb.min.x, lb.max.z - lb.min.z) + 2.5;   // level rock under the tower
+  const host = pieces[A.on_piece];
+  if (host && A.seat_piece !== false) {                             // slide the piece so its flattest high spot is under the tower
+    const pb = new THREE.Box3().setFromObject(host), pc = pb.getCenter(new THREE.Vector3()), ps = pb.getSize(new THREE.Vector3());
+    const nx = Math.floor(0.7 * ps.x), nz = Math.floor(0.7 * ps.z), x0 = pc.x - nx / 2, z0 = pc.z - nz / 2, G = [];
+    for (let i = 0; i <= nx; i++) { G.push([]); for (let j = 0; j <= nz; j++) G[i].push(groundAt(x0 + i, z0 + j, [host]) ?? -99); }
+    const r = Math.ceil(R - 2.5); let best = -Infinity, bi = 0, bj = 0;
+    for (let i = r; i <= nx - r; i++) for (let j = r; j <= nz - r; j++) {
+      let mn = Infinity; for (let a = -r; a <= r; a++) for (let c = -r; c <= r; c++) mn = Math.min(mn, G[i + a][j + c]);
+      const sc = mn - 0.15 * Math.hypot(x0 + i - lc.x, z0 + j - lc.z);     // prefer a spot that needs a small slide
+      if (sc > best) { best = sc; bi = i; bj = j; }
+    }
+    host.position.x += lc.x - (x0 + bi); host.position.z += lc.z - (z0 + bj); host.updateMatrixWorld(true);
+  }
+  if (host) {
+    const hs = [];                                                 // rock heights under the tower footprint
+    for (let x = lc.x - R + 2.5; x <= lc.x + R - 2.5; x += 0.75) for (let z = lc.z - R + 2.5; z <= lc.z + R - 2.5; z += 0.75) {
+      const y = groundAt(x, z, [host]); if (y !== null) hs.push(y);
+    }
+    if (hs.length) {
+      hs.sort((a, b) => a - b);
+      host.position.y += target.y - hs[Math.floor(hs.length * 0.8)]; host.updateMatrixWorld(true);
+      groundPiece(host, 2.5);
+      editWorld(host, (v, n) => {                                  // close small gaps under the base (max 1.2 m)
+        const d = Math.hypot(v.x - lc.x, v.z - lc.z); if (d > R || n.y < 0.2 || v.y > target.y) return;
+        const w = 1 - Math.min(1, Math.max(0, (d - R + 3) / 3));
+        v.y += Math.min(1.2, target.y + 0.1 - v.y) * w * w * (3 - 2 * w);
+      });
+      host.updateMatrixWorld(true);
+    }
+  }
   for (const n of ['person', 'handrail']) {                        // stand them on the rock below
     const o = byName(g, n); if (!o) continue;
     const ob = new THREE.Box3().setFromObject(o), oc = ob.getCenter(new THREE.Vector3());
-    const y = groundAt(oc.x, oc.z);
+    const y = groundAt(oc.x, oc.z, host ? [host] : rocks);
     if (y === null) { o.visible = false; continue; }
     const wp = o.getWorldPosition(new THREE.Vector3()); wp.y += y - ob.min.y;
     o.position.copy(o.parent.worldToLocal(wp)); o.updateMatrixWorld(true);
@@ -266,7 +324,7 @@ async function addAssets(A) {
 }
 
 // ---------- views ----------
-const views = ['Photo', 'Orbit', 'Drone', 'Standing', 'Top'];
+const views = ['Photo', 'Orbit', 'Back', 'Drone', 'Standing', 'Top'];
 function setView(name) {
   const mid = LH.base.clone().add(new THREE.Vector3(0, LH.h / 2, 0));
   const P = new THREE.Vector3().fromArray(L.camera.pos), p = rad(L.camera.pitch_up_deg || 0);
@@ -274,11 +332,12 @@ function setView(name) {
   const polar = (dist, azDeg, elDeg) => mid.clone().add(new THREE.Vector3(
     Math.sin(rad(azDeg)) * Math.cos(rad(elDeg)), Math.sin(rad(elDeg)), Math.cos(rad(azDeg)) * Math.cos(rad(elDeg))).multiplyScalar(dist));
   if (name === 'Orbit') pos = polar(120, 45, 25);
+  else if (name === 'Back') pos = polar(110, 200, 6);
   else if (name === 'Drone') pos = polar(70, -12, 48);
   else if (name === 'Standing') {
     const dir = new THREE.Vector3(P.x - LH.base.x, 0, P.z - LH.base.z).normalize();
-    pos = LH.base.clone().addScaledVector(dir, 14);
-    const y = groundAt(pos.x, pos.z); pos.y = (y === null ? LH.base.y : y) + 1.7; fov = 55;
+    pos = LH.base.clone().addScaledVector(dir, 22); pos.y = LH.base.y + 7; fov = 40;
+    tgt = LH.base.clone().add(new THREE.Vector3(0, 2, 0));
   } else if (name === 'Top') {
     const c = sceneBox.getCenter(new THREE.Vector3()), s = sceneBox.getSize(new THREE.Vector3());
     tgt = new THREE.Vector3(c.x, 0, c.z);
