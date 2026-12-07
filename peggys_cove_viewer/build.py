@@ -165,7 +165,7 @@ function renderSample(s) {
   const total = s.files.filter(f => !f.nocount).reduce((a, f) => a + f.bytes, 0);
   page.className = 'doc wide';
   page.innerHTML = `
-    <header class="title-row"><div><h1>${esc(s.name)}</h1><p class="note">${esc(s.sub)}</p><div class="label">${s.rubric.length} criteria</div></div></header>
+    <header class="title-row"><div><h1>${esc(s.menu)}</h1><p class="note">${esc(s.sub.replace(/^[^:]+:\s*/, '').replace(/^./, c => c.toUpperCase()))}</p><div class="label">${s.rubric.length} criteria</div></div></header>
     <section id="compare"><div class="compare">${pane('Model version', s.model)}${pane('Redesign', s.redesign)}</div></section>
     <section>
       <h2>Reference vs render</h2>
@@ -237,6 +237,10 @@ addEventListener('hashchange', route); route();
 </body>
 </html>
 '''
+import os
+for _s in (sample, sample5, sample6):   # version the scene files so browsers do not show a stale cached copy
+    for _k in ("model", "redesign"):
+        _s[_k] = _s[_k].split("?")[0] + "?v=" + str(int(os.path.getmtime(HERE / _s[_k].split("?")[0])))
 html = html.replace("__OVERVIEW__", json.dumps(overview, ensure_ascii=False)).replace("__STYLE__", style).replace("__SAMPLE__", json.dumps([sample, sample5, sample6], ensure_ascii=False).replace("</", "<\\/"))
 (HERE / "index.html").write_text(html, encoding="utf-8")
 print("wrote index.html", len(html), "criteria", len(rubric))
