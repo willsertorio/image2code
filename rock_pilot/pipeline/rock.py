@@ -39,6 +39,11 @@ def parse_args() -> argparse.Namespace:
         help="Also render every view with matte mid-grey (0.5) override.",
     )
     parser.add_argument(
+        "--no-renders",
+        action="store_true",
+        help="Build mesh and material, save rock.blend and export rock.glb, but skip all renders and view-finding ray casts.",
+    )
+    parser.add_argument(
         "--export-tris",
         type=int,
         default=300000,
@@ -1575,11 +1580,23 @@ def export_glb(
     albedo_img: bpy.types.Image,
     joints_img: bpy.types.Image,
     export_tris: int,
+    export_albedo_path: Path | None = None,
 ) -> None:
     # Bake albedo * (1 - 0.45 * joints) into one JPEG via numpy and bpy.data.images.
-    aw, ah = albedo_img.size[0], albedo_img.size[1]
+    if export_albedo_path is not None:
+        src_albedo_img = bpy.data.images.load(
+            str(export_albedo_path), check_existing=False
+        )
+        src_albedo_img.colorspace_settings.name = "sRGB"
+        print(f"Baking export albedo from {export_albedo_path.name}", flush=True)
+    else:
+        src_albedo_img = albedo_img
+
+    aw, ah = src_albedo_img.size[0], src_albedo_img.size[1]
+    if aw <= 0 or ah <= 0:
+        raise RuntimeError(f"Invalid export albedo image dimensions: {aw}x{ah}")
     a_buf = np.empty(aw * ah * 4, dtype=np.float32)
-    albedo_img.pixels.foreach_get(a_buf)
+    src_albedo_img.pixels.foreach_get(a_buf)
     a_rgba = a_buf.reshape((ah, aw, 4))
 
     jw, jh = joints_img.size[0], joints_img.size[1]
@@ -1618,6 +1635,7 @@ def export_glb(
         mod.ratio = max(1e-4, float(export_tris) / float(cur_tris))
         mod.use_collapse_triangulate = True
 
+        bpy.context.view_layer.update()
         depsgraph = bpy.context.evaluated_depsgraph_get()
         eval_obj = export_obj.evaluated_get(depsgraph)
         decimated_mesh = bpy.data.meshes.new_from_object(
@@ -1715,8 +1733,8 @@ def main() -> None:
             raise FileNotFoundError(f"Missing required input file: {p}")
 
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    mode = str(meta.get("mode", ""))
     size_m = float(meta["size_m"])
-    res = int(meta["res"])
     water_z = float(meta.get("water_z", 0.0))
     grid = int(args.grid)
     if grid < 4:
@@ -1724,17 +1742,19 @@ def main() -> None:
     if args.detail_m <= 0.0:
         raise ValueError(f"--detail-m must be > 0, got {args.detail_m}")
 
+    height_raw = np.load(height_path).astype(np.float32)
+    if height_raw.ndim != 2:
+        raise ValueError(f"Expected 2D height.npy, got shape {height_raw.shape}")
+    res = int(meta.get("res", height_raw.shape[0]))
+
     print(
-        f"Building rock from {work_dir} (size_m={size_m:.2f}, res={res}, grid={grid}, water_z={water_z:.2f})",
+        f"Building rock from {work_dir} (mode={mode or 'default'}, size_m={size_m:.2f}, "
+        f"res={res}, grid={grid}, water_z={water_z:.2f})",
         flush=True,
     )
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
-
-    height_raw = np.load(height_path).astype(np.float32)
-    if height_raw.ndim != 2:
-        raise ValueError(f"Expected 2D height.npy, got shape {height_raw.shape}")
 
     height_g = resample_2d_bilinear(height_raw, grid, grid)
 
@@ -1768,17 +1788,34 @@ def main() -> None:
 
     build_world_and_lights(scene)
     build_water_plane(scene, water_z=water_z)
-    cameras = build_cameras(scene, rock_obj, rock_stats, height_g, size_m)
 
-    renders_dir = work_dir / "renders"
-    render_views(scene, cameras, renders_dir, args.samples, args.clay)
+    if args.no_renders:
+        print("Skipping view-finding and Cycles renders (--no-renders).", flush=True)
+    else:
+        cameras = build_cameras(scene, rock_obj, rock_stats, height_g, size_m)
+        renders_dir = work_dir / "renders"
+        render_views(scene, cameras, renders_dir, args.samples, args.clay)
+        scene.camera = cameras["low"]
 
-    scene.camera = cameras["low"]
     blend_path = work_dir / "rock.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
     print(f"Saved {blend_path.name}", flush=True)
 
-    export_glb(scene, rock_obj, work_dir, albedo_img, joints_img, args.export_tris)
+    export_albedo_path: Path | None = None
+    if mode == "photo":
+        graded_path = work_dir / "albedo_graded.png"
+        if graded_path.is_file():
+            export_albedo_path = graded_path
+
+    export_glb(
+        scene,
+        rock_obj,
+        work_dir,
+        albedo_img,
+        joints_img,
+        args.export_tris,
+        export_albedo_path=export_albedo_path,
+    )
     print("Done.", flush=True)
 
 

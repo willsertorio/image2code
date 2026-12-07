@@ -13,8 +13,6 @@ import cv2
 import numpy as np
 from PIL import Image
 from scipy import ndimage
-import torch
-from transformers import pipeline as hf_pipeline
 
 try:
     from skimage.feature import peak_local_max as _skimage_peak_local_max
@@ -128,6 +126,31 @@ def load_top_image(work_dir: Path, res: int) -> np.ndarray:
     return np.asarray(resized, dtype=np.uint8)
 
 
+def load_plan_mask(plan_mask_path: Path, res: int) -> np.ndarray:
+    with Image.open(plan_mask_path) as img:
+        gray = img.convert("L")
+        if gray.size != (res, res):
+            gray = gray.resize((res, res), Image.Resampling.BILINEAR)
+        arr = np.asarray(gray, dtype=np.uint8)
+    mask = arr >= 128
+    if not mask.any():
+        raise RuntimeError(
+            f"Plan mask {plan_mask_path} has no rock pixels after resampling to {res}x{res}."
+        )
+    return mask
+
+
+def load_macro_height(macro_path: Path, res: int) -> np.ndarray:
+    macro = np.load(macro_path).astype(np.float32)
+    if macro.ndim != 2:
+        raise RuntimeError(f"Expected 2D array in {macro_path}, got shape {macro.shape}.")
+    if not np.isfinite(macro).all():
+        raise RuntimeError(f"Non-finite values found in {macro_path}.")
+    if macro.shape != (res, res):
+        macro = cv2.resize(macro, (res, res), interpolation=cv2.INTER_CUBIC).astype(np.float32)
+    return macro
+
+
 def detect_magenta(rgb: np.ndarray) -> np.ndarray:
     r = rgb[:, :, 0].astype(np.int16)
     g = rgb[:, :, 1].astype(np.int16)
@@ -223,25 +246,28 @@ def build_albedo(rgb: np.ndarray, mask: np.ndarray, interior_magenta: np.ndarray
         rock_clean = clean_base.copy()
 
     # Extend cleaned rock colours outside the mask with a smooth fade.
-    dist_out, nearest_idx = ndimage.distance_transform_edt(~mask, return_indices=True)
-    extended = rock_clean[nearest_idx[0], nearest_idx[1]]
+    if (~mask).any():
+        dist_out, nearest_idx = ndimage.distance_transform_edt(~mask, return_indices=True)
+        extended = rock_clean[nearest_idx[0], nearest_idx[1]]
 
-    band_px = max(16, int(round(res * 0.015)))
-    band_mask = ((dist_out > 0.0) & (dist_out <= band_px)).astype(np.uint8) * 255
-    if band_mask.any():
-        inpainted = cv2.inpaint(extended, band_mask, inpaintRadius=5, flags=cv2.INPAINT_TELEA)
+        band_px = max(16, int(round(res * 0.015)))
+        band_mask = ((dist_out > 0.0) & (dist_out <= band_px)).astype(np.uint8) * 255
+        if band_mask.any():
+            inpainted = cv2.inpaint(extended, band_mask, inpaintRadius=5, flags=cv2.INPAINT_TELEA)
+        else:
+            inpainted = extended.copy()
+
+        blur_sigma = max(12.0, band_px * 0.8)
+        blurred = cv2.GaussianBlur(inpainted.astype(np.float32), (0, 0), sigmaX=blur_sigma)
+
+        t = np.clip((dist_out - 0.5 * band_px) / max(0.5 * band_px, 1.0), 0.0, 1.0)
+        t = (t * t * (3.0 - 2.0 * t)).astype(np.float32)
+
+        blended = inpainted.astype(np.float32) * (1.0 - t[:, :, None]) + blurred * t[:, :, None]
+        albedo = np.clip(np.round(blended), 0, 255).astype(np.uint8)
+        albedo[mask] = rock_clean[mask]
     else:
-        inpainted = extended.copy()
-
-    blur_sigma = max(12.0, band_px * 0.8)
-    blurred = cv2.GaussianBlur(inpainted.astype(np.float32), (0, 0), sigmaX=blur_sigma)
-
-    t = np.clip((dist_out - 0.5 * band_px) / max(0.5 * band_px, 1.0), 0.0, 1.0)
-    t = (t * t * (3.0 - 2.0 * t)).astype(np.float32)
-
-    blended = inpainted.astype(np.float32) * (1.0 - t[:, :, None]) + blurred * t[:, :, None]
-    albedo = np.clip(np.round(blended), 0, 255).astype(np.uint8)
-    albedo[mask] = rock_clean[mask]
+        albedo = rock_clean.copy()
     return albedo
 
 
@@ -249,6 +275,9 @@ def estimate_depth_layers(
     albedo: np.ndarray, mask: np.ndarray, res: int, pixel_m: float, outcrop_width_m: float
 ) -> tuple[np.ndarray, np.ndarray]:
     """Return broad mound [0, 1] and middle-scale depth band-pass (std 0.18 m inside mask)."""
+    import torch
+    from transformers import pipeline as hf_pipeline
+
     depth_in = albedo.copy()
     depth_in[~mask] = (128, 128, 128)
     pil_in = Image.fromarray(depth_in, mode="RGB")
@@ -958,6 +987,42 @@ def segment_blocks_watershed(
     }
 
 
+def build_weathering_pits(
+    not_joint: np.ndarray,
+    dist_to_block_edge_m: np.ndarray,
+    mask_area_m2: float,
+    pixel_m: float,
+) -> tuple[np.ndarray, int]:
+    """Generate sparse weathering pits on block tops."""
+    res = not_joint.shape[0]
+    pits_depth = np.zeros((res, res), dtype=np.float32)
+    n_pits_target = max(1, int(round(mask_area_m2 / 25.0)))
+    pit_candidates = not_joint & (dist_to_block_edge_m > 0.35)
+    cand_ys, cand_xs = np.where(pit_candidates)
+    num_pits = 0
+    if len(cand_ys) > 0:
+        rng_pits = np.random.default_rng(404)
+        n_pick = min(n_pits_target, len(cand_ys))
+        chosen = rng_pits.choice(len(cand_ys), size=n_pick, replace=False)
+        for idx in chosen:
+            cy = int(cand_ys[idx])
+            cx = int(cand_xs[idx])
+            rad_m = 0.5 * float(rng_pits.uniform(0.20, 0.60))
+            depth_m = float(rng_pits.uniform(0.03, 0.10))
+            rad_px = max(1, int(np.ceil(rad_m / pixel_m)))
+            y0, y1 = max(0, cy - rad_px), min(res, cy + rad_px + 1)
+            x0, x1 = max(0, cx - rad_px), min(res, cx + rad_px + 1)
+            yy = (np.arange(y0, y1, dtype=np.float32)[:, None] - cy) * pixel_m
+            xx = (np.arange(x0, x1, dtype=np.float32)[None, :] - cx) * pixel_m
+            rr = np.hypot(xx, yy) / rad_m
+            base_pit = np.maximum(1.0 - rr * rr, 0.0)
+            bowl = (depth_m * np.power(base_pit, 1.5)).astype(np.float32)
+            pits_depth[y0:y1, x0:x1] = np.maximum(pits_depth[y0:y1, x0:x1], bowl)
+            num_pits += 1
+    pits_depth[~not_joint] = 0.0
+    return pits_depth, num_pits
+
+
 def build_surface_and_height(
     seg: dict[str, object],
     mask: np.ndarray,
@@ -1114,33 +1179,9 @@ def build_surface_and_height(
         block_height = np.where(joint_mask, neg_ext_smooth, block_height).astype(np.float32)
 
     meso = np.where(not_joint, meso_base * shoulder, 0.0).astype(np.float32)
-
-    # Sparse weathering pits on block tops: clip 1 - rr*rr at 0 to avoid invalid power warnings.
-    pits_depth = np.zeros((res, res), dtype=np.float32)
-    n_pits_target = max(1, int(round(mask_area_m2 / 25.0)))
-    pit_candidates = not_joint & (dist_to_block_edge_m > 0.35)
-    cand_ys, cand_xs = np.where(pit_candidates)
-    num_pits = 0
-    if len(cand_ys) > 0:
-        rng_pits = np.random.default_rng(404)
-        n_pick = min(n_pits_target, len(cand_ys))
-        chosen = rng_pits.choice(len(cand_ys), size=n_pick, replace=False)
-        for idx in chosen:
-            cy = int(cand_ys[idx])
-            cx = int(cand_xs[idx])
-            rad_m = 0.5 * float(rng_pits.uniform(0.20, 0.60))
-            depth_m = float(rng_pits.uniform(0.03, 0.10))
-            rad_px = max(1, int(np.ceil(rad_m / pixel_m)))
-            y0, y1 = max(0, cy - rad_px), min(res, cy + rad_px + 1)
-            x0, x1 = max(0, cx - rad_px), min(res, cx + rad_px + 1)
-            yy = (np.arange(y0, y1, dtype=np.float32)[:, None] - cy) * pixel_m
-            xx = (np.arange(x0, x1, dtype=np.float32)[None, :] - cx) * pixel_m
-            rr = np.hypot(xx, yy) / rad_m
-            base_pit = np.maximum(1.0 - rr * rr, 0.0)
-            bowl = (depth_m * np.power(base_pit, 1.5)).astype(np.float32)
-            pits_depth[y0:y1, x0:x1] = np.maximum(pits_depth[y0:y1, x0:x1], bowl)
-            num_pits += 1
-    pits_depth[~not_joint] = 0.0
+    pits_depth, num_pits = build_weathering_pits(
+        not_joint, dist_to_block_edge_m, mask_area_m2, pixel_m
+    )
 
     # Combine broad base (with coastal shoulder reaching >= +0.5 m within 3 m), terraces,
     # blocks, middle-scale depth band-pass, meso relief, pits, and fine grain.
@@ -1197,6 +1238,164 @@ def build_surface_and_height(
     }
 
 
+def build_photo_surface_and_height(
+    seg: dict[str, object],
+    mask: np.ndarray,
+    macro: np.ndarray,
+    pixel_m: float,
+    water_z: float = 0.0,
+) -> dict[str, object]:
+    """Build photo-scale joints, blocks, meso/pits/grain directly on metric macro form."""
+    res = mask.shape[0]
+    pixel_area_m2 = pixel_m * pixel_m
+
+    merged_ws: np.ndarray = seg["merged_ws"]
+    dist_to_line_m: np.ndarray = seg["dist_to_line_m"]
+    nearest_w_m: np.ndarray = seg["nearest_w_m"]
+    nearest_d_m: np.ndarray = seg["nearest_d_m"]
+    grain: np.ndarray = seg["grain"]
+    meso_base: np.ndarray = seg["meso_base"]
+
+    # Wet-band distance within 3 m of the mask edge (actual sea pixels only).
+    if (~mask).any():
+        dist_to_sea_m = ndimage.distance_transform_edt(mask).astype(np.float32) * pixel_m
+        _, nearest_in_idx = ndimage.distance_transform_edt(~mask, return_indices=True)
+        macro_ext = macro[nearest_in_idx[0], nearest_in_idx[1]]
+    else:
+        dist_to_sea_m = np.full((res, res), np.float32(1e6), dtype=np.float32)
+        macro_ext = macro
+
+    wet_band_t = np.where(mask, smoothstep(3.0, 0.0, dist_to_sea_m), 0.0).astype(np.float32)
+
+    # Steep macro slope detection (> 45 deg: boulder sides and dome faces).
+    macro_for_grad = cv2.GaussianBlur(macro_ext, (0, 0), sigmaX=max(1.0, 0.15 / pixel_m))
+    m_gy, m_gx = np.gradient(macro_for_grad, pixel_m)
+    macro_slope_deg = np.degrees(np.arctan(np.hypot(m_gx, m_gy))).astype(np.float32)
+    steep_t = smoothstep(35.0, 45.0, macro_slope_deg)
+    steep_macro_share_gt45 = float((macro_slope_deg[mask] > 45.0).mean())
+
+    # Widen joints mildly in the 3 m wet band (up to 2x right at the mask edge).
+    target_w_m = nearest_w_m * (1.0 + 1.0 * wet_band_t)
+    target_r_m = np.maximum(0.0, 0.5 * target_w_m - 0.25 * pixel_m)
+    joint_mask = mask & (nearest_w_m > 0.0) & (dist_to_line_m <= target_r_m)
+    joint_share = float(joint_mask[mask].mean())
+
+    v_half_m = np.maximum(target_r_m + 0.5 * pixel_m, pixel_m)
+    v_profile = np.where(
+        joint_mask,
+        np.clip(1.0 - dist_to_line_m / v_half_m, 0.0, 1.0),
+        0.0,
+    ).astype(np.float32)
+
+    not_joint = mask & (~joint_mask)
+    raw_block_labels = np.where(not_joint, merged_ws, 0).astype(np.int32)
+    raw_max = int(raw_block_labels.max())
+    raw_counts = np.bincount(raw_block_labels.ravel(), minlength=raw_max + 1)
+    present_ids = np.where(raw_counts[1:] > 0)[0] + 1
+    compact_lut = np.zeros(raw_max + 1, dtype=np.int32)
+    compact_lut[present_ids] = np.arange(1, len(present_ids) + 1, dtype=np.int32)
+    block_labels = compact_lut[raw_block_labels]
+    num_blocks = int(len(present_ids))
+
+    flat_lbl = block_labels.ravel()
+    counts = np.bincount(flat_lbl, minlength=num_blocks + 1)
+    ys_grid, xs_grid = np.indices((res, res), dtype=np.float32)
+    sum_x = np.bincount(flat_lbl, weights=xs_grid.ravel(), minlength=num_blocks + 1)
+    sum_y = np.bincount(flat_lbl, weights=ys_grid.ravel(), minlength=num_blocks + 1)
+
+    block_areas_m2 = counts[1:].astype(np.float64) * pixel_area_m2
+    cx_arr = np.where(counts > 0, (sum_x / np.maximum(counts, 1)) * pixel_m, 0.0).astype(np.float32)
+    cy_arr = np.where(counts > 0, (sum_y / np.maximum(counts, 1)) * pixel_m, 0.0).astype(np.float32)
+
+    dist_to_block_edge_m = ndimage.distance_transform_edt(not_joint).astype(np.float32) * pixel_m
+    mask_area_m2 = float(mask.sum()) * pixel_area_m2
+
+    # Halved block offsets (-0.2..+0.2 m), tilt up to 3%, no perched boulders, no shore sinking.
+    offsets = np.zeros(num_blocks + 1, dtype=np.float32)
+    gx_arr = np.zeros(num_blocks + 1, dtype=np.float32)
+    gy_arr = np.zeros(num_blocks + 1, dtype=np.float32)
+
+    for lbl in range(1, num_blocks + 1):
+        orig_id = int(present_ids[lbl - 1])
+        rng = np.random.default_rng(1000 + orig_id)
+        slope = float(rng.uniform(0.0, 0.03))
+        angle = float(rng.uniform(0.0, 2.0 * np.pi))
+        gx_arr[lbl] = slope * np.cos(angle)
+        gy_arr[lbl] = slope * np.sin(angle)
+        offsets[lbl] = float(rng.uniform(-0.20, 0.20))
+
+    y_m = np.arange(res, dtype=np.float32)[:, None] * pixel_m
+    x_m = np.arange(res, dtype=np.float32)[None, :] * pixel_m
+    block_plane = (
+        offsets[block_labels]
+        + gx_arr[block_labels] * (x_m - cx_arr[block_labels])
+        + gy_arr[block_labels] * (y_m - cy_arr[block_labels])
+    ).astype(np.float32)
+    block_plane[block_labels == 0] = 0.0
+
+    # Reduce block offsets to zero where macro slope > 45 deg so walls stay clean.
+    flat_weight = (1.0 - steep_t).astype(np.float32)
+    shoulder = smoothstep(0.0, 0.10, dist_to_block_edge_m)
+    raw_block_h = (block_plane * flat_weight).astype(np.float32)
+    pos_block_h = np.maximum(raw_block_h, 0.0) * shoulder
+    neg_block_h = np.minimum(raw_block_h, 0.0)
+    block_height = np.where(not_joint, pos_block_h + neg_block_h, 0.0).astype(np.float32)
+
+    if joint_mask.any():
+        _, nearest_nj_idx = ndimage.distance_transform_edt(~not_joint, return_indices=True)
+        neg_ext = neg_block_h[nearest_nj_idx[0], nearest_nj_idx[1]]
+        neg_ext_smooth = cv2.GaussianBlur(neg_ext, (0, 0), sigmaX=1.5)
+        block_height = np.where(
+            joint_mask, neg_ext_smooth * flat_weight, block_height
+        ).astype(np.float32)
+
+    meso = np.where(not_joint, meso_base * shoulder, 0.0).astype(np.float32)
+    pits_depth, num_pits = build_weathering_pits(
+        not_joint, dist_to_block_edge_m, mask_area_m2, pixel_m
+    )
+
+    base_z = np.where(mask, macro, np.float32(-1.5)).astype(np.float32)
+    z_no_joint = (base_z + block_height + meso - pits_depth + grain).astype(np.float32)
+
+    # Reduce joint depth by half where macro slope > 45 deg.
+    joint_depth_scale = (1.0 - 0.5 * steep_t).astype(np.float32)
+    actual_joint_carve = np.where(
+        joint_mask, nearest_d_m * joint_depth_scale * v_profile, 0.0
+    ).astype(np.float32)
+
+    height = z_no_joint - actual_joint_carve
+    height = np.where(mask, np.maximum(height, np.float32(-1.5)), np.float32(-1.5)).astype(
+        np.float32
+    )
+
+    # Final smoothing sigma = 0.35 px, keeping sea cells strictly at -1.5 m.
+    height = cv2.GaussianBlur(height, (0, 0), sigmaX=0.35).astype(np.float32)
+    height = np.where(mask, np.maximum(height, np.float32(-1.5)), np.float32(-1.5)).astype(
+        np.float32
+    )
+
+    below_water_share = float((height[mask] < water_z).mean())
+
+    return {
+        "height": height,
+        "base_z": base_z,
+        "joint_mask": joint_mask,
+        "joint_share": joint_share,
+        "actual_joint_carve": actual_joint_carve,
+        "block_labels": block_labels,
+        "num_blocks": num_blocks,
+        "block_areas_m2": block_areas_m2,
+        "block_offsets": offsets[1:].copy(),
+        "offsets_lut": offsets,
+        "num_perched": 0,
+        "num_shore_sunk": 0,
+        "num_shore_boulders": 0,
+        "num_pits": num_pits,
+        "below_water_share": below_water_share,
+        "steep_macro_share_gt45": steep_macro_share_gt45,
+    }
+
+
 def main() -> None:
     args = parse_args()
     work_dir: Path = args.work
@@ -1209,81 +1408,136 @@ def main() -> None:
     if args.res < 64:
         raise ValueError(f"--res must be >= 64, got {args.res}")
 
+    macro_path = work_dir / "macro.npy"
+    plan_mask_path = work_dir / "plan_mask.png"
+    layout_path = work_dir / "layout.json"
+    photo_mode = macro_path.is_file() and plan_mask_path.is_file() and layout_path.is_file()
+    if macro_path.is_file() and not photo_mode:
+        missing = [p.name for p in (plan_mask_path, layout_path) if not p.is_file()]
+        raise FileNotFoundError(
+            f"macro.npy exists in {work_dir}, but required photo-scale files are missing: {missing}"
+        )
+
     res = args.res
-    size_m = float(args.size_m)
-    pixel_m = size_m / res
     t_total = time.perf_counter()
 
-    # Step 1: Load image and build mask (including small enclosed magenta holes).
-    t0 = time.perf_counter()
-    print(f"[1/6] Loading top view from {work_dir} and building rock mask ({res}x{res})...")
-    rgb = load_top_image(work_dir, res)
-    mask, interior_magenta = build_rock_mask(rgb)
-    magenta_pixels_before = int(interior_magenta.sum())
-    Image.fromarray((mask.astype(np.uint8) * 255), mode="L").save(work_dir / "mask.png")
+    if photo_mode:
+        layout = json.loads(layout_path.read_text(encoding="utf-8"))
+        for req_key in ("size_m", "camera", "anchor_world"):
+            if req_key not in layout:
+                raise KeyError(f"layout.json is missing required key: {req_key!r}")
+        size_m = float(layout["size_m"])
+        if size_m <= 0:
+            raise ValueError(f"layout.json size_m must be positive, got {size_m}")
+        water_z = float(layout.get("water_z", 0.0))
+        pixel_m = size_m / res
 
-    ys, xs = np.where(mask)
-    bbox_w_m = float(xs.max() - xs.min() + 1) * pixel_m
-    bbox_h_m = float(ys.max() - ys.min() + 1) * pixel_m
-    outcrop_width_m = 0.5 * (bbox_w_m + bbox_h_m)
-    relief_m = float(args.relief_m) if args.relief_m > 0.0 else 0.085 * outcrop_width_m
-    mask_share = float(mask.mean())
-    print(
-        f"      done in {time.perf_counter() - t0:.2f}s "
-        f"(mask_share={mask_share:.4f}, outcrop_width_m={outcrop_width_m:.2f}, "
-        f"relief_m={relief_m:.2f}, magenta_pixels_before={magenta_pixels_before})"
-    )
+        # Step 1: Load top image and plan_mask.png (photo-scale mode).
+        t0 = time.perf_counter()
+        print(
+            f"[1/5] Photo-scale mode: loading top view and plan_mask.png from {work_dir} "
+            f"({res}x{res}, size_m={size_m:.2f})..."
+        )
+        rgb = load_top_image(work_dir, res)
+        mask = load_plan_mask(plan_mask_path, res)
+        interior_magenta = np.zeros_like(mask, dtype=bool)
+        magenta_pixels_before = 0
+        Image.fromarray((mask.astype(np.uint8) * 255), mode="L").save(work_dir / "mask.png")
 
-    # Step 2: Albedo with interior magenta inpainting and extended edge colours.
-    t0 = time.perf_counter()
-    print("[2/6] Building magenta-free edge-extended albedo.png...")
-    albedo = build_albedo(rgb, mask, interior_magenta)
-    Image.fromarray(albedo, mode="RGB").save(work_dir / "albedo.png")
-    print(f"      done in {time.perf_counter() - t0:.2f}s")
+        ys, xs = np.where(mask)
+        bbox_w_m = float(xs.max() - xs.min() + 1) * pixel_m
+        bbox_h_m = float(ys.max() - ys.min() + 1) * pixel_m
+        outcrop_width_m = 0.5 * (bbox_w_m + bbox_h_m)
+        mask_share = float(mask.mean())
+        print(
+            f"      done in {time.perf_counter() - t0:.2f}s "
+            f"(mask_share={mask_share:.4f}, outcrop_width_m={outcrop_width_m:.2f})"
+        )
 
-    # Step 3: Broad mound and middle-scale slab band-pass from Depth-Anything-V2-Large-hf.
-    t0 = time.perf_counter()
-    print("[3/6] Running Depth-Anything-V2-Large-hf at 1036x1036 (broad + 0.6..5m band-pass)...")
-    base_broad, depth_mid = estimate_depth_layers(albedo, mask, res, pixel_m, outcrop_width_m)
-    depth_mid_std = float(np.std(depth_mid[mask]))
-    print(f"      done in {time.perf_counter() - t0:.2f}s (depth_mid_std_m={depth_mid_std:.4f})")
+        # Step 2: Albedo with sea pixels replaced by edge-extended rock colour.
+        t0 = time.perf_counter()
+        print("[2/5] Building edge-extended albedo.png (replacing sea pixels)...")
+        albedo = build_albedo(rgb, mask, interior_magenta)
+        Image.fromarray(albedo, mode="RGB").save(work_dir / "albedo.png")
+        print(f"      done in {time.perf_counter() - t0:.2f}s")
 
-    # Step 4: Shore base fields and granite sheeting terraces.
-    t0 = time.perf_counter()
-    print("[4/6] Preparing shoreline fields and sheeting terraces...")
-    dist_in_m, dist_border_m, shore_noise, touching_borders = prepare_shore_fields(mask, pixel_m)
-    init_shore_geom = compute_shore_geometry(
-        mask, dist_in_m, dist_border_m, shore_noise, touching_borders, size_m, outcrop_width_m, 0.06
-    )
-    terrace, n_steps, total_riser_m = build_sheeting_steps(
-        base_broad, init_shore_geom["shore"], mask, pixel_m
-    )
-    print(
-        f"      done in {time.perf_counter() - t0:.2f}s "
-        f"(sheeting_steps={n_steps}, total_riser_m={total_riser_m:.2f}, "
-        f"touching_borders={touching_borders or 'none'})"
-    )
+        # Step 3: Load macro.npy (bicubic-resampled to res, in metres as-is).
+        t0 = time.perf_counter()
+        print(f"[3/5] Loading macro.npy (bicubic to {res}x{res}, metric as-is)...")
+        macro = load_macro_height(macro_path, res)
+        macro_min = float(macro[mask].min())
+        macro_max = float(macro[mask].max())
+        relief_m = macro_max - macro_min
+        print(
+            f"      done in {time.perf_counter() - t0:.2f}s "
+            f"(macro min={macro_min:.2f}m, max={macro_max:.2f}m, relief_m={relief_m:.2f}m)"
+        )
 
-    # Step 5: Watershed block segmentation and closed joint network.
-    t0 = time.perf_counter()
-    print("[5/6] Segmenting blocks via watershed and extracting closed joints...")
-    seg = segment_blocks_watershed(albedo, mask, pixel_m)
-    print(f"      done in {time.perf_counter() - t0:.2f}s")
+        # Step 4: Watershed block segmentation and closed joint network.
+        t0 = time.perf_counter()
+        print("[4/5] Segmenting blocks via watershed and extracting closed joints...")
+        seg = segment_blocks_watershed(albedo, mask, pixel_m)
+        print(f"      done in {time.perf_counter() - t0:.2f}s")
 
-    # Step 6: Build heightfield with automatic shore-band calibration (below_water_share 0.03..0.10).
-    t0 = time.perf_counter()
-    print("[6/6] Combining heightfield, calibrating shoreline, and writing outputs...")
-    base_scale_m = max(relief_m - 0.55 * total_riser_m, 0.55 * relief_m)
+        # Step 5: Combine photo-scale heightfield and write outputs.
+        t0 = time.perf_counter()
+        print("[5/5] Combining photo-scale heightfield and writing outputs...")
+        best_res = build_photo_surface_and_height(
+            seg=seg,
+            mask=mask,
+            macro=macro,
+            pixel_m=pixel_m,
+            water_z=water_z,
+        )
+        print(
+            f"      steep_macro_share_gt45={float(best_res['steep_macro_share_gt45']):.4f}"
+        )
+    else:
+        size_m = float(args.size_m)
+        water_z = 0.0
+        pixel_m = size_m / res
 
-    shore_band_frac = 0.06
-    frac_lo, frac_hi = 0.015, 0.18
-    lo_hit = False
-    hi_hit = False
-    best_res = None
-    best_bw_err = float("inf")
+        # Step 1: Load image and build mask (including small enclosed magenta holes).
+        t0 = time.perf_counter()
+        print(f"[1/6] Loading top view from {work_dir} and building rock mask ({res}x{res})...")
+        rgb = load_top_image(work_dir, res)
+        mask, interior_magenta = build_rock_mask(rgb)
+        magenta_pixels_before = int(interior_magenta.sum())
+        Image.fromarray((mask.astype(np.uint8) * 255), mode="L").save(work_dir / "mask.png")
 
-    for s_it in range(1, 5):
-        shore_geom = compute_shore_geometry(
+        ys, xs = np.where(mask)
+        bbox_w_m = float(xs.max() - xs.min() + 1) * pixel_m
+        bbox_h_m = float(ys.max() - ys.min() + 1) * pixel_m
+        outcrop_width_m = 0.5 * (bbox_w_m + bbox_h_m)
+        relief_m = float(args.relief_m) if args.relief_m > 0.0 else 0.085 * outcrop_width_m
+        mask_share = float(mask.mean())
+        print(
+            f"      done in {time.perf_counter() - t0:.2f}s "
+            f"(mask_share={mask_share:.4f}, outcrop_width_m={outcrop_width_m:.2f}, "
+            f"relief_m={relief_m:.2f}, magenta_pixels_before={magenta_pixels_before})"
+        )
+
+        # Step 2: Albedo with interior magenta inpainting and extended edge colours.
+        t0 = time.perf_counter()
+        print("[2/6] Building magenta-free edge-extended albedo.png...")
+        albedo = build_albedo(rgb, mask, interior_magenta)
+        Image.fromarray(albedo, mode="RGB").save(work_dir / "albedo.png")
+        print(f"      done in {time.perf_counter() - t0:.2f}s")
+
+        # Step 3: Broad mound and middle-scale slab band-pass from Depth-Anything-V2-Large-hf.
+        t0 = time.perf_counter()
+        print("[3/6] Running Depth-Anything-V2-Large-hf at 1036x1036 (broad + 0.6..5m band-pass)...")
+        base_broad, depth_mid = estimate_depth_layers(albedo, mask, res, pixel_m, outcrop_width_m)
+        depth_mid_std = float(np.std(depth_mid[mask]))
+        print(f"      done in {time.perf_counter() - t0:.2f}s (depth_mid_std_m={depth_mid_std:.4f})")
+
+        # Step 4: Shore base fields and granite sheeting terraces.
+        t0 = time.perf_counter()
+        print("[4/6] Preparing shoreline fields and sheeting terraces...")
+        dist_in_m, dist_border_m, shore_noise, touching_borders = prepare_shore_fields(
+            mask, pixel_m
+        )
+        init_shore_geom = compute_shore_geometry(
             mask,
             dist_in_m,
             dist_border_m,
@@ -1291,52 +1545,92 @@ def main() -> None:
             touching_borders,
             size_m,
             outcrop_width_m,
-            shore_band_frac=shore_band_frac,
+            0.06,
         )
-        res_cur = build_surface_and_height(
-            seg=seg,
-            mask=mask,
-            base_broad=base_broad,
-            depth_mid=depth_mid,
-            terrace=terrace,
-            shore_geom=shore_geom,
-            dist_in_m=dist_in_m,
-            base_scale_m=base_scale_m,
-            relief_m=relief_m,
-            pixel_m=pixel_m,
+        terrace, n_steps, total_riser_m = build_sheeting_steps(
+            base_broad, init_shore_geom["shore"], mask, pixel_m
         )
-        bws = float(res_cur["below_water_share"])
         print(
-            f"      shore iter {s_it}: shore_band_frac={shore_band_frac:.4f} "
-            f"below_water_share={bws:.4f} joint_share={float(res_cur['joint_share']):.4f} "
-            f"num_blocks={int(res_cur['num_blocks'])}"
+            f"      done in {time.perf_counter() - t0:.2f}s "
+            f"(sheeting_steps={n_steps}, total_riser_m={total_riser_m:.2f}, "
+            f"touching_borders={touching_borders or 'none'})"
         )
 
-        err = 0.0 if (0.03 <= bws <= 0.10) else abs(bws - 0.065)
-        if err < best_bw_err:
-            best_bw_err = err
-            best_res = res_cur
+        # Step 5: Watershed block segmentation and closed joint network.
+        t0 = time.perf_counter()
+        print("[5/6] Segmenting blocks via watershed and extracting closed joints...")
+        seg = segment_blocks_watershed(albedo, mask, pixel_m)
+        print(f"      done in {time.perf_counter() - t0:.2f}s")
 
-        if 0.03 <= bws <= 0.10:
-            break
-        if bws > 0.10:
-            frac_hi = shore_band_frac
-            hi_hit = True
-            if lo_hit:
-                shore_band_frac = 0.5 * (frac_lo + frac_hi)
-            else:
-                ratio = float(np.clip(0.065 / max(bws, 1e-4), 0.35, 0.80))
-                shore_band_frac = max(frac_lo, shore_band_frac * ratio)
-        else:
-            frac_lo = shore_band_frac
-            lo_hit = True
-            if hi_hit:
-                shore_band_frac = 0.5 * (frac_lo + frac_hi)
-            else:
-                ratio = float(np.clip(0.065 / max(bws, 0.005), 1.25, 2.20))
-                shore_band_frac = min(frac_hi, shore_band_frac * ratio)
+        # Step 6: Build heightfield with automatic shore-band calibration (0.03..0.10 below water).
+        t0 = time.perf_counter()
+        print("[6/6] Combining heightfield, calibrating shoreline, and writing outputs...")
+        base_scale_m = max(relief_m - 0.55 * total_riser_m, 0.55 * relief_m)
 
-    assert best_res is not None
+        shore_band_frac = 0.06
+        frac_lo, frac_hi = 0.015, 0.18
+        lo_hit = False
+        hi_hit = False
+        best_res = None
+        best_bw_err = float("inf")
+
+        for s_it in range(1, 5):
+            shore_geom = compute_shore_geometry(
+                mask,
+                dist_in_m,
+                dist_border_m,
+                shore_noise,
+                touching_borders,
+                size_m,
+                outcrop_width_m,
+                shore_band_frac=shore_band_frac,
+            )
+            res_cur = build_surface_and_height(
+                seg=seg,
+                mask=mask,
+                base_broad=base_broad,
+                depth_mid=depth_mid,
+                terrace=terrace,
+                shore_geom=shore_geom,
+                dist_in_m=dist_in_m,
+                base_scale_m=base_scale_m,
+                relief_m=relief_m,
+                pixel_m=pixel_m,
+            )
+            bws = float(res_cur["below_water_share"])
+            print(
+                f"      shore iter {s_it}: shore_band_frac={shore_band_frac:.4f} "
+                f"below_water_share={bws:.4f} joint_share={float(res_cur['joint_share']):.4f} "
+                f"num_blocks={int(res_cur['num_blocks'])}"
+            )
+
+            err = 0.0 if (0.03 <= bws <= 0.10) else abs(bws - 0.065)
+            if err < best_bw_err:
+                best_bw_err = err
+                best_res = res_cur
+
+            if 0.03 <= bws <= 0.10:
+                break
+            if bws > 0.10:
+                frac_hi = shore_band_frac
+                hi_hit = True
+                if lo_hit:
+                    shore_band_frac = 0.5 * (frac_lo + frac_hi)
+                else:
+                    ratio = float(np.clip(0.065 / max(bws, 1e-4), 0.35, 0.80))
+                    shore_band_frac = max(frac_lo, shore_band_frac * ratio)
+            else:
+                frac_lo = shore_band_frac
+                lo_hit = True
+                if hi_hit:
+                    shore_band_frac = 0.5 * (frac_lo + frac_hi)
+                else:
+                    ratio = float(np.clip(0.065 / max(bws, 0.005), 1.25, 2.20))
+                    shore_band_frac = min(frac_hi, shore_band_frac * ratio)
+
+        assert best_res is not None
+        layout = None
+
     height: np.ndarray = best_res["height"]
     base_z: np.ndarray = best_res["base_z"]
     joint_share = float(best_res["joint_share"])
@@ -1395,23 +1689,27 @@ def main() -> None:
 
     # Write blocks.png: each block shaded by its offset in [40, 255], joints and outside black.
     block_grey_lut = np.zeros(num_blocks + 1, dtype=np.uint8)
-    norm_off = np.clip((offsets_lut[1:] + 1.00) / 2.60, 0.0, 1.0)
+    if photo_mode:
+        norm_off = np.clip((offsets_lut[1:] + 0.25) / 0.50, 0.0, 1.0)
+    else:
+        norm_off = np.clip((offsets_lut[1:] + 1.00) / 2.60, 0.0, 1.0)
     block_grey_lut[1:] = np.clip(np.round(40.0 + norm_off * 215.0), 40, 255).astype(np.uint8)
     blocks_u8 = block_grey_lut[block_labels]
     Image.fromarray(blocks_u8, mode="L").save(work_dir / "blocks.png")
 
-    # Assert no magenta-like pixel remains inside the mask in albedo.png.
-    magenta_pixels_after = int((mask & detect_magenta(albedo)).sum())
-    assert magenta_pixels_after == 0, (
-        f"Found {magenta_pixels_after} magenta-like pixels inside rock mask after inpainting."
-    )
+    if not photo_mode:
+        # Assert no magenta-like pixel remains inside the mask in albedo.png.
+        magenta_pixels_after = int((mask & detect_magenta(albedo)).sum())
+        assert magenta_pixels_after == 0, (
+            f"Found {magenta_pixels_after} magenta-like pixels inside rock mask after inpainting."
+        )
 
-    meta = {
+    meta: dict[str, object] = {
         "res": res,
         "size_m": size_m,
         "pixel_m": pixel_m,
         "relief_m": relief_m,
-        "water_z": 0.0,
+        "water_z": water_z,
         "height_min": height_min,
         "height_max": height_max,
         "mask_share": mask_share,
@@ -1426,6 +1724,11 @@ def main() -> None:
         "steep_share_gt60": steep_share_gt60,
         "magenta_pixels_before": magenta_pixels_before,
     }
+    if photo_mode and layout is not None:
+        meta["mode"] = "photo"
+        meta["camera"] = layout["camera"]
+        meta["anchor_world"] = layout["anchor_world"]
+
     (work_dir / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     print(f"      done in {time.perf_counter() - t0:.2f}s")
 

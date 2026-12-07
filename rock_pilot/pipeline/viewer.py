@@ -142,6 +142,32 @@ def build_graded_albedo(albedo_img: Image.Image, max_size: int = 2048, quality: 
     return buf.getvalue()
 
 
+def build_compare_photo(
+    photo_img: Image.Image, target_width: int = 960, quality: int = 85
+) -> tuple[bytes, float]:
+    """Encode reference photograph as JPEG (at most 960 wide) and return (bytes, aspect)."""
+    rgb_img = photo_img.convert("RGB")
+    w, h = rgb_img.size
+    aspect = float(w) / float(max(h, 1))
+    if w > target_width:
+        new_h = max(1, int(round(h * (target_width / float(w)))))
+        rgb_img = rgb_img.resize((target_width, new_h), Image.Resampling.LANCZOS)
+
+    buf = io.BytesIO()
+    rgb_img.save(buf, format="JPEG", quality=quality)
+    return buf.getvalue(), aspect
+
+
+def world_to_three(
+    pt_world: list[float] | tuple[float, float, float],
+    tile_center_xy: tuple[float, float],
+) -> list[float]:
+    """Convert world (x, y, z) shifted by tile centre into three.js (x, z, -y)."""
+    cx, cy = tile_center_xy
+    wx, wy, wz = float(pt_world[0]), float(pt_world[1]), float(pt_world[2])
+    return [wx - cx, wz, -(wy - cy)]
+
+
 def find_lighthouse_spot(
     height: np.ndarray,
     mask_img: Image.Image,
@@ -229,6 +255,18 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     width: 100%;
     height: 100%;
   }
+  #compare-overlay {
+    position: fixed;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    height: 100%;
+    width: auto;
+    opacity: 0.5;
+    pointer-events: none;
+    z-index: 5;
+    display: none;
+  }
   #ui {
     position: fixed;
     top: 12px;
@@ -293,6 +331,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 </script>
 </head>
 <body>
+<img id="compare-overlay" alt="Reference photograph">
 <div id="ui">
   <div class="row">
     <button id="btn-photo" type="button" class="active">Photo</button>
@@ -301,6 +340,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <button id="btn-standing" type="button">Standing</button>
     <button id="btn-top" type="button">Top</button>
     <label><input id="chk-clay" type="checkbox">Clay</label>
+    <label id="lbl-compare" style="display:none"><input id="chk-compare" type="checkbox">Compare</label>
   </div>
   <div class="row">
     <span id="stats">Loading...</span>
@@ -320,7 +360,10 @@ const ASSETS_B64 = "__ASSETS_B64__";
 const NORMAL_B64 = "__NORMAL_B64__";
 const CAVITY_B64 = "__CAVITY_B64__";
 const DETAIL_B64 = "__DETAIL_B64__";
+const PHOTO_B64 = "__PHOTO_B64__";
 
+const isPhotoMode = META.mode === 'photo' && !!META.photo_camera;
+const photoCamera = isPhotoMode ? META.photo_camera : null;
 const sizeM = Number(META.size_m);
 const waterZ = Number(META.water_z);
 const lhSpot = META.lighthouse_spot || { x: 0, y: waterZ + 2.0, z: 0 };
@@ -339,7 +382,7 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 
 const camera = new THREE.PerspectiveCamera(
-  22,
+  isPhotoMode ? Number(photoCamera.vfov_deg) : 22,
   window.innerWidth / window.innerHeight,
   0.1,
   6000
@@ -349,7 +392,7 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.07;
 controls.minDistance = 1.5;
-controls.maxDistance = 2.5 * sizeM;
+controls.maxDistance = isPhotoMode ? Math.max(2.5 * sizeM, 250.0) : 2.5 * sizeM;
 controls.maxPolarAngle = Math.PI * 0.495;
 
 const viewerState = {
@@ -361,9 +404,11 @@ const viewerState = {
 };
 window.__viewer = viewerState;
 
-// Shared low evening sun vector (elevation 9 deg, azimuth 0.60 rad matching approved sunset sky)
-const sunElev = 9.0 * DEG;
-const sunAz = 0.60;
+// Shared low evening sun vector:
+// Photo mode: low (8 deg), 115 deg clockwise from viewing direction (right and somewhat behind camera)
+// Default mode: elevation 9 deg, azimuth 0.60 rad
+const sunElev = isPhotoMode ? 8.0 * DEG : 9.0 * DEG;
+const sunAz = isPhotoMode ? ((Number(photoCamera.yaw_deg) || 0.0) + 115.0) * DEG : 0.60;
 const sunDir = new THREE.Vector3(
   Math.sin(sunAz) * Math.cos(sunElev),
   Math.sin(sunElev),
@@ -1091,7 +1136,32 @@ const btnDrone = document.getElementById('btn-drone');
 const btnStanding = document.getElementById('btn-standing');
 const btnTop = document.getElementById('btn-top');
 const chkClay = document.getElementById('chk-clay');
+const lblCompare = document.getElementById('lbl-compare');
+const chkCompare = document.getElementById('chk-compare');
+const compareOverlay = document.getElementById('compare-overlay');
 const presetButtons = [btnPhoto, btnFar, btnDrone, btnStanding, btnTop];
+
+let activeView = 'photo';
+
+function updateCompareOverlayLayout() {
+  if (!PHOTO_B64 || !compareOverlay) return;
+  const aspect = (photoCamera && Number(photoCamera.aspect) > 0)
+    ? Number(photoCamera.aspect)
+    : (compareOverlay.naturalWidth > 0 && compareOverlay.naturalHeight > 0
+        ? compareOverlay.naturalWidth / compareOverlay.naturalHeight
+        : 1.5);
+  compareOverlay.style.height = window.innerHeight + 'px';
+  compareOverlay.style.width = (window.innerHeight * aspect) + 'px';
+}
+
+function setCompareVisible(visible) {
+  if (!PHOTO_B64) return;
+  chkCompare.checked = visible;
+  compareOverlay.style.display = visible ? 'block' : 'none';
+  if (visible) {
+    updateCompareOverlayLayout();
+  }
+}
 
 function setActiveButton(activeBtn) {
   for (const b of presetButtons) {
@@ -1109,13 +1179,8 @@ function setCameraProjection(fovDeg) {
 function updateMaxPolarAngle() {
   const minCamY = waterZ + 0.14;
   const dist = Math.max(camera.position.distanceTo(controls.target), 0.1);
-  const clearance = controls.target.y - minCamY;
-  if (clearance > 0.0) {
-    const cosLimit = THREE.MathUtils.clamp(-clearance / dist, -0.96, 0.96);
-    controls.maxPolarAngle = Math.min(Math.PI * 0.75, Math.acos(cosLimit));
-  } else {
-    controls.maxPolarAngle = Math.PI * 0.492;
-  }
+  const cosLimit = THREE.MathUtils.clamp((minCamY - controls.target.y) / dist, -0.96, 0.96);
+  controls.maxPolarAngle = Math.min(Math.PI * 0.75, Math.acos(cosLimit));
 }
 
 function syncControlsAfterPreset() {
@@ -1135,12 +1200,46 @@ let rockBox = new THREE.Box3();
 let rockMeshes = [];
 const rockMaterialPairs = [];
 const assetMaterialPairs = [];
+const lhSinkDepth = isPhotoMode ? 0.4 : 0.5;
 let lhWorldAnchor = new THREE.Vector3(lhSpot.x, lhSpot.y, lhSpot.z);
-let lhWorldBaseY = lhSpot.y - 0.5;
+let lhWorldBaseY = lhSpot.y - lhSinkDepth;
 let lhWorldTopY = lhSpot.y + 15.7;
 
 function applyPhotoView() {
+  activeView = 'photo';
   setActiveButton(btnPhoto);
+
+  if (isPhotoMode && photoCamera) {
+    setCameraProjection(Number(photoCamera.vfov_deg));
+
+    const camPos = new THREE.Vector3(
+      Number(photoCamera.pos[0]),
+      Number(photoCamera.pos[1]),
+      Number(photoCamera.pos[2])
+    );
+    const yaw = (Number(photoCamera.yaw_deg) || 0.0) * DEG;
+    const pitch = (Number(photoCamera.pitch_up_deg) || 0.0) * DEG;
+
+    const optDir = new THREE.Vector3(
+      Math.sin(yaw) * Math.cos(pitch),
+      Math.sin(pitch),
+      -Math.cos(yaw) * Math.cos(pitch)
+    ).normalize();
+
+    const toAnchor = new THREE.Vector3().subVectors(lhWorldAnchor, camPos);
+    const anchorAlong = toAnchor.dot(optDir);
+    const targetDist = anchorAlong > 2.0 ? Math.min(100.0, anchorAlong) : 100.0;
+
+    if (controls.maxDistance < targetDist * 1.5) {
+      controls.maxDistance = targetDist * 1.5;
+    }
+
+    camera.position.copy(camPos);
+    controls.target.copy(camPos).addScaledVector(optDir, targetDist);
+    syncControlsAfterPreset();
+    return;
+  }
+
   setCameraProjection(22);
 
   const dist = 1.1 * sizeM;
@@ -1173,38 +1272,46 @@ function applyPhotoView() {
 }
 
 function applyFarView() {
+  activeView = 'far';
+  setCompareVisible(false);
   setActiveButton(btnFar);
   setCameraProjection(40);
-  const dist = 0.9 * sizeM;
+  const target = isPhotoMode ? lhWorldAnchor : rockCenter;
+  const dist = (isPhotoMode ? 1.0 : 0.9) * sizeM;
   const elev = 20.0 * DEG;
   const horiz = dist * Math.cos(elev);
   const vert = dist * Math.sin(elev);
-  controls.target.copy(rockCenter);
+  controls.target.copy(target);
   camera.position.set(
-    rockCenter.x - horiz * Math.SQRT1_2,
-    rockCenter.y + vert,
-    rockCenter.z + horiz * Math.SQRT1_2
+    target.x - horiz * Math.SQRT1_2,
+    target.y + vert,
+    target.z + horiz * Math.SQRT1_2
   );
   syncControlsAfterPreset();
 }
 
 function applyDroneView() {
+  activeView = 'drone';
+  setCompareVisible(false);
   setActiveButton(btnDrone);
   setCameraProjection(40);
-  const dist = 0.72 * sizeM;
+  const target = isPhotoMode ? lhWorldAnchor : rockCenter;
+  const dist = (isPhotoMode ? 0.6 : 0.72) * sizeM;
   const elev = 42.0 * DEG;
   const horiz = dist * Math.cos(elev);
   const vert = dist * Math.sin(elev);
-  controls.target.copy(rockCenter);
+  controls.target.copy(target);
   camera.position.set(
-    rockCenter.x - horiz * 0.62,
-    rockCenter.y + vert,
-    rockCenter.z + horiz * 0.78
+    target.x - horiz * 0.62,
+    target.y + vert,
+    target.z + horiz * 0.78
   );
   syncControlsAfterPreset();
 }
 
 function applyStandingView() {
+  activeView = 'standing';
+  setCompareVisible(false);
   setActiveButton(btnStanding);
   setCameraProjection(40);
 
@@ -1253,6 +1360,8 @@ function applyStandingView() {
 }
 
 function applyTopView() {
+  activeView = 'top';
+  setCompareVisible(false);
   setActiveButton(btnTop);
   setCameraProjection(40);
   controls.target.copy(rockCenter);
@@ -1279,6 +1388,22 @@ chkClay.addEventListener('change', () => {
     pair.mesh.material = useClay ? pair.clayMat : pair.origMat;
   }
 });
+
+if (isPhotoMode && PHOTO_B64) {
+  lblCompare.style.display = 'inline-flex';
+  compareOverlay.onload = updateCompareOverlayLayout;
+  compareOverlay.src = 'data:image/jpeg;base64,' + PHOTO_B64;
+  chkCompare.addEventListener('change', () => {
+    if (chkCompare.checked) {
+      if (activeView !== 'photo') {
+        applyPhotoView();
+      }
+      setCompareVisible(true);
+    } else {
+      setCompareVisible(false);
+    }
+  });
+}
 
 async function init() {
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
@@ -1375,11 +1500,11 @@ async function init() {
   const targetY = visibleMinY + Math.max(rockBox.max.y - visibleMinY, 0.3) / 3.0;
   rockCenter.set(centerXZ.x, targetY, centerXZ.z);
 
-  // Default lighthouse anchor from Python heightfield analysis
+  // Lighthouse anchor from anchor_world (photo mode) or Python heightfield analysis (default mode)
   const spotHitY = raycastSurfaceY(rockMeshes, lhSpot.x, lhSpot.z, 200.0);
   const spotSurfY = spotHitY !== null ? spotHitY : lhSpot.y;
   lhWorldAnchor.set(lhSpot.x, spotSurfY, lhSpot.z);
-  lhWorldBaseY = spotSurfY - 0.5;
+  lhWorldBaseY = spotSurfY - lhSinkDepth;
   lhWorldTopY = lhWorldBaseY + 16.2;
 
   const shadowBox = rockBox.clone();
@@ -1391,9 +1516,12 @@ async function init() {
     });
 
     const assetsRoot = assetsGltf.scene;
+    if (isPhotoMode && photoCamera && Number(photoCamera.yaw_deg)) {
+      assetsRoot.rotation.y = -Number(photoCamera.yaw_deg) * DEG;
+    }
     assetsRoot.updateMatrixWorld(true);
 
-    // Measure lighthouse base centre in the asset's own frame
+    // Measure lighthouse base centre in the asset's frame
     let lhBaseCenterX = -0.7;
     let lhBaseCenterZ = 3.0;
     let lhLocalBaseY = 10.2;
@@ -1407,10 +1535,10 @@ async function init() {
       }
     }
 
-    // Translate the whole group so the lighthouse base sits 0.5 m into the rock surface
+    // Translate the whole group so the lighthouse base sits lhSinkDepth into the rock surface
     assetsRoot.position.set(
       lhSpot.x - lhBaseCenterX,
-      (spotSurfY - 0.5) - lhLocalBaseY,
+      (spotSurfY - lhSinkDepth) - lhLocalBaseY,
       lhSpot.z - lhBaseCenterZ
     );
     assetsRoot.updateMatrixWorld(true);
@@ -1549,6 +1677,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  updateCompareOverlayLayout();
 });
 
 let frameCount = 0;
@@ -1651,7 +1780,19 @@ def main() -> None:
     res = int(meta["res"])
     water_z = float(meta["water_z"])
     pixel_size = size_m / float(res)
-    print(f"Loaded meta.json: size_m={size_m:.3f}, res={res}, water_z={water_z:.3f}, pixel_size={pixel_size:.5f} m")
+
+    layout_path = work / "layout.json"
+    is_photo_mode = (
+        meta.get("mode") == "photo"
+        and "camera" in meta
+        and "anchor_world" in meta
+        and layout_path.is_file()
+    )
+
+    print(
+        f"Loaded meta.json: mode={'photo' if is_photo_mode else 'default'}, "
+        f"size_m={size_m:.3f}, res={res}, water_z={water_z:.3f}, pixel_size={pixel_size:.5f} m"
+    )
 
     height = np.load(required["height"]).astype(np.float32)
     if height.ndim != 2:
@@ -1661,20 +1802,104 @@ def main() -> None:
         height = np.where(np.isfinite(height), height, finite_min).astype(np.float32)
     print(f"Loaded height.npy: shape={height.shape}, min={float(height.min()):.3f} m, max={float(height.max()):.3f} m")
 
-    print("Finding broadest high area for lighthouse placement (3 m blur, >= 12 m from outline)...")
-    with Image.open(required["mask"]) as mask_img:
-        lh_spot = find_lighthouse_spot(
-            height,
-            mask_img=mask_img,
-            size_m=size_m,
-            blur_m=3.0,
-            min_edge_dist_m=12.0,
+    photo_bytes = b""
+    photo_aspect_from_img: float | None = None
+
+    if is_photo_mode:
+        layout = json.loads(layout_path.read_text(encoding="utf-8"))
+        for key in ("tile_min_xy", "camera", "anchor_world"):
+            if key not in layout:
+                raise KeyError(f"layout.json is missing required key: {key}")
+
+        tile_min_xy = layout["tile_min_xy"]
+        tile_center_xy = (
+            float(tile_min_xy[0]) + 0.5 * size_m,
+            float(tile_min_xy[1]) + 0.5 * size_m,
         )
-    print(
-        f"Lighthouse spot: x={lh_spot['x']:.2f} m, z={lh_spot['z']:.2f} m, "
-        f"surface_y={lh_spot['y']:.2f} m, blur3m_y={lh_spot['blur_y']:.2f} m, "
-        f"edge_dist={lh_spot['edge_dist_m']:.2f} m (row={lh_spot['row']}, col={lh_spot['col']})"
-    )
+
+        cam_cfg = {**meta["camera"], **layout["camera"]}
+        for key in ("pos", "pitch_up_deg", "vfov_deg"):
+            if key not in cam_cfg:
+                raise KeyError(f"camera configuration is missing required key: {key}")
+
+        anchor_world = layout.get("anchor_world", meta["anchor_world"])
+        cam_three = world_to_three(cam_cfg["pos"], tile_center_xy)
+        anchor_three = world_to_three(anchor_world, tile_center_xy)
+
+        photo_path = work / "photo.png"
+        if photo_path.is_file():
+            print(f"Encoding compare photo JPEG (960 wide) from {photo_path}...")
+            with Image.open(photo_path) as photo_img:
+                photo_bytes, photo_aspect_from_img = build_compare_photo(
+                    photo_img, target_width=960, quality=85
+                )
+        else:
+            print(f"Warning: {photo_path} not found; Compare overlay will be unavailable")
+
+        photo_aspect = float(
+            cam_cfg.get("aspect", photo_aspect_from_img if photo_aspect_from_img is not None else 1.5)
+        )
+        yaw_deg = float(cam_cfg.get("yaw_deg", 0.0))
+        pitch_up_deg = float(cam_cfg["pitch_up_deg"])
+        vfov_deg = float(cam_cfg["vfov_deg"])
+
+        print(
+            f"Photo-scale layout: tile_min_xy=({float(tile_min_xy[0]):.2f}, {float(tile_min_xy[1]):.2f}), "
+            f"tile_center=({tile_center_xy[0]:.2f}, {tile_center_xy[1]:.2f})"
+        )
+        print(
+            f"Photo camera: world={cam_cfg['pos']} -> three=({cam_three[0]:.2f}, {cam_three[1]:.2f}, {cam_three[2]:.2f}), "
+            f"yaw={yaw_deg:.2f} deg, pitch_up={pitch_up_deg:.2f} deg, vfov={vfov_deg:.2f} deg, aspect={photo_aspect:.4f}"
+        )
+        print(
+            f"Anchor: world={anchor_world} -> three=({anchor_three[0]:.2f}, {anchor_three[1]:.2f}, {anchor_three[2]:.2f})"
+        )
+
+        meta_payload = {
+            "mode": "photo",
+            "size_m": size_m,
+            "res": res,
+            "water_z": water_z,
+            "lighthouse_spot": {
+                "x": anchor_three[0],
+                "y": anchor_three[1],
+                "z": anchor_three[2],
+            },
+            "photo_camera": {
+                "pos": cam_three,
+                "yaw_deg": yaw_deg,
+                "pitch_up_deg": pitch_up_deg,
+                "vfov_deg": vfov_deg,
+                "aspect": photo_aspect,
+            },
+        }
+    else:
+        print("Finding broadest high area for lighthouse placement (3 m blur, >= 12 m from outline)...")
+        with Image.open(required["mask"]) as mask_img:
+            lh_spot = find_lighthouse_spot(
+                height,
+                mask_img=mask_img,
+                size_m=size_m,
+                blur_m=3.0,
+                min_edge_dist_m=12.0,
+            )
+        print(
+            f"Lighthouse spot: x={lh_spot['x']:.2f} m, z={lh_spot['z']:.2f} m, "
+            f"surface_y={lh_spot['y']:.2f} m, blur3m_y={lh_spot['blur_y']:.2f} m, "
+            f"edge_dist={lh_spot['edge_dist_m']:.2f} m (row={lh_spot['row']}, col={lh_spot['col']})"
+        )
+
+        meta_payload = {
+            "mode": "default",
+            "size_m": size_m,
+            "res": res,
+            "water_z": water_z,
+            "lighthouse_spot": {
+                "x": lh_spot["x"],
+                "y": lh_spot["y"],
+                "z": lh_spot["z"],
+            },
+        }
 
     print("Building 2048x2048 world-space normal map PNG...")
     normal_bytes = build_normal_map(height, pixel_size=pixel_size, out_size=2048)
@@ -1719,17 +1944,7 @@ def main() -> None:
     normal_b64 = base64.b64encode(normal_bytes).decode("ascii")
     cavity_b64 = base64.b64encode(cavity_bytes).decode("ascii")
     detail_b64 = base64.b64encode(detail_bytes).decode("ascii")
-
-    meta_payload = {
-        "size_m": size_m,
-        "res": res,
-        "water_z": water_z,
-        "lighthouse_spot": {
-            "x": lh_spot["x"],
-            "y": lh_spot["y"],
-            "z": lh_spot["z"],
-        },
-    }
+    photo_b64 = base64.b64encode(photo_bytes).decode("ascii") if photo_bytes else ""
 
     html = (
         HTML_TEMPLATE
@@ -1741,6 +1956,7 @@ def main() -> None:
         .replace("__NORMAL_B64__", normal_b64)
         .replace("__CAVITY_B64__", cavity_b64)
         .replace("__DETAIL_B64__", detail_b64)
+        .replace("__PHOTO_B64__", photo_b64)
     )
 
     out_path = work / "viewer.html"
@@ -1756,6 +1972,8 @@ def main() -> None:
     print(f"  normal.png   : raw {fmt_size(len(normal_bytes))} | base64 {fmt_size(len(normal_b64))}")
     print(f"  cavity.jpg   : raw {fmt_size(len(cavity_bytes))} | base64 {fmt_size(len(cavity_b64))}")
     print(f"  detail.jpg   : raw {fmt_size(len(detail_bytes))} | base64 {fmt_size(len(detail_b64))}")
+    if photo_bytes:
+        print(f"  photo.jpg    : raw {fmt_size(len(photo_bytes))} | base64 {fmt_size(len(photo_b64))}")
     print(f"Wrote {out_path}: {fmt_size(len(html_bytes))}")
 
 
