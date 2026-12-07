@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Step 1: Generate a nadir orthographic top-down plan view of a rock outcrop via OpenRouter."""
+"""Step 1: Generate a nadir orthographic top-down plan view and surface detail patch of a rock outcrop via OpenRouter."""
 
 import argparse
 import base64
@@ -48,6 +48,27 @@ PROMPT = (
     "uniform pure magenta (#FF00FF, RGB 255, 0, 255) with a crisp, hard, clean silhouette edge and "
     "no fade, vignette, drop shadow, or colour spill onto the magenta. "
     "Include no text, border, frame, grid, wireframe, scale bar, labels, or watermark."
+)
+
+DETAIL_PROMPT = (
+    "Create a close-up, strictly straight-down orthographic texture photograph of a square patch "
+    "about 2 metres by 2 metres of the bare rock surface from the reference photograph, photographed "
+    "vertically from about 2 metres directly above the rock at a 90-degree angle with zero tilt and "
+    "zero perspective distortion.\n\n"
+    "Fill the entire square frame completely edge to edge with continuous bare rock surface only: "
+    "no joints or crevices wider than a finger, no outer edges or silhouette of the rock, no background, "
+    "no magenta, no sky, no water, no soil, no plants or vegetation larger than tiny flat lichen specks, "
+    "and no man-made objects.\n\n"
+    "Faithfully match the exact stone of the reference photograph with its true intrinsic colours, "
+    "mineral composition, and weathering: razor-sharp photographic focus across the entire frame showing "
+    "fine mineral grain, crystal speckle, small pits, micro-roughness, subtle hairline cracks, tiny flat "
+    "lichen specks, and faint natural staining authentic to that rock.\n\n"
+    "Use completely flat, diffuse, shadowless overcast lighting with neutral daylight white balance: "
+    "no sunset or golden-hour colour cast, no directional sunlight, no cast shadows, no bright glare or "
+    "specular highlights, and no vignette or corner darkening. Keep the texture evenly detailed and "
+    "uniform in brightness and feature scale across the entire frame, with no single standout crack, "
+    "stain, boulder, or dominant landmark that would become obvious when the patch is repeated. "
+    "Include no text, border, frame, grid, scale bar, labels, or watermark."
 )
 
 
@@ -396,9 +417,158 @@ def format_cost(cost) -> str:
     return str(cost)
 
 
+def generate_image(
+    label: str,
+    work_dir: Path,
+    out_stem: str,
+    prompt: str,
+    model: str,
+    api_key: str,
+    photo_data_uri: str,
+    target_size: int,
+    retries: int,
+    check_magenta: bool,
+) -> dict:
+    prompt_path = work_dir / f"{out_stem}_prompt.txt"
+    prompt_path.write_text(prompt, encoding="utf-8")
+
+    total_attempts = max(1, retries + 1)
+    last_error = "Unknown error"
+
+    for attempt in range(1, total_attempts + 1):
+        print(f"[topview:{label}] Attempt {attempt}/{total_attempts}: calling OpenRouter...")
+        t0 = time.monotonic()
+        try:
+            resp_json = call_openrouter(model, api_key, photo_data_uri, prompt)
+        except urllib.error.HTTPError as exc:
+            err_body = ""
+            try:
+                err_body = exc.read().decode("utf-8", errors="replace")[:400]
+            except Exception:
+                pass
+            last_error = f"HTTP {exc.code}: {exc.reason} ({err_body})"
+            print(f"[topview:{label}] Attempt {attempt} failed: {last_error}", file=sys.stderr)
+            if attempt < total_attempts:
+                time.sleep(2)
+            continue
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as exc:
+            last_error = f"Request error: {exc}"
+            print(f"[topview:{label}] Attempt {attempt} failed: {last_error}", file=sys.stderr)
+            if attempt < total_attempts:
+                time.sleep(2)
+            continue
+
+        elapsed = time.monotonic() - t0
+        usage_raw = resp_json.get("usage") or {}
+        usage_info = {
+            "model": model,
+            "prompt_tokens": usage_raw.get("prompt_tokens"),
+            "completion_tokens": usage_raw.get("completion_tokens"),
+            "cost": usage_raw.get("cost"),
+        }
+        for k, v in usage_raw.items():
+            if k not in usage_info:
+                usage_info[k] = v
+
+        cost_str = format_cost(usage_info.get("cost"))
+        print(
+            f"[topview:{label}] Response in {elapsed:.1f}s | "
+            f"tokens: prompt={usage_info['prompt_tokens']}, completion={usage_info['completion_tokens']} | "
+            f"cost: {cost_str}"
+        )
+
+        try:
+            image_uri = extract_image_uri(resp_json)
+            mime, img_bytes = parse_data_uri(image_uri)
+        except Exception as exc:
+            last_error = f"Image extraction failed: {exc}"
+            print(f"[topview:{label}] Attempt {attempt} failed: {last_error}", file=sys.stderr)
+            if attempt < total_attempts:
+                time.sleep(2)
+            continue
+
+        actual_mime = sniff_image_mime(img_bytes)
+        if actual_mime == "image/jpeg" or (mime in ("image/jpeg", "image/jpg") and actual_mime != "image/png"):
+            width, height = parse_jpeg_size(img_bytes)
+            out_jpg = work_dir / f"{out_stem}.jpg"
+            out_jpg.write_bytes(img_bytes)
+            size_str = f"{width}x{height}" if width and height else "unknown"
+            print(f"[topview:{label}] WARNING: Model returned JPEG instead of PNG; saved raw bytes to {out_jpg}")
+            print(
+                f"[topview:{label}] Image size: {size_str} (size check: {target_size}) | "
+                f"magenta share: skipped (JPEG) | cost: {cost_str}"
+            )
+            return usage_info
+
+        if actual_mime != "image/png":
+            last_error = f"Unsupported image format returned: header={mime}, sniffed={actual_mime}"
+            print(f"[topview:{label}] Attempt {attempt} failed: {last_error}", file=sys.stderr)
+            if attempt < total_attempts:
+                time.sleep(2)
+            continue
+
+        try:
+            width, height, rgb, is_rgb_png = decode_png_to_rgb(img_bytes)
+        except Exception as exc:
+            last_error = f"PNG decode failed: {exc}"
+            print(f"[topview:{label}] Attempt {attempt} failed: {last_error}", file=sys.stderr)
+            if attempt < total_attempts:
+                time.sleep(2)
+            continue
+
+        total_pixels = width * height
+        if check_magenta:
+            magenta_share, magenta_count = compute_magenta_share(rgb, total_pixels)
+            print(
+                f"[topview:{label}] Image size: {width}x{height} (size check: {target_size}) | "
+                f"magenta share: {magenta_share * 100:.2f}% ({magenta_count}/{total_pixels}) | "
+                f"cost: {cost_str}"
+            )
+        else:
+            magenta_share = 0.0
+            print(
+                f"[topview:{label}] Image size: {width}x{height} (size check: {target_size}) | "
+                f"magenta check: skipped | cost: {cost_str}"
+            )
+
+        if min(width, height) < min(256, max(64, target_size // 4)):
+            last_error = f"Image too small: {width}x{height} (expected around {target_size})"
+            print(f"[topview:{label}] Attempt {attempt} failed: {last_error}", file=sys.stderr)
+            if attempt < total_attempts:
+                time.sleep(2)
+            continue
+
+        if check_magenta and (magenta_share < MIN_MAGENTA_SHARE or magenta_share > MAX_MAGENTA_SHARE):
+            last_error = (
+                f"Magenta share {magenta_share * 100:.2f}% outside allowed range "
+                f"[{MIN_MAGENTA_SHARE * 100:.0f}%, {MAX_MAGENTA_SHARE * 100:.0f}%]"
+            )
+            print(f"[topview:{label}] Attempt {attempt} failed: {last_error}", file=sys.stderr)
+            if attempt < total_attempts:
+                time.sleep(2)
+            continue
+
+        if width != target_size or height != target_size:
+            print(
+                f"[topview:{label}] Note: image dimensions {width}x{height} differ from --size {target_size}; "
+                f"keeping native resolution."
+            )
+
+        out_png = work_dir / f"{out_stem}.png"
+        if is_rgb_png:
+            out_png.write_bytes(img_bytes)
+        else:
+            out_png.write_bytes(encode_rgb_png(width, height, rgb))
+
+        print(f"[topview:{label}] Saved RGB PNG: {out_png} ({out_png.stat().st_size} bytes)")
+        return usage_info
+
+    raise RuntimeError(f"{label} failed after {total_attempts} attempt(s): {last_error}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Generate a top-down orthographic plan view of a rock outcrop."
+        description="Generate a top-down orthographic plan view and surface detail patch of a rock outcrop."
     )
     parser.add_argument("--work", required=True, help="Work folder containing photo.png")
     parser.add_argument("--model", default=DEFAULT_MODEL, help="OpenRouter image model")
@@ -414,6 +584,11 @@ def main() -> None:
         default=DEFAULT_RETRIES,
         help="Number of retries on error or failed check",
     )
+    parser.add_argument(
+        "--no-detail",
+        action="store_true",
+        help="Skip generating detail.png",
+    )
     args = parser.parse_args()
 
     work_dir = Path(args.work)
@@ -427,144 +602,66 @@ def main() -> None:
     photo_b64 = base64.b64encode(photo_bytes).decode("ascii")
     photo_data_uri = f"data:{photo_mime};base64,{photo_b64}"
 
-    prompt_path = work_dir / "top_prompt.txt"
-    prompt_path.write_text(PROMPT, encoding="utf-8")
-
     api_key = os.environ.get("OPENROUTER_API_KEY") or "sk-or-v1-proxy"
-    total_attempts = max(1, args.retries + 1)
-    last_error = "Unknown error"
 
     print(f"[topview] Input: {photo_path} ({len(photo_bytes)} bytes, {photo_mime})")
-    print(f"[topview] Model: {args.model}, target size check: {args.size}, retries: {args.retries}")
+    print(
+        f"[topview] Model: {args.model}, target size check: {args.size}, "
+        f"retries: {args.retries}, detail: {'skip' if args.no_detail else 'enabled'}"
+    )
 
-    for attempt in range(1, total_attempts + 1):
-        print(f"[topview] Attempt {attempt}/{total_attempts}: calling OpenRouter...")
-        t0 = time.monotonic()
-        try:
-            resp_json = call_openrouter(args.model, api_key, photo_data_uri, PROMPT)
-        except urllib.error.HTTPError as exc:
-            err_body = ""
-            try:
-                err_body = exc.read().decode("utf-8", errors="replace")[:400]
-            except Exception:
-                pass
-            last_error = f"HTTP {exc.code}: {exc.reason} ({err_body})"
-            print(f"[topview] Attempt {attempt} failed: {last_error}", file=sys.stderr)
-            if attempt < total_attempts:
-                time.sleep(2)
-            continue
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as exc:
-            last_error = f"Request error: {exc}"
-            print(f"[topview] Attempt {attempt} failed: {last_error}", file=sys.stderr)
-            if attempt < total_attempts:
-                time.sleep(2)
-            continue
+    usage_all: dict[str, dict] = {}
+    usage_path = work_dir / "top_usage.json"
 
-        elapsed = time.monotonic() - t0
-        usage_raw = resp_json.get("usage") or {}
-        usage_info = {
-            "model": args.model,
-            "prompt_tokens": usage_raw.get("prompt_tokens"),
-            "completion_tokens": usage_raw.get("completion_tokens"),
-            "cost": usage_raw.get("cost"),
-        }
-        for k, v in usage_raw.items():
-            if k not in usage_info:
-                usage_info[k] = v
-
-        cost_str = format_cost(usage_info.get("cost"))
-        print(
-            f"[topview] Response in {elapsed:.1f}s | "
-            f"tokens: prompt={usage_info['prompt_tokens']}, completion={usage_info['completion_tokens']} | "
-            f"cost: {cost_str}"
+    try:
+        top_usage = generate_image(
+            label="top",
+            work_dir=work_dir,
+            out_stem="top",
+            prompt=PROMPT,
+            model=args.model,
+            api_key=api_key,
+            photo_data_uri=photo_data_uri,
+            target_size=args.size,
+            retries=args.retries,
+            check_magenta=True,
         )
+    except RuntimeError as exc:
+        print(f"ERROR: topview {exc}", file=sys.stderr)
+        sys.exit(1)
 
+    usage_all["top"] = top_usage
+    usage_path.write_text(json.dumps(usage_all, indent=2) + "\n", encoding="utf-8")
+
+    if not args.no_detail:
         try:
-            image_uri = extract_image_uri(resp_json)
-            mime, img_bytes = parse_data_uri(image_uri)
-        except Exception as exc:
-            last_error = f"Image extraction failed: {exc}"
-            print(f"[topview] Attempt {attempt} failed: {last_error}", file=sys.stderr)
-            if attempt < total_attempts:
-                time.sleep(2)
-            continue
-
-        actual_mime = sniff_image_mime(img_bytes)
-        if actual_mime == "image/jpeg" or (mime in ("image/jpeg", "image/jpg") and actual_mime != "image/png"):
-            width, height = parse_jpeg_size(img_bytes)
-            out_jpg = work_dir / "top.jpg"
-            out_jpg.write_bytes(img_bytes)
-            usage_path = work_dir / "top_usage.json"
-            usage_path.write_text(json.dumps(usage_info, indent=2) + "\n", encoding="utf-8")
-            size_str = f"{width}x{height}" if width and height else "unknown"
-            print(f"[topview] WARNING: Model returned JPEG instead of PNG; saved raw bytes to {out_jpg}")
-            print(
-                f"[topview] Image size: {size_str} (size check: {args.size}) | "
-                f"magenta share: skipped (JPEG) | cost: {cost_str}"
+            detail_usage = generate_image(
+                label="detail",
+                work_dir=work_dir,
+                out_stem="detail",
+                prompt=DETAIL_PROMPT,
+                model=args.model,
+                api_key=api_key,
+                photo_data_uri=photo_data_uri,
+                target_size=args.size,
+                retries=args.retries,
+                check_magenta=False,
             )
-            return
+        except RuntimeError as exc:
+            print(f"ERROR: topview {exc}", file=sys.stderr)
+            sys.exit(1)
 
-        if actual_mime != "image/png":
-            last_error = f"Unsupported image format returned: header={mime}, sniffed={actual_mime}"
-            print(f"[topview] Attempt {attempt} failed: {last_error}", file=sys.stderr)
-            if attempt < total_attempts:
-                time.sleep(2)
-            continue
+        usage_all["detail"] = detail_usage
+        usage_path.write_text(json.dumps(usage_all, indent=2) + "\n", encoding="utf-8")
 
-        try:
-            width, height, rgb, is_rgb_png = decode_png_to_rgb(img_bytes)
-        except Exception as exc:
-            last_error = f"PNG decode failed: {exc}"
-            print(f"[topview] Attempt {attempt} failed: {last_error}", file=sys.stderr)
-            if attempt < total_attempts:
-                time.sleep(2)
-            continue
-
-        total_pixels = width * height
-        magenta_share, magenta_count = compute_magenta_share(rgb, total_pixels)
-        print(
-            f"[topview] Image size: {width}x{height} (size check: {args.size}) | "
-            f"magenta share: {magenta_share * 100:.2f}% ({magenta_count}/{total_pixels}) | "
-            f"cost: {cost_str}"
-        )
-
-        if min(width, height) < min(256, max(64, args.size // 4)):
-            last_error = f"Image too small: {width}x{height} (expected around {args.size})"
-            print(f"[topview] Attempt {attempt} failed: {last_error}", file=sys.stderr)
-            if attempt < total_attempts:
-                time.sleep(2)
-            continue
-
-        if magenta_share < MIN_MAGENTA_SHARE or magenta_share > MAX_MAGENTA_SHARE:
-            last_error = (
-                f"Magenta share {magenta_share * 100:.2f}% outside allowed range "
-                f"[{MIN_MAGENTA_SHARE * 100:.0f}%, {MAX_MAGENTA_SHARE * 100:.0f}%]"
-            )
-            print(f"[topview] Attempt {attempt} failed: {last_error}", file=sys.stderr)
-            if attempt < total_attempts:
-                time.sleep(2)
-            continue
-
-        if width != args.size or height != args.size:
-            print(
-                f"[topview] Note: image dimensions {width}x{height} differ from --size {args.size}; "
-                f"keeping native resolution."
-            )
-
-        out_png = work_dir / "top.png"
-        if is_rgb_png:
-            out_png.write_bytes(img_bytes)
-        else:
-            out_png.write_bytes(encode_rgb_png(width, height, rgb))
-
-        usage_path = work_dir / "top_usage.json"
-        usage_path.write_text(json.dumps(usage_info, indent=2) + "\n", encoding="utf-8")
-        print(f"[topview] Saved RGB PNG: {out_png} ({out_png.stat().st_size} bytes)")
-        print(f"[topview] Saved usage: {usage_path}")
-        return
-
-    print(f"ERROR: topview failed after {total_attempts} attempt(s): {last_error}", file=sys.stderr)
-    sys.exit(1)
+    costs = [
+        entry.get("cost")
+        for entry in usage_all.values()
+        if isinstance(entry.get("cost"), (int, float))
+    ]
+    total_cost_str = format_cost(sum(costs)) if costs else "None"
+    print(f"[topview] Saved usage: {usage_path}")
+    print(f"[topview] Total cost: {total_cost_str}")
 
 
 if __name__ == "__main__":

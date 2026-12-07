@@ -5,8 +5,8 @@ import sys
 import time
 from pathlib import Path
 
-import bmesh
 import bpy
+import bmesh
 import numpy as np
 from mathutils import Vector
 from mathutils.geometry import tessellate_polygon
@@ -23,8 +23,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--grid",
         type=int,
-        default=1024,
+        default=1536,
         help="Vertices per side of the height grid for the render mesh.",
+    )
+    parser.add_argument(
+        "--detail-m",
+        type=float,
+        default=2.0,
+        help="World-space size in metres covered by one repeat of detail.png.",
     )
     parser.add_argument(
         "--samples", type=int, default=48, help="Cycles render samples."
@@ -41,6 +47,17 @@ def parse_args() -> argparse.Namespace:
         help="Target triangle count for decimated GLB export.",
     )
     return parser.parse_args(argv)
+
+
+def _ensure_node_tree(id_block):
+    if bpy.app.version < (5, 0, 0):
+        id_block.use_nodes = True
+    return id_block.node_tree
+
+
+def _set_clamp_result(node, value: bool) -> None:
+    if hasattr(node, "clamp_result"):
+        node.clamp_result = value
 
 
 def _resample_axis0(arr: np.ndarray, dst_n: int) -> np.ndarray:
@@ -405,8 +422,87 @@ def build_rock_mesh(
     return rock_obj, rock_stats
 
 
+def _load_detail_image(detail_path: Path) -> tuple[bpy.types.Image, np.ndarray, np.ndarray]:
+    detail_img = bpy.data.images.load(str(detail_path), check_existing=False)
+    detail_img.colorspace_settings.name = "sRGB"
+    w, h = detail_img.size[0], detail_img.size[1]
+    if w <= 0 or h <= 0:
+        raise RuntimeError(f"Invalid detail image dimensions: {w}x{h}")
+    buf = np.empty(w * h * 4, dtype=np.float32)
+    detail_img.pixels.foreach_get(buf)
+    rgb_srgb = buf.reshape((h, w, 4))[:, :, :3]
+    mean_srgb = rgb_srgb.mean(axis=(0, 1), dtype=np.float64)
+    mean_lin = srgb_to_linear(rgb_srgb).mean(axis=(0, 1), dtype=np.float64)
+    detail_img.pack()
+    return detail_img, mean_srgb, mean_lin
+
+
+def _add_triplanar_detail_sample(
+    nodes,
+    links,
+    sep_pos,
+    tri_side_fac_out,
+    tri_top_fac_out,
+    detail_img: bpy.types.Image,
+    scale_m: float,
+    rot_deg: float,
+    x_base: float,
+    y_base: float,
+):
+    inv_scale = 1.0 / float(scale_m)
+    rot_rad = math.radians(rot_deg)
+
+    def _plane_tex(in_x, in_y, dy: float):
+        comb = nodes.new("ShaderNodeCombineXYZ")
+        comb.location = (x_base, y_base + dy)
+        links.new(in_x, comb.inputs["X"])
+        links.new(in_y, comb.inputs["Y"])
+
+        mapping = nodes.new("ShaderNodeMapping")
+        mapping.vector_type = "POINT"
+        mapping.inputs["Rotation"].default_value = (0.0, 0.0, rot_rad)
+        mapping.inputs["Scale"].default_value = (inv_scale, inv_scale, 1.0)
+        mapping.location = (x_base + 180, y_base + dy)
+        links.new(comb.outputs["Vector"], mapping.inputs["Vector"])
+
+        tex = nodes.new("ShaderNodeTexImage")
+        tex.image = detail_img
+        tex.extension = "MIRROR"
+        tex.location = (x_base + 380, y_base + dy)
+        links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
+        return tex.outputs["Color"]
+
+    col_xy = _plane_tex(sep_pos.outputs["X"], sep_pos.outputs["Y"], 260)
+    col_xz = _plane_tex(sep_pos.outputs["X"], sep_pos.outputs["Z"], 0)
+    col_yz = _plane_tex(sep_pos.outputs["Y"], sep_pos.outputs["Z"], -260)
+
+    mix_side = nodes.new("ShaderNodeMix")
+    mix_side.data_type = "RGBA"
+    mix_side.blend_type = "MIX"
+    mix_side.location = (x_base + 660, y_base - 80)
+    links.new(tri_side_fac_out, mix_side.inputs[0])
+    links.new(col_xz, get_socket(mix_side.inputs, "A", "RGBA"))
+    links.new(col_yz, get_socket(mix_side.inputs, "B", "RGBA"))
+
+    mix_all = nodes.new("ShaderNodeMix")
+    mix_all.data_type = "RGBA"
+    mix_all.blend_type = "MIX"
+    mix_all.location = (x_base + 840, y_base + 40)
+    links.new(tri_top_fac_out, mix_all.inputs[0])
+    links.new(
+        get_socket(mix_side.outputs, "Result", "RGBA"),
+        get_socket(mix_all.inputs, "A", "RGBA"),
+    )
+    links.new(col_xy, get_socket(mix_all.inputs, "B", "RGBA"))
+    return get_socket(mix_all.outputs, "Result", "RGBA")
+
+
 def build_rock_material(
-    albedo_path: Path, joints_path: Path, size_m: float
+    albedo_path: Path,
+    joints_path: Path,
+    size_m: float,
+    detail_path: Path | None = None,
+    detail_m: float = 2.0,
 ) -> tuple[bpy.types.Material, bpy.types.Image, bpy.types.Image]:
     albedo_img = bpy.data.images.load(str(albedo_path), check_existing=False)
     albedo_img.colorspace_settings.name = "sRGB"
@@ -417,18 +513,27 @@ def build_rock_material(
     albedo_img.pack()
     joints_img.pack()
 
+    detail_img = None
+    detail_mean_lin = None
+    if detail_path is not None and detail_path.is_file():
+        detail_img, mean_srgb, detail_mean_lin = _load_detail_image(detail_path)
+        print(
+            f"Detail image mean colour: sRGB=({mean_srgb[0]:.4f}, {mean_srgb[1]:.4f}, {mean_srgb[2]:.4f}), "
+            f"linear=({detail_mean_lin[0]:.4f}, {detail_mean_lin[1]:.4f}, {detail_mean_lin[2]:.4f})",
+            flush=True,
+        )
+
     mat = bpy.data.materials.new(name="Rock")
-    mat.use_nodes = True
-    nt = mat.node_tree
+    nt = _ensure_node_tree(mat)
     nodes = nt.nodes
     links = nt.links
     nodes.clear()
 
     out_node = nodes.new("ShaderNodeOutputMaterial")
-    out_node.location = (900, 0)
+    out_node.location = (1300, 0)
 
     bsdf = nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.location = (600, 0)
+    bsdf.location = (980, 0)
     bsdf.inputs["Roughness"].default_value = 0.85
     bsdf.inputs["Metallic"].default_value = 0.0
     links.new(bsdf.outputs["BSDF"], out_node.inputs["Surface"])
@@ -436,105 +541,21 @@ def build_rock_material(
     # UV input for top projection and joints.
     uv_node = nodes.new("ShaderNodeUVMap")
     uv_node.uv_map = "UVMap"
-    uv_node.location = (-1200, 400)
+    uv_node.location = (-1600, 520)
 
     tex_top = nodes.new("ShaderNodeTexImage")
     tex_top.image = albedo_img
     tex_top.extension = "REPEAT"
-    tex_top.location = (-800, 450)
+    tex_top.location = (-1100, 520)
     links.new(uv_node.outputs["UV"], tex_top.inputs["Vector"])
 
-    # World-space geometry for side projections, steepness, and skirt detection.
+    # World-space geometry for projections, steepness, and skirt detection.
     geom = nodes.new("ShaderNodeNewGeometry")
-    geom.location = (-1400, -100)
+    geom.location = (-1800, -100)
 
-    pos_scale = nodes.new("ShaderNodeVectorMath")
-    pos_scale.operation = "SCALE"
-    pos_scale.inputs["Scale"].default_value = 1.0 / float(size_m)
-    pos_scale.location = (-1200, 50)
-    links.new(geom.outputs["Position"], pos_scale.inputs[0])
-
-    sep_pos_scaled = nodes.new("ShaderNodeSeparateXYZ")
-    sep_pos_scaled.location = (-1000, 50)
-    links.new(pos_scale.outputs["Vector"], sep_pos_scaled.inputs["Vector"])
-
-    # Align side coordinates with top UV (+0.5 offset in X and Y).
-    add_x = nodes.new("ShaderNodeMath")
-    add_x.operation = "ADD"
-    add_x.inputs[1].default_value = 0.5
-    add_x.location = (-820, 120)
-    links.new(sep_pos_scaled.outputs["X"], add_x.inputs[0])
-
-    add_y = nodes.new("ShaderNodeMath")
-    add_y.operation = "ADD"
-    add_y.inputs[1].default_value = 0.5
-    add_y.location = (-820, -20)
-    links.new(sep_pos_scaled.outputs["Y"], add_y.inputs[0])
-
-    comb_xz = nodes.new("ShaderNodeCombineXYZ")
-    comb_xz.location = (-640, 120)
-    links.new(add_x.outputs["Value"], comb_xz.inputs["X"])
-    links.new(sep_pos_scaled.outputs["Z"], comb_xz.inputs["Y"])
-
-    comb_yz = nodes.new("ShaderNodeCombineXYZ")
-    comb_yz.location = (-640, -60)
-    links.new(add_y.outputs["Value"], comb_yz.inputs["X"])
-    links.new(sep_pos_scaled.outputs["Z"], comb_yz.inputs["Y"])
-
-    tex_xz = nodes.new("ShaderNodeTexImage")
-    tex_xz.image = albedo_img
-    tex_xz.extension = "REPEAT"
-    tex_xz.location = (-440, 150)
-    links.new(comb_xz.outputs["Vector"], tex_xz.inputs["Vector"])
-
-    tex_yz = nodes.new("ShaderNodeTexImage")
-    tex_yz.image = albedo_img
-    tex_yz.extension = "REPEAT"
-    tex_yz.location = (-440, -120)
-    links.new(comb_yz.outputs["Vector"], tex_yz.inputs["Vector"])
-
-    # Blend XZ and YZ side projections by horizontal normal orientation (nx^2 / (nx^2 + ny^2)).
     sep_nrm = nodes.new("ShaderNodeSeparateXYZ")
-    sep_nrm.location = (-1000, -300)
+    sep_nrm.location = (-1400, -240)
     links.new(geom.outputs["Normal"], sep_nrm.inputs["Vector"])
-
-    nx2 = nodes.new("ShaderNodeMath")
-    nx2.operation = "MULTIPLY"
-    nx2.location = (-800, -260)
-    links.new(sep_nrm.outputs["X"], nx2.inputs[0])
-    links.new(sep_nrm.outputs["X"], nx2.inputs[1])
-
-    ny2 = nodes.new("ShaderNodeMath")
-    ny2.operation = "MULTIPLY"
-    ny2.location = (-800, -400)
-    links.new(sep_nrm.outputs["Y"], ny2.inputs[0])
-    links.new(sep_nrm.outputs["Y"], ny2.inputs[1])
-
-    sum_xy = nodes.new("ShaderNodeMath")
-    sum_xy.operation = "ADD"
-    sum_xy.location = (-620, -340)
-    links.new(nx2.outputs["Value"], sum_xy.inputs[0])
-    links.new(ny2.outputs["Value"], sum_xy.inputs[1])
-
-    sum_xy_eps = nodes.new("ShaderNodeMath")
-    sum_xy_eps.operation = "ADD"
-    sum_xy_eps.inputs[1].default_value = 1e-6
-    sum_xy_eps.location = (-460, -340)
-    links.new(sum_xy.outputs["Value"], sum_xy_eps.inputs[0])
-
-    side_fac = nodes.new("ShaderNodeMath")
-    side_fac.operation = "DIVIDE"
-    side_fac.location = (-300, -300)
-    links.new(nx2.outputs["Value"], side_fac.inputs[0])
-    links.new(sum_xy_eps.outputs["Value"], side_fac.inputs[1])
-
-    mix_side = nodes.new("ShaderNodeMix")
-    mix_side.data_type = "RGBA"
-    mix_side.blend_type = "MIX"
-    mix_side.location = (-120, 40)
-    links.new(side_fac.outputs["Value"], mix_side.inputs[0])
-    links.new(tex_xz.outputs["Color"], get_socket(mix_side.inputs, "A", "RGBA"))
-    links.new(tex_yz.outputs["Color"], get_socket(mix_side.inputs, "B", "RGBA"))
 
     # Blend top vs side by normal.z: full side below 0.45, full top above 0.75.
     top_weight = nodes.new("ShaderNodeMapRange")
@@ -544,64 +565,397 @@ def build_rock_material(
     top_weight.inputs["From Max"].default_value = 0.75
     top_weight.inputs["To Min"].default_value = 0.0
     top_weight.inputs["To Max"].default_value = 1.0
-    top_weight.location = (-300, 320)
+    top_weight.location = (-400, 320)
     links.new(sep_nrm.outputs["Z"], top_weight.inputs["Value"])
 
-    mix_top_side = nodes.new("ShaderNodeMix")
-    mix_top_side.data_type = "RGBA"
-    mix_top_side.blend_type = "MIX"
-    mix_top_side.location = (80, 260)
-    links.new(top_weight.outputs["Result"], mix_top_side.inputs[0])
-    links.new(
-        get_socket(mix_side.outputs, "Result", "RGBA"),
-        get_socket(mix_top_side.inputs, "A", "RGBA"),
-    )
-    links.new(
-        tex_top.outputs["Color"],
-        get_socket(mix_top_side.inputs, "B", "RGBA"),
-    )
-
-    # Joints darkening: colour * (1 - 0.45 * joints).
+    # Joints texture (darkening + roughness variation).
     tex_joints = nodes.new("ShaderNodeTexImage")
     tex_joints.image = joints_img
     tex_joints.extension = "CLIP"
-    tex_joints.location = (-440, 620)
+    tex_joints.location = (-600, 820)
     links.new(uv_node.outputs["UV"], tex_joints.inputs["Vector"])
 
     j_scale = nodes.new("ShaderNodeMath")
     j_scale.operation = "MULTIPLY"
     j_scale.inputs[1].default_value = 0.45
-    j_scale.location = (-160, 620)
+    j_scale.location = (-260, 820)
     links.new(tex_joints.outputs["Color"], j_scale.inputs[0])
 
     j_inv = nodes.new("ShaderNodeMath")
     j_inv.operation = "SUBTRACT"
     j_inv.inputs[0].default_value = 1.0
-    j_inv.location = (20, 620)
+    j_inv.location = (-60, 820)
     links.new(j_scale.outputs["Value"], j_inv.inputs[1])
 
+    # Roughness variation: joints 0.95, block tops 0.80.
+    rough_map = nodes.new("ShaderNodeMapRange")
+    rough_map.clamp = True
+    rough_map.interpolation_type = "LINEAR"
+    rough_map.inputs["From Min"].default_value = 0.0
+    rough_map.inputs["From Max"].default_value = 1.0
+    rough_map.inputs["To Min"].default_value = 0.80
+    rough_map.inputs["To Max"].default_value = 0.95
+    rough_map.location = (560, 620)
+    links.new(tex_joints.outputs["Color"], rough_map.inputs["Value"])
+    links.new(rough_map.outputs["Result"], bsdf.inputs["Roughness"])
+
+    if detail_img is not None and detail_mean_lin is not None:
+        # World-space triplanar weights: |N|^4 normalized.
+        abs_n = nodes.new("ShaderNodeVectorMath")
+        abs_n.operation = "ABSOLUTE"
+        abs_n.location = (-1600, -480)
+        links.new(geom.outputs["Normal"], abs_n.inputs[0])
+
+        n2 = nodes.new("ShaderNodeVectorMath")
+        n2.operation = "MULTIPLY"
+        n2.location = (-1420, -480)
+        links.new(abs_n.outputs["Vector"], n2.inputs[0])
+        links.new(abs_n.outputs["Vector"], n2.inputs[1])
+
+        n4 = nodes.new("ShaderNodeVectorMath")
+        n4.operation = "MULTIPLY"
+        n4.location = (-1240, -480)
+        links.new(n2.outputs["Vector"], n4.inputs[0])
+        links.new(n2.outputs["Vector"], n4.inputs[1])
+
+        sep_n4 = nodes.new("ShaderNodeSeparateXYZ")
+        sep_n4.location = (-1060, -480)
+        links.new(n4.outputs["Vector"], sep_n4.inputs["Vector"])
+
+        w_xy = nodes.new("ShaderNodeMath")
+        w_xy.operation = "ADD"
+        w_xy.location = (-880, -440)
+        links.new(sep_n4.outputs["X"], w_xy.inputs[0])
+        links.new(sep_n4.outputs["Y"], w_xy.inputs[1])
+
+        w_xy_eps = nodes.new("ShaderNodeMath")
+        w_xy_eps.operation = "ADD"
+        w_xy_eps.inputs[1].default_value = 1e-6
+        w_xy_eps.location = (-700, -440)
+        links.new(w_xy.outputs["Value"], w_xy_eps.inputs[0])
+
+        tri_side_fac = nodes.new("ShaderNodeMath")
+        tri_side_fac.operation = "DIVIDE"
+        tri_side_fac.location = (-520, -440)
+        links.new(sep_n4.outputs["X"], tri_side_fac.inputs[0])
+        links.new(w_xy_eps.outputs["Value"], tri_side_fac.inputs[1])
+
+        w_all = nodes.new("ShaderNodeMath")
+        w_all.operation = "ADD"
+        w_all.location = (-700, -600)
+        links.new(w_xy_eps.outputs["Value"], w_all.inputs[0])
+        links.new(sep_n4.outputs["Z"], w_all.inputs[1])
+
+        tri_top_fac = nodes.new("ShaderNodeMath")
+        tri_top_fac.operation = "DIVIDE"
+        tri_top_fac.location = (-520, -600)
+        links.new(sep_n4.outputs["Z"], tri_top_fac.inputs[0])
+        links.new(w_all.outputs["Value"], tri_top_fac.inputs[1])
+
+        sep_pos = nodes.new("ShaderNodeSeparateXYZ")
+        sep_pos.location = (-1600, -820)
+        links.new(geom.outputs["Position"], sep_pos.inputs["Vector"])
+
+        # Copy 1: detail_m per repeat, 0 deg; Copy 2: 3.7 * detail_m, rotated 37 deg.
+        detail_fine = _add_triplanar_detail_sample(
+            nodes,
+            links,
+            sep_pos,
+            tri_side_fac.outputs["Value"],
+            tri_top_fac.outputs["Value"],
+            detail_img,
+            scale_m=detail_m,
+            rot_deg=0.0,
+            x_base=-1380,
+            y_base=-960,
+        )
+        detail_coarse = _add_triplanar_detail_sample(
+            nodes,
+            links,
+            sep_pos,
+            tri_side_fac.outputs["Value"],
+            tri_top_fac.outputs["Value"],
+            detail_img,
+            scale_m=3.7 * detail_m,
+            rot_deg=37.0,
+            x_base=-1380,
+            y_base=-1800,
+        )
+
+        # Low-frequency noise to break up repetition between the two scales.
+        mix_noise = nodes.new("ShaderNodeTexNoise")
+        mix_noise.inputs["Scale"].default_value = 1.0 / (4.5 * float(detail_m))
+        mix_noise.inputs["Detail"].default_value = 2.0
+        mix_noise.inputs["Roughness"].default_value = 0.5
+        mix_noise.location = (-720, -1380)
+        links.new(geom.outputs["Position"], mix_noise.inputs["Vector"])
+
+        noise_fac = nodes.new("ShaderNodeMapRange")
+        noise_fac.clamp = True
+        noise_fac.interpolation_type = "SMOOTHSTEP"
+        noise_fac.inputs["From Min"].default_value = 0.30
+        noise_fac.inputs["From Max"].default_value = 0.70
+        noise_fac.inputs["To Min"].default_value = 0.0
+        noise_fac.inputs["To Max"].default_value = 1.0
+        noise_fac.location = (-520, -1380)
+        links.new(mix_noise.outputs["Fac"], noise_fac.inputs["Value"])
+
+        detail_mix = nodes.new("ShaderNodeMix")
+        detail_mix.data_type = "RGBA"
+        detail_mix.blend_type = "MIX"
+        detail_mix.location = (-300, -1100)
+        links.new(noise_fac.outputs["Result"], detail_mix.inputs[0])
+        links.new(detail_fine, get_socket(detail_mix.inputs, "A", "RGBA"))
+        links.new(detail_coarse, get_socket(detail_mix.inputs, "B", "RGBA"))
+        detail_col_out = get_socket(detail_mix.outputs, "Result", "RGBA")
+
+        # Detail colour divided by its linear mean colour (unclamped highlights up to 3.0).
+        inv_mean = (
+            1.0 / max(float(detail_mean_lin[0]), 1e-4),
+            1.0 / max(float(detail_mean_lin[1]), 1e-4),
+            1.0 / max(float(detail_mean_lin[2]), 1e-4),
+        )
+        ratio_mul = nodes.new("ShaderNodeVectorMath")
+        ratio_mul.operation = "MULTIPLY"
+        ratio_mul.inputs[1].default_value = inv_mean
+        ratio_mul.location = (-100, -1040)
+        links.new(detail_col_out, ratio_mul.inputs[0])
+
+        ratio_lo = nodes.new("ShaderNodeVectorMath")
+        ratio_lo.operation = "MAXIMUM"
+        ratio_lo.inputs[1].default_value = (0.0, 0.0, 0.0)
+        ratio_lo.location = (80, -1040)
+        links.new(ratio_mul.outputs["Vector"], ratio_lo.inputs[0])
+
+        ratio_hi = nodes.new("ShaderNodeVectorMath")
+        ratio_hi.operation = "MINIMUM"
+        ratio_hi.inputs[1].default_value = (3.0, 3.0, 3.0)
+        ratio_hi.location = (250, -1040)
+        links.new(ratio_lo.outputs["Vector"], ratio_hi.inputs[0])
+
+        # Distance-dependent detail contrast: 1.0 within 25 m, fading to 0.35 beyond 80 m.
+        cam_data = nodes.new("ShaderNodeCameraData")
+        cam_data.location = (-440, -160)
+
+        dist_t = nodes.new("ShaderNodeMapRange")
+        dist_t.clamp = True
+        dist_t.interpolation_type = "SMOOTHSTEP"
+        dist_t.inputs["From Min"].default_value = 25.0
+        dist_t.inputs["From Max"].default_value = 80.0
+        dist_t.inputs["To Min"].default_value = 0.0
+        dist_t.inputs["To Max"].default_value = 1.0
+        dist_t.location = (-240, -160)
+        links.new(cam_data.outputs["View Distance"], dist_t.inputs["Value"])
+
+        dist_drop = nodes.new("ShaderNodeMath")
+        dist_drop.operation = "MULTIPLY"
+        dist_drop.inputs[1].default_value = 0.65
+        dist_drop.location = (-60, -160)
+        links.new(dist_t.outputs["Result"], dist_drop.inputs[0])
+
+        detail_strength = nodes.new("ShaderNodeMath")
+        detail_strength.operation = "SUBTRACT"
+        detail_strength.inputs[0].default_value = 1.0
+        detail_strength.location = (110, -160)
+        links.new(dist_drop.outputs["Value"], detail_strength.inputs[1])
+
+        top_ratio = nodes.new("ShaderNodeMix")
+        top_ratio.data_type = "RGBA"
+        top_ratio.blend_type = "MIX"
+        _set_clamp_result(top_ratio, False)
+        get_socket(top_ratio.inputs, "A", "RGBA").default_value = (1.0, 1.0, 1.0, 1.0)
+        top_ratio.location = (280, 120)
+        links.new(detail_strength.outputs["Value"], top_ratio.inputs[0])
+        links.new(
+            ratio_hi.outputs["Vector"], get_socket(top_ratio.inputs, "B", "RGBA")
+        )
+
+        # Top surface: plan-view colour * faded detail ratio, clamped.
+        top_col = nodes.new("ShaderNodeMix")
+        top_col.data_type = "RGBA"
+        top_col.blend_type = "MULTIPLY"
+        _set_clamp_result(top_col, True)
+        top_col.inputs[0].default_value = 1.0
+        top_col.location = (460, 320)
+        links.new(tex_top.outputs["Color"], get_socket(top_col.inputs, "A", "RGBA"))
+        links.new(
+            get_socket(top_ratio.outputs, "Result", "RGBA"),
+            get_socket(top_col.inputs, "B", "RGBA"),
+        )
+
+        # Steep side faces: triplanar detail as main colour, tinted to plan-view colour at (x, y).
+        side_col = nodes.new("ShaderNodeMix")
+        side_col.data_type = "RGBA"
+        side_col.blend_type = "MULTIPLY"
+        _set_clamp_result(side_col, True)
+        side_col.inputs[0].default_value = 1.0
+        side_col.location = (460, -40)
+        links.new(tex_top.outputs["Color"], get_socket(side_col.inputs, "A", "RGBA"))
+        links.new(
+            ratio_hi.outputs["Vector"], get_socket(side_col.inputs, "B", "RGBA")
+        )
+
+        side_color_out = get_socket(side_col.outputs, "Result", "RGBA")
+        top_color_out = get_socket(top_col.outputs, "Result", "RGBA")
+
+        # Relief: plan-view bump (attenuated on steep walls) followed by detail bump (0.6, 0.02 m).
+        rgb2bw_plan = nodes.new("ShaderNodeRGBToBW")
+        rgb2bw_plan.location = (180, -360)
+        links.new(tex_top.outputs["Color"], rgb2bw_plan.inputs["Color"])
+
+        plan_bump_str = nodes.new("ShaderNodeMath")
+        plan_bump_str.operation = "MULTIPLY"
+        plan_bump_str.inputs[1].default_value = 0.25
+        plan_bump_str.location = (180, -220)
+        links.new(top_weight.outputs["Result"], plan_bump_str.inputs[0])
+
+        bump_plan = nodes.new("ShaderNodeBump")
+        bump_plan.location = (400, -340)
+        bump_plan.inputs["Distance"].default_value = 0.03
+        links.new(plan_bump_str.outputs["Value"], bump_plan.inputs["Strength"])
+        links.new(rgb2bw_plan.outputs["Val"], bump_plan.inputs["Height"])
+
+        rgb2bw_detail = nodes.new("ShaderNodeRGBToBW")
+        rgb2bw_detail.location = (400, -560)
+        links.new(detail_col_out, rgb2bw_detail.inputs["Color"])
+
+        bump_detail = nodes.new("ShaderNodeBump")
+        bump_detail.location = (660, -420)
+        bump_detail.inputs["Strength"].default_value = 0.6
+        bump_detail.inputs["Distance"].default_value = 0.02
+        links.new(rgb2bw_detail.outputs["Val"], bump_detail.inputs["Height"])
+        links.new(bump_plan.outputs["Normal"], bump_detail.inputs["Normal"])
+        links.new(bump_detail.outputs["Normal"], bsdf.inputs["Normal"])
+    else:
+        # Original fallback when detail.png is absent.
+        pos_scale = nodes.new("ShaderNodeVectorMath")
+        pos_scale.operation = "SCALE"
+        pos_scale.inputs["Scale"].default_value = 1.0 / float(size_m)
+        pos_scale.location = (-1200, 50)
+        links.new(geom.outputs["Position"], pos_scale.inputs[0])
+
+        sep_pos_scaled = nodes.new("ShaderNodeSeparateXYZ")
+        sep_pos_scaled.location = (-1000, 50)
+        links.new(pos_scale.outputs["Vector"], sep_pos_scaled.inputs["Vector"])
+
+        add_x = nodes.new("ShaderNodeMath")
+        add_x.operation = "ADD"
+        add_x.inputs[1].default_value = 0.5
+        add_x.location = (-820, 120)
+        links.new(sep_pos_scaled.outputs["X"], add_x.inputs[0])
+
+        add_y = nodes.new("ShaderNodeMath")
+        add_y.operation = "ADD"
+        add_y.inputs[1].default_value = 0.5
+        add_y.location = (-820, -20)
+        links.new(sep_pos_scaled.outputs["Y"], add_y.inputs[0])
+
+        comb_xz = nodes.new("ShaderNodeCombineXYZ")
+        comb_xz.location = (-640, 120)
+        links.new(add_x.outputs["Value"], comb_xz.inputs["X"])
+        links.new(sep_pos_scaled.outputs["Z"], comb_xz.inputs["Y"])
+
+        comb_yz = nodes.new("ShaderNodeCombineXYZ")
+        comb_yz.location = (-640, -60)
+        links.new(add_y.outputs["Value"], comb_yz.inputs["X"])
+        links.new(sep_pos_scaled.outputs["Z"], comb_yz.inputs["Y"])
+
+        tex_xz = nodes.new("ShaderNodeTexImage")
+        tex_xz.image = albedo_img
+        tex_xz.extension = "REPEAT"
+        tex_xz.location = (-440, 150)
+        links.new(comb_xz.outputs["Vector"], tex_xz.inputs["Vector"])
+
+        tex_yz = nodes.new("ShaderNodeTexImage")
+        tex_yz.image = albedo_img
+        tex_yz.extension = "REPEAT"
+        tex_yz.location = (-440, -120)
+        links.new(comb_yz.outputs["Vector"], tex_yz.inputs["Vector"])
+
+        nx2 = nodes.new("ShaderNodeMath")
+        nx2.operation = "MULTIPLY"
+        nx2.location = (-800, -260)
+        links.new(sep_nrm.outputs["X"], nx2.inputs[0])
+        links.new(sep_nrm.outputs["X"], nx2.inputs[1])
+
+        ny2 = nodes.new("ShaderNodeMath")
+        ny2.operation = "MULTIPLY"
+        ny2.location = (-800, -400)
+        links.new(sep_nrm.outputs["Y"], ny2.inputs[0])
+        links.new(sep_nrm.outputs["Y"], ny2.inputs[1])
+
+        sum_xy = nodes.new("ShaderNodeMath")
+        sum_xy.operation = "ADD"
+        sum_xy.location = (-620, -340)
+        links.new(nx2.outputs["Value"], sum_xy.inputs[0])
+        links.new(ny2.outputs["Value"], sum_xy.inputs[1])
+
+        sum_xy_eps = nodes.new("ShaderNodeMath")
+        sum_xy_eps.operation = "ADD"
+        sum_xy_eps.inputs[1].default_value = 1e-6
+        sum_xy_eps.location = (-460, -340)
+        links.new(sum_xy.outputs["Value"], sum_xy_eps.inputs[0])
+
+        side_fac = nodes.new("ShaderNodeMath")
+        side_fac.operation = "DIVIDE"
+        side_fac.location = (-300, -300)
+        links.new(nx2.outputs["Value"], side_fac.inputs[0])
+        links.new(sum_xy_eps.outputs["Value"], side_fac.inputs[1])
+
+        mix_side = nodes.new("ShaderNodeMix")
+        mix_side.data_type = "RGBA"
+        mix_side.blend_type = "MIX"
+        mix_side.location = (-120, 40)
+        links.new(side_fac.outputs["Value"], mix_side.inputs[0])
+        links.new(tex_xz.outputs["Color"], get_socket(mix_side.inputs, "A", "RGBA"))
+        links.new(tex_yz.outputs["Color"], get_socket(mix_side.inputs, "B", "RGBA"))
+
+        side_color_out = get_socket(mix_side.outputs, "Result", "RGBA")
+        top_color_out = tex_top.outputs["Color"]
+
+    mix_top_side = nodes.new("ShaderNodeMix")
+    mix_top_side.data_type = "RGBA"
+    mix_top_side.blend_type = "MIX"
+    mix_top_side.location = (640, 260)
+    links.new(top_weight.outputs["Result"], mix_top_side.inputs[0])
+    links.new(side_color_out, get_socket(mix_top_side.inputs, "A", "RGBA"))
+    links.new(top_color_out, get_socket(mix_top_side.inputs, "B", "RGBA"))
+
+    if detail_img is None:
+        rgb2bw = nodes.new("ShaderNodeRGBToBW")
+        rgb2bw.location = (440, -240)
+        links.new(
+            get_socket(mix_top_side.outputs, "Result", "RGBA"),
+            rgb2bw.inputs["Color"],
+        )
+        bump = nodes.new("ShaderNodeBump")
+        bump.location = (660, -240)
+        bump.inputs["Strength"].default_value = 0.25
+        bump.inputs["Distance"].default_value = 0.03
+        links.new(rgb2bw.outputs["Val"], bump.inputs["Height"])
+        links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    # Joints darkening: colour * (1 - 0.45 * joints).
     mul_joints = nodes.new("ShaderNodeMix")
     mul_joints.data_type = "RGBA"
     mul_joints.blend_type = "MULTIPLY"
+    _set_clamp_result(mul_joints, True)
     mul_joints.inputs[0].default_value = 1.0
-    mul_joints.location = (240, 380)
+    mul_joints.location = (760, 380)
     links.new(
         get_socket(mix_top_side.outputs, "Result", "RGBA"),
         get_socket(mul_joints.inputs, "A", "RGBA"),
     )
     links.new(j_inv.outputs["Value"], get_socket(mul_joints.inputs, "B", "RGBA"))
 
-    # Skirt below z = 0: side projection darkened by 40% (* 0.6).
+    # Skirt below z = 0: side colour darkened by 40% (* 0.6).
     skirt_dark = nodes.new("ShaderNodeMix")
     skirt_dark.data_type = "RGBA"
     skirt_dark.blend_type = "MULTIPLY"
     skirt_dark.inputs[0].default_value = 1.0
     get_socket(skirt_dark.inputs, "B", "RGBA").default_value = (0.6, 0.6, 0.6, 1.0)
-    skirt_dark.location = (120, -40)
-    links.new(
-        get_socket(mix_side.outputs, "Result", "RGBA"),
-        get_socket(skirt_dark.inputs, "A", "RGBA"),
-    )
+    skirt_dark.location = (640, -40)
+    links.new(side_color_out, get_socket(skirt_dark.inputs, "A", "RGBA"))
 
     sep_pos_world = nodes.new("ShaderNodeSeparateXYZ")
     sep_pos_world.location = (-1000, -540)
@@ -614,13 +968,13 @@ def build_rock_material(
     is_skirt.inputs["From Max"].default_value = 0.0
     is_skirt.inputs["To Min"].default_value = 1.0
     is_skirt.inputs["To Max"].default_value = 0.0
-    is_skirt.location = (-300, -540)
+    is_skirt.location = (420, -680)
     links.new(sep_pos_world.outputs["Z"], is_skirt.inputs["Value"])
 
     mix_final = nodes.new("ShaderNodeMix")
     mix_final.data_type = "RGBA"
     mix_final.blend_type = "MIX"
-    mix_final.location = (410, 220)
+    mix_final.location = (840, 180)
     links.new(is_skirt.outputs["Result"], mix_final.inputs[0])
     links.new(
         get_socket(mul_joints.outputs, "Result", "RGBA"),
@@ -634,21 +988,6 @@ def build_rock_material(
         get_socket(mix_final.outputs, "Result", "RGBA"),
         bsdf.inputs["Base Color"],
     )
-
-    # Fine relief bump from albedo luminance (strength 0.25, distance 0.03), no displacement.
-    rgb2bw = nodes.new("ShaderNodeRGBToBW")
-    rgb2bw.location = (220, -240)
-    links.new(
-        get_socket(mix_top_side.outputs, "Result", "RGBA"),
-        rgb2bw.inputs["Color"],
-    )
-
-    bump = nodes.new("ShaderNodeBump")
-    bump.location = (410, -240)
-    bump.inputs["Strength"].default_value = 0.25
-    bump.inputs["Distance"].default_value = 0.03
-    links.new(rgb2bw.outputs["Val"], bump.inputs["Height"])
-    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
 
     return mat, albedo_img, joints_img
 
@@ -677,8 +1016,7 @@ def build_world_and_lights(scene: bpy.types.Scene) -> Vector:
     # World: Nishita/Sky texture if available, else vertical evening gradient.
     world = bpy.data.worlds.new("EveningWorld")
     scene.world = world
-    world.use_nodes = True
-    nt = world.node_tree
+    nt = _ensure_node_tree(world)
     nodes = nt.nodes
     links = nt.links
     nodes.clear()
@@ -751,7 +1089,7 @@ def build_world_and_lights(scene: bpy.types.Scene) -> Vector:
 
 def build_water_plane(scene: bpy.types.Scene) -> bpy.types.Object:
     half = 2000.0
-    z = -0.4
+    z = -0.05
     verts = [
         (-half, -half, z),
         (half, -half, z),
@@ -763,8 +1101,8 @@ def build_water_plane(scene: bpy.types.Scene) -> bpy.types.Object:
     mesh.update()
 
     water_mat = bpy.data.materials.new(name="Water")
-    water_mat.use_nodes = True
-    bsdf = water_mat.node_tree.nodes.get("Principled BSDF")
+    nt = _ensure_node_tree(water_mat)
+    bsdf = nt.nodes.get("Principled BSDF")
     if bsdf is not None:
         bsdf.inputs["Base Color"].default_value = (0.015, 0.028, 0.042, 1.0)
         bsdf.inputs["Roughness"].default_value = 0.15
@@ -818,21 +1156,170 @@ def _sample_grid_bilinear(
     )
 
 
-def build_cameras(
-    scene: bpy.types.Scene,
+def _raycast_rock_dist(
+    rock_obj: bpy.types.Object, origin: Vector, direction: Vector
+) -> float:
+    hit, loc, _nrm, _idx = rock_obj.ray_cast(origin, direction.normalized())
+    if not hit:
+        return float("inf")
+    return float((loc - origin).length)
+
+
+def _rock_surface_z(
+    rock_obj: bpy.types.Object,
+    height_g: np.ndarray,
+    x: float,
+    y: float,
+    z_max: float,
+    size_m: float,
+) -> float:
+    hit, loc, _nrm, _idx = rock_obj.ray_cast(
+        Vector((x, y, z_max + 5.0)), Vector((0.0, 0.0, -1.0))
+    )
+    if hit:
+        return float(loc.z)
+    return _sample_grid_bilinear(height_g, x, y, size_m)
+
+
+def _find_close_camera_pose(
+    rock_obj: bpy.types.Object,
     rock_stats: dict,
     height_g: np.ndarray,
     size_m: float,
-    sun_dir: Vector,
+) -> tuple[Vector, Vector]:
+    cx = 0.5 * (rock_stats["outcrop_xmin"] + rock_stats["outcrop_xmax"])
+    cy = 0.5 * (rock_stats["outcrop_ymin"] + rock_stats["outcrop_ymax"])
+    z_max = rock_stats["outcrop_zmax"]
+    inside_f = rock_stats["inside"].astype(np.float32)
+
+    # Anchor point: 30% of the way from centre to southern edge.
+    anchor_x = cx
+    anchor_y = cy + 0.30 * (rock_stats["outcrop_ymin"] - cy)
+
+    # Candidate standing positions radiating outward from anchor.
+    cand_xy: list[tuple[float, float, float]] = [(anchor_x, anchor_y, 0.0)]
+    for frac in (0.04, 0.08, 0.13, 0.19, 0.26, 0.34):
+        rad = frac * size_m
+        for k in range(16):
+            ang = 2.0 * math.pi * k / 16.0
+            px = anchor_x + rad * math.cos(ang)
+            py = anchor_y + rad * math.sin(ang)
+            if abs(px) <= 0.48 * size_m and abs(py) <= 0.48 * size_m:
+                cand_xy.append((px, py, rad))
+
+    # Candidate horizontal yaw offsets from due north-west (135 deg from +X).
+    base_az = math.radians(135.0)
+    yaw_offsets_deg = [
+        0, 10, -10, 20, -20, 30, -30, 45, -45, 60, -60, 75, -75,
+        90, -90, 120, -120, 150, -150, 180,
+    ]
+    probe_dists = np.linspace(3.0, 0.35 * size_m, 12)
+    min_clearance = 3.0
+
+    best_strict = None
+    best_fallback = None
+
+    for px, py, move_dist in cand_xy:
+        if _sample_grid_bilinear(inside_f, px, py, size_m) < 0.9:
+            continue
+        pz = _rock_surface_z(rock_obj, height_g, px, py, z_max, size_m)
+        if pz < 0.05:
+            continue
+        eye = Vector((px, py, pz + 1.7))
+
+        for yaw_deg in yaw_offsets_deg:
+            az = base_az + math.radians(yaw_deg)
+            view_dir = Vector((math.cos(az), math.sin(az), 0.0)).normalized()
+            axis_dist = _raycast_rock_dist(rock_obj, eye, view_dir)
+            if axis_dist < min_clearance:
+                continue
+
+            # Check a small cone around the axis so no pillow protrudes right into the lens.
+            cone_dists = [axis_dist]
+            for d_yaw_deg, d_pitch_deg in (
+                (-15.0, 0.0),
+                (15.0, 0.0),
+                (0.0, -10.0),
+                (-12.0, -10.0),
+                (12.0, -10.0),
+            ):
+                ry = az + math.radians(d_yaw_deg)
+                rp = math.radians(d_pitch_deg)
+                ray_d = Vector(
+                    (
+                        math.cos(ry) * math.cos(rp),
+                        math.sin(ry) * math.cos(rp),
+                        math.sin(rp),
+                    )
+                )
+                cone_dists.append(_raycast_rock_dist(rock_obj, eye, ray_d))
+            cone_min = min(cone_dists)
+
+            # Fraction of probe distances ahead that lie over the rock surface.
+            in_count = 0
+            for d in probe_dists:
+                qx = px + float(d) * view_dir.x
+                qy = py + float(d) * view_dir.y
+                if abs(qx) <= 0.49 * size_m and abs(qy) <= 0.49 * size_m:
+                    if _sample_grid_bilinear(inside_f, qx, qy, size_m) >= 0.5:
+                        in_count += 1
+            rock_ahead_frac = in_count / float(len(probe_dists))
+
+            cost = (move_dist / max(size_m, 1e-3)) + (abs(yaw_deg) / 120.0)
+            if cone_min >= 2.2 and rock_ahead_frac >= 0.35:
+                if best_strict is None or cost < best_strict[0]:
+                    best_strict = (cost, eye, view_dir)
+                if move_dist == 0.0 and yaw_deg == 0:
+                    return eye, view_dir
+            else:
+                fb_cost = (
+                    cost
+                    - 0.5 * rock_ahead_frac
+                    + max(0.0, 2.2 - cone_min)
+                )
+                if best_fallback is None or fb_cost < best_fallback[0]:
+                    best_fallback = (fb_cost, eye, view_dir)
+
+        if best_strict is not None and move_dist > 0.08 * size_m:
+            break
+
+    if best_strict is not None:
+        return best_strict[1], best_strict[2]
+    if best_fallback is not None:
+        return best_fallback[1], best_fallback[2]
+
+    # Guaranteed fallback from highest rock point looking horizontally NW.
+    inside = rock_stats["inside"]
+    xs = rock_stats["xs"]
+    ys = rock_stats["ys"]
+    masked_z = np.where(inside, height_g, -1e9)
+    r_max, c_max = np.unravel_index(int(np.argmax(masked_z)), masked_z.shape)
+    eye = Vector((float(xs[c_max]), float(ys[r_max]), float(height_g[r_max, c_max]) + 1.7))
+    view_dir = Vector((math.cos(base_az), math.sin(base_az), 0.0)).normalized()
+    return eye, view_dir
+
+
+def build_cameras(
+    scene: bpy.types.Scene,
+    rock_obj: bpy.types.Object,
+    rock_stats: dict,
+    height_g: np.ndarray,
+    size_m: float,
 ) -> dict[str, bpy.types.Object]:
     cx = 0.5 * (rock_stats["outcrop_xmin"] + rock_stats["outcrop_xmax"])
     cy = 0.5 * (rock_stats["outcrop_ymin"] + rock_stats["outcrop_ymax"])
     outcrop_w = max(1.0, rock_stats["outcrop_xmax"] - rock_stats["outcrop_xmin"])
     outcrop_d = max(1.0, rock_stats["outcrop_ymax"] - rock_stats["outcrop_ymin"])
-    z_min = rock_stats["outcrop_zmin"]
     z_max = rock_stats["outcrop_zmax"]
     target_z = z_max / 3.0
     target_center = Vector((cx, cy, target_z))
+
+    corners_xy = [
+        Vector((rock_stats["outcrop_xmin"] - cx, rock_stats["outcrop_ymin"] - cy)),
+        Vector((rock_stats["outcrop_xmax"] - cx, rock_stats["outcrop_ymin"] - cy)),
+        Vector((rock_stats["outcrop_xmax"] - cx, rock_stats["outcrop_ymax"] - cy)),
+        Vector((rock_stats["outcrop_xmin"] - cx, rock_stats["outcrop_ymax"] - cy)),
+    ]
 
     dist = 0.95 * size_m
     eye_z = 4.0
@@ -846,113 +1333,93 @@ def build_cameras(
     cam_low.data.lens = focal_low
 
     # 2. side: same height and distance, rotated 110 degrees around vertical axis.
-    # Rotate by -110 deg from south -> WNW so the raking evening sun lights the side nicely.
     cam_side = _create_camera(scene, "side", "PERSP")
     angle_rad = math.radians(-110.0)
     dx_side = dist * math.sin(angle_rad)
     dy_side = -dist * math.cos(angle_rad)
     pos_side = Vector((cx + dx_side, cy + dy_side, eye_z))
     _aim_camera(cam_side, pos_side, target_center)
-    # Projected horizontal width of outcrop perpendicular to view direction.
     view_xy = Vector((target_center.x - pos_side.x, target_center.y - pos_side.y)).normalized()
     perp_xy = Vector((-view_xy.y, view_xy.x))
-    corners_xy = [
-        Vector((rock_stats["outcrop_xmin"] - cx, rock_stats["outcrop_ymin"] - cy)),
-        Vector((rock_stats["outcrop_xmax"] - cx, rock_stats["outcrop_ymin"] - cy)),
-        Vector((rock_stats["outcrop_xmax"] - cx, rock_stats["outcrop_ymax"] - cy)),
-        Vector((rock_stats["outcrop_xmin"] - cx, rock_stats["outcrop_ymax"] - cy)),
-    ]
     projs = [c.dot(perp_xy) for c in corners_xy]
     side_span = max(1.0, max(projs) - min(projs))
     d_side = (pos_side - target_center).length
     focal_side = float(np.clip(0.80 * 36.0 * d_side / side_span, 18.0, 120.0))
     cam_side.data.lens = focal_side
 
-    # 3. close: 1.8 m above the rock surface near the outcrop's highest third,
-    # looking along the surface toward the sun's side.
+    # 3. close: standing on rock (eye 1.7 m), ~30% from centre to southern edge,
+    # looking horizontally north-west with >= 3 m ray-cast clearance, 35 mm lens.
+    bpy.context.view_layer.update()
     cam_close = _create_camera(scene, "close", "PERSP")
     cam_close.data.lens = 35.0
-
-    inside = rock_stats["inside"]
-    xs = rock_stats["xs"]
-    ys = rock_stats["ys"]
-    z_inside = height_g[inside]
-    z_hi_thresh = z_min + (2.0 / 3.0) * (z_max - z_min)
-    hi_mask = inside & (height_g >= z_hi_thresh)
-    if int(np.count_nonzero(hi_mask)) < 16:
-        z_hi_thresh = float(np.percentile(z_inside, 80.0))
-        hi_mask = inside & (height_g >= z_hi_thresh)
-
-    sun_2d = np.array([sun_dir.x, sun_dir.y], dtype=np.float64)
-    sun_2d /= np.linalg.norm(sun_2d) + 1e-12
-    # Slightly offset by 15 deg so we look across raking shadows toward the sun's side.
-    ang15 = math.radians(15.0)
-    ca, sa = math.cos(ang15), math.sin(ang15)
-    look_2d = np.array(
-        [ca * sun_2d[0] - sa * sun_2d[1], sa * sun_2d[0] + ca * sun_2d[1]],
-        dtype=np.float64,
+    close_eye, close_dir = _find_close_camera_pose(
+        rock_obj, rock_stats, height_g, size_m
     )
-    look_2d /= np.linalg.norm(look_2d) + 1e-12
+    _aim_camera(cam_close, close_eye, close_eye + close_dir * 10.0)
 
-    hi_r, hi_c = np.nonzero(hi_mask)
-    step = max(1, len(hi_r) // 400)
-    hi_r = hi_r[::step]
-    hi_c = hi_c[::step]
+    # 4. oblique: drone view from 35 deg elevation at 0.7 * size_m from centre, from south-east.
+    cam_oblique = _create_camera(scene, "oblique", "PERSP")
+    d_oblique = 0.7 * size_m
+    el_oblique = math.radians(35.0)
+    horiz_oblique = d_oblique * math.cos(el_oblique)
+    vert_oblique = d_oblique * math.sin(el_oblique)
+    se_xy = math.sqrt(0.5)
+    pos_oblique = Vector(
+        (
+            cx + horiz_oblique * se_xy,
+            cy - horiz_oblique * se_xy,
+            target_z + vert_oblique,
+        )
+    )
+    _aim_camera(cam_oblique, pos_oblique, target_center)
+    ob_view_xy = Vector(
+        (target_center.x - pos_oblique.x, target_center.y - pos_oblique.y)
+    ).normalized()
+    ob_perp_xy = Vector((-ob_view_xy.y, ob_view_xy.x))
+    ob_projs = [c.dot(ob_perp_xy) for c in corners_xy]
+    ob_span = max(1.0, max(ob_projs) - min(ob_projs))
+    focal_oblique = float(np.clip(0.80 * 36.0 * d_oblique / ob_span, 18.0, 120.0))
+    cam_oblique.data.lens = focal_oblique
 
-    best_score = -1e9
-    best_cam = (cx, cy, z_max)
-    best_ahead = 0.25 * size_m
-    probe_dists = np.linspace(1.0, 0.45 * size_m, 24)
-    inside_f = inside.astype(np.float32)
-
-    for r_i, c_i in zip(hi_r.tolist(), hi_c.tolist()):
-        px = float(xs[c_i])
-        py = float(ys[r_i])
-        pz = float(height_g[r_i, c_i])
-
-        rock_ahead = 0.0
-        blocked = 0.0
-        for d in probe_dists:
-            qx = px + float(d) * float(look_2d[0])
-            qy = py + float(d) * float(look_2d[1])
-            if abs(qx) > 0.49 * size_m or abs(qy) > 0.49 * size_m:
-                break
-            in_val = _sample_grid_bilinear(inside_f, qx, qy, size_m)
-            if in_val < 0.5:
-                break
-            rock_ahead = float(d)
-            if d <= 3.0:
-                qz = _sample_grid_bilinear(height_g, qx, qy, size_m)
-                if qz > pz + 1.4:
-                    blocked += 1.0
-
-        score = min(rock_ahead, 0.35 * size_m) + 0.4 * (pz - z_hi_thresh) - 8.0 * blocked
-        if score > best_score:
-            best_score = score
-            best_cam = (px, py, pz)
-            best_ahead = max(3.0, rock_ahead)
-
-    close_pos = Vector((best_cam[0], best_cam[1], best_cam[2] + 1.8))
-    look_dist = max(3.0, min(0.25 * size_m, 0.65 * best_ahead))
-    tx = best_cam[0] + look_dist * float(look_2d[0])
-    ty = best_cam[1] + look_dist * float(look_2d[1])
-    tz_ground = _sample_grid_bilinear(height_g, tx, ty, size_m)
-    close_target = Vector((tx, ty, tz_ground + 0.35))
-    _aim_camera(cam_close, close_pos, close_target)
-
-    # 4. top: straight down, orthographic, whole outcrop.
+    # 5. top: straight down, orthographic, whole outcrop.
     cam_top = _create_camera(scene, "top", "ORTHO")
     cam_top.location = Vector((cx, cy, z_max + max(20.0, size_m)))
     cam_top.rotation_euler = (0.0, 0.0, 0.0)
     aspect = 1280.0 / 720.0
     cam_top.data.ortho_scale = max(outcrop_w, outcrop_d * aspect) * 1.12
 
-    return {
+    cameras = {
         "low": cam_low,
         "side": cam_side,
         "close": cam_close,
+        "oblique": cam_oblique,
         "top": cam_top,
     }
+
+    # Print camera position and nearest hit distance along each camera's view axis.
+    bpy.context.view_layer.update()
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    for name in ("low", "side", "close", "oblique", "top"):
+        cam_obj = cameras[name]
+        cam_pos = cam_obj.matrix_world.translation.copy()
+        cam_axis = (
+            cam_obj.matrix_world.to_quaternion() @ Vector((0.0, 0.0, -1.0))
+        ).normalized()
+        hit, hit_loc, _hit_nrm, _hit_idx, hit_obj, _hit_mat = scene.ray_cast(
+            depsgraph, cam_pos, cam_axis
+        )
+        if hit:
+            hit_dist = (hit_loc - cam_pos).length
+            hit_str = f"{hit_dist:.2f} m ({hit_obj.name})"
+        else:
+            hit_str = "inf (no hit)"
+        print(
+            f"View '{name}': camera_pos=({cam_pos.x:.2f}, {cam_pos.y:.2f}, {cam_pos.z:.2f}) m, "
+            f"nearest_hit={hit_str}",
+            flush=True,
+        )
+
+    return cameras
 
 
 def render_views(
@@ -982,7 +1449,7 @@ def render_views(
     scene.render.image_settings.file_format = "JPEG"
     scene.render.image_settings.quality = 92
 
-    view_order = ["low", "side", "close", "top"]
+    view_order = ["low", "side", "close", "oblique", "top"]
     for name in view_order:
         scene.camera = cameras[name]
         out_path = renders_dir / f"{name}.jpg"
@@ -994,8 +1461,8 @@ def render_views(
 
     if render_clay:
         clay_mat = bpy.data.materials.new(name="ClayOverride")
-        clay_mat.use_nodes = True
-        bsdf = clay_mat.node_tree.nodes.get("Principled BSDF")
+        nt = _ensure_node_tree(clay_mat)
+        bsdf = nt.nodes.get("Principled BSDF")
         if bsdf is not None:
             # #9A9A9A sRGB -> linear
             lin_grey = float(srgb_to_linear(np.array(154.0 / 255.0)))
@@ -1085,8 +1552,7 @@ def export_glb(
 
     # Simple Principled material with baked JPEG base colour.
     export_mat = bpy.data.materials.new(name="RockExportMat")
-    export_mat.use_nodes = True
-    nt = export_mat.node_tree
+    nt = _ensure_node_tree(export_mat)
     nodes = nt.nodes
     links = nt.links
     nodes.clear()
@@ -1162,6 +1628,7 @@ def main() -> None:
     albedo_path = work_dir / "albedo.png"
     joints_path = work_dir / "joints.png"
     meta_path = work_dir / "meta.json"
+    detail_path = work_dir / "detail.png"
     for p in (height_path, mask_path, albedo_path, joints_path, meta_path):
         if not p.is_file():
             raise FileNotFoundError(f"Missing required input file: {p}")
@@ -1172,6 +1639,8 @@ def main() -> None:
     grid = int(args.grid)
     if grid < 4:
         raise ValueError(f"--grid must be >= 4, got {grid}")
+    if args.detail_m <= 0.0:
+        raise ValueError(f"--detail-m must be > 0, got {args.detail_m}")
 
     print(
         f"Building rock from {work_dir} (size_m={size_m:.2f}, res={res}, grid={grid})",
@@ -1212,13 +1681,17 @@ def main() -> None:
     )
 
     rock_mat, albedo_img, joints_img = build_rock_material(
-        albedo_path, joints_path, size_m
+        albedo_path,
+        joints_path,
+        size_m,
+        detail_path=detail_path if detail_path.is_file() else None,
+        detail_m=float(args.detail_m),
     )
     rock_obj.data.materials.append(rock_mat)
 
-    sun_dir = build_world_and_lights(scene)
+    build_world_and_lights(scene)
     build_water_plane(scene)
-    cameras = build_cameras(scene, rock_stats, height_g, size_m, sun_dir)
+    cameras = build_cameras(scene, rock_obj, rock_stats, height_g, size_m)
 
     renders_dir = work_dir / "renders"
     render_views(scene, cameras, renders_dir, args.samples, args.clay)
