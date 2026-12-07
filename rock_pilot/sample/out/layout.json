@@ -1,0 +1,154 @@
+{
+ "photo": "photo.png",
+ "camera": {
+  "pos": [
+   0,
+   8.6,
+   0
+  ],
+  "pitch_up_deg": 3.3,
+  "vfov_deg": 22
+ },
+ "sun": {
+  "azimuth_deg": -125,
+  "elevation_deg": 10
+ },
+ "exposure": 1.0,
+ "pieces": [
+  {
+   "name": "base",
+   "file": "land.glb",
+   "pos": [
+    -8,
+    0.5,
+    -66
+   ],
+   "yaw_deg": 0,
+   "scale": [
+    150,
+    85,
+    95
+   ],
+   "kind": "rock"
+  },
+  {
+   "name": "left_back",
+   "file": "slabs.glb",
+   "pos": [
+    -30,
+    0,
+    -112
+   ],
+   "yaw_deg": 250,
+   "scale": [
+    80,
+    170,
+    60
+   ],
+   "kind": "rock"
+  },
+  {
+   "name": "dome",
+   "file": "dome.glb",
+   "pos": [
+    20,
+    4.5,
+    -113
+   ],
+   "yaw_deg": 0,
+   "scale": [
+    46,
+    37.5,
+    36
+   ],
+   "kind": "rock"
+  },
+  {
+   "name": "slabs",
+   "file": "slabs.glb",
+   "pos": [
+    0,
+    2,
+    -55
+   ],
+   "yaw_deg": 90,
+   "scale": 40,
+   "kind": "rock"
+  },
+  {
+   "name": "b_big",
+   "file": "b_big.glb",
+   "pos": [
+    -6.5,
+    3,
+    -19
+   ],
+   "yaw_deg": 0,
+   "scale": 7,
+   "kind": "rock"
+  },
+  {
+   "name": "b_point",
+   "file": "b_point.glb",
+   "pos": [
+    -1.0,
+    4.6,
+    -16
+   ],
+   "yaw_deg": 0,
+   "scale": 3.6,
+   "kind": "rock"
+  },
+  {
+   "name": "b_big2",
+   "file": "b_big.glb",
+   "pos": [
+    2.5,
+    3,
+    -17
+   ],
+   "yaw_deg": 200,
+   "scale": 3,
+   "kind": "rock"
+  },
+  {
+   "name": "b_point2",
+   "file": "b_point.glb",
+   "pos": [
+    -3.4,
+    4.2,
+    -21
+   ],
+   "yaw_deg": 140,
+   "scale": 4,
+   "kind": "rock"
+  },
+  {
+   "name": "b_big3",
+   "file": "b_big.glb",
+   "pos": [
+    4.5,
+    2.5,
+    -25
+   ],
+   "yaw_deg": 110,
+   "scale": [
+    7,
+    4,
+    6
+   ],
+   "kind": "rock"
+  }
+ ],
+ "assets": {
+  "file": "assets.glb",
+  "lighthouse_pos": [
+   15.0,
+   15.2,
+   -114.4
+  ],
+  "on_piece": "dome",
+  "sink_m": 0
+ },
+ "rock_tint": "#e2c8ae"
+}
