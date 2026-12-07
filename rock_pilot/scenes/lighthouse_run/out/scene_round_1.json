@@ -6,11 +6,11 @@
     "vfov_deg": 22
   },
   "sun": {
-    "azimuth_deg": -125,
-    "elevation_deg": 10
+    "azimuth_deg": -105,
+    "elevation_deg": 8
   },
-  "exposure": 1.0,
-  "rock_tint": "#e2c8ae",
+  "exposure": 1.05,
+  "rock_tint": "#d2d6da",
   "sky": {
     "mode": "sunset"
   },
@@ -84,9 +84,9 @@
     {
       "name": "base",
       "file": "meshes/base.glb",
-      "pos": [-8.0, -1.0, -70.0],
+      "pos": [-2.0, 0.5, -74.0],
       "yaw_deg": 0,
-      "scale": [85, 16, 100],
+      "scale": [105, 18, 110],
       "kind": "rock",
       "to_sea": true
     },
@@ -95,70 +95,97 @@
       "file": "meshes/dome.glb",
       "pos": [14.0, -0.5, -104.5],
       "yaw_deg": 0,
-      "scale": 34,
+      "scale": [56, 22, 48],
+      "kind": "rock",
+      "to_sea": true
+    },
+    {
+      "name": "dome_left",
+      "file": "meshes/dome.glb",
+      "pos": [-1.0, 2.8, -108.0],
+      "yaw_deg": 35,
+      "scale": [44, 21, 36],
+      "kind": "rock",
+      "to_sea": true
+    },
+    {
+      "name": "dome_right",
+      "file": "meshes/dome.glb",
+      "pos": [26.0, 2.0, -98.0],
+      "yaw_deg": -45,
+      "scale": [36, 19, 32],
       "kind": "rock",
       "to_sea": true
     },
     {
       "name": "left_ridge",
       "file": "meshes/left_ridge.glb",
-      "pos": [-17.0, -0.5, -105.0],
+      "pos": [-20.0, 5.5, -102.0],
       "yaw_deg": 0,
-      "scale": [38, 28, 30],
+      "scale": [54, 28, 36],
+      "kind": "rock",
+      "to_sea": true
+    },
+    {
+      "name": "far_left_ridge",
+      "file": "meshes/dome.glb",
+      "pos": [-24.0, 1.6, -104.0],
+      "yaw_deg": 110,
+      "scale": [50, 18, 36],
       "kind": "rock",
       "to_sea": true
     },
     {
       "name": "mid_slabs",
       "file": "meshes/mid_slabs.glb",
-      "pos": [0.0, 0.5, -64.0],
-      "yaw_deg": 0,
-      "scale": [36, 24, 44],
+      "pos": [-4.0, 4.2, -62.0],
+      "yaw_deg": -10,
+      "scale": [52, 26, 48],
+      "kind": "rock",
+      "to_sea": true
+    },
+    {
+      "name": "mid_slabs_right",
+      "file": "meshes/mid_slabs.glb",
+      "pos": [14.0, 2.2, -58.0],
+      "yaw_deg": -20,
+      "scale": [36, 22, 38],
       "kind": "rock",
       "to_sea": true
     },
     {
       "name": "left_boulder",
       "file": "meshes/left_boulder.glb",
-      "pos": [-5.5, 3.6, -22.0],
+      "pos": [-5.2, 5.6, -21.5],
       "yaw_deg": 0,
-      "scale": 6.8,
+      "scale": [8.0, 7.6, 7.5],
       "kind": "rock",
       "to_sea": true
     },
     {
       "name": "center_boulder",
       "file": "meshes/center_boulder.glb",
-      "pos": [-1.3, 3.6, -26.0],
+      "pos": [-1.1, 3.0, -25.5],
       "yaw_deg": 0,
-      "scale": 4.2,
+      "scale": [5.6, 4.2, 5.0],
       "kind": "rock",
       "to_sea": true
     },
     {
       "name": "fore_boulder_left",
       "file": "meshes/center_boulder.glb",
-      "pos": [-3.6, 3.2, -28.0],
+      "pos": [-3.6, 2.4, -27.5],
       "yaw_deg": 115,
-      "scale": 4.0,
+      "scale": [4.2, 3.6, 4.2],
       "kind": "rock",
       "to_sea": true
     },
     {
       "name": "fore_boulder_right",
       "file": "meshes/left_boulder.glb",
-      "pos": [2.2, 1.8, -32.0],
+      "pos": [2.0, 2.4, -32.0],
       "yaw_deg": -70,
-      "scale": 4.5,
-      "kind": "rock",
-      "to_sea": true
-    },
-    {
-      "name": "shore_boulder_right",
-      "file": "meshes/center_boulder.glb",
-      "pos": [7.5, 0.5, -42.0],
-      "yaw_deg": 200,
-      "scale": 4.8,
+      "scale": [5.5, 4.5, 5.5],
       "kind": "rock",
       "to_sea": true
     },

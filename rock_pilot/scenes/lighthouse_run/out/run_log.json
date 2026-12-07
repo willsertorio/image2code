@@ -2,117 +2,117 @@
   "stages": [
     {
       "stage": "plan",
-      "seconds": 125.35,
-      "cost": 0.227721,
-      "tokens_in": 4047,
-      "tokens_out": 14372,
+      "seconds": 0.0,
+      "cost": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": true,
+      "note": "skipped (--resume)"
+    },
+    {
+      "stage": "pieces_0",
+      "seconds": 735.61,
+      "cost": 9.8,
+      "tokens_in": 0,
+      "tokens_out": 0,
       "ok": true,
       "note": ""
     },
     {
-      "stage": "pieces_0",
-      "seconds": 492.15,
-      "cost": 2.52,
-      "tokens_in": 0,
-      "tokens_out": 0,
-      "ok": false,
-      "note": "some piece failed (exit 1); continued"
-    },
-    {
       "stage": "build_0",
-      "seconds": 0.04,
+      "seconds": 95.93,
       "cost": 0.0,
       "tokens_in": 0,
       "tokens_out": 0,
-      "ok": false,
-      "note": "viewer.py exit 1"
+      "ok": true,
+      "note": ""
     },
     {
       "stage": "refine_1",
-      "seconds": 123.86,
-      "cost": 0.190677,
-      "tokens_in": 5844,
-      "tokens_out": 11543,
+      "seconds": 140.79,
+      "cost": 0.263631,
+      "tokens_in": 10202,
+      "tokens_out": 15535,
       "ok": true,
       "note": ""
     },
     {
       "stage": "pieces_1",
-      "seconds": 31.14,
+      "seconds": 0.1,
       "cost": 0.0,
       "tokens_in": 0,
       "tokens_out": 0,
-      "ok": false,
-      "note": "some piece failed (exit 1); continued"
+      "ok": true,
+      "note": ""
     },
     {
       "stage": "build_1",
-      "seconds": 0.05,
+      "seconds": 131.13,
       "cost": 0.0,
       "tokens_in": 0,
       "tokens_out": 0,
-      "ok": false,
-      "note": "viewer.py exit 1"
+      "ok": true,
+      "note": ""
     },
     {
       "stage": "refine_2",
-      "seconds": 100.02,
-      "cost": 0.193257,
-      "tokens_in": 5844,
-      "tokens_out": 11715,
+      "seconds": 90.02,
+      "cost": 0.18879,
+      "tokens_in": 10545,
+      "tokens_out": 10477,
       "ok": true,
       "note": ""
     },
     {
       "stage": "pieces_2",
-      "seconds": 31.21,
+      "seconds": 0.09,
       "cost": 0.0,
       "tokens_in": 0,
       "tokens_out": 0,
-      "ok": false,
-      "note": "some piece failed (exit 1); continued"
+      "ok": true,
+      "note": ""
     },
     {
       "stage": "build_2",
-      "seconds": 0.07,
+      "seconds": 134.31,
       "cost": 0.0,
       "tokens_in": 0,
       "tokens_out": 0,
-      "ok": false,
-      "note": "viewer.py exit 1"
+      "ok": true,
+      "note": ""
     },
     {
       "stage": "refine_3",
-      "seconds": 86.33,
-      "cost": 0.139137,
-      "tokens_in": 5844,
-      "tokens_out": 8107,
+      "seconds": 146.29,
+      "cost": 0.255987,
+      "tokens_in": 10649,
+      "tokens_out": 14936,
       "ok": true,
       "note": ""
     },
     {
       "stage": "pieces_3",
-      "seconds": 31.08,
+      "seconds": 0.12,
       "cost": 0.0,
       "tokens_in": 0,
       "tokens_out": 0,
-      "ok": false,
-      "note": "some piece failed (exit 1); continued"
+      "ok": true,
+      "note": ""
     },
     {
       "stage": "build_3",
-      "seconds": 0.07,
+      "seconds": 141.05,
       "cost": 0.0,
       "tokens_in": 0,
       "tokens_out": 0,
-      "ok": false,
-      "note": "viewer.py exit 1"
+      "ok": true,
+      "note": ""
     }
   ],
   "totals": {
-    "seconds": 1021.37,
-    "cost": 3.270792,
-    "neon_cost": 0.750792,
-    "pieces_cost": 2.52
+    "seconds": 1615.44,
+    "cost": 10.508408,
+    "neon_cost": 0.708408,
+    "pieces_cost": 9.8
   }
 }
