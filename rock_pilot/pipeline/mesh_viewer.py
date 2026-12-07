@@ -288,6 +288,51 @@ def rotate_verts_y(verts: np.ndarray, yaw_deg: float) -> np.ndarray:
     return out
 
 
+def raycast_surface_y_numpy(
+    verts: np.ndarray, tris: np.ndarray, px: float, pz: float
+) -> float | None:
+    """Cast a vertical ray downward at (px, pz) against (verts, tris) and return highest hit Y."""
+    if len(tris) == 0:
+        return None
+    v0 = verts[tris[:, 0]]
+    v1 = verts[tris[:, 1]]
+    v2 = verts[tris[:, 2]]
+
+    min_x = np.minimum(np.minimum(v0[:, 0], v1[:, 0]), v2[:, 0])
+    max_x = np.maximum(np.maximum(v0[:, 0], v1[:, 0]), v2[:, 0])
+    min_z = np.minimum(np.minimum(v0[:, 2], v1[:, 2]), v2[:, 2])
+    max_z = np.maximum(np.maximum(v0[:, 2], v1[:, 2]), v2[:, 2])
+
+    cand = (min_x <= px) & (px <= max_x) & (min_z <= pz) & (pz <= max_z)
+    if not np.any(cand):
+        return None
+
+    a = v0[cand]
+    b = v1[cand]
+    c = v2[cand]
+
+    denom = (b[:, 2] - c[:, 2]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 2] - c[:, 2])
+    valid = np.abs(denom) > 1e-12
+    if not np.any(valid):
+        return None
+
+    a = a[valid]
+    b = b[valid]
+    c = c[valid]
+    inv_d = 1.0 / denom[valid]
+
+    w0 = ((b[:, 2] - c[:, 2]) * (px - c[:, 0]) + (c[:, 0] - b[:, 0]) * (pz - c[:, 2])) * inv_d
+    w1 = ((c[:, 2] - a[:, 2]) * (px - c[:, 0]) + (a[:, 0] - c[:, 0]) * (pz - c[:, 2])) * inv_d
+    w2 = 1.0 - w0 - w1
+
+    inside = (w0 >= -1e-6) & (w1 >= -1e-6) & (w2 >= -1e-6)
+    if not np.any(inside):
+        return None
+
+    ys = w0[inside] * a[inside, 1] + w1[inside] * b[inside, 1] + w2[inside] * c[inside, 1]
+    return float(ys.max())
+
+
 def classify_glb_images(gltf: dict[str, Any]) -> tuple[dict[int, str], set[int]]:
     """Classify each glTF image index as baseColor, normal, or metallicRoughness, and return active set."""
     textures = gltf.get("textures", [])
@@ -1614,6 +1659,57 @@ function findLighthouseSpotOnDome(domeMeshes, domeBox) {
   };
 }
 
+function findLighthouseSpotOnLandmass(landmassMeshes, landmassBox) {
+  const basePx = SCENE.anchor.base_px;
+  const uBase = Number(basePx[0]) / Number(CONFIG.photo_w);
+  const vBase = Number(basePx[1]) / Number(CONFIG.photo_h);
+  const anchorRay = photoRayAtFraction(uBase, vBase);
+
+  const center = new THREE.Vector3();
+  const size = new THREE.Vector3();
+  landmassBox.getCenter(center);
+  landmassBox.getSize(size);
+
+  const bandHalfX = 0.20 * size.x;
+  const step = Math.max(1.0, Math.max(size.x, size.z) / 80.0);
+  const dirZ = Math.abs(anchorRay.dir.z) > 1e-6 ? anchorRay.dir.z : -1.0;
+
+  let bestNear = null;
+  let bestAny = null;
+
+  for (let z = landmassBox.min.z; z <= landmassBox.max.z + 1e-4; z += step) {
+    const tRay = (z - anchorRay.origin.z) / dirZ;
+    const xRay = anchorRay.origin.x + tRay * anchorRay.dir.x;
+    const inFarHalf = z <= center.z;
+
+    for (let x = landmassBox.min.x; x <= landmassBox.max.x + 1e-4; x += step) {
+      const inBand = inFarHalf && Math.abs(x - xRay) <= bandHalfX;
+      if (!inBand && bestNear !== null) continue;
+      const y = raycastSurfaceY(landmassMeshes, x, z, 500.0);
+      if (y === null) continue;
+      if (bestAny === null || y > bestAny.y) {
+        bestAny = { x, y, z };
+      }
+      if (inBand) {
+        if (bestNear === null || y > bestNear.y) {
+          bestNear = { x, y, z };
+        }
+      }
+    }
+  }
+
+  if (bestNear !== null) {
+    return { spot: bestNear, method: 'landmass-far-half-column' };
+  }
+  if (bestAny !== null) {
+    return { spot: bestAny, method: 'landmass-highest-fallback' };
+  }
+  return {
+    spot: { x: center.x, y: landmassBox.max.y, z: center.z },
+    method: 'landmass-box-fallback'
+  };
+}
+
 function findLighthouseSpotSingleModel(meshes, box) {
   const minX = box.min.x;
   const maxX = box.max.x;
@@ -1866,7 +1962,8 @@ let lhSurfaceY = 2.0;
 let lhWorldAnchor = new THREE.Vector3(0, 2.0, -50.0);
 let lhWorldBaseY = 1.7;
 let lhWorldTopY = 17.9;
-let photoCameraOrigin = new THREE.Vector3(0, Number(SCENE.camera_height_above_sea_m), 0);
+let photoCamY = Number(SCENE.camera_height_above_sea_m);
+let photoCameraOrigin = new THREE.Vector3(0, photoCamY, 0);
 
 function maxPieceRadiusFrom(target) {
   if (rockBox.isEmpty()) return Math.max(widthM * 0.5, 30.0);
@@ -1894,7 +1991,7 @@ function applyPhotoView() {
 
   const vfovDeg = Number(SCENE.vfov_deg);
   if (MULTI_PIECE) {
-    const camY = Number(SCENE.camera_height_above_sea_m);
+    const camY = photoCamY;
     const pitchRad = Number(SCENE.pitch_up_deg || 0.0) * DEG;
     const optDir = new THREE.Vector3(0.0, Math.sin(pitchRad), -Math.cos(pitchRad)).normalize();
 
@@ -2108,6 +2205,9 @@ async function init() {
 
   const pieceFootprints = [];
   let domeBox = null;
+  let landmassName = null;
+  let landmassBox = null;
+  let hasWholeLandmass = false;
   let groundMeshRef = null;
 
   if (MULTI_PIECE) {
@@ -2136,35 +2236,67 @@ async function init() {
       const rawBox = new THREE.Box3().setFromObject(pieceGroup);
       const rawWidth = rawBox.max.x - rawBox.min.x;
       const rawHeight = rawBox.max.y - rawBox.min.y;
-      const [x0, y0, x1, y1] = pCfg.box_px.map(Number);
-      const distM = Number(pCfg.distance_m);
 
-      const targetWidthM = (x1 - x0) * 2.0 * distM * camBasis.tanHalfH;
-      const targetHeightM = (y1 - y0) * 2.0 * distM * camBasis.tanHalfV;
-      const scaleX = targetWidthM / Math.max(rawWidth, 1e-6);
+      let scaleX, scaleY, posX, posY, posZ;
+      const isWholeLandmass = pCfg.width_m !== undefined && pCfg.width_m !== null;
 
-      const scaledHeightM = scaleX * rawHeight;
-      let extraScaleY = 1.0;
-      if (Math.abs(scaledHeightM - targetHeightM) / Math.max(targetHeightM, 1e-6) > 0.15) {
-        extraScaleY = THREE.MathUtils.clamp(targetHeightM / Math.max(scaledHeightM, 1e-6), 0.7, 1.6);
+      if (isWholeLandmass) {
+        hasWholeLandmass = true;
+        scaleX = Number(pCfg.width_m) / Math.max(rawWidth, 1e-6);
+        const heightScale = (pCfg.height_scale !== undefined && pCfg.height_scale !== null)
+          ? Number(pCfg.height_scale)
+          : 1.0;
+        scaleY = scaleX * heightScale;
+        pieceGroup.scale.set(scaleX, scaleY, scaleX);
+        pieceGroup.updateMatrixWorld(true);
+
+        const scaledBox = new THREE.Box3().setFromObject(pieceGroup);
+        const centerX = (pCfg.center_x_m !== undefined && pCfg.center_x_m !== null)
+          ? Number(pCfg.center_x_m)
+          : 0.0;
+        const frontDist = (pCfg.front_distance_m !== undefined && pCfg.front_distance_m !== null)
+          ? Number(pCfg.front_distance_m)
+          : 10.0;
+
+        posX = centerX - 0.5 * (scaledBox.min.x + scaledBox.max.x);
+        posZ = -frontDist - scaledBox.max.z;
+        if (pCfg.top_y_m !== undefined && pCfg.top_y_m !== null) {
+          posY = Number(pCfg.top_y_m) - scaledBox.max.y;
+        } else {
+          posY = -1.0 - scaledBox.min.y;
+        }
+      } else {
+        const [x0, y0, x1, y1] = pCfg.box_px.map(Number);
+        const distM = Number(pCfg.distance_m);
+
+        const targetWidthM = (x1 - x0) * 2.0 * distM * camBasis.tanHalfH;
+        const targetHeightM = (y1 - y0) * 2.0 * distM * camBasis.tanHalfV;
+        scaleX = targetWidthM / Math.max(rawWidth, 1e-6);
+
+        const scaledHeightM = scaleX * rawHeight;
+        let extraScaleY = 1.0;
+        if (Math.abs(scaledHeightM - targetHeightM) / Math.max(targetHeightM, 1e-6) > 0.15) {
+          extraScaleY = THREE.MathUtils.clamp(targetHeightM / Math.max(scaledHeightM, 1e-6), 0.7, 1.6);
+        }
+        scaleY = scaleX * extraScaleY;
+
+        pieceGroup.scale.set(scaleX, scaleY, scaleX);
+        pieceGroup.updateMatrixWorld(true);
+
+        const scaledBox = new THREE.Box3().setFromObject(pieceGroup);
+        const uc = 0.5 * (x0 + x1);
+        const vc = 0.5 * (y0 + y1);
+        const rayCenter = photoRayAtFraction(uc, vc);
+        const centerPt = camBasis.camPos.clone().addScaledVector(rayCenter.dirPerDepth, distM);
+
+        const cxScaled = 0.5 * (scaledBox.min.x + scaledBox.max.x);
+        const cyScaled = 0.5 * (scaledBox.min.y + scaledBox.max.y);
+        const czScaled = 0.5 * (scaledBox.min.z + scaledBox.max.z);
+
+        posX = centerPt.x - cxScaled;
+        posY = centerPt.y - cyScaled;
+        posZ = centerPt.z - czScaled;
       }
-
-      pieceGroup.scale.set(scaleX, scaleX * extraScaleY, scaleX);
-      pieceGroup.updateMatrixWorld(true);
-
-      const scaledBox = new THREE.Box3().setFromObject(pieceGroup);
-      const uc = 0.5 * (x0 + x1);
-      const vc = 0.5 * (y0 + y1);
-      const rayCenter = photoRayAtFraction(uc, vc);
-      const centerPt = camBasis.camPos.clone().addScaledVector(rayCenter.dirPerDepth, distM);
-
-      const cxScaled = 0.5 * (scaledBox.min.x + scaledBox.max.x);
-      const cyScaled = 0.5 * (scaledBox.min.y + scaledBox.max.y);
-      const czScaled = 0.5 * (scaledBox.min.z + scaledBox.max.z);
-
-      const posX = centerPt.x - cxScaled;
-      const posY = centerPt.y - cyScaled;
-      const posZ = centerPt.z - czScaled;
 
       pieceGroup.position.set(posX, posY, posZ);
       pieceGroup.updateMatrixWorld(true);
@@ -2195,31 +2327,48 @@ async function init() {
       if (String(pCfg.name || '').toLowerCase() === 'dome') {
         domeBox = finalBox.clone();
       }
+      if (isWholeLandmass && landmassName === null) {
+        landmassName = pCfg.name;
+        landmassBox = finalBox.clone();
+      }
 
       viewerState.pieces.push({
         name: pCfg.name,
         file: pCfg.file,
-        scale: [scaleX, scaleX * extraScaleY, scaleX],
+        scale: [scaleX, scaleY, scaleX],
         position: [posX, posY, posZ],
         size: [finalSize.x, finalSize.y, finalSize.z]
       });
     }
 
-    // Build procedural rock ground under and between pieces
-    const { groundMesh, groundMat, clayMat } = buildGroundMesh(
-      pieceFootprints,
-      Number(SCENE.camera_height_above_sea_m),
-      maxAniso
-    );
-    scene.add(groundMesh);
-    groundMesh.updateMatrixWorld(true);
-    groundMeshRef = groundMesh;
-    surfaceMeshes.push(groundMesh);
-    rockMaterialPairs.push({ mesh: groundMesh, rockMat: groundMat, clayMat });
-    const gGeom = groundMesh.geometry;
-    triangleCount += gGeom.index
-      ? Math.round(gGeom.index.count / 3)
-      : Math.round(gGeom.attributes.position.count / 3);
+    // Build procedural rock ground under and between pieces unless a whole-landmass piece is present
+    if (!hasWholeLandmass) {
+      const { groundMesh, groundMat, clayMat } = buildGroundMesh(
+        pieceFootprints,
+        Number(SCENE.camera_height_above_sea_m),
+        maxAniso
+      );
+      scene.add(groundMesh);
+      groundMesh.updateMatrixWorld(true);
+      groundMeshRef = groundMesh;
+      surfaceMeshes.push(groundMesh);
+      rockMaterialPairs.push({ mesh: groundMesh, rockMat: groundMat, clayMat });
+      const gGeom = groundMesh.geometry;
+      triangleCount += gGeom.index
+        ? Math.round(gGeom.index.count / 3)
+        : Math.round(gGeom.attributes.position.count / 3);
+    }
+
+    // Check if Photo camera would be inside or under the rock
+    const surfUnderCam = raycastSurfaceY(rockMeshes, 0.0, 0.0, 500.0);
+    if (surfUnderCam !== null && surfUnderCam > photoCamY - 1.2) {
+      const raisedY = surfUnderCam + 1.6;
+      console.log(
+        `Photo camera raised from y=${photoCamY.toFixed(2)} m to y=${raisedY.toFixed(2)} m ` +
+        `(rock surface under camera at y=${surfUnderCam.toFixed(2)} m)`
+      );
+      photoCamY = raisedY;
+    }
   } else {
     const glbBuffer = decodeBase64ToArrayBuffer(GLB_B64);
     const gltf = await new Promise((resolve, reject) => {
@@ -2274,6 +2423,11 @@ async function init() {
     );
     if (domeMeshes.length > 0 && domeBox) {
       const found = findLighthouseSpotOnDome(domeMeshes, domeBox);
+      lhSpot = found.spot;
+      lhHitPiece = found.method;
+    } else if (landmassName !== null && landmassBox) {
+      const lmMeshes = rockMeshes.filter((m) => m.userData.pieceName === landmassName);
+      const found = findLighthouseSpotOnLandmass(lmMeshes, landmassBox);
       lhSpot = found.spot;
       lhHitPiece = found.method;
     } else {
@@ -2662,17 +2816,13 @@ def main() -> None:
         total_tris = 0
 
         for idx, piece in enumerate(raw_pieces):
-            for req in ("name", "file", "box_px", "distance_m"):
+            for req in ("name", "file"):
                 if req not in piece:
                     raise KeyError(f"pieces[{idx}] is missing required key: {req}")
             name = str(piece["name"])
             orig_file_rel = str(piece["file"])
-            box_px = [float(v) for v in piece["box_px"]]
-            if len(box_px) != 4:
-                raise ValueError(f"pieces[{idx}] ({name}) box_px must have 4 values, got {len(box_px)}")
-            x0, y0, x1, y1 = box_px
-            dist_m = float(piece["distance_m"])
             yaw_deg = float(piece.get("yaw_deg", 0.0))
+            is_whole_landmass = piece.get("width_m") is not None
 
             piece_path, chosen_rel = resolve_piece_path(work, orig_file_rel)
             if chosen_rel != orig_file_rel:
@@ -2693,7 +2843,7 @@ def main() -> None:
                 if avg_rgb is not None:
                     piece_avg_colors.append(avg_rgb)
 
-            _, base_verts, _, p_bounds, _ = file_cache[chosen_rel]
+            _, base_verts, base_tris, p_bounds, _ = file_cache[chosen_rel]
             total_verts += p_bounds["vertices"]
             total_tris += p_bounds["triangles"]
 
@@ -2704,66 +2854,141 @@ def main() -> None:
             raw_width = float(r_max[0] - r_min[0])
             raw_height = float(r_max[1] - r_min[1])
 
-            target_width_m = (x1 - x0) * 2.0 * dist_m * tan_half_h
-            target_height_m = (y1 - y0) * 2.0 * dist_m * tan_half_v
-            scale_x = target_width_m / max(raw_width, 1e-6)
-            scaled_height_m = scale_x * raw_height
+            if is_whole_landmass:
+                piece_width_m = float(piece["width_m"])
+                height_scale = float(piece.get("height_scale", 1.0))
+                center_x_m = float(piece.get("center_x_m", 0.0))
+                front_distance_m = float(piece.get("front_distance_m", 10.0))
+                top_y_m = float(piece["top_y_m"]) if piece.get("top_y_m") is not None else None
 
-            extra_scale_y = 1.0
-            if abs(scaled_height_m - target_height_m) / max(target_height_m, 1e-6) > 0.15:
-                extra_scale_y = max(0.7, min(1.6, target_height_m / max(scaled_height_m, 1e-6)))
-            scale_y = scale_x * extra_scale_y
+                scale_x = piece_width_m / max(raw_width, 1e-6)
+                scale_y = scale_x * height_scale
 
-            uc = 0.5 * (x0 + x1)
-            vc = 0.5 * (y0 + y1)
-            ndc_xc = 2.0 * uc - 1.0
-            ndc_yc = 1.0 - 2.0 * vc
-            dir_per_depth = right_vec * (ndc_xc * tan_half_h) + up_vec * (ndc_yc * tan_half_v) + fwd_vec
-            center_pt = cam_pos + dist_m * dir_per_depth
+                pos_x = center_x_m - scale_x * 0.5 * float(r_min[0] + r_max[0])
+                pos_z = -front_distance_m - scale_x * float(r_max[2])
+                if top_y_m is not None:
+                    pos_y = top_y_m - scale_y * float(r_max[1])
+                else:
+                    pos_y = -1.0 - scale_y * float(r_min[1])
 
-            cx_scaled = scale_x * 0.5 * float(r_min[0] + r_max[0])
-            cy_scaled = scale_y * 0.5 * float(r_min[1] + r_max[1])
-            cz_scaled = scale_x * 0.5 * float(r_min[2] + r_max[2])
+                world_verts = np.empty_like(rot_verts)
+                world_verts[:, 0] = rot_verts[:, 0] * scale_x + pos_x
+                world_verts[:, 1] = rot_verts[:, 1] * scale_y + pos_y
+                world_verts[:, 2] = rot_verts[:, 2] * scale_x + pos_z
 
-            pos_x = float(center_pt[0]) - cx_scaled
-            pos_y = float(center_pt[1]) - cy_scaled
-            pos_z = float(center_pt[2]) - cz_scaled
+                w_min = world_verts.min(axis=0)
+                w_max = world_verts.max(axis=0)
+                w_size = w_max - w_min
 
-            world_verts = np.empty_like(rot_verts)
-            world_verts[:, 0] = rot_verts[:, 0] * scale_x + pos_x
-            world_verts[:, 1] = rot_verts[:, 1] * scale_y + pos_y
-            world_verts[:, 2] = rot_verts[:, 2] * scale_x + pos_z
+                surf_under_cam = raycast_surface_y_numpy(world_verts, base_tris, 0.0, 0.0)
+                top_idx = int(np.argmax(world_verts[:, 1]))
+                top_pt = world_verts[top_idx : top_idx + 1]
+                top_px = project_verts_pixel_box(
+                    top_pt, cam_pos, pitch_up_deg, vfov_deg, photo_w, photo_h
+                )
 
-            w_min = world_verts.min(axis=0)
-            w_max = world_verts.max(axis=0)
-            w_size = w_max - w_min
+                surf_str = f"{surf_under_cam:.2f} m" if surf_under_cam is not None else "none"
+                print(
+                    f"  Piece '{name}' [whole-landmass] ({chosen_rel}, yaw={yaw_deg:.1f} deg): "
+                    f"scale=({scale_x:.4f}, {scale_y:.4f}, {scale_x:.4f}), "
+                    f"pos=({pos_x:.2f}, {pos_y:.2f}, {pos_z:.2f}) m, "
+                    f"size=({w_size[0]:.2f} x {w_size[1]:.2f} x {w_size[2]:.2f}) m, "
+                    f"y=[{w_min[1]:.2f}, {w_max[1]:.2f}] m, z=[{w_min[2]:.2f}, {w_max[2]:.2f}] m"
+                )
+                print(
+                    f"    surface under camera (0, 0): {surf_str}; "
+                    f"highest point ({top_pt[0, 0]:.2f}, {top_pt[0, 1]:.2f}, {top_pt[0, 2]:.2f}) m "
+                    f"-> pixel=({top_px[0]:.1f}, {top_px[1]:.1f})"
+                )
 
-            pred_box = project_verts_pixel_box(
-                world_verts, cam_pos, pitch_up_deg, vfov_deg, photo_w, photo_h
-            )
-            want_box = (x0 * photo_w, y0 * photo_h, x1 * photo_w, y1 * photo_h)
-
-            print(
-                f"  Piece '{name}' ({chosen_rel}, yaw={yaw_deg:.1f} deg, dist={dist_m:.2f} m): "
-                f"scale=({scale_x:.4f}, {scale_y:.4f}, {scale_x:.4f}) [extra_y={extra_scale_y:.3f}], "
-                f"pos=({pos_x:.2f}, {pos_y:.2f}, {pos_z:.2f}) m, "
-                f"size=({w_size[0]:.2f} x {w_size[1]:.2f} x {w_size[2]:.2f}) m, "
-                f"y=[{w_min[1]:.2f}, {w_max[1]:.2f}] m"
-            )
-            print(
-                f"    pixel box: predicted=[{pred_box[0]:.1f}, {pred_box[1]:.1f}, {pred_box[2]:.1f}, {pred_box[3]:.1f}] "
-                f"vs wanted=[{want_box[0]:.1f}, {want_box[1]:.1f}, {want_box[2]:.1f}, {want_box[3]:.1f}]"
-            )
-
-            normalized_pieces.append(
-                {
+                entry: dict[str, Any] = {
                     "name": name,
                     "file": chosen_rel,
-                    "box_px": box_px,
-                    "distance_m": dist_m,
                     "yaw_deg": yaw_deg,
+                    "width_m": piece_width_m,
+                    "height_scale": height_scale,
+                    "center_x_m": center_x_m,
+                    "front_distance_m": front_distance_m,
                 }
-            )
+                if top_y_m is not None:
+                    entry["top_y_m"] = top_y_m
+                normalized_pieces.append(entry)
+            else:
+                for req in ("box_px", "distance_m"):
+                    if req not in piece:
+                        raise KeyError(f"pieces[{idx}] is missing required key: {req}")
+                box_px = [float(v) for v in piece["box_px"]]
+                if len(box_px) != 4:
+                    raise ValueError(
+                        f"pieces[{idx}] ({name}) box_px must have 4 values, got {len(box_px)}"
+                    )
+                x0, y0, x1, y1 = box_px
+                dist_m = float(piece["distance_m"])
+
+                target_width_m = (x1 - x0) * 2.0 * dist_m * tan_half_h
+                target_height_m = (y1 - y0) * 2.0 * dist_m * tan_half_v
+                scale_x = target_width_m / max(raw_width, 1e-6)
+                scaled_height_m = scale_x * raw_height
+
+                extra_scale_y = 1.0
+                if abs(scaled_height_m - target_height_m) / max(target_height_m, 1e-6) > 0.15:
+                    extra_scale_y = max(0.7, min(1.6, target_height_m / max(scaled_height_m, 1e-6)))
+                scale_y = scale_x * extra_scale_y
+
+                uc = 0.5 * (x0 + x1)
+                vc = 0.5 * (y0 + y1)
+                ndc_xc = 2.0 * uc - 1.0
+                ndc_yc = 1.0 - 2.0 * vc
+                dir_per_depth = (
+                    right_vec * (ndc_xc * tan_half_h)
+                    + up_vec * (ndc_yc * tan_half_v)
+                    + fwd_vec
+                )
+                center_pt = cam_pos + dist_m * dir_per_depth
+
+                cx_scaled = scale_x * 0.5 * float(r_min[0] + r_max[0])
+                cy_scaled = scale_y * 0.5 * float(r_min[1] + r_max[1])
+                cz_scaled = scale_x * 0.5 * float(r_min[2] + r_max[2])
+
+                pos_x = float(center_pt[0]) - cx_scaled
+                pos_y = float(center_pt[1]) - cy_scaled
+                pos_z = float(center_pt[2]) - cz_scaled
+
+                world_verts = np.empty_like(rot_verts)
+                world_verts[:, 0] = rot_verts[:, 0] * scale_x + pos_x
+                world_verts[:, 1] = rot_verts[:, 1] * scale_y + pos_y
+                world_verts[:, 2] = rot_verts[:, 2] * scale_x + pos_z
+
+                w_min = world_verts.min(axis=0)
+                w_max = world_verts.max(axis=0)
+                w_size = w_max - w_min
+
+                pred_box = project_verts_pixel_box(
+                    world_verts, cam_pos, pitch_up_deg, vfov_deg, photo_w, photo_h
+                )
+                want_box = (x0 * photo_w, y0 * photo_h, x1 * photo_w, y1 * photo_h)
+
+                print(
+                    f"  Piece '{name}' ({chosen_rel}, yaw={yaw_deg:.1f} deg, dist={dist_m:.2f} m): "
+                    f"scale=({scale_x:.4f}, {scale_y:.4f}, {scale_x:.4f}) [extra_y={extra_scale_y:.3f}], "
+                    f"pos=({pos_x:.2f}, {pos_y:.2f}, {pos_z:.2f}) m, "
+                    f"size=({w_size[0]:.2f} x {w_size[1]:.2f} x {w_size[2]:.2f}) m, "
+                    f"y=[{w_min[1]:.2f}, {w_max[1]:.2f}] m"
+                )
+                print(
+                    f"    pixel box: predicted=[{pred_box[0]:.1f}, {pred_box[1]:.1f}, {pred_box[2]:.1f}, {pred_box[3]:.1f}] "
+                    f"vs wanted=[{want_box[0]:.1f}, {want_box[1]:.1f}, {want_box[2]:.1f}, {want_box[3]:.1f}]"
+                )
+
+                normalized_pieces.append(
+                    {
+                        "name": name,
+                        "file": chosen_rel,
+                        "box_px": box_px,
+                        "distance_m": dist_m,
+                        "yaw_deg": yaw_deg,
+                    }
+                )
 
         if piece_avg_colors:
             mean_rgb = np.mean(piece_avg_colors, axis=0) * 0.65
