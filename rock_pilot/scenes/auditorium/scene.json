@@ -1,0 +1,133 @@
+{
+  "photo": "photo.png",
+  "camera": {
+    "pos": [0.0, 3.4, 0.0],
+    "pitch_up_deg": -1.5,
+    "vfov_deg": 36
+  },
+  "exposure": 1.0,
+  "sea": false,
+  "terrain": null,
+  "room": {
+    "x": [-12.0, 12.0],
+    "z": [2.0, -18.0],
+    "height_m": 8.2,
+    "floor": "#4a4e54",
+    "walls": "#7a766f",
+    "ceiling": "#ccc7be",
+    "ambient": 0.65,
+    "floor_rise_per_m": 0.26,
+    "lights": [
+      {
+        "pos": [0.0, 7.8, -6.0],
+        "color": "#fff6e8",
+        "intensity": 1.4,
+        "range_m": 28.0
+      },
+      {
+        "pos": [0.0, 7.8, -13.0],
+        "color": "#fff6e8",
+        "intensity": 1.4,
+        "range_m": 28.0
+      },
+      {
+        "pos": [-7.0, 7.8, -10.0],
+        "color": "#fff6e8",
+        "intensity": 1.1,
+        "range_m": 24.0
+      },
+      {
+        "pos": [7.0, 7.8, -10.0],
+        "color": "#fff6e8",
+        "intensity": 1.1,
+        "range_m": 24.0
+      }
+    ]
+  },
+  "generate": [
+    {
+      "name": "seat",
+      "kind": "building",
+      "desc": "One single modern auditorium chair from the middle rows near the center aisle: royal-blue upholstered seat cushion and rounded backrest, light natural oak-wood outer back panel and wooden side armrests, on a dark grey metal pedestal base. Leave out all neighbouring seats, the floor, and the background.",
+      "faces": 400000,
+      "tris": 40000
+    },
+    {
+      "name": "projector",
+      "kind": "building",
+      "desc": "The white rectangular ceiling-mounted video projector hanging on a vertical white metal ceiling pole in the upper-right of the photo. Leave out the ceiling, walls, and seats.",
+      "faces": 400000,
+      "tris": 40000
+    },
+    {
+      "name": "door",
+      "kind": "building",
+      "desc": "The light brown wooden auditorium exit door with horizontal glass strips and its surrounding frame on the upper-left back wall. Leave out the adjacent glass windows, grey wall panels, and seats.",
+      "faces": 400000,
+      "tris": 40000
+    },
+    {
+      "name": "lectern",
+      "kind": "building",
+      "desc": "The black metal lectern stand and railing on the lower stage platform at the bottom-right corner of the photo. Leave out the steps, carpet, and seats.",
+      "faces": 400000,
+      "tris": 40000
+    }
+  ],
+  "pieces": [
+    {
+      "name": "projector",
+      "file": "meshes/projector.glb",
+      "kind": "building",
+      "height_m": 2.2,
+      "pos": [3.3, 6.0, -11.0],
+      "y": 6.0,
+      "yaw_deg": 180
+    },
+    {
+      "name": "door_left",
+      "file": "meshes/door.glb",
+      "kind": "building",
+      "height_m": 2.2,
+      "pos": [-3.0, 0.0, -17.8],
+      "yaw_deg": 0
+    },
+    {
+      "name": "door_right",
+      "file": "meshes/door.glb",
+      "kind": "building",
+      "height_m": 2.2,
+      "pos": [8.0, 0.0, -17.8],
+      "yaw_deg": 0
+    },
+    {
+      "name": "lectern",
+      "file": "meshes/lectern.glb",
+      "kind": "building",
+      "height_m": 1.15,
+      "pos": [3.8, 0.0, -4.2],
+      "yaw_deg": 180
+    }
+  ],
+  "scatter": [
+    {
+      "files": ["meshes/seat.glb"],
+      "weights": [1],
+      "height_m": [0.9, 0.9],
+      "layout": "rows",
+      "rows": 12,
+      "per_row": 30,
+      "row_gap_m": 0.95,
+      "seat_gap_m": 0.56,
+      "origin": [0.0, -4.2],
+      "row_dir_deg": 0,
+      "face_deg": 180,
+      "aisles_after": [13],
+      "aisle_m": 1.3,
+      "curve_m": -1.4,
+      "seed": 1,
+      "tint": "#ffffff"
+    }
+  ],
+  "assets": null
+}

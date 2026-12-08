@@ -7,23 +7,23 @@
   },
   "sun": {
     "azimuth_deg": -115,
-    "elevation_deg": 24
+    "elevation_deg": 36
   },
-  "exposure": 0.95,
+  "exposure": 1.15,
   "sky": {
     "mode": "fog",
     "color": "#c8cfe0",
-    "density": 0.00045
+    "density": 0.00035
   },
   "sea": false,
   "terrain": {
-    "color": "#cfd6df",
-    "x": [-600, 600],
-    "z": [-100, -1100],
-    "y_at_near": 65,
-    "rise_per_m": 0.04,
+    "color": "#dde3ee",
+    "x": [-650, 650],
+    "z": [20, -1100],
+    "y_at_near": 66,
+    "rise_per_m": 0.038,
     "cross_rise_per_m": 0.0,
-    "noise_m": 12,
+    "noise_m": 8,
     "seed": 7
   },
   "library": [],
@@ -79,74 +79,110 @@
   ],
   "pieces": [
     {
-      "name": "base",
-      "file": "meshes/base.glb",
-      "pos": [0, 45, -580],
-      "yaw_deg": 0,
-      "scale": [460, 180, 380],
-      "kind": "rock",
-      "to_sea": false
-    },
-    {
       "name": "main_peak",
       "file": "meshes/main_peak.glb",
-      "pos": [-5, 75, -760],
-      "yaw_deg": 0,
-      "scale": 245,
+      "pos": [0, 90, -760],
+      "yaw_deg": -3,
+      "scale": [290, 298, 295],
       "kind": "rock",
       "to_sea": false
     },
     {
       "name": "left_ridge",
       "file": "meshes/left_ridge.glb",
-      "pos": [-140, 85, -620],
+      "pos": [-144, 86, -620],
       "yaw_deg": 0,
-      "scale": 165,
+      "scale": [175, 168, 175],
+      "kind": "rock",
+      "to_sea": false
+    },
+    {
+      "name": "right_saddle",
+      "file": "meshes/fore_left.glb",
+      "pos": [112, 74, -670],
+      "yaw_deg": -45,
+      "scale": [130, 105, 125],
       "kind": "rock",
       "to_sea": false
     },
     {
       "name": "right_ridge",
-      "file": "meshes/right_ridge.glb",
-      "pos": [162, 72, -650],
-      "yaw_deg": 0,
-      "scale": 155,
+      "file": "meshes/left_ridge.glb",
+      "pos": [210, 84, -650],
+      "yaw_deg": 5,
+      "scale": [158, 155, 155],
+      "kind": "rock",
+      "to_sea": false
+    },
+    {
+      "name": "mid_left_spur",
+      "file": "meshes/fore_left.glb",
+      "pos": [-48, 84, -540],
+      "yaw_deg": 25,
+      "scale": [112, 92, 112],
+      "kind": "rock",
+      "to_sea": false
+    },
+    {
+      "name": "mid_left_fill",
+      "file": "meshes/fore_left.glb",
+      "pos": [-100, 68, -460],
+      "yaw_deg": -35,
+      "scale": [105, 72, 105],
       "kind": "rock",
       "to_sea": false
     },
     {
       "name": "fore_left",
       "file": "meshes/fore_left.glb",
-      "pos": [-90, 62, -380],
-      "yaw_deg": 0,
-      "scale": 92,
+      "pos": [-86, 54, -355],
+      "yaw_deg": 5,
+      "scale": [110, 96, 110],
+      "kind": "rock",
+      "to_sea": false
+    },
+    {
+      "name": "fore_center_left",
+      "file": "meshes/fore_left.glb",
+      "pos": [-32, 58, -360],
+      "yaw_deg": 22,
+      "scale": [92, 66, 92],
+      "kind": "rock",
+      "to_sea": false
+    },
+    {
+      "name": "fore_center",
+      "file": "meshes/fore_left.glb",
+      "pos": [12, 64, -440],
+      "yaw_deg": -18,
+      "scale": [110, 74, 110],
+      "kind": "rock",
+      "to_sea": false
+    },
+    {
+      "name": "fore_center_near",
+      "file": "meshes/fore_left.glb",
+      "pos": [32, 54, -345],
+      "yaw_deg": 38,
+      "scale": [88, 56, 88],
       "kind": "rock",
       "to_sea": false
     },
     {
       "name": "fore_right",
-      "file": "meshes/fore_right.glb",
-      "pos": [96, 60, -400],
-      "yaw_deg": 0,
-      "scale": 86,
-      "kind": "rock",
-      "to_sea": false
-    },
-    {
-      "name": "fore_center_outcrop",
-      "file": "meshes/fore_right.glb",
-      "pos": [0, 48, -430],
-      "yaw_deg": 140,
-      "scale": 70,
+      "file": "meshes/fore_left.glb",
+      "pos": [86, 56, -395],
+      "yaw_deg": -25,
+      "scale": [94, 86, 94],
       "kind": "rock",
       "to_sea": false
     },
     {
       "name": "fore_right_corner",
       "file": "meshes/fore_left.glb",
-      "pos": [88, 52, -300],
+      "pos": [92, 60, -295],
       "yaw_deg": -135,
-      "scale": 55,
+      "scale": [72, 60, 72],
       "kind": "rock",
       "to_sea": false
     }

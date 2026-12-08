@@ -1,0 +1,142 @@
+{
+  "photo": "photo.png",
+  "camera": {
+    "pos": [0, 1.6, 0],
+    "pitch_up_deg": 9.0,
+    "vfov_deg": 24.0
+  },
+  "sun": {
+    "azimuth_deg": 62,
+    "elevation_deg": 8
+  },
+  "exposure": 1.0,
+  "sky": {
+    "mode": "sunset"
+  },
+  "sea": false,
+  "terrain": {
+    "color": "#3e3b24",
+    "x": [-35, 35],
+    "z": [-10, -48],
+    "y_at_near": 0.4,
+    "rise_per_m": 0.17,
+    "cross_rise_per_m": -0.14,
+    "noise_m": 0.6,
+    "seed": 2
+  },
+  "generate": [
+    {
+      "name": "green_house",
+      "kind": "building",
+      "desc": "the green wooden gable-roofed house on the far left of the row, with horizontal green siding, a dark corrugated metal pitched roof, a narrow vertical upper gable window, a wide horizontal middle window, and a tall right-side window; leave out the grass, sky, and neighbouring dark brown house",
+      "faces": 400000,
+      "tris": 40000
+    },
+    {
+      "name": "brown_house",
+      "kind": "building",
+      "desc": "the dark brown-charcoal wooden gable-roofed house second from the left, with dark horizontal timber cladding, a corrugated grey-blue pitched roof, and three tall narrow vertical windows side by side on the gable wall; leave out the green and yellow houses, grass, and sky",
+      "faces": 400000,
+      "tris": 40000
+    },
+    {
+      "name": "yellow_house",
+      "kind": "building",
+      "desc": "the bright yellow vertical-clad wooden gable-roofed house third from the left, with a grey corrugated metal pitched roof, a small narrow upper loft window, a small square middle-left window, and a large four-pane window on the lower right; leave out the neighbouring brown and orange houses, grass, and sky",
+      "faces": 400000,
+      "tris": 40000
+    },
+    {
+      "name": "orange_house",
+      "kind": "building",
+      "desc": "the bright orange vertical-clad wooden gable-roofed house on the far right of the row, with a grey corrugated metal pitched roof and a tall door-window with a small railing on the right side of the gable; leave out the yellow house, grass, and sky",
+      "faces": 400000,
+      "tris": 40000
+    },
+    {
+      "name": "wall_left",
+      "kind": "rock",
+      "desc": "the left half of the low dark stacked-stone gabion retaining wall along the bottom-left foreground, built of flat layered dark brown-grey stones held in wire mesh; leave out the grass embankment above and the right half of the wall",
+      "faces": 400000,
+      "tris": 60000,
+      "target_rgb": [0.16, 0.14, 0.11]
+    },
+    {
+      "name": "wall_right",
+      "kind": "rock",
+      "desc": "the center-right section of the low dark stacked-stone gabion retaining wall along the bottom-center and bottom-right foreground, built of flat layered dark stones with pale lichen patches held in wire mesh; leave out the grass above and the left half of the wall",
+      "faces": 400000,
+      "tris": 60000,
+      "target_rgb": [0.16, 0.14, 0.11]
+    }
+  ],
+  "library": [],
+  "pieces": [
+    {
+      "name": "green_house",
+      "file": "meshes/green_house.glb",
+      "kind": "building",
+      "height_m": 6.8,
+      "pos": [-6.6, 4.4, -26.5],
+      "yaw_deg": 0
+    },
+    {
+      "name": "brown_house",
+      "file": "meshes/brown_house.glb",
+      "kind": "building",
+      "height_m": 6.7,
+      "pos": [-2.0, 4.6, -32.0],
+      "yaw_deg": 0
+    },
+    {
+      "name": "yellow_house",
+      "file": "meshes/yellow_house.glb",
+      "kind": "building",
+      "height_m": 6.7,
+      "pos": [3.4, 4.8, -37.5],
+      "yaw_deg": 0
+    },
+    {
+      "name": "orange_house",
+      "file": "meshes/orange_house.glb",
+      "kind": "building",
+      "height_m": 6.6,
+      "pos": [10.1, 4.9, -43.0],
+      "yaw_deg": 0
+    },
+    {
+      "name": "wall_1",
+      "file": "meshes/wall_left.glb",
+      "kind": "rock",
+      "pos": [-6.5, 0.0, -12.0],
+      "yaw_deg": 0,
+      "scale": 6.5
+    },
+    {
+      "name": "wall_2",
+      "file": "meshes/wall_left.glb",
+      "kind": "rock",
+      "pos": [-2.5, -0.1, -16.0],
+      "yaw_deg": 5,
+      "scale": 6.2
+    },
+    {
+      "name": "wall_3",
+      "file": "meshes/wall_right.glb",
+      "kind": "rock",
+      "pos": [2.2, -0.3, -20.5],
+      "yaw_deg": 0,
+      "scale": 6.2
+    },
+    {
+      "name": "wall_4",
+      "file": "meshes/wall_right.glb",
+      "kind": "rock",
+      "pos": [7.5, -0.6, -25.0],
+      "yaw_deg": -5,
+      "scale": 6.0
+    }
+  ],
+  "scatter": [],
+  "assets": null
+}

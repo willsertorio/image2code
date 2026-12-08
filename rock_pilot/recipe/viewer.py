@@ -242,6 +242,10 @@ const U = {
 };
 let dome = null, seaMesh = null, sunLight = null;
 const sceneBox = new THREE.Box3();
+const piecesBox = new THREE.Box3();
+const scatterBox = new THREE.Box3();
+const terrainBox = new THREE.Box3();
+let outdoorBounds = null;
 
 // ---------- room (indoors) vs sky/sun/sea (outdoors) ----------
 let roomBounds = null;
@@ -410,6 +414,7 @@ if (T) {
   mesh.receiveShadow = true;
   scene.add(mesh);
   sceneBox.expandByObject(mesh);
+  terrainBox.expandByObject(mesh);
 }
 
 // ---------- models (load each GLB / card once) ----------
@@ -523,7 +528,8 @@ const ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0);
 function groundAt(x, z, objs = rocks) {
   if (ROOM) return floorY(x, z);
   if (objs.length) {
-    ray.set(new THREE.Vector3(x, 500, z), DOWN);
+    const rayTop = Math.max(500, (sceneBox.isEmpty() ? 0 : sceneBox.max.y) + 500);
+    ray.set(new THREE.Vector3(x, rayTop, z), DOWN);
     const h = ray.intersectObjects(objs, true);
     if (h.length) return h[0].point.y;
   }
@@ -656,7 +662,9 @@ async function addPiece(p) {
       refBuildingSet = true;
     }
   }
-  pieces[p.name] = holder; sceneBox.expandByObject(holder);
+  pieces[p.name] = holder;
+  sceneBox.expandByObject(holder);
+  piecesBox.expandByObject(holder);
 }
 
 // ---------- scatter (instanced trees: GLB meshes or PNG cards, plus regular "rows" layout) ----------
@@ -704,6 +712,8 @@ async function addScatter(S) {
         const wz = origin[1] - lx * sinA + lz * cosA;
         const wy = ROOM ? floorY(wx, wz) : (T ? terrainY(wx, wz) : 0);
         list.push({ x: wx, y: wy, z: wz });
+        scatterBox.expandByPoint(vP.set(wx, wy, wz));
+        scatterBox.expandByPoint(vP.set(wx, wy + targetH, wz));
       }
     }
     if (!list.length) return;
@@ -793,6 +803,8 @@ async function addScatter(S) {
       for (let i = 0; i < list.length; i++) {
         const it = list[i], sy = it.h / meshH, sxz = sy * it.xz;
         const iy = ROOM ? floorY(it.x, it.z) : ((T ? terrainY(it.x, it.z) : 0) - 0.3);
+        scatterBox.expandByPoint(vP.set(it.x, iy, it.z));
+        scatterBox.expandByPoint(vP.set(it.x, iy + it.h, it.z));
         vP.set(it.x, iy, it.z);
         qY.setFromAxisAngle(up, it.yaw); vS.set(sxz, sy, sxz);
         mInst.compose(vP, qY, vS);
@@ -849,6 +861,8 @@ async function addScatter(S) {
       for (let i = 0; i < list.length; i++) {
         const it = list[i], sy = it.h, sxz = it.h * it.xz;
         const iy = ROOM ? floorY(it.x, it.z) : ((T ? terrainY(it.x, it.z) : 0) - 0.2);
+        scatterBox.expandByPoint(vP.set(it.x, iy, it.z));
+        scatterBox.expandByPoint(vP.set(it.x, iy + it.h, it.z));
         vP.set(it.x, iy, it.z);
         qY.setFromAxisAngle(up, it.yaw);
         vS.set(sxz, sy, sxz);
@@ -916,6 +930,7 @@ async function addAssets(A) {
     o.position.copy(o.parent.worldToLocal(wp)); o.updateMatrixWorld(true);
   }
   sceneBox.expandByObject(g);
+  piecesBox.expandByObject(g);
 }
 
 // ---------- views ----------
@@ -951,6 +966,34 @@ function setView(name) {
     } else {
       name = 'Photo'; pos = P; fov = L.camera.vfov_deg;
       tgt = P.clone().add(new THREE.Vector3(0, Math.sin(p), -Math.cos(p)).multiplyScalar(10));
+    }
+  } else if (!ROOM && outdoorBounds && (name === 'Orbit' || name === 'Drone' || name === 'Walk' || name === 'Top')) {
+    const { box: B, C, R } = outdoorBounds;
+    const bh = B.max.y - B.min.y;
+    let dx = P.x - C.x, dz = P.z - C.z;
+    if (Math.hypot(dx, dz) < 1e-4) { dx = 0; dz = 1; }
+    const baseAng = Math.atan2(dx, dz);
+    const rotXZ = (deg) => {
+      const a = baseAng + rad(deg);
+      return [Math.sin(a), Math.cos(a)];
+    };
+    if (name === 'Orbit') {
+      const [rx, rz] = rotXZ(35);
+      tgt = new THREE.Vector3(C.x, B.min.y + 0.4 * bh, C.z);
+      pos = new THREE.Vector3(C.x + rx * 1.9 * R, C.y + 0.45 * R, C.z + rz * 1.9 * R);
+    } else if (name === 'Drone') {
+      const [rx, rz] = rotXZ(-50);
+      tgt = C.clone();
+      pos = new THREE.Vector3(C.x + rx * 1.5 * R, B.max.y + 0.5 * R, C.z + rz * 1.5 * R);
+    } else if (name === 'Walk') {
+      const wx = P.x + 0.35 * (C.x - P.x), wz = P.z + 0.35 * (C.z - P.z);
+      const gy = groundAt(wx, wz) ?? (HAS_SEA ? SEA_Y : 0);
+      pos = new THREE.Vector3(wx, gy + 1.7, wz);
+      tgt = new THREE.Vector3(C.x, B.min.y + 0.5 * bh, C.z);
+      fov = 45;
+    } else {
+      tgt = C.clone();
+      pos = new THREE.Vector3(C.x, B.max.y + 2.2 * R, C.z + Math.max(0.5, 0.001 * R));
     }
   } else {
     const mid = HAS_REF
@@ -1059,6 +1102,20 @@ function tick() {
   if (L.assets) await addAssets(L.assets);
   for (const s of L.scatter || []) await addScatter(s);
   if (sceneBox.isEmpty()) sceneBox.set(new THREE.Vector3(-50, 0, -150), new THREE.Vector3(50, 30, 0));
+  if (!ROOM) {
+    const B = (!piecesBox.isEmpty() ? piecesBox : (!scatterBox.isEmpty() ? scatterBox : (!terrainBox.isEmpty() ? terrainBox : sceneBox))).clone();
+    const C = B.getCenter(new THREE.Vector3());
+    const R = Math.max(1, 0.5 * B.getSize(new THREE.Vector3()).length());
+    outdoorBounds = { box: B, C, R };
+    const P = new THREE.Vector3().fromArray(L.camera.pos);
+    const far = Math.max(20000, 12 * R + P.distanceTo(C));
+    camera.far = far;
+    camera.near = Math.max(0.1, far / 50000);
+    camera.updateProjectionMatrix();
+    controls.target.copy(C);
+    controls.maxDistance = 8 * R;
+    controls.update();
+  }
   if (sunLight) {
     const sc = sunLight.shadow.camera;
     if (T) {

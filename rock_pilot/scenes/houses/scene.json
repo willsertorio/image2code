@@ -7,21 +7,21 @@
   },
   "sun": {
     "azimuth_deg": 62,
-    "elevation_deg": 8
+    "elevation_deg": 11
   },
-  "exposure": 1.0,
+  "exposure": 1.1,
   "sky": {
     "mode": "sunset"
   },
   "sea": false,
   "terrain": {
-    "color": "#3e3b24",
+    "color": "#30381c",
     "x": [-35, 35],
-    "z": [-10, -48],
-    "y_at_near": 0.4,
-    "rise_per_m": 0.17,
-    "cross_rise_per_m": -0.14,
-    "noise_m": 0.6,
+    "z": [-12, -56],
+    "y_at_near": -3.95,
+    "rise_per_m": 0.40,
+    "cross_rise_per_m": -0.35,
+    "noise_m": 0.4,
     "seed": 2
   },
   "generate": [
@@ -76,65 +76,65 @@
       "name": "green_house",
       "file": "meshes/green_house.glb",
       "kind": "building",
-      "height_m": 6.8,
-      "pos": [-6.6, 4.4, -26.5],
-      "yaw_deg": 0
+      "height_m": 7.1,
+      "pos": [-8.5, 4.85, -31.5],
+      "yaw_deg": 35
     },
     {
       "name": "brown_house",
       "file": "meshes/brown_house.glb",
       "kind": "building",
-      "height_m": 6.7,
-      "pos": [-2.0, 4.6, -32.0],
-      "yaw_deg": 0
+      "height_m": 7.1,
+      "pos": [-3.45, 4.65, -35.5],
+      "yaw_deg": 35
     },
     {
       "name": "yellow_house",
       "file": "meshes/yellow_house.glb",
       "kind": "building",
-      "height_m": 6.7,
-      "pos": [3.4, 4.8, -37.5],
-      "yaw_deg": 0
+      "height_m": 7.1,
+      "pos": [2.1, 4.6, -39.6],
+      "yaw_deg": 35
     },
     {
       "name": "orange_house",
       "file": "meshes/orange_house.glb",
       "kind": "building",
-      "height_m": 6.6,
-      "pos": [10.1, 4.9, -43.0],
-      "yaw_deg": 0
+      "height_m": 7.1,
+      "pos": [8.75, 4.3, -44.1],
+      "yaw_deg": 35
     },
     {
       "name": "wall_1",
       "file": "meshes/wall_left.glb",
       "kind": "rock",
-      "pos": [-6.5, 0.0, -12.0],
-      "yaw_deg": 0,
-      "scale": 6.5
+      "pos": [-4.8, -2.2, -17.5],
+      "yaw_deg": 36,
+      "scale": [6.0, 7.0, 4.0]
     },
     {
       "name": "wall_2",
       "file": "meshes/wall_left.glb",
       "kind": "rock",
-      "pos": [-2.5, -0.1, -16.0],
-      "yaw_deg": 5,
-      "scale": 6.2
+      "pos": [-0.6, -2.55, -20.6],
+      "yaw_deg": 36,
+      "scale": [6.0, 7.0, 4.0]
     },
     {
       "name": "wall_3",
       "file": "meshes/wall_right.glb",
       "kind": "rock",
-      "pos": [2.2, -0.3, -20.5],
-      "yaw_deg": 0,
-      "scale": 6.2
+      "pos": [3.6, -3.15, -23.7],
+      "yaw_deg": 36,
+      "scale": [6.0, 7.0, 4.0]
     },
     {
       "name": "wall_4",
       "file": "meshes/wall_right.glb",
       "kind": "rock",
-      "pos": [7.5, -0.6, -25.0],
-      "yaw_deg": -5,
-      "scale": 6.0
+      "pos": [7.8, -3.55, -26.5],
+      "yaw_deg": 36,
+      "scale": [6.0, 7.0, 4.0]
     }
   ],
   "scatter": [],

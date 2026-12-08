@@ -1,0 +1,174 @@
+{
+  "photo": "photo.png",
+  "camera": {
+    "pos": [0, 120, 0],
+    "pitch_up_deg": 5.0,
+    "vfov_deg": 24
+  },
+  "sun": {
+    "azimuth_deg": -115,
+    "elevation_deg": 36
+  },
+  "exposure": 1.15,
+  "sky": {
+    "mode": "fog",
+    "color": "#c8cfe0",
+    "density": 0.00035
+  },
+  "sea": false,
+  "terrain": {
+    "color": "#dde3ee",
+    "x": [-650, 650],
+    "z": [20, -1100],
+    "y_at_near": 72,
+    "rise_per_m": 0.045,
+    "cross_rise_per_m": 0.0,
+    "noise_m": 12,
+    "seed": 7
+  },
+  "library": [],
+  "generate": [
+    {
+      "name": "main_peak",
+      "kind": "rock",
+      "desc": "The large central pyramidal snow-covered mountain peak in the middle of the frame (horizontal 26% to 72%, vertical 33% to 80%), with a sharp snowy summit, steep snow slopes, and dark brown-grey rocky buttresses and cliff bands jutting through the snow; leave out the cloudy sky, the lower foreground slopes, and the separate ridges on the far left and far right",
+      "faces": 600000,
+      "tris": 150000,
+      "target_rgb": [0.64, 0.66, 0.69]
+    },
+    {
+      "name": "left_ridge",
+      "kind": "rock",
+      "desc": "The serrated snow-covered rocky ridge on the left side of the frame (horizontal 0% to 34%, vertical 50% to 78%), featuring two jagged craggy peaks and dark exposed cliff faces dusted with snow; leave out the sky, the taller central peak to the right, and the foreground snow slopes below",
+      "faces": 500000,
+      "tris": 150000,
+      "target_rgb": [0.64, 0.66, 0.69]
+    },
+    {
+      "name": "right_ridge",
+      "kind": "rock",
+      "desc": "The steep dark rocky crag and ascending snow-blanketed ridge on the right side of the frame (horizontal 72% to 100%, vertical 55% to 85%), with dark vertical rock cliffs on its left shoulder and smooth white snow curving up to the right edge; leave out the sky, the central peak to the left, and the foreground outcrops below",
+      "faces": 500000,
+      "tris": 150000,
+      "target_rgb": [0.64, 0.66, 0.69]
+    },
+    {
+      "name": "fore_left",
+      "kind": "rock",
+      "desc": "The rugged snow-and-rock cliff and knoll in the lower-left foreground (horizontal 0% to 31%, vertical 74% to 100%), with steep dark grey-brown rock faces breaking through thick snowdrifts; leave out the distant ridges above and the smooth snow slopes to the right",
+      "faces": 400000,
+      "tris": 60000,
+      "target_rgb": [0.64, 0.66, 0.69]
+    },
+    {
+      "name": "fore_right",
+      "kind": "rock",
+      "desc": "The craggy dark rock outcrop dusted with snow in the lower-right foreground (horizontal 72% to 100%, vertical 76% to 100%), showing fractured dark stone surrounded by white snow slopes; leave out the upper right ridge, the central peak, and the sky",
+      "faces": 400000,
+      "tris": 60000,
+      "target_rgb": [0.64, 0.66, 0.69]
+    },
+    {
+      "name": "base",
+      "kind": "rock",
+      "desc": "The broad undulating snow-covered alpine slopes, saddles, and rocky foothills spanning the entire lower half of the mountain landmass across the full width of the frame (vertical 65% to 100%); leave out the cloudy sky and the tall upper summit of the central peak",
+      "faces": 1000000,
+      "tris": 200000,
+      "target_rgb": [0.64, 0.66, 0.69]
+    }
+  ],
+  "pieces": [
+    {
+      "name": "main_peak",
+      "file": "meshes/main_peak.glb",
+      "pos": [0, 92, -760],
+      "yaw_deg": -3,
+      "scale": [290, 295, 295],
+      "kind": "rock",
+      "to_sea": false
+    },
+    {
+      "name": "left_ridge",
+      "file": "meshes/left_ridge.glb",
+      "pos": [-138, 96, -620],
+      "yaw_deg": 0,
+      "scale": [175, 178, 175],
+      "kind": "rock",
+      "to_sea": false
+    },
+    {
+      "name": "right_ridge",
+      "file": "meshes/right_ridge.glb",
+      "pos": [168, 84, -660],
+      "yaw_deg": -12,
+      "scale": [158, 138, 158],
+      "kind": "rock",
+      "to_sea": false
+    },
+    {
+      "name": "far_right_ridge",
+      "file": "meshes/left_ridge.glb",
+      "pos": [255, 84, -680],
+      "yaw_deg": 165,
+      "scale": [165, 145, 155],
+      "kind": "rock",
+      "to_sea": false
+    },
+    {
+      "name": "mid_left_spur",
+      "file": "meshes/fore_left.glb",
+      "pos": [-58, 84, -540],
+      "yaw_deg": 25,
+      "scale": [105, 85, 105],
+      "kind": "rock",
+      "to_sea": false
+    },
+    {
+      "name": "fore_left",
+      "file": "meshes/fore_left.glb",
+      "pos": [-86, 62, -385],
+      "yaw_deg": 0,
+      "scale": [86, 80, 86],
+      "kind": "rock",
+      "to_sea": false
+    },
+    {
+      "name": "fore_center",
+      "file": "meshes/fore_left.glb",
+      "pos": [5, 72, -460],
+      "yaw_deg": -15,
+      "scale": [75, 50, 75],
+      "kind": "rock",
+      "to_sea": false
+    },
+    {
+      "name": "fore_center_left",
+      "file": "meshes/fore_left.glb",
+      "pos": [-36, 70, -380],
+      "yaw_deg": 20,
+      "scale": [65, 45, 65],
+      "kind": "rock",
+      "to_sea": false
+    },
+    {
+      "name": "fore_right",
+      "file": "meshes/fore_left.glb",
+      "pos": [102, 70, -420],
+      "yaw_deg": -25,
+      "scale": [86, 78, 86],
+      "kind": "rock",
+      "to_sea": false
+    },
+    {
+      "name": "fore_right_corner",
+      "file": "meshes/fore_left.glb",
+      "pos": [92, 66, -300],
+      "yaw_deg": -135,
+      "scale": [65, 55, 65],
+      "kind": "rock",
+      "to_sea": false
+    }
+  ],
+  "scatter": [],
+  "assets": null
+}

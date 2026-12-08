@@ -1,0 +1,37 @@
+{
+  "stages": [
+    {
+      "stage": "plan",
+      "seconds": 128.01,
+      "cost": 0.193587,
+      "tokens_in": 6379,
+      "tokens_out": 11630,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "stage": "pieces_0",
+      "seconds": 329.13,
+      "cost": 3.22,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": false,
+      "note": "some piece failed (exit 1); continued"
+    },
+    {
+      "stage": "build_0",
+      "seconds": 0.04,
+      "cost": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": false,
+      "note": "viewer.py exit 1"
+    }
+  ],
+  "totals": {
+    "seconds": 457.18,
+    "cost": 3.413587,
+    "neon_cost": 0.193587,
+    "pieces_cost": 3.22
+  }
+}

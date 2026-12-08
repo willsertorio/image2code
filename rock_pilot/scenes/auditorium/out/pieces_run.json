@@ -1,0 +1,119 @@
+{
+  "pieces": [
+    {
+      "name": "seat",
+      "kind": "building",
+      "failed": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": true,
+          "seconds": 17.4,
+          "cost_usd": 0.14
+        },
+        "mesh": {
+          "status": "ok",
+          "made": true,
+          "seconds": 302.99,
+          "cost_usd": 1.4
+        },
+        "prepared": {
+          "status": "ok",
+          "made": true,
+          "seconds": 7.85,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 328.24,
+      "cost_usd": 1.54
+    },
+    {
+      "name": "projector",
+      "kind": "building",
+      "failed": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": true,
+          "seconds": 16.21,
+          "cost_usd": 0.14
+        },
+        "mesh": {
+          "status": "ok",
+          "made": true,
+          "seconds": 242.55,
+          "cost_usd": 1.4
+        },
+        "prepared": {
+          "status": "ok",
+          "made": true,
+          "seconds": 7.42,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 266.18,
+      "cost_usd": 1.54
+    },
+    {
+      "name": "door",
+      "kind": "building",
+      "failed": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": true,
+          "seconds": 15.77,
+          "cost_usd": 0.14
+        },
+        "mesh": {
+          "status": "ok",
+          "made": true,
+          "seconds": 273.53,
+          "cost_usd": 1.4
+        },
+        "prepared": {
+          "status": "ok",
+          "made": true,
+          "seconds": 7.16,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 296.46,
+      "cost_usd": 1.54
+    },
+    {
+      "name": "lectern",
+      "kind": "building",
+      "failed": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": true,
+          "seconds": 17.3,
+          "cost_usd": 0.14
+        },
+        "mesh": {
+          "status": "ok",
+          "made": true,
+          "seconds": 272.99,
+          "cost_usd": 1.4
+        },
+        "prepared": {
+          "status": "ok",
+          "made": true,
+          "seconds": 7.63,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 297.92,
+      "cost_usd": 1.54
+    }
+  ],
+  "totals": {
+    "cutouts_made": 4,
+    "meshes_made": 4,
+    "prepared_made": 4,
+    "seconds": 1188.8,
+    "cost_usd": 6.16
+  }
+}
