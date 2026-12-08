@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download Poly Haven library assets and build tree cards or LOD meshes for a scene."""
+"""Download Poly Haven library assets and build tree cards, LOD meshes, or sky panoramas for a scene."""
 
 from __future__ import annotations
 
@@ -119,6 +119,40 @@ def download_polyhaven_gltf(asset: str, asset_dir: Path) -> tuple[Path, int]:
     return gltf_path, total_bytes
 
 
+def download_polyhaven_sky(asset: str, library_dir: Path) -> tuple[Path, int]:
+    """Download tonemapped JPG panorama for a Poly Haven sky asset."""
+    api_url = POLYHAVEN_FILES_URL.format(asset=urllib.parse.quote(asset))
+    print(f"Fetching Poly Haven manifest for sky '{asset}'...", flush=True)
+    files_json = fetch_json(api_url)
+
+    try:
+        tonemapped = files_json["tonemapped"]
+        sky_url = tonemapped["url"]
+    except (KeyError, TypeError) as exc:
+        raise RuntimeError(f"Asset '{asset}' has no tonemapped entry in Poly Haven API") from exc
+
+    sky_name = Path(urllib.parse.urlparse(sky_url).path).name or f"{asset}.jpg"
+    sky_path = library_dir / sky_name
+    total_bytes = download_file(sky_url, sky_path, tonemapped.get("size"))
+    return sky_path, total_bytes
+
+
+def build_sky_jpg(src_path: Path, meshes_dir: Path, name: str) -> Path:
+    """Resize tonemapped sky panorama to 4096x2048 JPEG quality 88."""
+    from PIL import Image
+
+    Image.MAX_IMAGE_PIXELS = None
+    meshes_dir.mkdir(parents=True, exist_ok=True)
+    out_path = meshes_dir / f"{name}.jpg"
+    resample = getattr(Image, "Resampling", Image).LANCZOS
+    with Image.open(src_path) as img:
+        rgb = img.convert("RGB")
+        resized = rgb.resize((4096, 2048), resample)
+        resized.save(out_path, format="JPEG", quality=88)
+    print(f"Wrote {out_path} ({out_path.stat().st_size} bytes)", flush=True)
+    return out_path
+
+
 def render_cards(blender_py: str, card_render_script: Path, gltf_path: Path, meshes_dir: Path, name: str) -> None:
     meshes_dir.mkdir(parents=True, exist_ok=True)
     cmd = [blender_py, str(card_render_script), str(gltf_path), str(meshes_dir), name]
@@ -163,17 +197,17 @@ def write_credits(library_dir: Path, assets: list[str]) -> None:
     print(f"Wrote {credits_path}", flush=True)
 
 
-def print_table(rows: list[tuple[str, str, float, int, float]]) -> None:
-    headers = ("name", "asset", "MB downloaded", "files made", "seconds")
+def print_table(rows: list[tuple[str, str, str, float, int, float]]) -> None:
+    headers = ("name", "kind", "asset", "MB downloaded", "files made", "seconds")
     formatted = [
-        (name, asset, f"{mb:.2f}", str(files), f"{sec:.1f}")
-        for name, asset, mb, files, sec in rows
+        (name, kind, asset, f"{mb:.2f}", str(files), f"{sec:.1f}")
+        for name, kind, asset, mb, files, sec in rows
     ]
     widths = [
         max(len(headers[i]), *(len(r[i]) for r in formatted)) if formatted else len(headers[i])
         for i in range(len(headers))
     ]
-    fmt = "  ".join(f"{{:<{w}}}" if i < 2 else f"{{:>{w}}}" for i, w in enumerate(widths))
+    fmt = "  ".join(f"{{:<{w}}}" if i < 3 else f"{{:>{w}}}" for i, w in enumerate(widths))
     print("\n" + fmt.format(*headers))
     print("  ".join("-" * w for w in widths))
     for r in formatted:
@@ -181,12 +215,12 @@ def print_table(rows: list[tuple[str, str, float, int, float]]) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Download Poly Haven assets and build tree cards or LOD meshes.")
+    parser = argparse.ArgumentParser(description="Download Poly Haven assets and build tree cards, LOD meshes, or sky panoramas.")
     parser.add_argument("scene_folder", type=Path, help="Path to scene folder containing scene.json")
     parser.add_argument(
         "--force",
         action="store_true",
-        help="Rebuild outputs even if meshes/<name>_0.png or meshes/<name>_0_near.glb already exists",
+        help="Rebuild outputs even if meshes/<name>_0.png, meshes/<name>_0_near.glb, or meshes/<name>.jpg already exists",
     )
     args = parser.parse_args()
 
@@ -209,7 +243,7 @@ def main() -> int:
     library_dir = scene_dir / "library"
     meshes_dir = scene_dir / "meshes"
 
-    rows: list[tuple[str, str, float, int, float]] = []
+    rows: list[tuple[str, str, str, float, int, float]] = []
     polyhaven_assets: list[str] = []
 
     for entry in entries:
@@ -220,37 +254,47 @@ def main() -> int:
 
         name = entry["name"]
         asset = entry["asset"]
-        as_kind = entry.get("as")
+        as_kind = entry.get("as") or ""
         polyhaven_assets.append(asset)
 
         t0 = time.monotonic()
         first_card = meshes_dir / f"{name}_0.png"
         first_mesh = meshes_dir / f"{name}_0_near.glb"
+        sky_out = meshes_dir / f"{name}.jpg"
         if as_kind == "card" and first_card.exists() and not args.force:
             files_made = count_cards(meshes_dir, name)
             print(f"Skipping '{name}' ({asset}): {first_card} already exists ({files_made} files)", flush=True)
-            rows.append((name, asset, 0.0, files_made, time.monotonic() - t0))
+            rows.append((name, as_kind, asset, 0.0, files_made, time.monotonic() - t0))
             continue
         if as_kind == "mesh" and first_mesh.exists() and not args.force:
             files_made = count_meshes(meshes_dir, name)
             print(f"Skipping '{name}' ({asset}): {first_mesh} already exists ({files_made} files)", flush=True)
-            rows.append((name, asset, 0.0, files_made, time.monotonic() - t0))
+            rows.append((name, as_kind, asset, 0.0, files_made, time.monotonic() - t0))
+            continue
+        if as_kind == "sky" and sky_out.exists() and not args.force:
+            print(f"Skipping '{name}' ({asset}): {sky_out} already exists", flush=True)
+            rows.append((name, as_kind, asset, 0.0, 1, time.monotonic() - t0))
             continue
 
-        asset_dir = library_dir / asset
-        gltf_path, total_bytes = download_polyhaven_gltf(asset, asset_dir)
-
-        if as_kind == "card":
-            render_cards(blender_py, card_render_script, gltf_path, meshes_dir, name)
-            files_made = count_cards(meshes_dir, name)
-        elif as_kind == "mesh":
-            build_tree_lods(blender_py, tree_lod_script, gltf_path, meshes_dir, name)
-            files_made = count_meshes(meshes_dir, name)
+        if as_kind == "sky":
+            sky_src, total_bytes = download_polyhaven_sky(asset, library_dir)
+            build_sky_jpg(sky_src, meshes_dir, name)
+            files_made = 1
         else:
-            files_made = 0
+            asset_dir = library_dir / asset
+            gltf_path, total_bytes = download_polyhaven_gltf(asset, asset_dir)
+
+            if as_kind == "card":
+                render_cards(blender_py, card_render_script, gltf_path, meshes_dir, name)
+                files_made = count_cards(meshes_dir, name)
+            elif as_kind == "mesh":
+                build_tree_lods(blender_py, tree_lod_script, gltf_path, meshes_dir, name)
+                files_made = count_meshes(meshes_dir, name)
+            else:
+                files_made = 0
 
         elapsed = time.monotonic() - t0
-        rows.append((name, asset, total_bytes / (1024 * 1024), files_made, elapsed))
+        rows.append((name, as_kind, asset, total_bytes / (1024 * 1024), files_made, elapsed))
 
     if polyhaven_assets:
         write_credits(library_dir, polyhaven_assets)

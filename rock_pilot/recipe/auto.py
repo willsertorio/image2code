@@ -546,6 +546,7 @@ def main() -> int:
                 (prev_dir / "v_Compare.jpg", f"{prev_rel}/v_Compare.jpg", "build_compare"),
                 (prev_dir / "v_Orbit.jpg", f"{prev_rel}/v_Orbit.jpg", "build_orbit"),
                 (prev_dir / "v_Top.jpg", f"{prev_rel}/v_Top.jpg", "build_top"),
+                (prev_dir / "v_Drone.jpg", f"{prev_rel}/v_Drone.jpg", "build_drone"),
             ]
             if (prev_dir / "v_Walk.jpg").is_file():
                 candidates.append(

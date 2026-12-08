@@ -25,6 +25,7 @@ COST_CUTOUT = 0.14
 COST_MESH = 1.40
 MAX_WORKERS = 4
 MAX_RETRIES = 3
+MAX_CUTOUT_EDGE_RETRIES = 2
 FAL_POLL_INTERVAL = 10
 FAL_TIMEOUT = 1200
 
@@ -39,8 +40,16 @@ TAIL_COMMON = (
 
 TAIL_BY_KIND = {
     "rock": (
-        TAIL_COMMON
-        + " Keep its real colour, fine grain, weathering, cracks and joints sharp."
+        " Show it WHOLE as a free-standing mass, like a scale model standing on a white "
+        "table, seen from the exact same viewpoint as the photograph: its flanks continue "
+        "down and outward on every side as natural slopes to a base, and any parts hidden "
+        "by other objects or cut by the photograph's frame are reconstructed naturally. "
+        "Zoom out so the whole object occupies about 65 percent of the frame width, "
+        "centred with pure white on the left, right, top AND bottom edges; no part may "
+        "touch any frame edge. Soft neutral shadowless overcast light with no coloured "
+        "light, no hard shadows, no fog or haze. Remove everything else. Pure white "
+        "background, no shadow, no text. Keep its real colour, fine grain, weathering, "
+        "cracks and joints sharp."
     ),
     "tree": (
         TAIL_COMMON
@@ -68,11 +77,16 @@ TAIL_BY_KIND = {
         " Show the people exactly as in the photograph (same clothes and pose), full "
         "body from head to feet, standing on nothing (no rock, no ground, no base), "
         "enlarged to fill 75 percent of the frame height and centred with a white margin "
-        "on every side. Soft neutral shadowless light with no coloured light, no hard "
-        "shadows, no fog or haze. Remove everything else. Pure white background, no "
-        "shadow, no text."
+        "on every side. Soft neutral shadowless overcast light with no coloured light, "
+        "no hard shadows, no fog or haze. Remove everything else. Pure white background, "
+        "no shadow, no text."
     ),
 }
+
+CUTOUT_ZOOM_RETRY_HINT = (
+    " The previous attempt was cut off by the frame; zoom out further so the whole "
+    "object fits with a wide white margin on all four sides."
+)
 
 _print_lock = threading.Lock()
 
@@ -93,13 +107,54 @@ def png_data_uri(path: Path) -> str:
     return "data:image/png;base64," + base64.b64encode(raw).decode("ascii")
 
 
-def make_cutout(photo_uri: str, desc: str, kind: str, out_path: Path) -> None:
+def is_cutout_cropped(cutout_path: Path) -> bool:
+    with Image.open(cutout_path) as im:
+        rgb = im.convert("RGB")
+        w, h = rgb.size
+        bw = min(6, w)
+        bh = min(6, h)
+
+        def non_white_frac(box: tuple[int, int, int, int]) -> float:
+            pixels = list(rgb.crop(box).getdata())
+            if not pixels:
+                return 0.0
+            non_white = sum(1 for r, g, b in pixels if r < 240 or g < 240 or b < 240)
+            return non_white / len(pixels)
+
+        left_frac = non_white_frac((0, 0, bw, h))
+        right_frac = non_white_frac((w - bw, 0, w, h))
+        top_frac = non_white_frac((0, 0, w, bh))
+        bottom_frac = non_white_frac((0, h - bh, w, h))
+        return left_frac > 0.02 or right_frac > 0.02 or top_frac > 0.02 or bottom_frac > 0.25
+
+
+def make_cutout(
+    photo_uri: str,
+    desc: str,
+    kind: str,
+    out_path: Path,
+    source: str = "photo",
+    extra_prompt: str = "",
+) -> None:
     tail = TAIL_BY_KIND.get(kind, TAIL_BY_KIND["rock"])
-    prompt = (
-        "From this photograph, make a clean reference picture for a 3D modeller of ONLY "
-        + desc
-        + tail
-    )
+    if source == "invented":
+        prompt = (
+            "Use this photograph as a style reference ONLY. Paint a NEW object that is "
+            "NOT in the photograph: "
+            + desc
+            + ", of the same place (same rock, snow, vegetation, building materials, "
+            "season, weather)."
+            + tail
+        )
+    else:
+        prompt = (
+            "From this photograph, make a clean reference picture for a 3D modeller of ONLY "
+            + desc
+            + tail
+        )
+    if extra_prompt:
+        prompt += extra_prompt
+
     body = {
         "model": "google/gemini-3-pro-image",
         "modalities": ["image", "text"],
@@ -317,6 +372,7 @@ def process_piece(
 ) -> dict:
     name = entry["name"]
     kind = entry.get("kind", "rock")
+    source = entry.get("source", "photo")
     desc = entry["desc"]
     faces = entry.get("faces", 400000)
     tris = entry.get("tris", 150000)
@@ -334,6 +390,8 @@ def process_piece(
         "mesh": "skipped",
         "prepared": "skipped",
         "cutout_made": False,
+        "cutout_attempts": 0,
+        "cutout_cropped": False,
         "mesh_made": False,
         "prepared_made": False,
         "cutout_s": 0.0,
@@ -345,13 +403,28 @@ def process_piece(
     # Step 1: Cutout
     if force or not cutout_path.exists():
         t0 = time.time()
+        max_tries = 1 if kind == "tree_card" else (1 + MAX_CUTOUT_EDGE_RETRIES)
         try:
-            make_cutout(photo_uri, desc, kind, cutout_path)
+            cropped = False
+            for attempt in range(1, max_tries + 1):
+                extra = CUTOUT_ZOOM_RETRY_HINT if attempt > 1 else ""
+                make_cutout(photo_uri, desc, kind, cutout_path, source=source, extra_prompt=extra)
+                result["cutout_attempts"] += 1
+                if kind == "tree_card":
+                    cropped = False
+                    break
+                cropped = is_cutout_cropped(cutout_path)
+                if not cropped:
+                    break
+                if attempt < max_tries:
+                    log(f"[{name}] cutout cropped (attempt {attempt}/{max_tries}), retrying zoomed out")
             elapsed = time.time() - t0
             result["cutout"] = "ok"
             result["cutout_made"] = True
+            result["cutout_cropped"] = cropped
             result["cutout_s"] = elapsed
-            log(f"[{name}] cutout ok ({elapsed:.1f}s)")
+            status_note = ", cropped" if cropped else ""
+            log(f"[{name}] cutout ok ({result['cutout_attempts']} attempt(s){status_note}, {elapsed:.1f}s)")
         except Exception as exc:
             elapsed = time.time() - t0
             result["cutout"] = str(exc)
@@ -363,6 +436,7 @@ def process_piece(
             return result
     else:
         result["cutout"] = "ok"
+        result["cutout_cropped"] = False if kind == "tree_card" else is_cutout_cropped(cutout_path)
         log(f"[{name}] cutout skipped (exists, 0.0s)")
 
     if kind == "tree_card":
@@ -447,7 +521,7 @@ def write_run_report(scene_dir: Path, ordered: list[dict]) -> Path:
     n_prepared = 0
 
     for r in ordered:
-        c_cost = COST_CUTOUT if r["cutout_made"] else 0.0
+        c_cost = COST_CUTOUT * r["cutout_attempts"]
         m_cost = COST_MESH if r["mesh_made"] else 0.0
         p_cost = 0.0
         piece_seconds = r["cutout_s"] + r["mesh_s"] + r["prepared_s"]
@@ -455,8 +529,7 @@ def write_run_report(scene_dir: Path, ordered: list[dict]) -> Path:
 
         total_seconds += piece_seconds
         total_cost += piece_cost
-        if r["cutout_made"]:
-            n_cutouts += 1
+        n_cutouts += r["cutout_attempts"]
         if r["mesh_made"]:
             n_meshes += 1
         if r["prepared_made"]:
@@ -467,6 +540,8 @@ def write_run_report(scene_dir: Path, ordered: list[dict]) -> Path:
                 "name": r["name"],
                 "kind": r["kind"],
                 "failed": r["failed"],
+                "cutout_attempts": r["cutout_attempts"],
+                "cutout_cropped": r["cutout_cropped"],
                 "steps": {
                     "cutout": {
                         "status": r["cutout"],
@@ -571,20 +646,26 @@ def main() -> int:
     # Print summary table
     name_w = max(4, *(len(r["name"]) for r in ordered))
     cut_w = max(6, *(len(r["cutout"]) for r in ordered))
+    att_w = max(15, *(len(str(r["cutout_attempts"])) for r in ordered))
+    crop_w = max(14, *(len(str(r["cutout_cropped"]).lower()) for r in ordered))
     mesh_w = max(4, *(len(r["mesh"]) for r in ordered))
     prep_w = max(8, *(len(r["prepared"]) for r in ordered))
 
     print()
-    header = f"{'name':<{name_w}}  {'cutout':<{cut_w}}  {'mesh':<{mesh_w}}  {'prepared':<{prep_w}}"
+    header = (
+        f"{'name':<{name_w}}  {'cutout':<{cut_w}}  {'cutout_attempts':<{att_w}}  "
+        f"{'cutout_cropped':<{crop_w}}  {'mesh':<{mesh_w}}  {'prepared':<{prep_w}}"
+    )
     print(header)
     print("-" * len(header))
     for r in ordered:
         print(
             f"{r['name']:<{name_w}}  {r['cutout']:<{cut_w}}  "
+            f"{str(r['cutout_attempts']):<{att_w}}  {str(r['cutout_cropped']).lower():<{crop_w}}  "
             f"{r['mesh']:<{mesh_w}}  {r['prepared']:<{prep_w}}"
         )
 
-    n_cutouts = sum(1 for r in ordered if r["cutout_made"])
+    n_cutouts = sum(r["cutout_attempts"] for r in ordered)
     n_meshes = sum(1 for r in ordered if r["mesh_made"])
     cost_cutouts = n_cutouts * COST_CUTOUT
     cost_meshes = n_meshes * COST_MESH

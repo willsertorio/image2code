@@ -1,0 +1,60 @@
+Poly Haven sky panoramas (CC0), sky only with no ground: id | time of day | weather | description
+aristea_wreck_puresky | midday | partly_cloudy | Free 16K HDRI, unclipped: midday partly cloudy sky with high broken clouds and a soft sun, natural medium contrast light, cool blue horizon and reflec
+autumn_field_puresky | afternoon | clear | Free 16K HDRI, unclipped: clear pure-blue sky with strong morning sun, high-contrast cool tones, crisp shadows and soft reflections over a calm horizo
+belfast_sunset_puresky | sunset | partly_cloudy | Free 24K unclipped HDRI showing a low-contrast, partly cloudy sunset over calm water, with a warm golden horizon and soft violet-blue light.
+citrus_orchard_puresky | sunrise | partly_cloudy | Free 20K unclipped HDRI, soft, low-contrast sunrise sky with thin clouds, warm sunbreaks and cool blue fill, gentle reflections and a calm, natural mo
+citrus_orchard_road_puresky | sunrise | partly_cloudy | Unclipped, free 20K HDRI: low-contrast sunrise with partly cloudy sky, gentle warm light and soft ambient reflections for outdoor, natural lighting.
+drackenstein_quarry_puresky | sunset | partly_cloudy | Free, unclipped 20K HDRI with a pure-sky sunrise: low-contrast natural light, soft warm rim sun, scattered clouds and calm reflections for subtle ligh
+drakensberg_solitary_mountain_puresky | afternoon | clear | Free 24K unclipped HDRI: clear, high-contrast morning/afternoon sky with pure blue tones, crisp sun and soft horizon glow.
+evening_road_01_puresky | sunset | partly_cloudy | Free 16K unclipped HDRI: evening sky with low golden sun, cool blue tones, scattered clouds and medium-contrast lighting.
+farm_field_puresky | midday | partly_cloudy | Unclipped free 24K HDRI, soft midday farm sky with low-contrast, partly cloudy natural light, diffuse sun rays and subtle cloud breaks.
+hilly_terrain_01_puresky | sunset | partly_cloudy | Free 16K unclipped HDRI: tranquil sunrise with a pure blue, partly cloudy sky, warm low sun, soft natural light and medium contrast.
+industrial_sunset_02_puresky | sunset | partly_cloudy | Free 16K, unclipped HDRI showing a calm industrial sunset, cool blue skies with partly cloudy, medium-contrast lighting and a low warm sun casting sof
+industrial_sunset_puresky | sunset | partly_cloudy | Free, unclipped 16K HDRI of a low-contrast industrial sunset: soft warm horizon glow, cool blue sky, scattered clouds and gentle natural light.
+kloofendal_28d_misty_puresky | morning | fog | Free 24K HDRI, unclipped - misty pure sky with soft, diffused sun, medium contrast and gentle haze for natural morning/afternoon lighting and reflecti
+kloofendal_38d_partly_cloudy_puresky | midday | partly_cloudy | Free 24K unclipped HDRI. Midday partly cloudy sky with cool blue tones, strong directional sun, high-contrast lighting and soft cloud shafts.
+kloofendal_43d_clear_puresky | midday | clear | Free 24K, unclipped HDRI. Bright midday pure sky with a crisp sun, high-contrast lighting, soft horizon haze and clean blue tones.
+kloofendal_48d_partly_cloudy_puresky | midday | partly_cloudy | Free 16K unclipped HDRI - midday partly-cloudy pure sky with bright sun, high-contrast natural light and crisp clouds for realistic outdoor lighting.
+kloofendal_misty_morning_puresky | morning | fog | Free 24K unclipped HDRI of a misty morning pure sky with soft, low-contrast, cool diffused light and subtle highlights.
+kloofendal_overcast_puresky | afternoon | overcast | Unclipped, free 24K HDRI with soft, low-contrast overcast light, cool diffuse morning/afternoon sky with a subtle sun glow and gentle reflections.
+kloppenheim_01_puresky | sunset | overcast | Unclipped, free 24K HDRI: soft, low-contrast overcast sunrise with cool blue-gray skies and a warm sun break, producing calm natural light and subtle 
+kloppenheim_02_puresky | night | clear | Free 24K unclipped HDRI: clear, high-contrast night sky with crisp stars and a bright moonlight bloom over calm reflective water, soft cool tones, ser
+kloppenheim_03_puresky | midday | partly_cloudy | Unclipped, free 24K HDRI of a pure midday, partly cloudy sky - soft natural light, medium contrast, cool blue tones and gentle sun highlights.
+kloppenheim_05_puresky | midday | partly_cloudy | Free 24K HDRI (unclipped): midday pure sky with bright sun, high-contrast natural light and scattered soft clouds, creating a crisp, cool-blue atmosph
+kloppenheim_06_puresky | sunset | partly_cloudy | Free 24K unclipped HDRI. Soft, low-contrast sunrise with warm sun rays breaking through scattered clouds, cool blue ambient light.
+kloppenheim_07_puresky | night | overcast | Free 24K unclipped HDRI: low-contrast overcast night sky with soft moonlight breaks, cool ambient tones and a faint warm horizon glow.
+lonely_road_afternoon_puresky | afternoon | clear | Free 20K HDRI, unclipped, clear late-afternoon sky with a low warm sun, high-contrast lighting, soft horizon glow and deep, calming blue tones.
+mpumalanga_veld_puresky | sunset | clear | Free 16K unclipped HDRI: clear, high-contrast sunrise sky over a calm blue horizon, warm sun glow and cool natural ambient lighting.
+mud_road_puresky | midday | overcast | Free 16K unclipped HDRI with a soft midday overcast sky, low-contrast natural light and neutral cloud cover, producing a calm, muted mood.
+overcast_soil_puresky | afternoon | overcast | Free 16K unclipped HDRI: soft, low-contrast overcast sky with diffused natural morning/afternoon light and a subtle warm horizon glow, calm moody ligh
+pizzo_pernice_puresky | midday | clear | Free 20K, unclipped HDRI: bright clear midday sky with a hard sun, high-contrast natural light and subtle horizon haze - ideal for crisp outdoor rende
+quarry_01_puresky | sunset | clear | Free 16K unclipped HDRI capturing a pure, clear sunrise sky with warm sun glow and high-contrast natural light over a calm horizon.
+quarry_04_puresky | sunset | partly_cloudy | Free 16K HDRI, unclipped: soft, low-contrast sunrise with partly cloudy blue skies and a warm horizon glow, giving cool ambient light and subtle refle
+qwantani_afternoon_puresky | afternoon | clear | Free 24K unclipped HDRI: pure clear afternoon sky with high-contrast sun, crisp late-afternoon light, soft horizon haze and blue ambient for outdoor r
+qwantani_dawn_puresky | sunrise | clear | Free 24K unclipped HDRI - pure-sky dawn with a clear, low-contrast atmosphere: soft warm horizon and cool blue overhead for gentle outdoor natural lig
+qwantani_dusk_1_puresky | dusk | partly_cloudy | Free, 24K unclipped HDRI: soft dusk light with low-contrast cool blues, a gentle sunset glow and sparse clouds for calm outdoor/nature renders.
+qwantani_dusk_2_puresky | dusk | partly_cloudy | Free 24K unclipped HDRI - soft, low-contrast dusk with pure sky and warm sunset glow, thin clouds and calm horizon reflection for gentle outdoor light
+qwantani_late_afternoon_puresky | afternoon | clear | Free 24K unclipped HDRI: clear late-afternoon pure sky with high-contrast, low sun and warm horizon glow - crisp outdoor natural light for realistic r
+qwantani_mid_morning_puresky | afternoon | clear | Free 24K unclipped HDRI: clear mid-morning pure sky with crisp high-contrast sunlight over a calm horizon, perfect for sharp shadows and cool blue ton
+qwantani_moon_noon_puresky | night | clear | Free 24K unclipped HDRI with a pure, clear moonlit sky - high-contrast stars and soft horizon glow, ideal for night outdoor lighting, accurate reflect
+qwantani_moonrise_puresky | night | clear | Free 24K HDRI, unclipped. Clear moonrise night with crisp stars and high-contrast cool-blue light, ideal for night renders, reflections, and cinematic
+qwantani_morning_puresky | morning | clear | Free 24K HDRI, unclipped. Clear high-contrast morning sky with soft sun and cool blues - ideal for outdoor natural lighting, reflections, product shot
+qwantani_night_puresky | night | clear | Free 24K unclipped HDRI - clear, low-contrast night sky with Milky Way and cool distant glows, great for subtle night lighting.
+qwantani_noon_puresky | midday | clear | Free 24K HDRI, unclipped - clear midday pure sky with a bright sun and high-contrast natural light, ideal for outdoor renders, reflections and crisp s
+qwantani_puresky | afternoon | clear | Free 16K unclipped HDRI. Clear pure sky with bright sun, strong natural high-contrast light, deep blue gradient and soft horizon.
+qwantani_sunrise_puresky | sunrise | clear | Free 24K unclipped HDRI: pure, low-contrast sunrise sky - soft warm rim light and cool ambient fill, perfect for outdoor renders, product shots and ar
+qwantani_sunset_puresky | sunset | partly_cloudy | Free, unclipped 24K HDRI of a calm, partly cloudy sunset with warm sun glow and medium contrast - great for exterior lighting and reflections.
+rocky_ridge_puresky | sunset | partly_cloudy | Free 16K unclipped HDRI: a pure, partly cloudy sunrise with a warm low sun, serene blue tones and medium-contrast natural lighting.
+rosendal_park_sunset_puresky | sunset | clear | Free 20K unclipped HDRI - low-contrast sunset with a soft warm horizon glow and clear cool-blue sky, yielding gentle, natural ambient lighting.
+rustig_koppie_puresky | morning | partly_cloudy | Free 16K, unclipped - bright morning/afternoon pure sky with a high-contrast sun, sparse soft clouds and calm blue horizon; natural, serene lighting.
+scythian_tombs_puresky | sunset | partly_cloudy | Free 16K, unclipped HDRI with soft, low-contrast sunrise light, warm sun glow and delicate streaky clouds for a calm, pastel sky mood.
+snow_field_2_puresky | afternoon | overcast | Unclipped, free 16K HDRI. Soft overcast morning light over a flat snow field with low-contrast, cool tones and a subtle sunbreak revealing a pale blue
+snow_field_puresky | afternoon | overcast | Free 16K unclipped HDRI: soft, low-contrast overcast morning light with a faint sun break and cool blue patch, subtle diffuse illumination over a snow
+sunflowers_puresky | midday | partly_cloudy | Free 16K, unclipped HDRI. Bright midday partly-cloudy sky with high-contrast sun, crisp blue tones and soft clouds for natural uplifting light.
+syferfontein_0d_clear_puresky | sunset | clear | Free 16K unclipped HDRI - clear pure sky at sunrise with soft, low-contrast natural light: cool blue tones and a subtle warm horizon glow.
+syferfontein_18d_clear_puresky | afternoon | clear | Unclipped, free 16K HDRI: clear pure sky with bright sun, warm horizon and crisp, high-contrast natural light.
+syferfontein_1d_clear_puresky | sunset | clear | Free 16K unclipped HDRI: pure clear sunrise with low sun on the horizon, warm golden rim light, cool blue ambient, high-contrast lighting and a calm, 
+syferfontein_6d_clear_puresky | sunset | clear | Free 16K unclipped HDRI with clear, low-contrast sunrise - soft golden horizon, cool blue sky, natural calm light and subtle haze/reflection.
+table_mountain_1_puresky | sunset | partly_cloudy | Free 16K unclipped HDRI capturing a bright sunrise with high-contrast natural light, and scattered clouds.
+table_mountain_2_puresky | sunset | partly_cloudy | Free 16K unclipped HDRI of a pure sunrise sky: low warm sun, partly cloudy high-contrast natural light with soft clouds.
+wasteland_clouds_puresky | sunset | partly_cloudy | Free 16K unclipped HDRI - serene sunrise/sunset glow at the horizon, broad partly cloudy sky, medium contrast with soft warm light.

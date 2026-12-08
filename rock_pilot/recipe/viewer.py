@@ -95,6 +95,20 @@ def main():
                 total_raw += len(raw)
                 print(f"  glb   {f:28s} {len(raw) / 1e6:6.2f} MB")
 
+    sky_jpg = ""
+    sky_cfg = layout.get("sky")
+    if isinstance(sky_cfg, dict) and sky_cfg.get("mode") == "hdri" and not layout.get("room"):
+        sky_file = sky_cfg.get("file", "")
+        sky_path = os.path.join(root, sky_file) if sky_file else ""
+        if sky_file and os.path.isfile(sky_path):
+            raw_sky = open(sky_path, "rb").read()
+            sky_jpg = b64(raw_sky)
+            total_raw += len(raw_sky)
+            print(f"  sky   {sky_file:28s} {len(raw_sky) / 1e6:6.2f} MB")
+        else:
+            print(f"  WARNING: sky file missing ({sky_file!r}); falling back to fog mode")
+            sky_cfg["mode"] = "fog"
+
     photo = {"data": "", "w": 3, "h": 2}
     if layout.get("photo"):
         im = Image.open(os.path.join(root, layout["photo"])).convert("RGB")
@@ -108,7 +122,7 @@ def main():
         print(f"  photo {layout['photo']:28s} {len(raw_p) / 1e6:6.2f} MB ({im.width}x{im.height})")
 
     print(f"  total embedded                     {total_raw / 1e6:6.2f} MB ({len(glbs)} meshes, {len(cards)} cards)")
-    data = json.dumps({"layout": layout, "glbs": glbs, "cards": cards, "photo": photo, "lod_far": lod_far}).replace("</", "<\\/")
+    data = json.dumps({"layout": layout, "glbs": glbs, "cards": cards, "photo": photo, "lod_far": lod_far, "sky_jpg": sky_jpg}).replace("</", "<\\/")
     html = TEMPLATE.replace("/*__DATA__*/null", data)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, "w") as f:
@@ -145,6 +159,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const D = window.__DATA, L = D.layout, rad = THREE.MathUtils.degToRad;
 const ROOM = L.room || null;
 const SKY = L.sky || { mode: 'sunset' };
+const HDRI_MODE = !ROOM && SKY.mode === 'hdri' && !!D.sky_jpg;
 const FOG_MODE = !ROOM && SKY.mode === 'fog';
 const HAS_SEA = !ROOM && L.sea !== false;
 const SEA_Y = L.sea_level_m ?? 0;
@@ -228,6 +243,7 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const fogColor = new THREE.Color(SKY.color || '#eef0ea');
 if (FOG_MODE) scene.fog = new THREE.FogExp2(fogColor, SKY.density ?? 0.01);
+else if (HDRI_MODE && (SKY.density ?? 0) > 0) scene.fog = new THREE.FogExp2(fogColor, SKY.density);
 
 const camera = new THREE.PerspectiveCamera(L.camera.vfov_deg, innerWidth / innerHeight, 0.1, 20000);
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -335,13 +351,15 @@ if (ROOM) {
   sceneBox.expandByPoint(new THREE.Vector3(rx1, rh, rz1));
 } else {
   const rayVS = `varying vec3 vRay; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vRay = wp.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * wp; }`;
-  dome = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), new THREE.ShaderMaterial({
-    uniforms: U, side: THREE.BackSide, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: rayVS,
-    fragmentShader: `varying vec3 vRay; ${GLSL}
-      void main(){ vec3 d = normalize(vRay);
-        vec3 c = d.y >= 0.0 ? sky(d) : (uHasSea > 0.5 ? sea(cameraPosition, d) : (uFogMode > 0.5 ? uFogCol : skyBase(normalize(vec3(d.x, 0.004, d.z)))));
-        c += (hash(gl_FragCoord.xy) - 0.5) / 255.0; gl_FragColor = vec4(c, 1.0); }` }));
-  dome.renderOrder = -10; dome.frustumCulled = false; scene.add(dome);
+  if (!HDRI_MODE) {
+    dome = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), new THREE.ShaderMaterial({
+      uniforms: U, side: THREE.BackSide, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: rayVS,
+      fragmentShader: `varying vec3 vRay; ${GLSL}
+        void main(){ vec3 d = normalize(vRay);
+          vec3 c = d.y >= 0.0 ? sky(d) : (uHasSea > 0.5 ? sea(cameraPosition, d) : (uFogMode > 0.5 ? uFogCol : skyBase(normalize(vec3(d.x, 0.004, d.z)))));
+          c += (hash(gl_FragCoord.xy) - 0.5) / 255.0; gl_FragColor = vec4(c, 1.0); }` }));
+    dome.renderOrder = -10; dome.frustumCulled = false; scene.add(dome);
+  }
 
   if (HAS_SEA) {
     const seaGeo = new THREE.CircleGeometry(3000, 64); seaGeo.rotateX(-Math.PI / 2);
@@ -353,7 +371,7 @@ if (ROOM) {
   }
 
   // environment light from the sky
-  {
+  if (!HDRI_MODE) {
     const es = new THREE.Scene();
     es.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), new THREE.ShaderMaterial({
       uniforms: U, side: THREE.BackSide, vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
@@ -369,7 +387,8 @@ if (ROOM) {
   sunLight.castShadow = true; sunLight.shadow.mapSize.set(4096, 4096);
   sunLight.shadow.bias = -0.0004; sunLight.shadow.normalBias = 0.10; sunLight.shadow.radius = 2.5;
   scene.add(sunLight, sunLight.target);
-  scene.add(new THREE.HemisphereLight(FOG_MODE ? fogColor : '#BFC6DD', FOG_MODE ? '#485046' : '#5A5048', FOG_MODE ? 1.6 : 0.7));
+  const hemiIntensity = HDRI_MODE ? 0.7 * 0.35 : (FOG_MODE ? 1.6 : 0.7);
+  scene.add(new THREE.HemisphereLight(FOG_MODE ? fogColor : '#BFC6DD', FOG_MODE ? '#485046' : '#5A5048', hemiIntensity));
 }
 
 // ---------- terrain ----------
@@ -1092,6 +1111,21 @@ function tick() {
 }
 (async () => {
   setView('Photo'); tick();
+  if (HDRI_MODE) {
+    const tex = await new THREE.TextureLoader().loadAsync('data:image/jpeg;base64,' + D.sky_jpg);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    const skyIntensity = SKY.intensity ?? 1.0;
+    const rotY = rad((SKY.rotation_deg || 0) - 90);
+    scene.background = tex;
+    scene.backgroundIntensity = skyIntensity;
+    scene.backgroundRotation.y = rotY;
+    const pm = new THREE.PMREMGenerator(renderer);
+    scene.environment = pm.fromEquirectangular(tex).texture;
+    pm.dispose();
+    scene.environmentIntensity = 0.7 * skyIntensity;
+    scene.environmentRotation.y = rotY;
+  }
   const allPieces = L.pieces || [];
   const rockPieces = allPieces.filter((p) => (p.kind || 'rock') !== 'building' && p.kind !== 'person');
   const buildingPieces = allPieces.filter((p) => p.kind === 'building');
