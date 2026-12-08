@@ -1,0 +1,98 @@
+{
+  "photo": "photo.png",
+  "camera": {
+    "pos": [0, 1.8, 0],
+    "pitch_up_deg": 0.5,
+    "vfov_deg": 52
+  },
+  "exposure": 1.0,
+  "sea": false,
+  "terrain": null,
+  "room": {
+    "x": [-9, 8],
+    "z": [3, -18],
+    "height_m": 6.5,
+    "floor": "#1a1512",
+    "walls": "#0d0e10",
+    "ceiling": "#050607",
+    "ambient": 0.12,
+    "lights": [
+      {
+        "pos": [-3.0, 5.5, -2.5],
+        "color": "#fff0d6",
+        "intensity": 1.5,
+        "range_m": 16
+      },
+      {
+        "pos": [-0.5, 5.5, -5.5],
+        "color": "#ffecd0",
+        "intensity": 1.1,
+        "range_m": 15
+      },
+      {
+        "pos": [4.5, 4.2, -6.5],
+        "color": "#f0e2cc",
+        "intensity": 0.45,
+        "range_m": 10
+      },
+      {
+        "pos": [0.5, 2.0, -3.0],
+        "color": "#e8d8c0",
+        "intensity": 0.35,
+        "range_m": 8
+      }
+    ],
+    "floor_rise_per_m": 0.0
+  },
+  "generate": [
+    {
+      "name": "biplane",
+      "kind": "building",
+      "desc": "The full WWI Fokker D.VII biplane occupying the center of the photo, with its two-bladed wooden propeller on the left, olive-brown metal nose cowling, pale grey-blue fuselage marked 'U.10' and black crosses, lozenge-camouflage upper and lower wings, interplane struts, tailfin, and wheeled landing gear. Leave out the standing pilot mannequin next to the nose, the low table behind the mannequin, the foreground information display panel, and the museum room walls and floor.",
+      "faces": 400000,
+      "tris": 40000
+    },
+    {
+      "name": "pilot",
+      "kind": "person",
+      "desc": "The standing WWI pilot mannequin in a dark olive-brown flight suit and tall dark boots positioned on the floor just beneath and behind the left side of the biplane's nose and propeller. Leave out the biplane, propeller, landing gear, and the small low table behind the mannequin.",
+      "faces": 200000,
+      "tris": 15000
+    },
+    {
+      "name": "display_panel",
+      "kind": "building",
+      "desc": "The angled low museum information display stand and graphic panel in the bottom-left foreground with printed text ('THE PLYWOOD AIRPLANES'), diagrams, and a narrow dark frame. Leave out the biplane, the pilot mannequin, and the museum floor.",
+      "faces": 400000,
+      "tris": 40000
+    }
+  ],
+  "pieces": [
+    {
+      "name": "biplane",
+      "file": "meshes/biplane.glb",
+      "kind": "building",
+      "height_m": 2.65,
+      "pos": [-0.75, 0, -7.8],
+      "yaw_deg": 62
+    },
+    {
+      "name": "pilot",
+      "file": "meshes/pilot.glb",
+      "kind": "person",
+      "height_m": 1.75,
+      "pos": [-2.65, 0, -6.1],
+      "yaw_deg": 35
+    },
+    {
+      "name": "display_panel",
+      "file": "meshes/display_panel.glb",
+      "kind": "building",
+      "height_m": 0.85,
+      "pos": [-1.35, 0, -2.75],
+      "yaw_deg": -125
+    }
+  ],
+  "scatter": [],
+  "assets": null
+}

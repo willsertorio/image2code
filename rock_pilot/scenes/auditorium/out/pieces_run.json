@@ -7,25 +7,25 @@
       "steps": {
         "cutout": {
           "status": "ok",
-          "made": true,
-          "seconds": 17.4,
-          "cost_usd": 0.14
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
         },
         "mesh": {
           "status": "ok",
-          "made": true,
-          "seconds": 302.99,
-          "cost_usd": 1.4
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
         },
         "prepared": {
           "status": "ok",
-          "made": true,
-          "seconds": 7.85,
+          "made": false,
+          "seconds": 0.0,
           "cost_usd": 0.0
         }
       },
-      "seconds": 328.24,
-      "cost_usd": 1.54
+      "seconds": 0.0,
+      "cost_usd": 0.0
     },
     {
       "name": "projector",
@@ -34,25 +34,25 @@
       "steps": {
         "cutout": {
           "status": "ok",
-          "made": true,
-          "seconds": 16.21,
-          "cost_usd": 0.14
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
         },
         "mesh": {
           "status": "ok",
-          "made": true,
-          "seconds": 242.55,
-          "cost_usd": 1.4
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
         },
         "prepared": {
           "status": "ok",
-          "made": true,
-          "seconds": 7.42,
+          "made": false,
+          "seconds": 0.0,
           "cost_usd": 0.0
         }
       },
-      "seconds": 266.18,
-      "cost_usd": 1.54
+      "seconds": 0.0,
+      "cost_usd": 0.0
     },
     {
       "name": "door",
@@ -61,25 +61,25 @@
       "steps": {
         "cutout": {
           "status": "ok",
-          "made": true,
-          "seconds": 15.77,
-          "cost_usd": 0.14
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
         },
         "mesh": {
           "status": "ok",
-          "made": true,
-          "seconds": 273.53,
-          "cost_usd": 1.4
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
         },
         "prepared": {
           "status": "ok",
-          "made": true,
-          "seconds": 7.16,
+          "made": false,
+          "seconds": 0.0,
           "cost_usd": 0.0
         }
       },
-      "seconds": 296.46,
-      "cost_usd": 1.54
+      "seconds": 0.0,
+      "cost_usd": 0.0
     },
     {
       "name": "lectern",
@@ -88,32 +88,32 @@
       "steps": {
         "cutout": {
           "status": "ok",
-          "made": true,
-          "seconds": 17.3,
-          "cost_usd": 0.14
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
         },
         "mesh": {
           "status": "ok",
-          "made": true,
-          "seconds": 272.99,
-          "cost_usd": 1.4
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
         },
         "prepared": {
           "status": "ok",
-          "made": true,
-          "seconds": 7.63,
+          "made": false,
+          "seconds": 0.0,
           "cost_usd": 0.0
         }
       },
-      "seconds": 297.92,
-      "cost_usd": 1.54
+      "seconds": 0.0,
+      "cost_usd": 0.0
     }
   ],
   "totals": {
-    "cutouts_made": 4,
-    "meshes_made": 4,
-    "prepared_made": 4,
-    "seconds": 1188.8,
-    "cost_usd": 6.16
+    "cutouts_made": 0,
+    "meshes_made": 0,
+    "prepared_made": 0,
+    "seconds": 0.0,
+    "cost_usd": 0.0
   }
 }

@@ -1,0 +1,69 @@
+{
+ "n": 68,
+ "stage": "auto",
+ "piece": "refine",
+ "started_at": "2026-12-08T15:22:49Z",
+ "ended_at": "2026-12-08T15:25:27Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scenes/plane/scene.json",
+ "prompt": "Correct this scene's `scene.json` (attached, your file) by comparing the build with the photograph. Images: the photo; the build from the photographer's camera (Photo view); the same with the photo overlaid at 50% (Compare); then other views of the build (Orbit, Top, and a ground-level view when present).\n\nCompare region by region: horizon or tree line and where sky or fog begins, each mass or object (position, width, height of its top edge in the frame), size and density of repeated objects such as trees against the photo's, gaps where background shows but the photo has ground or foliage, pieces that hide something they should not, pieces that hover or stand as separate islands in the other views, brightness and colour against the photo (tint, exposure, fog colour and density), light direction. Then change only what is wrong: camera values, terrain values, piece pos/scale/yaw, scatter counts, ranges, heights, weights and tint, added or removed repeats of existing meshes, sky, exposure, sun. Compute positions with the \"Pixel to world\" formulas of SPEC.md. Do not change `generate` or `library` (the meshes exist already) unless an object is clearly missing and cannot be filled by reusing an existing mesh. Keep the triangle budget of the scatter rules (at most 1200 trees, about 250 within lod_far_m). Keep everything that already matches. Return the complete file.\n",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "scenes/plane/photo.png"
+  },
+  {
+   "type": "image",
+   "file": "scenes/plane/out/round_1/v_Photo.jpg"
+  },
+  {
+   "type": "image",
+   "file": "scenes/plane/out/round_1/v_Compare.jpg"
+  },
+  {
+   "type": "image",
+   "file": "scenes/plane/out/round_1/v_Orbit.jpg"
+  },
+  {
+   "type": "image",
+   "file": "scenes/plane/out/round_1/v_Top.jpg"
+  },
+  {
+   "type": "image",
+   "file": "scenes/plane/out/round_1/v_Walk.jpg"
+  }
+ ],
+ "context": [
+  "recipe/SPEC.md",
+  "recipe/polyhaven_trees.txt"
+ ],
+ "model_reply": "Widened `camera.vfov_deg` from 52° to 58° with `pitch_up_deg` at 1.2° and moved the biplane, pilot, and foreground display panel closer so the wide-angle wing foreshortening, wheel/wingtip vertical alignment, and foreground framing match the photograph. Darkened the museum room walls/ceiling/floor while raising exposure and adding low front fill lights so the biplane fuselage and the lozenge-camouflage underside of the upper wing are brightly lit against the dark hall.\n\n```json\n{\n  \"photo\": \"photo.png\",\n  \"camera\": {\n    \"pos\": [0, 1.8, 0],\n    \"pitch_up_deg\": 1.2,\n    \"vfov_deg\": 58\n  },\n  \"exposure\": 1.18,\n  \"sea\": false,\n  \"terrain\": null,\n  \"room\": {\n    \"x\": [-10, 9],\n    \"z\": [3, -20],\n    \"height_m\": 6.5,\n    \"floor\": \"#14100d\",\n    \"walls\": \"#060708\",\n    \"ceiling\": \"#030304\",\n    \"ambient\": 0.1,\n    \"lights\": [\n      {\n        \"pos\": [-3.0, 5.2, -2.5],\n        \"color\": \"#fff1da\",\n        \"intensity\": 2.1,\n        \"range_m\": 15\n      },\n      {\n        \"pos\": [0.5, 5.4, -5.0],\n        \"color\": \"#ffeed6\",\n        \"intensity\": 1.3,\n        \"range_m\": 14\n      },\n      {\n        \"pos\": [1.5, 1.2, -3.5],\n        \"color\": \"#f5e8d4\",\n        \"intensity\": 0.95,\n        \"range_m\": 10\n      },\n      {\n        \"pos\": [-2.2, 1.4, -2.2],\n        \"color\": \"#ffe9cc\",\n        \"intensity\": 0.65,\n        \"range_m\": 8\n      }\n    ],\n    \"floor_rise_per_m\": 0.0\n  },\n  \"generate\": [\n    {\n      \"name\": \"biplane\",\n      \"kind\": \"building\",\n      \"desc\": \"The full WWI Fokker D.VII biplane occupying the center of the photo, with its two-bladed wooden propeller on the left, olive-brown metal nose cowling, pale grey-blue fuselage marked 'U.10' and black crosses, lozenge-camouflage upper and lower wings, interplane struts, tailfin, and wheeled landing gear. Leave out the standing pilot mannequin next to the nose, the low table behind the mannequin, the foreground information display panel, and the museum room walls and floor.\",\n      \"faces\": 400000,\n      \"tris\": 40000\n    },\n    {\n      \"name\": \"pilot\",\n      \"kind\": \"person\",\n      \"desc\": \"The standing WWI pilot mannequin in a dark olive-brown flight suit and tall dark boots positioned on the floor just beneath and behind the left side of the biplane's nose and propeller. Leave out the biplane, propeller, landing gear, and the small low table behind the mannequin.\",\n      \"faces\": 200000,\n      \"tris\": 15000\n    },\n    {\n      \"name\": \"display_panel\",\n      \"kind\": \"building\",\n      \"desc\": \"The angled low museum information display stand and graphic panel in the bottom-left foreground with printed text ('THE PLYWOOD AIRPLANES'), diagrams, and a narrow dark frame. Leave out the biplane, the pilot mannequin, and the museum floor.\",\n      \"faces\": 400000,\n      \"tris\": 40000\n    }\n  ],\n  \"pieces\": [\n    {\n      \"name\": \"biplane\",\n      \"file\": \"meshes/biplane.glb\",\n      \"kind\": \"building\",\n      \"height_m\": 2.55,\n      \"pos\": [-0.72, 0, -7.1],\n      \"yaw_deg\": 60\n    },\n    {\n      \"name\": \"pilot\",\n      \"file\": \"meshes/pilot.glb\",\n      \"kind\": \"person\",\n      \"height_m\": 1.75,\n      \"pos\": [-2.55, 0, -5.6],\n      \"yaw_deg\": 40\n    },\n    {\n      \"name\": \"display_panel\",\n      \"file\": \"meshes/display_panel.glb\",\n      \"kind\": \"building\",\n      \"height_m\": 0.82,\n      \"pos\": [-1.15, 0, -2.3],\n      \"yaw_deg\": -120\n    }\n  ],\n  \"scatter\": [],\n  \"assets\": null\n}\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 12110,
+  "completion_tokens": 17986,
+  "total_tokens": 30096,
+  "cost": 0.30612,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.30612,
+   "upstream_inference_prompt_cost": 0.03633,
+   "upstream_inference_completions_cost": 0.26979
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 16791,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": null,
+ "critic_notes": null,
+ "accepted": null
+}
