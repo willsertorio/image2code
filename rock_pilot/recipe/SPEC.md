@@ -40,3 +40,11 @@ u, v = pixel position as fractions of width and height (v down), A = width/heigh
 ## Addition: "sea_level_m" and hidden UI
  "sea_level_m": 2.0   // optional, default 0: the water surface is drawn at this height (covers low, flat skirts of the rock base). The wet band on rock, groundPiece depth and the camera floor follow it.
 The viewer's control panel is hidden by default; `?ui=1` in the URL or the H key shows it.
+
+## Addition: library trees as real meshes with two levels of detail
+ "library": [ {"name": "fir", "source": "polyhaven", "asset": "fir_sapling_medium", "as": "mesh"} ]
+`library.py` runs `recipe/tree_lod.py`, which writes for every variant i of the asset two GLB files: `meshes/<name>_<i>_near.glb` (about 30,000 triangles) and `meshes/<name>_<i>_far.glb` (about 7,000 triangles). Both are real 3D trees (trunk, branches, thinned and enlarged twig cards with an alpha-masked texture), Y up after export, base at the origin.
+ scatter: {"files": ["meshes/fir_*_near.glb", "meshes/pine_*_near.glb"], "weights": [3, 2], "lod_far_m": 110, ...}
+   an instance farther than lod_far_m from the photo camera is drawn with the sibling file whose name has `_far` in place of `_near` (if it exists). Without lod_far_m every instance uses the listed file.
+"as": "card" (image cards) stays supported but is a last resort: cards look like paper when the camera moves.
+Facts about the Poly Haven tree files (measured): one glTF holds 3 variants as separate mesh objects named `<asset>_a_LOD0`, `_b_LOD0`, `_c_LOD0`, Z up in Blender, 6-19 m tall, standing side by side (not at the origin); 0.4 to 4.2 million polygons each, of which about 98% belong to the twig material (name contains "twig"): thousands of small separate needle-twig cards; the rest is bark, trunk and branch materials. The twig material's base-colour image has an alpha channel on some assets (fir) and not on others (pine: twig colour image is 4-channel but opaque, the needles are geometry).

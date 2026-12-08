@@ -66,8 +66,15 @@ def main():
     expand_scatter_globs(layout, root)
 
     files = [p["file"] for p in layout.get("pieces", [])]
+    lod_far = {}
     for g in layout.get("scatter", []) or []:
-        files.extend(g.get("files", []))
+        for f in g.get("files", []):
+            files.append(f)
+            if "_near.glb" in f:
+                far_f = f.replace("_near.glb", "_far.glb")
+                if os.path.isfile(os.path.join(root, far_f)):
+                    lod_far[f] = far_f
+                    files.append(far_f)
     if layout.get("assets") and layout["assets"].get("file"):
         files.append(layout["assets"]["file"])
 
@@ -101,7 +108,7 @@ def main():
         print(f"  photo {layout['photo']:28s} {len(raw_p) / 1e6:6.2f} MB ({im.width}x{im.height})")
 
     print(f"  total embedded                     {total_raw / 1e6:6.2f} MB ({len(glbs)} meshes, {len(cards)} cards)")
-    data = json.dumps({"layout": layout, "glbs": glbs, "cards": cards, "photo": photo}).replace("</", "<\\/")
+    data = json.dumps({"layout": layout, "glbs": glbs, "cards": cards, "photo": photo, "lod_far": lod_far}).replace("</", "<\\/")
     html = TEMPLATE.replace("/*__DATA__*/null", data)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, "w") as f:
@@ -597,6 +604,43 @@ async function addScatter(S) {
   const tint = new THREE.Color(S.tint || '#ffffff');
   const mInst = new THREE.Matrix4(), mFull = new THREE.Matrix4(), qY = new THREE.Quaternion(), vP = new THREE.Vector3(), vS = new THREE.Vector3(), cTmp = new THREE.Color();
   const up = new THREE.Vector3(0, 1, 0);
+  const camPos = L.camera.pos || [0, 0, 0];
+  const lodFarM = S.lod_far_m != null ? Number(S.lod_far_m) : null;
+
+  async function addGLBInstances(glbFile, list) {
+    if (!list.length) return;
+    const src = await loadGLB(glbFile);
+    const bb = new THREE.Box3().setFromObject(src), c = bb.getCenter(new THREE.Vector3());
+    const meshH = Math.max(0.01, bb.max.y - bb.min.y);
+    const mCenter = new THREE.Matrix4().makeTranslation(-c.x, -bb.min.y, -c.z);
+    const prims = [];
+    src.traverse((o) => { if (o.isMesh) prims.push(o); });
+    for (const prim of prims) {
+      const mPrim = mCenter.clone().multiply(prim.matrixWorld);
+      const baseMat = (Array.isArray(prim.material) ? prim.material[0] : prim.material).clone();
+      if (baseMat.alphaTest > 0 || baseMat.transparent) {
+        baseMat.alphaTest = 0.4;
+        baseMat.transparent = false;
+      }
+      baseMat.metalness = 0; baseMat.roughness = 0.9; baseMat.side = THREE.DoubleSide;
+      baseMat.color.multiply(tint);
+      baseMat.needsUpdate = true;
+      const im = new THREE.InstancedMesh(prim.geometry, baseMat, list.length);
+      im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true;
+      for (let i = 0; i < list.length; i++) {
+        const it = list[i], sy = it.h / meshH, sxz = sy * it.xz;
+        vP.set(it.x, (T ? terrainY(it.x, it.z) : 0) - 0.3, it.z);
+        qY.setFromAxisAngle(up, it.yaw); vS.set(sxz, sy, sxz);
+        mInst.compose(vP, qY, vS);
+        mFull.multiplyMatrices(mInst, mPrim);
+        im.setMatrixAt(i, mFull);
+        im.setColorAt(i, cTmp.setScalar(it.br));
+      }
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      scene.add(im);
+    }
+  }
 
   await Promise.all(files.map(async (file, fi) => {
     const list = perFile[fi]; if (!list.length) return;
@@ -656,31 +700,17 @@ async function addScatter(S) {
       return;
     }
 
-    const src = await loadGLB(file);
-    const bb = new THREE.Box3().setFromObject(src), c = bb.getCenter(new THREE.Vector3());
-    const meshH = Math.max(0.01, bb.max.y - bb.min.y);
-    const mCenter = new THREE.Matrix4().makeTranslation(-c.x, -bb.min.y, -c.z);
-    const prims = [];
-    src.traverse((o) => { if (o.isMesh) prims.push(o); });
-    for (const prim of prims) {
-      const mPrim = mCenter.clone().multiply(prim.matrixWorld);
-      const baseMat = (Array.isArray(prim.material) ? prim.material[0] : prim.material).clone();
-      baseMat.metalness = 0; baseMat.roughness = 0.9; baseMat.side = THREE.DoubleSide;
-      baseMat.color.multiply(tint);
-      const im = new THREE.InstancedMesh(prim.geometry, baseMat, list.length);
-      im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true;
-      for (let i = 0; i < list.length; i++) {
-        const it = list[i], sy = it.h / meshH, sxz = sy * it.xz;
-        vP.set(it.x, (T ? terrainY(it.x, it.z) : 0) - 0.3, it.z);
-        qY.setFromAxisAngle(up, it.yaw); vS.set(sxz, sy, sxz);
-        mInst.compose(vP, qY, vS);
-        mFull.multiplyMatrices(mInst, mPrim);
-        im.setMatrixAt(i, mFull);
-        im.setColorAt(i, cTmp.setScalar(it.br));
+    const farFile = (lodFarM != null && D.lod_far && D.lod_far[file]) ? D.lod_far[file] : null;
+    if (farFile) {
+      const nearList = [], farList = [];
+      for (const it of list) {
+        const iy = T ? terrainY(it.x, it.z) : 0;
+        const dist = Math.hypot(it.x - camPos[0], iy - camPos[1], it.z - camPos[2]);
+        if (dist > lodFarM) farList.push(it); else nearList.push(it);
       }
-      im.instanceMatrix.needsUpdate = true;
-      if (im.instanceColor) im.instanceColor.needsUpdate = true;
-      scene.add(im);
+      await Promise.all([addGLBInstances(file, nearList), addGLBInstances(farFile, farList)]);
+    } else {
+      await addGLBInstances(file, list);
     }
   }));
 }
@@ -789,12 +819,11 @@ function setCompare(on) {
 cmpBox.onchange = (e) => setCompare(e.target.checked);
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
-const V = window.__viewer = { scene, camera, renderer, controls, ready: false, setView, views, setCompare };
+const V = window.__viewer = { scene, camera, renderer, controls, ready: false, error: null, setView, views, setCompare };
 let loaded = false, frames = 0, t0 = performance.now(), fps = 0;
 const clock = new THREE.Clock(), stat = document.getElementById('stat');
 const showStat = () => { stat.textContent = renderer.info.render.triangles.toLocaleString() + ' triangles · ' + fps.toFixed(0) + ' fps'; };
-function tick() {
-  requestAnimationFrame(tick);
+function renderFrame() {
   U.uTime.value = clock.getElapsedTime();
   controls.update();
   let minY = HAS_SEA ? SEA_Y + 0.5 : -Infinity;
@@ -803,6 +832,10 @@ function tick() {
   dome.position.copy(camera.position);
   if (seaMesh) seaMesh.position.set(camera.position.x, SEA_Y, camera.position.z);
   renderer.render(scene, camera);
+}
+function tick() {
+  requestAnimationFrame(tick);
+  renderFrame();
   if (loaded && !V.ready) { V.ready = true; document.getElementById('load').style.display = 'none'; showStat(); }
   if (++frames >= 20) {
     const t = performance.now(); fps = frames * 1000 / (t - t0); frames = 0; t0 = t;
@@ -837,7 +870,9 @@ function tick() {
   const want = new URLSearchParams(location.search).get('view');
   setView(views.find((v) => v.toLowerCase() === (want || '').toLowerCase()) || 'Photo');
   loaded = true;
-})().catch((e) => { console.error(e); stat.textContent = 'load error: ' + e.message; });
+  renderFrame();
+  if (!V.ready) { V.ready = true; document.getElementById('load').style.display = 'none'; showStat(); }
+})().catch((e) => { console.error(e); V.error = e && e.message ? e.message : String(e); stat.textContent = 'load error: ' + V.error; });
 </script></body></html>
 """
 

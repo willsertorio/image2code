@@ -70,6 +70,19 @@ def is_valid_json(path: Path) -> bool:
         return False
 
 
+def has_non_empty_list(path: Path, key: str) -> bool:
+    if not path.is_file():
+        return False
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    if not isinstance(data, dict):
+        return False
+    val = data.get(key)
+    return isinstance(val, list) and len(val) > 0
+
+
 def list_trajectory_files(traj_dir: Path) -> set[Path]:
     if not traj_dir.is_dir():
         return set()
@@ -162,6 +175,7 @@ def run_neon_stage(
         instruction_rel,
         "--context",
         "recipe/SPEC.md",
+        "recipe/polyhaven_trees.txt",
         "--images",
         *images,
         "--image-labels",
@@ -190,6 +204,19 @@ def run_pieces_stage(
     root_dir: Path,
     env: dict[str, str],
 ) -> dict[str, Any]:
+    if not has_non_empty_list(scene_dir / "scene.json", "generate"):
+        print(f"[{stage_name}] skipped (empty generate)", flush=True)
+        return {
+            "stage": stage_name,
+            "seconds": 0.0,
+            "cost": 0.0,
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "ok": True,
+            "note": "skipped (empty generate)",
+            "_kind": "pieces",
+        }
+
     cutouts_dir = scene_dir / "cutouts"
     raw_dir = scene_dir / "raw"
     pieces_run_path = scene_dir / "out" / "pieces_run.json"
@@ -234,6 +261,36 @@ def run_pieces_stage(
         "ok": ok,
         "note": note,
         "_kind": "pieces",
+    }
+
+
+def run_library_stage(
+    stage_name: str,
+    scene_rel: str,
+    root_dir: Path,
+    env: dict[str, str],
+) -> dict[str, Any]:
+    t0 = time.time()
+    rc = run_cmd(
+        ["python3", "recipe/library.py", scene_rel],
+        cwd=root_dir,
+        env=env,
+        prefix=stage_name,
+    )
+    dt = time.time() - t0
+
+    ok = rc == 0
+    note = "" if ok else f"exit {rc}; continued"
+
+    return {
+        "stage": stage_name,
+        "seconds": round(dt, 2),
+        "cost": 0.0,
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "ok": ok,
+        "note": note,
+        "_kind": "library",
     }
 
 
@@ -444,8 +501,10 @@ def main() -> int:
             write_and_print_summary(stages, out_dir)
             return 1
 
-    # 2. pieces
+    # 2. pieces (+ library if present)
     stages.append(run_pieces_stage("pieces_0", scene_dir, scene_rel, root_dir, env))
+    if has_non_empty_list(scene_json, "library"):
+        stages.append(run_library_stage("library_0", scene_rel, root_dir, env))
 
     # 3. build 0
     build_0 = run_build_stage("build_0", 0, scene_rel, root_dir, env)
@@ -488,6 +547,18 @@ def main() -> int:
                 (prev_dir / "v_Orbit.jpg", f"{prev_rel}/v_Orbit.jpg", "build_orbit"),
                 (prev_dir / "v_Top.jpg", f"{prev_rel}/v_Top.jpg", "build_top"),
             ]
+            if (prev_dir / "v_Walk.jpg").is_file():
+                candidates.append(
+                    (prev_dir / "v_Walk.jpg", f"{prev_rel}/v_Walk.jpg", "build_walk")
+                )
+            elif (prev_dir / "v_Standing.jpg").is_file():
+                candidates.append(
+                    (
+                        prev_dir / "v_Standing.jpg",
+                        f"{prev_rel}/v_Standing.jpg",
+                        "build_standing",
+                    )
+                )
             images = [rel for abs_p, rel, _ in candidates if abs_p.is_file()]
             labels = [lbl for abs_p, _, lbl in candidates if abs_p.is_file()]
 
@@ -532,6 +603,8 @@ def main() -> int:
         stages.append(
             run_pieces_stage(f"pieces_{r}", scene_dir, scene_rel, root_dir, env)
         )
+        if has_non_empty_list(scene_json, "library"):
+            stages.append(run_library_stage(f"library_{r}", scene_rel, root_dir, env))
         build_r = run_build_stage(f"build_{r}", r, scene_rel, root_dir, env)
         stages.append(build_r)
         if not build_r["ok"]:

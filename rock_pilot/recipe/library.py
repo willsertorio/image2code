@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download Poly Haven library assets and render tree cards for a scene."""
+"""Download Poly Haven library assets and build tree cards or LOD meshes for a scene."""
 
 from __future__ import annotations
 
@@ -128,10 +128,25 @@ def render_cards(blender_py: str, card_render_script: Path, gltf_path: Path, mes
         raise RuntimeError(f"card_render.py failed for '{name}' with exit code {proc.returncode}")
 
 
+def build_tree_lods(blender_py: str, tree_lod_script: Path, gltf_path: Path, meshes_dir: Path, name: str) -> None:
+    meshes_dir.mkdir(parents=True, exist_ok=True)
+    cmd = [blender_py, str(tree_lod_script), str(gltf_path), str(meshes_dir), name]
+    print(f"Running: {' '.join(cmd)}", flush=True)
+    proc = subprocess.run(cmd)
+    if proc.returncode != 0:
+        raise RuntimeError(f"tree_lod.py failed for '{name}' with exit code {proc.returncode}")
+
+
 def count_cards(meshes_dir: Path, name: str) -> int:
     if not meshes_dir.exists():
         return 0
     return len(list(meshes_dir.glob(f"{name}_*.png")))
+
+
+def count_meshes(meshes_dir: Path, name: str) -> int:
+    if not meshes_dir.exists():
+        return 0
+    return len(list(meshes_dir.glob(f"{name}_*.glb")))
 
 
 def write_credits(library_dir: Path, assets: list[str]) -> None:
@@ -149,10 +164,10 @@ def write_credits(library_dir: Path, assets: list[str]) -> None:
 
 
 def print_table(rows: list[tuple[str, str, float, int, float]]) -> None:
-    headers = ("name", "asset", "MB downloaded", "cards made", "seconds")
+    headers = ("name", "asset", "MB downloaded", "files made", "seconds")
     formatted = [
-        (name, asset, f"{mb:.2f}", str(cards), f"{sec:.1f}")
-        for name, asset, mb, cards, sec in rows
+        (name, asset, f"{mb:.2f}", str(files), f"{sec:.1f}")
+        for name, asset, mb, files, sec in rows
     ]
     widths = [
         max(len(headers[i]), *(len(r[i]) for r in formatted)) if formatted else len(headers[i])
@@ -166,9 +181,13 @@ def print_table(rows: list[tuple[str, str, float, int, float]]) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Download Poly Haven assets and render tree cards.")
+    parser = argparse.ArgumentParser(description="Download Poly Haven assets and build tree cards or LOD meshes.")
     parser.add_argument("scene_folder", type=Path, help="Path to scene folder containing scene.json")
-    parser.add_argument("--force", action="store_true", help="Re-render cards even if meshes/<name>_0.png exists")
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Rebuild outputs even if meshes/<name>_0.png or meshes/<name>_0_near.glb already exists",
+    )
     args = parser.parse_args()
 
     scene_dir = args.scene_folder.resolve()
@@ -184,7 +203,9 @@ def main() -> int:
         return 0
 
     blender_py = os.environ.get("BLENDER_PY", DEFAULT_BLENDER_PY)
-    card_render_script = Path(__file__).resolve().parent / "card_render.py"
+    script_dir = Path(__file__).resolve().parent
+    card_render_script = script_dir / "card_render.py"
+    tree_lod_script = script_dir / "tree_lod.py"
     library_dir = scene_dir / "library"
     meshes_dir = scene_dir / "meshes"
 
@@ -204,10 +225,16 @@ def main() -> int:
 
         t0 = time.monotonic()
         first_card = meshes_dir / f"{name}_0.png"
+        first_mesh = meshes_dir / f"{name}_0_near.glb"
         if as_kind == "card" and first_card.exists() and not args.force:
-            cards = count_cards(meshes_dir, name)
-            print(f"Skipping '{name}' ({asset}): {first_card} already exists ({cards} cards)", flush=True)
-            rows.append((name, asset, 0.0, cards, time.monotonic() - t0))
+            files_made = count_cards(meshes_dir, name)
+            print(f"Skipping '{name}' ({asset}): {first_card} already exists ({files_made} files)", flush=True)
+            rows.append((name, asset, 0.0, files_made, time.monotonic() - t0))
+            continue
+        if as_kind == "mesh" and first_mesh.exists() and not args.force:
+            files_made = count_meshes(meshes_dir, name)
+            print(f"Skipping '{name}' ({asset}): {first_mesh} already exists ({files_made} files)", flush=True)
+            rows.append((name, asset, 0.0, files_made, time.monotonic() - t0))
             continue
 
         asset_dir = library_dir / asset
@@ -215,12 +242,15 @@ def main() -> int:
 
         if as_kind == "card":
             render_cards(blender_py, card_render_script, gltf_path, meshes_dir, name)
-            cards = count_cards(meshes_dir, name)
+            files_made = count_cards(meshes_dir, name)
+        elif as_kind == "mesh":
+            build_tree_lods(blender_py, tree_lod_script, gltf_path, meshes_dir, name)
+            files_made = count_meshes(meshes_dir, name)
         else:
-            cards = 0
+            files_made = 0
 
         elapsed = time.monotonic() - t0
-        rows.append((name, asset, total_bytes / (1024 * 1024), cards, elapsed))
+        rows.append((name, asset, total_bytes / (1024 * 1024), files_made, elapsed))
 
     if polyhaven_assets:
         write_credits(library_dir, polyhaven_assets)

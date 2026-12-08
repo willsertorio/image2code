@@ -18,7 +18,7 @@ const fs = require('fs');
     await shot(n);
   }
   await p.evaluate(() => window.__viewer.setView('Photo'));
-  await p.check('#cmpBox');
+  await p.evaluate(() => window.__viewer.setCompare(true));
   await shot('Compare');
   console.log(await p.textContent('#stat'));
   await b.close();
