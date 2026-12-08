@@ -20,6 +20,6 @@ const fs = require('fs');
   await p.evaluate(() => window.__viewer.setView('Photo'));
   await p.evaluate(() => window.__viewer.setCompare(true));
   await shot('Compare');
-  console.log(await p.textContent('#stat'));
+  console.log(await p.evaluate(() => (document.getElementById('stat') || {}).textContent || ''));
   await b.close();
 })();
