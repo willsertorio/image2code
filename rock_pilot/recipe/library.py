@@ -162,13 +162,23 @@ def render_cards(blender_py: str, card_render_script: Path, gltf_path: Path, mes
         raise RuntimeError(f"card_render.py failed for '{name}' with exit code {proc.returncode}")
 
 
-def build_tree_lods(blender_py: str, tree_lod_script: Path, gltf_path: Path, meshes_dir: Path, name: str) -> None:
+def build_tree_slabs(blender_py: str, tree_slabs_script: Path, gltf_path: Path, meshes_dir: Path, name: str) -> None:
     meshes_dir.mkdir(parents=True, exist_ok=True)
-    cmd = [blender_py, str(tree_lod_script), str(gltf_path), str(meshes_dir), name]
+    cmd = [blender_py, str(tree_slabs_script), str(gltf_path), str(meshes_dir), name]
     print(f"Running: {' '.join(cmd)}", flush=True)
-    proc = subprocess.run(cmd)
-    if proc.returncode != 0:
-        raise RuntimeError(f"tree_lod.py failed for '{name}' with exit code {proc.returncode}")
+    with subprocess.Popen(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        bufsize=1,
+    ) as proc:
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            print(line, end="", flush=True)
+        returncode = proc.wait()
+    if returncode != 0:
+        raise RuntimeError(f"tree_slabs.py failed for '{name}' with exit code {returncode}")
 
 
 def count_cards(meshes_dir: Path, name: str) -> int:
@@ -239,7 +249,7 @@ def main() -> int:
     blender_py = os.environ.get("BLENDER_PY", DEFAULT_BLENDER_PY)
     script_dir = Path(__file__).resolve().parent
     card_render_script = script_dir / "card_render.py"
-    tree_lod_script = script_dir / "tree_lod.py"
+    tree_slabs_script = script_dir / "tree_slabs.py"
     library_dir = scene_dir / "library"
     meshes_dir = scene_dir / "meshes"
 
@@ -288,7 +298,7 @@ def main() -> int:
                 render_cards(blender_py, card_render_script, gltf_path, meshes_dir, name)
                 files_made = count_cards(meshes_dir, name)
             elif as_kind == "mesh":
-                build_tree_lods(blender_py, tree_lod_script, gltf_path, meshes_dir, name)
+                build_tree_slabs(blender_py, tree_slabs_script, gltf_path, meshes_dir, name)
                 files_made = count_meshes(meshes_dir, name)
             else:
                 files_made = 0
