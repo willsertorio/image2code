@@ -340,6 +340,7 @@ def make_prepared(
     tris: int,
     target_rgb: list[float] | None,
     kind: str,
+    max_tex_px: int | None = None,
 ) -> None:
     if target_rgb and len(target_rgb) == 3:
         rgb_args = [str(target_rgb[0]), str(target_rgb[1]), str(target_rgb[2])]
@@ -355,6 +356,8 @@ def make_prepared(
         *rgb_args,
         str(kind),
     ]
+    if max_tex_px is not None:
+        cmd.append(str(int(max_tex_px)))
     proc = subprocess.run(cmd, capture_output=True, text=True)
     if proc.returncode != 0:
         err = (proc.stderr or proc.stdout or "").strip().splitlines()
@@ -381,6 +384,7 @@ def process_piece(
     cutout_path = scene_dir / "cutouts" / f"{name}.png"
     raw_path = scene_dir / "raw" / f"{name}.glb"
     mesh_path = scene_dir / "meshes" / f"{name}.glb"
+    far_path = scene_dir / "meshes" / f"{name}_far.glb"
     card_path = scene_dir / "meshes" / f"{name}.png"
 
     result = {
@@ -389,14 +393,17 @@ def process_piece(
         "cutout": "skipped",
         "mesh": "skipped",
         "prepared": "skipped",
+        "far": "skipped",
         "cutout_made": False,
         "cutout_attempts": 0,
         "cutout_cropped": False,
         "mesh_made": False,
         "prepared_made": False,
+        "far_made": False,
         "cutout_s": 0.0,
         "mesh_s": 0.0,
         "prepared_s": 0.0,
+        "far_s": 0.0,
         "failed": False,
     }
 
@@ -431,6 +438,7 @@ def process_piece(
             result["cutout_s"] = elapsed
             result["mesh"] = "-"
             result["prepared"] = "-"
+            result["far"] = "-"
             result["failed"] = True
             log(f"[{name}] cutout FAILED ({elapsed:.1f}s): {exc}")
             return result
@@ -441,6 +449,7 @@ def process_piece(
 
     if kind == "tree_card":
         result["mesh"] = "-"
+        result["far"] = "-"
         if force or not card_path.exists():
             t0 = time.time()
             try:
@@ -477,6 +486,7 @@ def process_piece(
             result["mesh"] = str(exc)
             result["mesh_s"] = elapsed
             result["prepared"] = "-"
+            result["far"] = "-"
             result["failed"] = True
             log(f"[{name}] mesh FAILED ({elapsed:.1f}s): {exc}")
             return result
@@ -498,12 +508,50 @@ def process_piece(
             elapsed = time.time() - t0
             result["prepared"] = str(exc)
             result["prepared_s"] = elapsed
+            result["far"] = "-"
             result["failed"] = True
             log(f"[{name}] prepared FAILED ({elapsed:.1f}s): {exc}")
             return result
     else:
         result["prepared"] = "ok"
         log(f"[{name}] prepared skipped (exists, 0.0s)")
+
+    # Step 4: Far copy
+    far_up_to_date = (
+        not force
+        and far_path.exists()
+        and raw_path.exists()
+        and far_path.stat().st_mtime >= raw_path.stat().st_mtime
+    )
+    if not far_up_to_date:
+        t0 = time.time()
+        far_tris = max(3000, int(tris) // 12)
+        try:
+            make_prepared(
+                blender_py,
+                prep_script,
+                raw_path,
+                far_path,
+                far_tris,
+                target_rgb,
+                kind,
+                max_tex_px=512,
+            )
+            elapsed = time.time() - t0
+            result["far"] = "ok"
+            result["far_made"] = True
+            result["far_s"] = elapsed
+            log(f"[{name}] far ok ({elapsed:.1f}s)")
+        except Exception as exc:
+            elapsed = time.time() - t0
+            result["far"] = str(exc)
+            result["far_s"] = elapsed
+            result["failed"] = True
+            log(f"[{name}] far FAILED ({elapsed:.1f}s): {exc}")
+            return result
+    else:
+        result["far"] = "ok"
+        log(f"[{name}] far skipped (exists, 0.0s)")
 
     return result
 
@@ -519,13 +567,15 @@ def write_run_report(scene_dir: Path, ordered: list[dict]) -> Path:
     n_cutouts = 0
     n_meshes = 0
     n_prepared = 0
+    n_far = 0
 
     for r in ordered:
         c_cost = COST_CUTOUT * r["cutout_attempts"]
         m_cost = COST_MESH if r["mesh_made"] else 0.0
         p_cost = 0.0
-        piece_seconds = r["cutout_s"] + r["mesh_s"] + r["prepared_s"]
-        piece_cost = c_cost + m_cost + p_cost
+        f_cost = 0.0
+        piece_seconds = r["cutout_s"] + r["mesh_s"] + r["prepared_s"] + r["far_s"]
+        piece_cost = c_cost + m_cost + p_cost + f_cost
 
         total_seconds += piece_seconds
         total_cost += piece_cost
@@ -534,6 +584,8 @@ def write_run_report(scene_dir: Path, ordered: list[dict]) -> Path:
             n_meshes += 1
         if r["prepared_made"]:
             n_prepared += 1
+        if r["far_made"]:
+            n_far += 1
 
         pieces.append(
             {
@@ -561,6 +613,12 @@ def write_run_report(scene_dir: Path, ordered: list[dict]) -> Path:
                         "seconds": round(r["prepared_s"], 2),
                         "cost_usd": round(p_cost, 2),
                     },
+                    "far": {
+                        "status": r["far"],
+                        "made": r["far_made"],
+                        "seconds": round(r["far_s"], 2),
+                        "cost_usd": round(f_cost, 2),
+                    },
                 },
                 "seconds": round(piece_seconds, 2),
                 "cost_usd": round(piece_cost, 2),
@@ -573,6 +631,7 @@ def write_run_report(scene_dir: Path, ordered: list[dict]) -> Path:
             "cutouts_made": n_cutouts,
             "meshes_made": n_meshes,
             "prepared_made": n_prepared,
+            "far_made": n_far,
             "seconds": round(total_seconds, 2),
             "cost_usd": round(total_cost, 2),
         },
@@ -650,11 +709,13 @@ def main() -> int:
     crop_w = max(14, *(len(str(r["cutout_cropped"]).lower()) for r in ordered))
     mesh_w = max(4, *(len(r["mesh"]) for r in ordered))
     prep_w = max(8, *(len(r["prepared"]) for r in ordered))
+    far_w = max(3, *(len(r["far"]) for r in ordered))
 
     print()
     header = (
         f"{'name':<{name_w}}  {'cutout':<{cut_w}}  {'cutout_attempts':<{att_w}}  "
-        f"{'cutout_cropped':<{crop_w}}  {'mesh':<{mesh_w}}  {'prepared':<{prep_w}}"
+        f"{'cutout_cropped':<{crop_w}}  {'mesh':<{mesh_w}}  {'prepared':<{prep_w}}  "
+        f"{'far':<{far_w}}"
     )
     print(header)
     print("-" * len(header))
@@ -662,7 +723,7 @@ def main() -> int:
         print(
             f"{r['name']:<{name_w}}  {r['cutout']:<{cut_w}}  "
             f"{str(r['cutout_attempts']):<{att_w}}  {str(r['cutout_cropped']).lower():<{crop_w}}  "
-            f"{r['mesh']:<{mesh_w}}  {r['prepared']:<{prep_w}}"
+            f"{r['mesh']:<{mesh_w}}  {r['prepared']:<{prep_w}}  {r['far']:<{far_w}}"
         )
 
     n_cutouts = sum(r["cutout_attempts"] for r in ordered)

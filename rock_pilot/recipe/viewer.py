@@ -14,6 +14,14 @@ def b64(data):
     return base64.b64encode(data).decode("ascii")
 
 
+def far_sibling(f):
+    if "_near.glb" in f:
+        return f.replace("_near.glb", "_far.glb")
+    if f.lower().endswith(".glb") and not f.lower().endswith("_far.glb"):
+        return f[:-4] + "_far.glb"
+    return None
+
+
 def dilate_card_png(path):
     """Dilate foliage RGB into transparent pixels while preserving original alpha."""
     im = Image.open(path).convert("RGBA")
@@ -65,8 +73,23 @@ def main():
     layout = json.load(open(scene_path))
     expand_scatter_globs(layout, root)
 
-    files = [p["file"] for p in layout.get("pieces", [])]
+    files = []
     lod_far = {}
+    for p in layout.get("pieces", []) or []:
+        f = p["file"]
+        far_f = far_sibling(f)
+        has_far = bool(far_f and os.path.isfile(os.path.join(root, far_f)))
+        lod = p.get("lod")
+        if lod == "far" and has_far:
+            lod_far[f] = far_f
+            files.append(far_f)
+        elif lod == "near":
+            files.append(f)
+        else:
+            files.append(f)
+            if has_far:
+                lod_far[f] = far_f
+                files.append(far_f)
     for g in layout.get("scatter", []) or []:
         for f in g.get("files", []):
             files.append(f)
@@ -415,7 +438,8 @@ function terrainY(x, z) {
 if (T) {
   const x0 = Math.min(T.x[0], T.x[1]), x1 = Math.max(T.x[0], T.x[1]);
   const z0 = Math.min(T.z[0], T.z[1]), z1 = Math.max(T.z[0], T.z[1]);
-  const nx = Math.max(2, Math.round((x1 - x0) / 3)), nz = Math.max(2, Math.round((z1 - z0) / 3));
+  const nx = Math.min(256, Math.max(2, Math.round((x1 - x0) / 3)));
+  const nz = Math.min(256, Math.max(2, Math.round((z1 - z0) / 3)));
   const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0, nx, nz);
   geo.rotateX(-Math.PI / 2);
   geo.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
@@ -437,10 +461,11 @@ if (T) {
 }
 
 // ---------- models (load each GLB / card once) ----------
-const loader = new GLTFLoader(), glbCache = new Map(), cardCache = new Map();
+const loader = new GLTFLoader(), glbCache = new Map(), cardCache = new Map(), triCache = new Map();
 function loadGLB(file) {
   if (!glbCache.has(file)) {
     glbCache.set(file, (async () => {
+      if (!D.glbs[file]) throw new Error('missing embedded GLB: ' + file);
       const buf = await (await fetch('data:application/octet-stream;base64,' + D.glbs[file])).arrayBuffer();
       const s = (await loader.parseAsync(buf, '')).scene;
       s.updateMatrixWorld(true);
@@ -448,6 +473,19 @@ function loadGLB(file) {
     })());
   }
   return glbCache.get(file);
+}
+async function getTriCount(file) {
+  if (!triCache.has(file)) {
+    const s = await loadGLB(file);
+    let tris = 0;
+    s.traverse((o) => {
+      if (!o.isMesh || !o.geometry) return;
+      const g = o.geometry;
+      tris += g.index ? g.index.count / 3 : (g.attributes.position ? g.attributes.position.count / 3 : 0);
+    });
+    triCache.set(file, Math.round(tris));
+  }
+  return triCache.get(file);
 }
 function loadCard(file) {
   if (!cardCache.has(file)) {
@@ -495,13 +533,14 @@ function buildCardGeometry(aspect) {
   geo.setIndex(idx);
   return geo;
 }
-function cloneGLB(src) {
+function cloneGLB(src, privateGeometry = false) {
   const c = src.clone(true);
-  c.traverse((o) => {
-    if (!o.isMesh) return;
-    o.geometry = o.geometry.clone();
-    o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone();
-  });
+  if (privateGeometry) {
+    c.traverse((o) => {
+      if (!o.isMesh) return;
+      o.geometry = o.geometry.clone();
+    });
+  }
   return c;
 }
 function styleRock(mat) {
@@ -518,7 +557,20 @@ function styleRock(mat) {
   };
   mat.needsUpdate = true;
 }
-const rocks = [], pieces = {}, buildings = [];
+function styleMaterialForKind(mat, kind) {
+  if (mat.userData._styledKind === kind) return mat;
+  if (mat.userData._styledKind && mat.userData._styledKind !== kind) mat = mat.clone();
+  if (kind === 'rock') {
+    styleRock(mat);
+  } else if (kind === 'building') {
+    mat.metalness = 0;
+    mat.roughness = Math.max(mat.roughness ?? 0.6, 0.6);
+    mat.needsUpdate = true;
+  }
+  mat.userData._styledKind = kind;
+  return mat;
+}
+const rocks = [], pieces = {}, placedPieces = [], buildings = [];
 function editWorld(holder, fn) {
   holder.traverse((o) => {
     if (!o.isMesh) return;
@@ -588,9 +640,9 @@ function seatHost(host, obj, targetY, seatPiece = true) {
 }
 const LH = { base: new THREE.Vector3(0, 10, -100), h: 16 };
 let refBuildingSet = false;
-async function addPiece(p) {
+async function addPiece(p, fileToUse, privateGeo = false) {
   const kind = p.kind || 'rock';
-  const g = cloneGLB(await loadGLB(p.file));
+  const g = cloneGLB(await loadGLB(fileToUse || p.file), privateGeo);
   g.updateMatrixWorld(true);
   const bb = new THREE.Box3().setFromObject(g), c = bb.getCenter(new THREE.Vector3());
   const rawH = Math.max(1e-4, bb.max.y - bb.min.y);
@@ -656,19 +708,14 @@ async function addPiece(p) {
     if (!o.isMesh) return;
     o.castShadow = o.receiveShadow = true;
     if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
-    if (kind === 'rock') {
-      (Array.isArray(o.material) ? o.material : [o.material]).forEach(styleRock);
-      rocks.push(o);
-    } else if (kind === 'building') {
-      (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => {
-        m.metalness = 0;
-        m.roughness = Math.max(m.roughness ?? 0.6, 0.6);
-        m.needsUpdate = true;
-      });
+    if (kind === 'rock' || kind === 'building') {
+      if (Array.isArray(o.material)) o.material = o.material.map((m) => styleMaterialForKind(m, kind));
+      else if (o.material) o.material = styleMaterialForKind(o.material, kind);
+      if (kind === 'rock') rocks.push(o);
     }
   });
   scene.add(holder); holder.updateMatrixWorld(true);
-  if (!ROOM && kind === 'rock' && (p.to_sea === true || (p.to_sea !== false && HAS_SEA))) {
+  if (!ROOM && privateGeo && kind === 'rock' && (p.to_sea === true || (p.to_sea !== false && HAS_SEA))) {
     groundPiece(holder, p.sea_depth ?? 2.5);
   }
   if (!ROOM && kind === 'building') {
@@ -682,6 +729,7 @@ async function addPiece(p) {
     }
   }
   pieces[p.name] = holder;
+  placedPieces.push(holder);
   sceneBox.expandByObject(holder);
   piecesBox.expandByObject(holder);
 }
@@ -920,7 +968,7 @@ function byName(root, name) {
   return hit;
 }
 async function addAssets(A) {
-  const g = cloneGLB(await loadGLB(A.file)); scene.add(g); g.updateMatrixWorld(true);
+  const g = cloneGLB(await loadGLB(A.file), false); scene.add(g); g.updateMatrixWorld(true);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
   const lh = byName(g, 'lighthouse') || g;
   const bb = new THREE.Box3().setFromObject(lh), c = bb.getCenter(new THREE.Vector3());
@@ -948,13 +996,13 @@ async function addAssets(A) {
     const wp = o.getWorldPosition(new THREE.Vector3()); wp.y += y - ob.min.y;
     o.position.copy(o.parent.worldToLocal(wp)); o.updateMatrixWorld(true);
   }
+  placedPieces.push(g);
   sceneBox.expandByObject(g);
   piecesBox.expandByObject(g);
 }
 
 // ---------- views ----------
-const HAS_REF = !ROOM && (!!L.assets || (L.pieces || []).some((p) => p.kind === 'building'));
-const views = HAS_REF ? ['Photo', 'Orbit', 'Back', 'Drone', 'Standing', 'Top'] : ['Photo', 'Orbit', 'Drone', 'Walk', 'Top'];
+const views = ROOM ? ['Photo', 'Orbit', 'Drone', 'Walk', 'Top'] : ['Photo', 'Orbit', 'Back', 'Drone', 'Walk', 'Top'];
 function setView(name) {
   const P = new THREE.Vector3().fromArray(L.camera.pos), p = rad(L.camera.pitch_up_deg || 0);
   let pos, tgt, fov = 40;
@@ -986,7 +1034,7 @@ function setView(name) {
       name = 'Photo'; pos = P; fov = L.camera.vfov_deg;
       tgt = P.clone().add(new THREE.Vector3(0, Math.sin(p), -Math.cos(p)).multiplyScalar(10));
     }
-  } else if (!ROOM && outdoorBounds && (name === 'Orbit' || name === 'Drone' || name === 'Walk' || name === 'Top')) {
+  } else if (!ROOM && name !== 'Photo' && outdoorBounds) {
     const { box: B, C, R } = outdoorBounds;
     const bh = B.max.y - B.min.y;
     let dx = P.x - C.x, dz = P.z - C.z;
@@ -1000,6 +1048,10 @@ function setView(name) {
       const [rx, rz] = rotXZ(35);
       tgt = new THREE.Vector3(C.x, B.min.y + 0.4 * bh, C.z);
       pos = new THREE.Vector3(C.x + rx * 1.9 * R, C.y + 0.45 * R, C.z + rz * 1.9 * R);
+    } else if (name === 'Back') {
+      const [rx, rz] = rotXZ(215);
+      tgt = new THREE.Vector3(C.x, B.min.y + 0.4 * bh, C.z);
+      pos = new THREE.Vector3(C.x + rx * 1.9 * R, C.y + 0.45 * R, C.z + rz * 1.9 * R);
     } else if (name === 'Drone') {
       const [rx, rz] = rotXZ(-50);
       tgt = C.clone();
@@ -1010,49 +1062,20 @@ function setView(name) {
       pos = new THREE.Vector3(wx, gy + 1.7, wz);
       tgt = new THREE.Vector3(C.x, B.min.y + 0.5 * bh, C.z);
       fov = 45;
+    } else if (name === 'Standing') {
+      const [rx, rz] = rotXZ(0);
+      const sx = C.x + rx * 1.15 * R, sz = C.z + rz * 1.15 * R;
+      const gy = groundAt(sx, sz) ?? (HAS_SEA ? SEA_Y : B.min.y);
+      pos = new THREE.Vector3(sx, gy + 1.7, sz);
+      tgt = new THREE.Vector3(C.x, B.min.y + 0.4 * bh, C.z);
+      fov = 45;
     } else {
       tgt = C.clone();
       pos = new THREE.Vector3(C.x, B.max.y + 2.2 * R, C.z + Math.max(0.5, 0.001 * R));
     }
   } else {
-    const mid = HAS_REF
-      ? LH.base.clone().add(new THREE.Vector3(0, LH.h / 2, 0))
-      : new THREE.Vector3(P.x, groundAt(P.x, P.z - 150) ?? 0, P.z - 150);
-    tgt = mid;
-    const polar = (dist, azDeg, elDeg) => mid.clone().add(new THREE.Vector3(
-      Math.sin(rad(azDeg)) * Math.cos(rad(elDeg)), Math.sin(rad(elDeg)), Math.cos(rad(azDeg)) * Math.cos(rad(elDeg))).multiplyScalar(dist));
-    if (name === 'Orbit') pos = HAS_REF ? polar(120, 45, 25) : polar(140, 45, 30);
-    else if (name === 'Back') pos = polar(110, 200, 6);
-    else if (name === 'Drone') {
-      if (HAS_REF) pos = polar(70, -12, 48);
-      else {
-        const gy = groundAt(P.x, P.z - 60) ?? P.y;
-        pos = new THREE.Vector3(P.x, gy + 95, P.z - 30);
-        tgt = new THREE.Vector3(P.x, groundAt(P.x, P.z - 180) ?? 0, P.z - 180);
-      }
-    } else if (name === 'Standing') {
-      const dir = new THREE.Vector3(P.x - LH.base.x, 0, P.z - LH.base.z).normalize();
-      pos = LH.base.clone().addScaledVector(dir, 22); pos.y = LH.base.y + 7;
-      tgt = LH.base.clone().add(new THREE.Vector3(0, 2, 0));
-    } else if (name === 'Walk') {
-      const wx = P.x, wz = P.z - 60, wy = (groundAt(wx, wz) ?? 0) + 1.7;
-      pos = new THREE.Vector3(wx, wy, wz);
-      tgt = new THREE.Vector3(wx, wy, wz - 60);
-      fov = 45;
-    } else if (name === 'Top') {
-      if (FOG_MODE) {
-        const gx = P.x, gz = P.z - 150, gy = groundAt(gx, gz) ?? 0;
-        tgt = new THREE.Vector3(gx, gy, gz);
-        pos = new THREE.Vector3(gx, gy + 140, gz + 0.5);
-      } else {
-        const c = sceneBox.getCenter(new THREE.Vector3()), s = sceneBox.getSize(new THREE.Vector3());
-        tgt = new THREE.Vector3(c.x, 0, c.z);
-        pos = new THREE.Vector3(c.x, Math.max(s.x, s.z) * 0.75 / Math.tan(rad(20)), c.z + 0.5);
-      }
-    } else {
-      name = 'Photo'; pos = P; fov = L.camera.vfov_deg;
-      tgt = P.clone().add(new THREE.Vector3(0, Math.sin(p), -Math.cos(p)).multiplyScalar(ROOM ? 10 : 60));
-    }
+    name = 'Photo'; pos = P; fov = L.camera.vfov_deg;
+    tgt = P.clone().add(new THREE.Vector3(0, Math.sin(p), -Math.cos(p)).multiplyScalar(ROOM ? 10 : 60));
   }
   camera.fov = fov; camera.updateProjectionMatrix();
   camera.position.copy(pos); controls.target.copy(tgt); controls.update();
@@ -1112,42 +1135,115 @@ function tick() {
 (async () => {
   setView('Photo'); tick();
   if (HDRI_MODE) {
-    const tex = await new THREE.TextureLoader().loadAsync('data:image/jpeg;base64,' + D.sky_jpg);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.mapping = THREE.EquirectangularReflectionMapping;
+    const tex = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const t = new THREE.Texture(img);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.mapping = THREE.EquirectangularReflectionMapping;
+        t.needsUpdate = true;
+        resolve(t);
+      };
+      img.onerror = () => reject(new Error('sky texture load failed'));
+      img.src = 'data:image/jpeg;base64,' + D.sky_jpg;
+    });
     const skyIntensity = SKY.intensity ?? 1.0;
     const rotY = rad((SKY.rotation_deg || 0) - 90);
     scene.background = tex;
     scene.backgroundIntensity = skyIntensity;
-    scene.backgroundRotation.y = rotY;
+    if (scene.backgroundRotation) scene.backgroundRotation.y = rotY;
     const pm = new THREE.PMREMGenerator(renderer);
     scene.environment = pm.fromEquirectangular(tex).texture;
     pm.dispose();
     scene.environmentIntensity = 0.7 * skyIntensity;
-    scene.environmentRotation.y = rotY;
+    if (scene.environmentRotation) scene.environmentRotation.y = rotY;
   }
+
   const allPieces = L.pieces || [];
+  const TRI_BUDGET = 2500000;
+  const camPos = L.camera.pos || [0, 0, 0];
+  const pieceFile = new Map();
+  for (const p of allPieces) {
+    const farF = D.lod_far && D.lod_far[p.file];
+    pieceFile.set(p, (p.lod === 'far' && farF) ? farF : p.file);
+  }
+  const initFiles = [...new Set(pieceFile.values())];
+  await Promise.all(initFiles.map(getTriCount));
+  let totalPieceTris = 0;
+  for (const p of allPieces) totalPieceTris += triCache.get(pieceFile.get(p)) || 0;
+  if (totalPieceTris > TRI_BUDGET) {
+    const candidates = allPieces
+      .filter((p) => p.lod !== 'near' && p.lod !== 'far' && D.lod_far && D.lod_far[p.file])
+      .map((p) => {
+        const pos = p.pos || [0, 0, 0];
+        const py = p.y != null ? p.y : (pos[1] || 0);
+        return { p, d: Math.hypot(pos[0] - camPos[0], py - camPos[1], pos[2] - camPos[2]) };
+      })
+      .sort((a, b) => b.d - a.d);
+    for (const { p } of candidates) {
+      if (totalPieceTris <= TRI_BUDGET) break;
+      const curF = pieceFile.get(p);
+      const farF = D.lod_far[p.file];
+      if (!farF || curF === farF) continue;
+      const nearT = await getTriCount(curF);
+      const farT = await getTriCount(farF);
+      pieceFile.set(p, farF);
+      totalPieceTris = totalPieceTris - nearT + farT;
+    }
+  }
+
+  const hostNames = new Set();
+  if (!ROOM) {
+    for (const bp of allPieces) {
+      if (bp.kind === 'building' && bp.on_piece) hostNames.add(bp.on_piece);
+    }
+    if (L.assets && L.assets.on_piece) hostNames.add(L.assets.on_piece);
+  }
+  const needsPrivateGeo = (p) => {
+    if (ROOM) return false;
+    const kind = p.kind || 'rock';
+    const isToSea = kind === 'rock' && (p.to_sea === true || (p.to_sea !== false && HAS_SEA));
+    return isToSea || hostNames.has(p.name);
+  };
+
   const rockPieces = allPieces.filter((p) => (p.kind || 'rock') !== 'building' && p.kind !== 'person');
   const buildingPieces = allPieces.filter((p) => p.kind === 'building');
   const personPieces = allPieces.filter((p) => p.kind === 'person');
-  await Promise.all(rockPieces.map(addPiece));
-  for (const p of buildingPieces) await addPiece(p);
-  for (const p of personPieces) await addPiece(p);
+  await Promise.all(rockPieces.map((p) => addPiece(p, pieceFile.get(p), needsPrivateGeo(p))));
+  for (const p of buildingPieces) await addPiece(p, pieceFile.get(p), needsPrivateGeo(p));
+  for (const p of personPieces) await addPiece(p, pieceFile.get(p), needsPrivateGeo(p));
   if (L.assets) await addAssets(L.assets);
   for (const s of L.scatter || []) await addScatter(s);
   if (sceneBox.isEmpty()) sceneBox.set(new THREE.Vector3(-50, 0, -150), new THREE.Vector3(50, 30, 0));
   if (!ROOM) {
-    const B = (!piecesBox.isEmpty() ? piecesBox : (!scatterBox.isEmpty() ? scatterBox : (!terrainBox.isEmpty() ? terrainBox : sceneBox))).clone();
+    const pieceBoxes = [];
+    for (const holder of placedPieces) {
+      const b = new THREE.Box3().setFromObject(holder);
+      if (!b.isEmpty()) pieceBoxes.push({ box: b, center: b.getCenter(new THREE.Vector3()) });
+    }
+    let B;
+    if (pieceBoxes.length) {
+      const centroid = new THREE.Vector3();
+      for (const pb of pieceBoxes) centroid.add(pb.center);
+      centroid.divideScalar(pieceBoxes.length);
+      pieceBoxes.sort((a, b) => a.center.distanceToSquared(centroid) - b.center.distanceToSquared(centroid));
+      const keep = Math.max(1, Math.ceil(pieceBoxes.length * 0.6));
+      B = new THREE.Box3();
+      for (let i = 0; i < keep; i++) B.union(pieceBoxes[i].box);
+    } else {
+      B = (!scatterBox.isEmpty() ? scatterBox : (!terrainBox.isEmpty() ? terrainBox : sceneBox)).clone();
+    }
     const C = B.getCenter(new THREE.Vector3());
     const R = Math.max(1, 0.5 * B.getSize(new THREE.Vector3()).length());
     outdoorBounds = { box: B, C, R };
+    const fullR = Math.max(R, 0.5 * sceneBox.getSize(new THREE.Vector3()).length());
     const P = new THREE.Vector3().fromArray(L.camera.pos);
-    const far = Math.max(20000, 12 * R + P.distanceTo(C));
+    const far = Math.max(20000, 12 * fullR + P.distanceTo(C));
     camera.far = far;
     camera.near = Math.max(0.1, far / 50000);
     camera.updateProjectionMatrix();
     controls.target.copy(C);
-    controls.maxDistance = 8 * R;
+    controls.maxDistance = 8 * fullR;
     controls.update();
   }
   if (sunLight) {
@@ -1170,7 +1266,13 @@ function tick() {
   loaded = true;
   renderFrame();
   if (!V.ready) { V.ready = true; document.getElementById('load').style.display = 'none'; showStat(); }
-})().catch((e) => { console.error(e); V.error = e && e.message ? e.message : String(e); stat.textContent = 'load error: ' + V.error; });
+})().catch((e) => {
+  console.error(e);
+  V.error = e && e.message ? e.message : String(e);
+  stat.textContent = 'load error: ' + V.error;
+  document.getElementById('load').style.display = 'none';
+  V.ready = true;
+});
 </script></body></html>
 """
 

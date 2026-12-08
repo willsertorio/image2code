@@ -1,49 +1,21 @@
 {
  "n": 66,
- "stage": "auto",
- "piece": "refine",
- "started_at": "2026-12-08T15:15:13Z",
- "ended_at": "2026-12-08T15:17:30Z",
+ "stage": "recipe",
+ "piece": "prep_tex",
+ "started_at": "2026-12-08T16:54:23Z",
+ "ended_at": "2026-12-08T16:54:50Z",
  "builder_model": "google/gemini-4-neon",
- "file": "scenes/houses/scene.json",
- "prompt": "Correct this scene's `scene.json` (attached, your file) by comparing the build with the photograph. Images: the photo; the build from the photographer's camera (Photo view); the same with the photo overlaid at 50% (Compare); then other views of the build (Orbit, Top, and a ground-level view when present).\n\nCompare region by region: horizon or tree line and where sky or fog begins, each mass or object (position, width, height of its top edge in the frame), size and density of repeated objects such as trees against the photo's, gaps where background shows but the photo has ground or foliage, pieces that hide something they should not, pieces that hover or stand as separate islands in the other views, brightness and colour against the photo (tint, exposure, fog colour and density), light direction. Then change only what is wrong: camera values, terrain values, piece pos/scale/yaw, scatter counts, ranges, heights, weights and tint, added or removed repeats of existing meshes, sky, exposure, sun. Compute positions with the \"Pixel to world\" formulas of SPEC.md. Do not change `generate` or `library` (the meshes exist already) unless an object is clearly missing and cannot be filled by reusing an existing mesh. Keep the triangle budget of the scatter rules (at most 1200 trees, about 250 within lod_far_m). Keep everything that already matches. Return the complete file.\n",
- "attachments": [
-  {
-   "type": "image",
-   "file": "scenes/houses/photo.png"
-  },
-  {
-   "type": "image",
-   "file": "scenes/houses/out/round_2/v_Photo.jpg"
-  },
-  {
-   "type": "image",
-   "file": "scenes/houses/out/round_2/v_Compare.jpg"
-  },
-  {
-   "type": "image",
-   "file": "scenes/houses/out/round_2/v_Orbit.jpg"
-  },
-  {
-   "type": "image",
-   "file": "scenes/houses/out/round_2/v_Top.jpg"
-  },
-  {
-   "type": "image",
-   "file": "scenes/houses/out/round_2/v_Standing.jpg"
-  }
- ],
- "context": [
-  "recipe/SPEC.md",
-  "recipe/polyhaven_trees.txt"
- ],
- "model_reply": "Lowered the four foreground retaining-wall pieces (`wall_1`–`wall_4`) by 1.0–1.35 m so their top edge aligns with the photo's stone wall, and steepened the terrain slope (`y_at_near`, `rise_per_m`, `cross_rise_per_m`) so the grassy embankment keeps the same height along the four houses while dropping below the frame in front of the retaining wall. Nudged `green_house`, `brown_house`, and `orange_house` slightly left and up to tighten their alignment with the photograph.\n\n```json\n{\n  \"photo\": \"photo.png\",\n  \"camera\": {\n    \"pos\": [0, 1.6, 0],\n    \"pitch_up_deg\": 9.0,\n    \"vfov_deg\": 24.0\n  },\n  \"sun\": {\n    \"azimuth_deg\": 62,\n    \"elevation_deg\": 11\n  },\n  \"exposure\": 1.1,\n  \"sky\": {\n    \"mode\": \"sunset\"\n  },\n  \"sea\": false,\n  \"terrain\": {\n    \"color\": \"#30381c\",\n    \"x\": [-35, 35],\n    \"z\": [-12, -56],\n    \"y_at_near\": -3.95,\n    \"rise_per_m\": 0.40,\n    \"cross_rise_per_m\": -0.35,\n    \"noise_m\": 0.4,\n    \"seed\": 2\n  },\n  \"generate\": [\n    {\n      \"name\": \"green_house\",\n      \"kind\": \"building\",\n      \"desc\": \"the green wooden gable-roofed house on the far left of the row, with horizontal green siding, a dark corrugated metal pitched roof, a narrow vertical upper gable window, a wide horizontal middle window, and a tall right-side window; leave out the grass, sky, and neighbouring dark brown house\",\n      \"faces\": 400000,\n      \"tris\": 40000\n    },\n    {\n      \"name\": \"brown_house\",\n      \"kind\": \"building\",\n      \"desc\": \"the dark brown-charcoal wooden gable-roofed house second from the left, with dark horizontal timber cladding, a corrugated grey-blue pitched roof, and three tall narrow vertical windows side by side on the gable wall; leave out the green and yellow houses, grass, and sky\",\n      \"faces\": 400000,\n      \"tris\": 40000\n    },\n    {\n      \"name\": \"yellow_house\",\n      \"kind\": \"building\",\n      \"desc\": \"the bright yellow vertical-clad wooden gable-roofed house third from the left, with a grey corrugated metal pitched roof, a small narrow upper loft window, a small square middle-left window, and a large four-pane window on the lower right; leave out the neighbouring brown and orange houses, grass, and sky\",\n      \"faces\": 400000,\n      \"tris\": 40000\n    },\n    {\n      \"name\": \"orange_house\",\n      \"kind\": \"building\",\n      \"desc\": \"the bright orange vertical-clad wooden gable-roofed house on the far right of the row, with a grey corrugated metal pitched roof and a tall door-window with a small railing on the right side of the gable; leave out the yellow house, grass, and sky\",\n      \"faces\": 400000,\n      \"tris\": 40000\n    },\n    {\n      \"name\": \"wall_left\",\n      \"kind\": \"rock\",\n      \"desc\": \"the left half of the low dark stacked-stone gabion retaining wall along the bottom-left foreground, built of flat layered dark brown-grey stones held in wire mesh; leave out the grass embankment above and the right half of the wall\",\n      \"faces\": 400000,\n      \"tris\": 60000,\n      \"target_rgb\": [0.16, 0.14, 0.11]\n    },\n    {\n      \"name\": \"wall_right\",\n      \"kind\": \"rock\",\n      \"desc\": \"the center-right section of the low dark stacked-stone gabion retaining wall along the bottom-center and bottom-right foreground, built of flat layered dark stones with pale lichen patches held in wire mesh; leave out the grass above and the left half of the wall\",\n      \"faces\": 400000,\n      \"tris\": 60000,\n      \"target_rgb\": [0.16, 0.14, 0.11]\n    }\n  ],\n  \"library\": [],\n  \"pieces\": [\n    {\n      \"name\": \"green_house\",\n      \"file\": \"meshes/green_house.glb\",\n      \"kind\": \"building\",\n      \"height_m\": 7.1,\n      \"pos\": [-8.5, 4.85, -31.5],\n      \"yaw_deg\": 35\n    },\n    {\n      \"name\": \"brown_house\",\n      \"file\": \"meshes/brown_house.glb\",\n      \"kind\": \"building\",\n      \"height_m\": 7.1,\n      \"pos\": [-3.45, 4.65, -35.5],\n      \"yaw_deg\": 35\n    },\n    {\n      \"name\": \"yellow_house\",\n      \"file\": \"meshes/yellow_house.glb\",\n      \"kind\": \"building\",\n      \"height_m\": 7.1,\n      \"pos\": [2.1, 4.6, -39.6],\n      \"yaw_deg\": 35\n    },\n    {\n      \"name\": \"orange_house\",\n      \"file\": \"meshes/orange_house.glb\",\n      \"kind\": \"building\",\n      \"height_m\": 7.1,\n      \"pos\": [8.75, 4.3, -44.1],\n      \"yaw_deg\": 35\n    },\n    {\n      \"name\": \"wall_1\",\n      \"file\": \"meshes/wall_left.glb\",\n      \"kind\": \"rock\",\n      \"pos\": [-4.8, -2.2, -17.5],\n      \"yaw_deg\": 36,\n      \"scale\": [6.0, 7.0, 4.0]\n    },\n    {\n      \"name\": \"wall_2\",\n      \"file\": \"meshes/wall_left.glb\",\n      \"kind\": \"rock\",\n      \"pos\": [-0.6, -2.55, -20.6],\n      \"yaw_deg\": 36,\n      \"scale\": [6.0, 7.0, 4.0]\n    },\n    {\n      \"name\": \"wall_3\",\n      \"file\": \"meshes/wall_right.glb\",\n      \"kind\": \"rock\",\n      \"pos\": [3.6, -3.15, -23.7],\n      \"yaw_deg\": 36,\n      \"scale\": [6.0, 7.0, 4.0]\n    },\n    {\n      \"name\": \"wall_4\",\n      \"file\": \"meshes/wall_right.glb\",\n      \"kind\": \"rock\",\n      \"pos\": [7.8, -3.55, -26.5],\n      \"yaw_deg\": 36,\n      \"scale\": [6.0, 7.0, 4.0]\n    }\n  ],\n  \"scatter\": [],\n  \"assets\": null\n}\n```",
+ "file": "recipe/prep.py",
+ "prompt": "Update `rock_pilot/recipe/prep.py` (your file, attached): accept an optional 8th positional argument, the maximum texture size in pixels (default: the current behaviour). When given, every image texture larger than that is downscaled so its longest side equals it before export. Everything else unchanged. Return the complete file.\n",
+ "attachments": [],
+ "context": [],
+ "model_reply": "Added an optional 8th positional argument `<max_tex>` to `parse_args()` so callers can override the maximum texture dimension in pixels (defaulting to the previous `1024` for trees and `2048` otherwise). Extended the resize step to also downscale any other image textures in `bpy.data.images` whose longest side exceeds that limit before packing and exporting.\n\n```python\n\"\"\"Prepare a generated rock, tree, building, or person mesh: decimate, optionally unify colour, export a light GLB.\n\nusage: <blender python> prep.py src.glb dst.glb <target tris> <r|-> <g|-> <b|-> <kind> [max_tex]\n  kind: rock, tree, building, or person\n  r g b: target mean base colour in sRGB 0..1, or '-' to leave colour unchanged\n  max_tex: optional maximum texture size in pixels (default: 1024 for tree, 2048 otherwise)\n\"\"\"\n\nimport os\nimport sys\nimport bpy\nimport numpy as np\n\n\ndef parse_args():\n    argv = sys.argv\n    if \"--\" in argv:\n        a = argv[argv.index(\"--\") + 1 :]\n    else:\n        a = argv[1:]\n    if len(a) not in (7, 8):\n        raise SystemExit(\n            \"usage: prep.py src.glb dst.glb <target tris> <r|-> <g|-> <b|-> <kind> [max_tex]\"\n        )\n    src, dst = a[0], a[1]\n    target_tris = int(a[2])\n    rgb_args = a[3:6]\n    if \"-\" in rgb_args:\n        target_rgb = None\n    else:\n        target_rgb = np.array([float(x) for x in rgb_args], dtype=np.float32)\n    kind = a[6].lower()\n    if kind not in (\"rock\", \"tree\", \"building\", \"person\"):\n        raise ValueError(\n            f\"kind must be 'rock', 'tree', 'building', or 'person', got {kind!r}\"\n        )\n    max_tex = int(a[7]) if len(a) == 8 else None\n    if max_tex is not None and max_tex <= 0:\n        raise ValueError(f\"max_tex must be positive, got {max_tex}\")\n    return src, dst, target_tris, target_rgb, kind, max_tex\n\n\ndef count_tris(mesh_obj):\n    mesh_obj.data.calc_loop_triangles()\n    return len(mesh_obj.data.loop_triangles)\n\n\ndef main():\n    src, dst, target_tris, target_rgb, kind, max_tex = parse_args()\n\n    bpy.ops.wm.read_factory_settings(use_empty=True)\n    bpy.ops.import_scene.gltf(filepath=src)\n\n    meshes = [o for o in bpy.data.objects if o.type == \"MESH\"]\n    if not meshes:\n        raise RuntimeError(f\"No mesh objects found in {src}\")\n\n    tris_before = {o.name: count_tris(o) for o in meshes}\n    total_before = sum(tris_before.values())\n    total_after = 0\n\n    for o in meshes:\n        n_before = tris_before[o.name]\n        share = target_tris * (n_before / max(total_before, 1))\n        ratio = min(1.0, share / max(n_before, 1))\n        if ratio < 1.0:\n            mod = o.modifiers.new(\"Decimate\", \"DECIMATE\")\n            mod.decimate_type = \"COLLAPSE\"\n            mod.ratio = ratio\n            bpy.context.view_layer.objects.active = o\n            bpy.ops.object.modifier_apply(modifier=mod.name)\n\n        if kind == \"building\":\n            if hasattr(o.data, \"shade_auto_smooth\"):\n                o.data.shade_auto_smooth()\n        else:\n            for p in o.data.polygons:\n                p.use_smooth = True\n\n        n_after = count_tris(o)\n        total_after += n_after\n        print(f\"mesh {o.name}: {n_before} -> {n_after} tris\")\n\n    print(f\"total tris: {total_before} -> {total_after}\")\n\n    max_dim = max_tex if max_tex is not None else (1024 if kind == \"tree\" else 2048)\n    processed_images = set()\n\n    for mat in bpy.data.materials:\n        if kind == \"tree\":\n            mat.use_backface_culling = False\n        if not mat.use_nodes or not mat.node_tree:\n            continue\n        for node in mat.node_tree.nodes:\n            if node.type != \"BSDF_PRINCIPLED\":\n                continue\n            links = node.inputs[\"Base Color\"].links\n            if not links or links[0].from_node.type != \"TEX_IMAGE\":\n                continue\n            img = links[0].from_node.image\n            if img is None or img.name in processed_images:\n                continue\n            processed_images.add(img.name)\n\n            w, h = img.size\n            px = np.empty(w * h * 4, dtype=np.float32)\n            img.pixels.foreach_get(px)\n            px = px.reshape(-1, 4)\n            rgb = px[:, :3]\n\n            if target_rgb is not None and kind not in (\"building\", \"person\"):\n                lum = rgb.mean(axis=1)\n                mask = lum > 0.05\n                mean = rgb[mask].mean(axis=0) if np.any(mask) else rgb.mean(axis=0)\n                gain = np.clip(target_rgb / np.maximum(mean, 1e-6), 0.5, 2.4)\n                rgb[:] = np.clip(rgb * gain, 0.0, 1.0)\n                print(\n                    f\"colour {img.name}: mean {mean.round(3).tolist()} -> gain {gain.round(3).tolist()}\"\n                )\n                img.pixels.foreach_set(px.ravel())\n                img.update()\n\n            if max(w, h) > max_dim:\n                scale = max_dim / max(w, h)\n                new_w = max(1, int(round(w * scale)))\n                new_h = max(1, int(round(h * scale)))\n                img.scale(new_w, new_h)\n                print(f\"resize {img.name}: {w}x{h} -> {new_w}x{new_h}\")\n\n            img.pack()\n\n    for img in bpy.data.images:\n        if img.name in processed_images:\n            continue\n        w, h = img.size\n        if w <= 0 or h <= 0:\n            continue\n        if max(w, h) > max_dim:\n            scale = max_dim / max(w, h)\n            new_w = max(1, int(round(w * scale)))\n            new_h = max(1, int(round(h * scale)))\n            img.scale(new_w, new_h)\n            print(f\"resize {img.name}: {w}x{h} -> {new_w}x{new_h}\")\n            img.pack()\n\n    if kind == \"tree\":\n        bpy.context.view_layer.update()\n        min_z = min(\n            (o.matrix_world @ v.co).z\n            for o in meshes\n            for v in o.data.vertices\n        )\n        for o in bpy.data.objects:\n            if o.parent is None:\n                o.location.z -= min_z\n        bpy.context.view_layer.update()\n        print(f\"grounded tree: shifted z by {-min_z:.4f}\")\n\n    dst_dir = os.path.dirname(os.path.abspath(dst))\n    if dst_dir:\n        os.makedirs(dst_dir, exist_ok=True)\n\n    bpy.ops.export_scene.gltf(\n        filepath=dst,\n        export_format=\"GLB\",\n        export_image_format=\"JPEG\",\n        export_jpeg_quality=88,\n    )\n\n    size_mb = os.path.getsize(dst) / (1024 * 1024)\n    print(f\"exported {dst}: {size_mb:.2f} MB\")\n\n\nif __name__ == \"__main__\":\n    main()\n```",
  "finish_reason": "stop",
  "usage": {
-  "prompt_tokens": 12718,
-  "completion_tokens": 14968,
-  "total_tokens": 27686,
-  "cost": 0.262674,
+  "prompt_tokens": 2390,
+  "completion_tokens": 3094,
+  "total_tokens": 5484,
+  "cost": 0.05358,
   "is_byok": false,
   "prompt_tokens_details": {
    "cached_tokens": 0,
@@ -52,12 +24,12 @@
    "video_tokens": 0
   },
   "cost_details": {
-   "upstream_inference_cost": 0.262674,
-   "upstream_inference_prompt_cost": 0.038154,
-   "upstream_inference_completions_cost": 0.22452
+   "upstream_inference_cost": 0.05358,
+   "upstream_inference_prompt_cost": 0.00717,
+   "upstream_inference_completions_cost": 0.04641
   },
   "completion_tokens_details": {
-   "reasoning_tokens": 13146,
+   "reasoning_tokens": 1037,
    "image_tokens": 0,
    "audio_tokens": 0
   }

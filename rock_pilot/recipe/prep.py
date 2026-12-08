@@ -1,8 +1,9 @@
 """Prepare a generated rock, tree, building, or person mesh: decimate, optionally unify colour, export a light GLB.
 
-usage: <blender python> prep.py src.glb dst.glb <target tris> <r|-> <g|-> <b|-> <kind>
+usage: <blender python> prep.py src.glb dst.glb <target tris> <r|-> <g|-> <b|-> <kind> [max_tex]
   kind: rock, tree, building, or person
   r g b: target mean base colour in sRGB 0..1, or '-' to leave colour unchanged
+  max_tex: optional maximum texture size in pixels (default: 1024 for tree, 2048 otherwise)
 """
 
 import os
@@ -17,9 +18,9 @@ def parse_args():
         a = argv[argv.index("--") + 1 :]
     else:
         a = argv[1:]
-    if len(a) != 7:
+    if len(a) not in (7, 8):
         raise SystemExit(
-            "usage: prep.py src.glb dst.glb <target tris> <r|-> <g|-> <b|-> <kind>"
+            "usage: prep.py src.glb dst.glb <target tris> <r|-> <g|-> <b|-> <kind> [max_tex]"
         )
     src, dst = a[0], a[1]
     target_tris = int(a[2])
@@ -33,7 +34,10 @@ def parse_args():
         raise ValueError(
             f"kind must be 'rock', 'tree', 'building', or 'person', got {kind!r}"
         )
-    return src, dst, target_tris, target_rgb, kind
+    max_tex = int(a[7]) if len(a) == 8 else None
+    if max_tex is not None and max_tex <= 0:
+        raise ValueError(f"max_tex must be positive, got {max_tex}")
+    return src, dst, target_tris, target_rgb, kind, max_tex
 
 
 def count_tris(mesh_obj):
@@ -42,7 +46,7 @@ def count_tris(mesh_obj):
 
 
 def main():
-    src, dst, target_tris, target_rgb, kind = parse_args()
+    src, dst, target_tris, target_rgb, kind, max_tex = parse_args()
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=src)
@@ -79,7 +83,7 @@ def main():
 
     print(f"total tris: {total_before} -> {total_after}")
 
-    max_dim = 1024 if kind == "tree" else 2048
+    max_dim = max_tex if max_tex is not None else (1024 if kind == "tree" else 2048)
     processed_images = set()
 
     for mat in bpy.data.materials:
@@ -123,6 +127,20 @@ def main():
                 img.scale(new_w, new_h)
                 print(f"resize {img.name}: {w}x{h} -> {new_w}x{new_h}")
 
+            img.pack()
+
+    for img in bpy.data.images:
+        if img.name in processed_images:
+            continue
+        w, h = img.size
+        if w <= 0 or h <= 0:
+            continue
+        if max(w, h) > max_dim:
+            scale = max_dim / max(w, h)
+            new_w = max(1, int(round(w * scale)))
+            new_h = max(1, int(round(h * scale)))
+            img.scale(new_w, new_h)
+            print(f"resize {img.name}: {w}x{h} -> {new_w}x{new_h}")
             img.pack()
 
     if kind == "tree":
