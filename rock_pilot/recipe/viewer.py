@@ -280,6 +280,7 @@ const U = {
   uSeaLevel: { value: SEA_Y },
 };
 let dome = null, seaMesh = null, sunLight = null;
+let hemiIntensity = 0.7;
 const sceneBox = new THREE.Box3();
 const piecesBox = new THREE.Box3();
 const scatterBox = new THREE.Box3();
@@ -352,7 +353,8 @@ if (ROOM) {
   scene.add(rightWall);
 
   const amb = ROOM.ambient ?? 0.5;
-  scene.add(new THREE.HemisphereLight('#ffffff', ROOM.floor || '#3a3d42', 1.2 * amb));
+  hemiIntensity = 1.2 * amb;
+  scene.add(new THREE.HemisphereLight('#ffffff', ROOM.floor || '#3a3d42', hemiIntensity));
   scene.add(new THREE.AmbientLight('#ffffff', 2.4 * amb));
 
   const lights = ROOM.lights || [];
@@ -410,7 +412,7 @@ if (ROOM) {
   sunLight.castShadow = true; sunLight.shadow.mapSize.set(4096, 4096);
   sunLight.shadow.bias = -0.0004; sunLight.shadow.normalBias = 0.10; sunLight.shadow.radius = 2.5;
   scene.add(sunLight, sunLight.target);
-  const hemiIntensity = HDRI_MODE ? 0.7 * 0.35 : (FOG_MODE ? 1.6 : 0.7);
+  hemiIntensity = HDRI_MODE ? 0.7 * 0.35 : (FOG_MODE ? 1.6 : 0.7);
   scene.add(new THREE.HemisphereLight(FOG_MODE ? fogColor : '#BFC6DD', FOG_MODE ? '#485046' : '#5A5048', hemiIntensity));
 }
 
@@ -543,6 +545,39 @@ function cloneGLB(src, privateGeometry = false) {
   }
   return c;
 }
+function isAlphaMasked(mat) {
+  return !!(mat && (mat.alphaTest > 0 || mat.transparent));
+}
+function styleSlabFoliageMaterial(mat) {
+  mat.alphaTest = 0.4;
+  mat.transparent = false;
+  mat.side = THREE.DoubleSide;
+  mat.metalness = 0;
+  mat.roughness = 0.9;
+  const fill = (0.35 * Math.max(0.25, Math.min(1.0, hemiIntensity))).toFixed(4);
+  mat.customProgramCacheKey = () => 'slab-foliage-v1';
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <normal_fragment_begin>',
+        '#include <normal_fragment_begin>\nnormal = normalize( vNormal );\nnonPerturbedNormal = normal;'
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * ${fill};`
+      );
+  };
+  mat.needsUpdate = true;
+  return mat;
+}
+function makeAlphaDepthMaterial(mat) {
+  return new THREE.MeshDepthMaterial({
+    depthPacking: THREE.RGBADepthPacking,
+    map: mat.map || null,
+    alphaMap: mat.alphaMap || null,
+    alphaTest: 0.4,
+  });
+}
 function styleRock(mat) {
   mat.metalness = 0; mat.envMapIntensity = 0.5;
   if (L.rock_tint) mat.color.set(L.rock_tint);
@@ -642,6 +677,8 @@ const LH = { base: new THREE.Vector3(0, 10, -100), h: 16 };
 let refBuildingSet = false;
 async function addPiece(p, fileToUse, privateGeo = false) {
   const kind = p.kind || 'rock';
+  const usedFile = (fileToUse || p.file || '').toLowerCase();
+  const isLodMesh = usedFile.endsWith('_near.glb') || usedFile.endsWith('_far.glb');
   const g = cloneGLB(await loadGLB(fileToUse || p.file), privateGeo);
   g.updateMatrixWorld(true);
   const bb = new THREE.Box3().setFromObject(g), c = bb.getCenter(new THREE.Vector3());
@@ -708,7 +745,13 @@ async function addPiece(p, fileToUse, privateGeo = false) {
     if (!o.isMesh) return;
     o.castShadow = o.receiveShadow = true;
     if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
-    if (kind === 'rock' || kind === 'building') {
+    const mats = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
+    if (isLodMesh && mats.some(isAlphaMasked)) {
+      const styled = mats.map((m) => (isAlphaMasked(m) ? styleSlabFoliageMaterial(m.clone()) : m));
+      o.material = Array.isArray(o.material) ? styled : styled[0];
+      const alphaMat = styled.find(isAlphaMasked);
+      if (alphaMat) o.customDepthMaterial = makeAlphaDepthMaterial(alphaMat);
+    } else if (kind === 'rock' || kind === 'building') {
       if (Array.isArray(o.material)) o.material = o.material.map((m) => styleMaterialForKind(m, kind));
       else if (o.material) o.material = styleMaterialForKind(o.material, kind);
       if (kind === 'rock') rocks.push(o);
@@ -797,11 +840,17 @@ async function addScatter(S) {
     for (const prim of prims) {
       const mPrim = mCenter.clone().multiply(prim.matrixWorld);
       const baseMat = (Array.isArray(prim.material) ? prim.material[0] : prim.material).clone();
-      baseMat.metalness = 0;
+      const alphaMasked = isAlphaMasked(baseMat);
+      if (alphaMasked) {
+        styleSlabFoliageMaterial(baseMat);
+      } else {
+        baseMat.metalness = 0;
+      }
       baseMat.color.multiply(tint);
       baseMat.needsUpdate = true;
       const im = new THREE.InstancedMesh(prim.geometry, baseMat, list.length);
       im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true;
+      if (alphaMasked) im.customDepthMaterial = makeAlphaDepthMaterial(baseMat);
       for (let i = 0; i < list.length; i++) {
         const it = list[i];
         vP.set(it.x, it.y, it.z);
@@ -858,15 +907,17 @@ async function addScatter(S) {
     for (const prim of prims) {
       const mPrim = mCenter.clone().multiply(prim.matrixWorld);
       const baseMat = (Array.isArray(prim.material) ? prim.material[0] : prim.material).clone();
-      if (baseMat.alphaTest > 0 || baseMat.transparent) {
-        baseMat.alphaTest = 0.4;
-        baseMat.transparent = false;
+      const alphaMasked = isAlphaMasked(baseMat);
+      if (alphaMasked) {
+        styleSlabFoliageMaterial(baseMat);
+      } else {
+        baseMat.metalness = 0; baseMat.roughness = 0.9; baseMat.side = THREE.DoubleSide;
       }
-      baseMat.metalness = 0; baseMat.roughness = 0.9; baseMat.side = THREE.DoubleSide;
       baseMat.color.multiply(tint);
       baseMat.needsUpdate = true;
       const im = new THREE.InstancedMesh(prim.geometry, baseMat, list.length);
       im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true;
+      if (alphaMasked) im.customDepthMaterial = makeAlphaDepthMaterial(baseMat);
       for (let i = 0; i < list.length; i++) {
         const it = list[i], sy = it.h / meshH, sxz = sy * it.xz;
         const iy = ROOM ? floorY(it.x, it.z) : ((T ? terrainY(it.x, it.z) : 0) - 0.3);
