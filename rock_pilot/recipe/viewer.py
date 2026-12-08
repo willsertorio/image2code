@@ -143,11 +143,13 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const D = window.__DATA, L = D.layout, rad = THREE.MathUtils.degToRad;
+const ROOM = L.room || null;
 const SKY = L.sky || { mode: 'sunset' };
-const FOG_MODE = SKY.mode === 'fog';
-const HAS_SEA = L.sea !== false;
+const FOG_MODE = !ROOM && SKY.mode === 'fog';
+const HAS_SEA = !ROOM && L.sea !== false;
 const SEA_Y = L.sea_level_m ?? 0;
-const az = rad(L.sun.azimuth_deg), el = rad(L.sun.elevation_deg);
+const SUN_CFG = L.sun || { azimuth_deg: -125, elevation_deg: 10 };
+const az = rad(SUN_CFG.azimuth_deg), el = rad(SUN_CFG.elevation_deg);
 const SUN = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
 
 // ---------- sky + sea GLSL (colours authored in sRGB, written straight to the canvas) ----------
@@ -227,7 +229,7 @@ const scene = new THREE.Scene();
 const fogColor = new THREE.Color(SKY.color || '#eef0ea');
 if (FOG_MODE) scene.fog = new THREE.FogExp2(fogColor, SKY.density ?? 0.01);
 
-const camera = new THREE.PerspectiveCamera(L.camera.vfov_deg, innerWidth / innerHeight, 0.5, 20000);
+const camera = new THREE.PerspectiveCamera(L.camera.vfov_deg, innerWidth / innerHeight, 0.1, 20000);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.maxDistance = 1200;
 
@@ -238,43 +240,133 @@ const U = {
   uFogCol: { value: fogSrgb }, uFogMode: { value: FOG_MODE ? 1 : 0 }, uHasSea: { value: HAS_SEA ? 1 : 0 },
   uSeaLevel: { value: SEA_Y },
 };
-const rayVS = `varying vec3 vRay; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vRay = wp.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * wp; }`;
-const dome = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), new THREE.ShaderMaterial({
-  uniforms: U, side: THREE.BackSide, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: rayVS,
-  fragmentShader: `varying vec3 vRay; ${GLSL}
-    void main(){ vec3 d = normalize(vRay);
-      vec3 c = d.y >= 0.0 ? sky(d) : (uHasSea > 0.5 ? sea(cameraPosition, d) : (uFogMode > 0.5 ? uFogCol : skyBase(normalize(vec3(d.x, 0.004, d.z)))));
-      c += (hash(gl_FragCoord.xy) - 0.5) / 255.0; gl_FragColor = vec4(c, 1.0); }` }));
-dome.renderOrder = -10; dome.frustumCulled = false; scene.add(dome);
+let dome = null, seaMesh = null, sunLight = null;
+const sceneBox = new THREE.Box3();
 
-let seaMesh = null;
-if (HAS_SEA) {
-  const seaGeo = new THREE.CircleGeometry(3000, 64); seaGeo.rotateX(-Math.PI / 2);
-  seaMesh = new THREE.Mesh(seaGeo, new THREE.ShaderMaterial({
-    uniforms: U, toneMapped: false, vertexShader: rayVS,
+// ---------- room (indoors) vs sky/sun/sea (outdoors) ----------
+let roomBounds = null;
+function floorY(x, z) {
+  if (!ROOM) return 0;
+  const z0 = ROOM.z[0], z1 = ROOM.z[1];
+  const zDir = Math.sign(z1 - z0) || -1;
+  return (z - z0) * zDir * (ROOM.floor_rise_per_m || 0);
+}
+if (ROOM) {
+  const ceilCol = ROOM.ceiling || '#101114';
+  scene.background = new THREE.Color(ceilCol);
+  document.body.style.background = ceilCol;
+
+  const rx0 = Math.min(ROOM.x[0], ROOM.x[1]), rx1 = Math.max(ROOM.x[0], ROOM.x[1]);
+  const rz0 = Math.min(ROOM.z[0], ROOM.z[1]), rz1 = Math.max(ROOM.z[0], ROOM.z[1]);
+  const rw = rx1 - rx0, rd = rz1 - rz0, rh = ROOM.height_m || 9;
+  const rcx = (rx0 + rx1) * 0.5, rcz = (rz0 + rz1) * 0.5;
+  const minFloorY = Math.min(0, floorY(rcx, rz0), floorY(rcx, rz1));
+  const wallH = rh - minFloorY, wallMidY = minFloorY + wallH * 0.5;
+  roomBounds = { x0: rx0, x1: rx1, z0: rz0, z1: rz1, w: rw, d: rd, h: rh, cx: rcx, cz: rcz };
+
+  const floorMat = new THREE.MeshStandardMaterial({ color: ROOM.floor || '#3a3d42', roughness: 0.85, metalness: 0 });
+  const wallMat = new THREE.MeshStandardMaterial({ color: ROOM.walls || '#1b1c20', roughness: 0.85, metalness: 0 });
+  const ceilMat = new THREE.MeshStandardMaterial({ color: ceilCol, roughness: 0.85, metalness: 0 });
+
+  const floorGeo = new THREE.PlaneGeometry(rw, rd, 1, 1);
+  floorGeo.rotateX(-Math.PI / 2);
+  floorGeo.translate(rcx, 0, rcz);
+  const fpos = floorGeo.attributes.position;
+  for (let i = 0; i < fpos.count; i++) fpos.setY(i, floorY(fpos.getX(i), fpos.getZ(i)));
+  floorGeo.computeVertexNormals();
+  const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+  floorMesh.receiveShadow = true;
+  scene.add(floorMesh);
+
+  const ceilGeo = new THREE.PlaneGeometry(rw, rd);
+  ceilGeo.rotateX(Math.PI / 2);
+  const ceilMesh = new THREE.Mesh(ceilGeo, ceilMat);
+  ceilMesh.position.set(rcx, rh, rcz);
+  ceilMesh.receiveShadow = true;
+  scene.add(ceilMesh);
+
+  const backWall = new THREE.Mesh(new THREE.PlaneGeometry(rw, wallH), wallMat);
+  backWall.position.set(rcx, wallMidY, rz0);
+  backWall.receiveShadow = true;
+  scene.add(backWall);
+
+  const frontWall = new THREE.Mesh(new THREE.PlaneGeometry(rw, wallH), wallMat);
+  frontWall.rotation.y = Math.PI;
+  frontWall.position.set(rcx, wallMidY, rz1);
+  frontWall.receiveShadow = true;
+  scene.add(frontWall);
+
+  const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(rd, wallH), wallMat);
+  leftWall.rotation.y = Math.PI / 2;
+  leftWall.position.set(rx0, wallMidY, rcz);
+  leftWall.receiveShadow = true;
+  scene.add(leftWall);
+
+  const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(rd, wallH), wallMat);
+  rightWall.rotation.y = -Math.PI / 2;
+  rightWall.position.set(rx1, wallMidY, rcz);
+  rightWall.receiveShadow = true;
+  scene.add(rightWall);
+
+  const amb = ROOM.ambient ?? 0.5;
+  scene.add(new THREE.HemisphereLight('#ffffff', ROOM.floor || '#3a3d42', 1.2 * amb));
+  scene.add(new THREE.AmbientLight('#ffffff', 2.4 * amb));
+
+  const lights = ROOM.lights || [];
+  lights.forEach((lt, idx) => {
+    const pl = new THREE.PointLight(lt.color || '#fff1dd', 2.0 * (lt.intensity ?? 1.0), 0, 0);
+    pl.position.fromArray(lt.pos || [rcx, rh - 0.5, rcz]);
+    if (idx < 2) {
+      pl.castShadow = true;
+      pl.shadow.mapSize.set(1024, 1024);
+      pl.shadow.bias = -0.002;
+      pl.shadow.normalBias = 0.05;
+      pl.shadow.radius = 3;
+    }
+    scene.add(pl);
+  });
+
+  controls.maxDistance = 0.5 * Math.hypot(rw, rh, rd);
+  sceneBox.expandByPoint(new THREE.Vector3(rx0, minFloorY, rz0));
+  sceneBox.expandByPoint(new THREE.Vector3(rx1, rh, rz1));
+} else {
+  const rayVS = `varying vec3 vRay; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vRay = wp.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * wp; }`;
+  dome = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), new THREE.ShaderMaterial({
+    uniforms: U, side: THREE.BackSide, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: rayVS,
     fragmentShader: `varying vec3 vRay; ${GLSL}
-      void main(){ vec3 c = sea(cameraPosition, normalize(vRay)); c += (hash(gl_FragCoord.xy) - 0.5) / 255.0; gl_FragColor = vec4(c, 1.0); }` }));
-  seaMesh.frustumCulled = false; scene.add(seaMesh);
-}
+      void main(){ vec3 d = normalize(vRay);
+        vec3 c = d.y >= 0.0 ? sky(d) : (uHasSea > 0.5 ? sea(cameraPosition, d) : (uFogMode > 0.5 ? uFogCol : skyBase(normalize(vec3(d.x, 0.004, d.z)))));
+        c += (hash(gl_FragCoord.xy) - 0.5) / 255.0; gl_FragColor = vec4(c, 1.0); }` }));
+  dome.renderOrder = -10; dome.frustumCulled = false; scene.add(dome);
 
-// environment light from the sky
-{
-  const es = new THREE.Scene();
-  es.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), new THREE.ShaderMaterial({
-    uniforms: U, side: THREE.BackSide, vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `varying vec3 vDir; ${GLSL}
-      void main(){ vec3 d = normalize(vDir);
-        vec3 low = uFogMode > 0.5 ? toLin(uFogCol) * 0.35 : vec3(0.03, 0.035, 0.045);
-        gl_FragColor = vec4(d.y >= 0.0 ? toLin(skyBase(d)) : low, 1.0); }` })));
-  const pm = new THREE.PMREMGenerator(renderer);
-  scene.environment = pm.fromScene(es, 0, 1, 500).texture; pm.dispose();
-  scene.environmentIntensity = FOG_MODE ? 0.5 : 0.6;
+  if (HAS_SEA) {
+    const seaGeo = new THREE.CircleGeometry(3000, 64); seaGeo.rotateX(-Math.PI / 2);
+    seaMesh = new THREE.Mesh(seaGeo, new THREE.ShaderMaterial({
+      uniforms: U, toneMapped: false, vertexShader: rayVS,
+      fragmentShader: `varying vec3 vRay; ${GLSL}
+        void main(){ vec3 c = sea(cameraPosition, normalize(vRay)); c += (hash(gl_FragCoord.xy) - 0.5) / 255.0; gl_FragColor = vec4(c, 1.0); }` }));
+    seaMesh.frustumCulled = false; scene.add(seaMesh);
+  }
+
+  // environment light from the sky
+  {
+    const es = new THREE.Scene();
+    es.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), new THREE.ShaderMaterial({
+      uniforms: U, side: THREE.BackSide, vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `varying vec3 vDir; ${GLSL}
+        void main(){ vec3 d = normalize(vDir);
+          vec3 low = uFogMode > 0.5 ? toLin(uFogCol) * 0.35 : vec3(0.03, 0.035, 0.045);
+          gl_FragColor = vec4(d.y >= 0.0 ? toLin(skyBase(d)) : low, 1.0); }` })));
+    const pm = new THREE.PMREMGenerator(renderer);
+    scene.environment = pm.fromScene(es, 0, 1, 500).texture; pm.dispose();
+    scene.environmentIntensity = FOG_MODE ? 0.5 : 0.6;
+  }
+  sunLight = new THREE.DirectionalLight(FOG_MODE ? '#F4F6F0' : '#FFBE8A', FOG_MODE ? 1.2 : 4.2);
+  sunLight.castShadow = true; sunLight.shadow.mapSize.set(4096, 4096);
+  sunLight.shadow.bias = -0.0004; sunLight.shadow.normalBias = 0.10; sunLight.shadow.radius = 2.5;
+  scene.add(sunLight, sunLight.target);
+  scene.add(new THREE.HemisphereLight(FOG_MODE ? fogColor : '#BFC6DD', FOG_MODE ? '#485046' : '#5A5048', FOG_MODE ? 1.6 : 0.7));
 }
-const sunLight = new THREE.DirectionalLight(FOG_MODE ? '#F4F6F0' : '#FFBE8A', FOG_MODE ? 1.2 : 4.2);
-sunLight.castShadow = true; sunLight.shadow.mapSize.set(4096, 4096);
-sunLight.shadow.bias = -0.0004; sunLight.shadow.normalBias = 0.10; sunLight.shadow.radius = 2.5;
-scene.add(sunLight, sunLight.target);
-scene.add(new THREE.HemisphereLight(FOG_MODE ? fogColor : '#BFC6DD', FOG_MODE ? '#485046' : '#5A5048', FOG_MODE ? 1.6 : 0.7));
 
 // ---------- terrain ----------
 function hash2(ix, iz, seed) {
@@ -289,7 +381,7 @@ function vnoise(x, z, seed) {
   const c = hash2(ix, iz + 1, seed), d = hash2(ix + 1, iz + 1, seed);
   return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
 }
-const T = L.terrain || null;
+const T = ROOM ? null : (L.terrain || null);
 const T_ZNEAR = T ? Math.max(T.z[0], T.z[1]) : 0;
 function terrainY(x, z) {
   if (!T) return 0;
@@ -297,7 +389,6 @@ function terrainY(x, z) {
   const n = (0.7 * vnoise(x / 90, z / 90, s) + 0.3 * vnoise(x / 30, z / 30, s + 101)) * 2 - 1;
   return (T.y_at_near || 0) + (T.rise_per_m || 0) * (T_ZNEAR - z) + (T.cross_rise_per_m || 0) * x + (T.noise_m || 0) * n;
 }
-const sceneBox = new THREE.Box3();
 if (T) {
   const x0 = Math.min(T.x[0], T.x[1]), x1 = Math.max(T.x[0], T.x[1]);
   const z0 = Math.min(T.z[0], T.z[1]), z1 = Math.max(T.z[0], T.z[1]);
@@ -430,6 +521,7 @@ function groundPiece(holder, depth) {
 }
 const ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0);
 function groundAt(x, z, objs = rocks) {
+  if (ROOM) return floorY(x, z);
   if (objs.length) {
     ray.set(new THREE.Vector3(x, 500, z), DOWN);
     const h = ray.intersectObjects(objs, true);
@@ -487,7 +579,10 @@ async function addPiece(p) {
   }
   holder.rotation.y = rad(p.yaw_deg || 0);
   const pos = p.pos || [0, 0, 0];
-  if (kind === 'person') {
+  if (ROOM) {
+    const py = floorY(pos[0], pos[2]) + (p.y != null ? p.y : (pos[1] || 0));
+    holder.position.set(pos[0], py, pos[2]);
+  } else if (kind === 'person') {
     let px = pos[0], pz = pos[2];
     let hitB = null;
     for (const b of buildings) {
@@ -528,9 +623,9 @@ async function addPiece(p) {
     } else {
       gy = groundAt(px, pz) ?? 0;
     }
-    holder.position.set(px, gy, pz);
+    holder.position.set(px, gy + (p.y != null ? p.y : 0), pz);
   } else {
-    holder.position.fromArray(pos);
+    holder.position.set(pos[0], p.y != null ? p.y : pos[1], pos[2]);
   }
   holder.traverse((o) => {
     if (!o.isMesh) return;
@@ -548,10 +643,10 @@ async function addPiece(p) {
     }
   });
   scene.add(holder); holder.updateMatrixWorld(true);
-  if (kind === 'rock' && (p.to_sea === true || (p.to_sea !== false && HAS_SEA))) {
+  if (!ROOM && kind === 'rock' && (p.to_sea === true || (p.to_sea !== false && HAS_SEA))) {
     groundPiece(holder, p.sea_depth ?? 2.5);
   }
-  if (kind === 'building') {
+  if (!ROOM && kind === 'building') {
     if (p.on_piece) seatHost(pieces[p.on_piece], holder, holder.position.y, p.seat_piece !== false);
     const bbb = new THREE.Box3().setFromObject(holder);
     buildings.push({ box: bbb, baseY: holder.position.y });
@@ -564,7 +659,7 @@ async function addPiece(p) {
   pieces[p.name] = holder; sceneBox.expandByObject(holder);
 }
 
-// ---------- scatter (instanced trees: GLB meshes or PNG cards) ----------
+// ---------- scatter (instanced trees: GLB meshes or PNG cards, plus regular "rows" layout) ----------
 function makeRng(seed) {
   let a = (seed >>> 0) || 1;
   return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
@@ -572,6 +667,77 @@ function makeRng(seed) {
 }
 async function addScatter(S) {
   const files = S.files || []; if (!files.length) return;
+  const tint = new THREE.Color(S.tint || '#ffffff');
+  const mInst = new THREE.Matrix4(), mFull = new THREE.Matrix4(), qY = new THREE.Quaternion(), vP = new THREE.Vector3(), vS = new THREE.Vector3(), cTmp = new THREE.Color();
+  const up = new THREE.Vector3(0, 1, 0);
+
+  if (S.layout === 'rows') {
+    const glbFile = files[0];
+    const rows = S.rows || 1, perRow = S.per_row || 1;
+    const rowGap = S.row_gap_m ?? 1.0, seatGap = S.seat_gap_m ?? 0.6;
+    const origin = S.origin || [0, 0];
+    const rowDir = rad(S.row_dir_deg || 0);
+    const cosA = Math.cos(rowDir), sinA = Math.sin(rowDir);
+    const faceYaw = rad(S.face_deg || 0);
+    const aislesAfter = Array.isArray(S.aisles_after) ? S.aisles_after : [];
+    const aisleM = S.aisle_m || 0;
+    const curveM = S.curve_m || 0;
+    const targetH = Array.isArray(S.height_m) ? S.height_m[0] : (S.height_m || 1);
+
+    const seatX = [];
+    for (let s = 0; s < perRow; s++) {
+      let extra = 0;
+      for (const a of aislesAfter) { if (s >= a) extra += aisleM; }
+      seatX.push(s * seatGap + extra);
+    }
+    const minX = seatX[0], maxX = seatX[seatX.length - 1];
+    const midX = (minX + maxX) * 0.5, halfW = (maxX - minX) * 0.5;
+    const curveSign = rowGap >= 0 ? 1 : -1;
+
+    const list = [];
+    for (let r = 0; r < rows; r++) {
+      for (let s = 0; s < perRow; s++) {
+        const lx = seatX[s] - midX;
+        const u = halfW > 1e-6 ? lx / halfW : 0;
+        const lz = -r * rowGap - curveM * u * u * curveSign;
+        const wx = origin[0] + lx * cosA + lz * sinA;
+        const wz = origin[1] - lx * sinA + lz * cosA;
+        const wy = ROOM ? floorY(wx, wz) : (T ? terrainY(wx, wz) : 0);
+        list.push({ x: wx, y: wy, z: wz });
+      }
+    }
+    if (!list.length) return;
+
+    const src = await loadGLB(glbFile);
+    const bb = new THREE.Box3().setFromObject(src), c = bb.getCenter(new THREE.Vector3());
+    const meshH = Math.max(0.01, bb.max.y - bb.min.y);
+    const scale = targetH / meshH;
+    const mCenter = new THREE.Matrix4().makeTranslation(-c.x, -bb.min.y, -c.z);
+    const prims = [];
+    src.traverse((o) => { if (o.isMesh) prims.push(o); });
+    qY.setFromAxisAngle(up, faceYaw);
+    vS.set(scale, scale, scale);
+    for (const prim of prims) {
+      const mPrim = mCenter.clone().multiply(prim.matrixWorld);
+      const baseMat = (Array.isArray(prim.material) ? prim.material[0] : prim.material).clone();
+      baseMat.metalness = 0;
+      baseMat.color.multiply(tint);
+      baseMat.needsUpdate = true;
+      const im = new THREE.InstancedMesh(prim.geometry, baseMat, list.length);
+      im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true;
+      for (let i = 0; i < list.length; i++) {
+        const it = list[i];
+        vP.set(it.x, it.y, it.z);
+        mInst.compose(vP, qY, vS);
+        mFull.multiplyMatrices(mInst, mPrim);
+        im.setMatrixAt(i, mFull);
+      }
+      im.instanceMatrix.needsUpdate = true;
+      scene.add(im);
+    }
+    return;
+  }
+
   const rng = makeRng(S.seed || 1);
   const weights = S.weights && S.weights.length === files.length ? S.weights : files.map(() => 1);
   const wSum = weights.reduce((a, b) => a + b, 0);
@@ -601,9 +767,6 @@ async function addScatter(S) {
     placed++;
   }
 
-  const tint = new THREE.Color(S.tint || '#ffffff');
-  const mInst = new THREE.Matrix4(), mFull = new THREE.Matrix4(), qY = new THREE.Quaternion(), vP = new THREE.Vector3(), vS = new THREE.Vector3(), cTmp = new THREE.Color();
-  const up = new THREE.Vector3(0, 1, 0);
   const camPos = L.camera.pos || [0, 0, 0];
   const lodFarM = S.lod_far_m != null ? Number(S.lod_far_m) : null;
 
@@ -629,7 +792,8 @@ async function addScatter(S) {
       im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true;
       for (let i = 0; i < list.length; i++) {
         const it = list[i], sy = it.h / meshH, sxz = sy * it.xz;
-        vP.set(it.x, (T ? terrainY(it.x, it.z) : 0) - 0.3, it.z);
+        const iy = ROOM ? floorY(it.x, it.z) : ((T ? terrainY(it.x, it.z) : 0) - 0.3);
+        vP.set(it.x, iy, it.z);
         qY.setFromAxisAngle(up, it.yaw); vS.set(sxz, sy, sxz);
         mInst.compose(vP, qY, vS);
         mFull.multiplyMatrices(mInst, mPrim);
@@ -684,7 +848,8 @@ async function addScatter(S) {
       });
       for (let i = 0; i < list.length; i++) {
         const it = list[i], sy = it.h, sxz = it.h * it.xz;
-        vP.set(it.x, (T ? terrainY(it.x, it.z) : 0) - 0.2, it.z);
+        const iy = ROOM ? floorY(it.x, it.z) : ((T ? terrainY(it.x, it.z) : 0) - 0.2);
+        vP.set(it.x, iy, it.z);
         qY.setFromAxisAngle(up, it.yaw);
         vS.set(sxz, sy, sxz);
         mInst.compose(vP, qY, vS);
@@ -704,7 +869,7 @@ async function addScatter(S) {
     if (farFile) {
       const nearList = [], farList = [];
       for (const it of list) {
-        const iy = T ? terrainY(it.x, it.z) : 0;
+        const iy = ROOM ? floorY(it.x, it.z) : (T ? terrainY(it.x, it.z) : 0);
         const dist = Math.hypot(it.x - camPos[0], iy - camPos[1], it.z - camPos[2]);
         if (dist > lodFarM) farList.push(it); else nearList.push(it);
       }
@@ -741,7 +906,7 @@ async function addAssets(A) {
   g.position.add(target.clone().sub(base)); g.updateMatrixWorld(true);
   LH.base.copy(target); LH.h = bb.max.y - bb.min.y;
   const host = pieces[A.on_piece];
-  seatHost(host, lh, target.y, A.seat_piece !== false);
+  if (!ROOM) seatHost(host, lh, target.y, A.seat_piece !== false);
   for (const n of ['person', 'handrail']) {
     const o = byName(g, n); if (!o) continue;
     const ob = new THREE.Box3().setFromObject(o), oc = ob.getCenter(new THREE.Vector3());
@@ -754,47 +919,78 @@ async function addAssets(A) {
 }
 
 // ---------- views ----------
-const HAS_REF = !!L.assets || (L.pieces || []).some((p) => p.kind === 'building');
+const HAS_REF = !ROOM && (!!L.assets || (L.pieces || []).some((p) => p.kind === 'building'));
 const views = HAS_REF ? ['Photo', 'Orbit', 'Back', 'Drone', 'Standing', 'Top'] : ['Photo', 'Orbit', 'Drone', 'Walk', 'Top'];
 function setView(name) {
   const P = new THREE.Vector3().fromArray(L.camera.pos), p = rad(L.camera.pitch_up_deg || 0);
-  const mid = HAS_REF
-    ? LH.base.clone().add(new THREE.Vector3(0, LH.h / 2, 0))
-    : new THREE.Vector3(P.x, groundAt(P.x, P.z - 150) ?? 0, P.z - 150);
-  let pos, tgt = mid, fov = 40;
-  const polar = (dist, azDeg, elDeg) => mid.clone().add(new THREE.Vector3(
-    Math.sin(rad(azDeg)) * Math.cos(rad(elDeg)), Math.sin(rad(elDeg)), Math.cos(rad(azDeg)) * Math.cos(rad(elDeg))).multiplyScalar(dist));
-  if (name === 'Orbit') pos = HAS_REF ? polar(120, 45, 25) : polar(140, 45, 30);
-  else if (name === 'Back') pos = polar(110, 200, 6);
-  else if (name === 'Drone') {
-    if (HAS_REF) pos = polar(70, -12, 48);
-    else {
-      const gy = groundAt(P.x, P.z - 60) ?? P.y;
-      pos = new THREE.Vector3(P.x, gy + 95, P.z - 30);
-      tgt = new THREE.Vector3(P.x, groundAt(P.x, P.z - 180) ?? 0, P.z - 180);
-    }
-  } else if (name === 'Standing') {
-    const dir = new THREE.Vector3(P.x - LH.base.x, 0, P.z - LH.base.z).normalize();
-    pos = LH.base.clone().addScaledVector(dir, 22); pos.y = LH.base.y + 7;
-    tgt = LH.base.clone().add(new THREE.Vector3(0, 2, 0));
-  } else if (name === 'Walk') {
-    const wx = P.x, wz = P.z - 60, wy = (groundAt(wx, wz) ?? 0) + 1.7;
-    pos = new THREE.Vector3(wx, wy, wz);
-    tgt = new THREE.Vector3(wx, wy, wz - 60);
-    fov = 45;
-  } else if (name === 'Top') {
-    if (FOG_MODE) {
-      const gx = P.x, gz = P.z - 150, gy = groundAt(gx, gz) ?? 0;
-      tgt = new THREE.Vector3(gx, gy, gz);
-      pos = new THREE.Vector3(gx, gy + 140, gz + 0.5);
+  let pos, tgt, fov = 40;
+  if (ROOM && name !== 'Photo') {
+    const b = roomBounds;
+    const midY = floorY(b.cx, b.cz) + 1.5;
+    tgt = new THREE.Vector3(b.cx, midY, b.cz);
+    if (name === 'Orbit') {
+      pos = new THREE.Vector3(
+        b.cx + b.w * 0.35,
+        Math.min(b.h - 0.6, midY + b.h * 0.35),
+        b.cz + b.d * 0.35
+      );
+      fov = 50;
+    } else if (name === 'Drone') {
+      pos = new THREE.Vector3(b.cx, b.h - 0.4, b.cz + b.d * 0.32);
+      tgt = new THREE.Vector3(b.cx, floorY(b.cx, b.cz - b.d * 0.15) + 1.0, b.cz - b.d * 0.15);
+      fov = 55;
+    } else if (name === 'Walk') {
+      const wx = b.cx, wz = b.cz + b.d * 0.25, wy = floorY(wx, wz) + 1.6;
+      pos = new THREE.Vector3(wx, wy, wz);
+      tgt = new THREE.Vector3(b.cx, floorY(b.cx, b.cz - b.d * 0.25) + 1.6, b.cz - b.d * 0.25);
+      fov = 50;
+    } else if (name === 'Top') {
+      pos = new THREE.Vector3(b.cx, b.h - 0.35, b.cz + 0.1);
+      tgt = new THREE.Vector3(b.cx, floorY(b.cx, b.cz), b.cz);
+      fov = 65;
     } else {
-      const c = sceneBox.getCenter(new THREE.Vector3()), s = sceneBox.getSize(new THREE.Vector3());
-      tgt = new THREE.Vector3(c.x, 0, c.z);
-      pos = new THREE.Vector3(c.x, Math.max(s.x, s.z) * 0.75 / Math.tan(rad(20)), c.z + 0.5);
+      name = 'Photo'; pos = P; fov = L.camera.vfov_deg;
+      tgt = P.clone().add(new THREE.Vector3(0, Math.sin(p), -Math.cos(p)).multiplyScalar(10));
     }
   } else {
-    name = 'Photo'; pos = P; fov = L.camera.vfov_deg;
-    tgt = P.clone().add(new THREE.Vector3(0, Math.sin(p), -Math.cos(p)).multiplyScalar(60));
+    const mid = HAS_REF
+      ? LH.base.clone().add(new THREE.Vector3(0, LH.h / 2, 0))
+      : new THREE.Vector3(P.x, groundAt(P.x, P.z - 150) ?? 0, P.z - 150);
+    tgt = mid;
+    const polar = (dist, azDeg, elDeg) => mid.clone().add(new THREE.Vector3(
+      Math.sin(rad(azDeg)) * Math.cos(rad(elDeg)), Math.sin(rad(elDeg)), Math.cos(rad(azDeg)) * Math.cos(rad(elDeg))).multiplyScalar(dist));
+    if (name === 'Orbit') pos = HAS_REF ? polar(120, 45, 25) : polar(140, 45, 30);
+    else if (name === 'Back') pos = polar(110, 200, 6);
+    else if (name === 'Drone') {
+      if (HAS_REF) pos = polar(70, -12, 48);
+      else {
+        const gy = groundAt(P.x, P.z - 60) ?? P.y;
+        pos = new THREE.Vector3(P.x, gy + 95, P.z - 30);
+        tgt = new THREE.Vector3(P.x, groundAt(P.x, P.z - 180) ?? 0, P.z - 180);
+      }
+    } else if (name === 'Standing') {
+      const dir = new THREE.Vector3(P.x - LH.base.x, 0, P.z - LH.base.z).normalize();
+      pos = LH.base.clone().addScaledVector(dir, 22); pos.y = LH.base.y + 7;
+      tgt = LH.base.clone().add(new THREE.Vector3(0, 2, 0));
+    } else if (name === 'Walk') {
+      const wx = P.x, wz = P.z - 60, wy = (groundAt(wx, wz) ?? 0) + 1.7;
+      pos = new THREE.Vector3(wx, wy, wz);
+      tgt = new THREE.Vector3(wx, wy, wz - 60);
+      fov = 45;
+    } else if (name === 'Top') {
+      if (FOG_MODE) {
+        const gx = P.x, gz = P.z - 150, gy = groundAt(gx, gz) ?? 0;
+        tgt = new THREE.Vector3(gx, gy, gz);
+        pos = new THREE.Vector3(gx, gy + 140, gz + 0.5);
+      } else {
+        const c = sceneBox.getCenter(new THREE.Vector3()), s = sceneBox.getSize(new THREE.Vector3());
+        tgt = new THREE.Vector3(c.x, 0, c.z);
+        pos = new THREE.Vector3(c.x, Math.max(s.x, s.z) * 0.75 / Math.tan(rad(20)), c.z + 0.5);
+      }
+    } else {
+      name = 'Photo'; pos = P; fov = L.camera.vfov_deg;
+      tgt = P.clone().add(new THREE.Vector3(0, Math.sin(p), -Math.cos(p)).multiplyScalar(ROOM ? 10 : 60));
+    }
   }
   camera.fov = fov; camera.updateProjectionMatrix();
   camera.position.copy(pos); controls.target.copy(tgt); controls.update();
@@ -826,11 +1022,20 @@ const showStat = () => { stat.textContent = renderer.info.render.triangles.toLoc
 function renderFrame() {
   U.uTime.value = clock.getElapsedTime();
   controls.update();
-  let minY = HAS_SEA ? SEA_Y + 0.5 : -Infinity;
-  if (T) minY = Math.max(minY, terrainY(camera.position.x, camera.position.z) + 0.8);
-  if (camera.position.y < minY) camera.position.y = minY;
-  dome.position.copy(camera.position);
-  if (seaMesh) seaMesh.position.set(camera.position.x, SEA_Y, camera.position.z);
+  if (ROOM) {
+    const b = roomBounds;
+    camera.position.x = Math.min(b.x1 - 0.2, Math.max(b.x0 + 0.2, camera.position.x));
+    camera.position.z = Math.min(b.z1 - 0.2, Math.max(b.z0 + 0.2, camera.position.z));
+    const minY = floorY(camera.position.x, camera.position.z) + 0.3;
+    const maxY = b.h - 0.2;
+    camera.position.y = Math.min(maxY, Math.max(minY, camera.position.y));
+  } else {
+    let minY = HAS_SEA ? SEA_Y + 0.5 : -Infinity;
+    if (T) minY = Math.max(minY, terrainY(camera.position.x, camera.position.z) + 0.8);
+    if (camera.position.y < minY) camera.position.y = minY;
+    if (dome) dome.position.copy(camera.position);
+    if (seaMesh) seaMesh.position.set(camera.position.x, SEA_Y, camera.position.z);
+  }
   renderer.render(scene, camera);
 }
 function tick() {
@@ -854,18 +1059,20 @@ function tick() {
   if (L.assets) await addAssets(L.assets);
   for (const s of L.scatter || []) await addScatter(s);
   if (sceneBox.isEmpty()) sceneBox.set(new THREE.Vector3(-50, 0, -150), new THREE.Vector3(50, 30, 0));
-  const sc = sunLight.shadow.camera;
-  if (T) {
-    const P = new THREE.Vector3().fromArray(L.camera.pos);
-    const ctr = new THREE.Vector3(P.x, terrainY(P.x, P.z - 150) + 15, P.z - 150), R = 160;
-    sunLight.target.position.copy(ctr);
-    sunLight.position.copy(ctr).addScaledVector(SUN, R * 2.5);
-    sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 0.5; sc.far = R * 5; sc.updateProjectionMatrix();
-  } else {
-    const sph = sceneBox.getBoundingSphere(new THREE.Sphere()), R = sph.radius * 1.05;
-    sunLight.target.position.copy(sph.center);
-    sunLight.position.copy(sph.center).addScaledVector(SUN, R * 2);
-    sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 0.5; sc.far = R * 4; sc.updateProjectionMatrix();
+  if (sunLight) {
+    const sc = sunLight.shadow.camera;
+    if (T) {
+      const P = new THREE.Vector3().fromArray(L.camera.pos);
+      const ctr = new THREE.Vector3(P.x, terrainY(P.x, P.z - 150) + 15, P.z - 150), R = 160;
+      sunLight.target.position.copy(ctr);
+      sunLight.position.copy(ctr).addScaledVector(SUN, R * 2.5);
+      sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 0.5; sc.far = R * 5; sc.updateProjectionMatrix();
+    } else {
+      const sph = sceneBox.getBoundingSphere(new THREE.Sphere()), R = sph.radius * 1.05;
+      sunLight.target.position.copy(sph.center);
+      sunLight.position.copy(sph.center).addScaledVector(SUN, R * 2);
+      sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 0.5; sc.far = R * 4; sc.updateProjectionMatrix();
+    }
   }
   const want = new URLSearchParams(location.search).get('view');
   setView(views.find((v) => v.toLowerCase() === (want || '').toLowerCase()) || 'Photo');
