@@ -1,0 +1,301 @@
+{
+  "pieces": [
+    {
+      "name": "central_peak",
+      "kind": "rock",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "left_ridge",
+      "kind": "rock",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": true,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "right_ridge",
+      "kind": "rock",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": true,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "fg_left_mass",
+      "kind": "rock",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": true,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "fg_right_mound",
+      "kind": "rock",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "massif_base",
+      "kind": "rock",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "spire_peak",
+      "kind": "rock",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "long_ridge",
+      "kind": "rock",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "alpine_chalet",
+      "kind": "building",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "alpine_church",
+      "kind": "building",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    }
+  ],
+  "totals": {
+    "cutouts_made": 0,
+    "meshes_made": 0,
+    "prepared_made": 0,
+    "seconds": 0.0,
+    "cost_usd": 0.0
+  }
+}
