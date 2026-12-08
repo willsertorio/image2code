@@ -1,166 +1,325 @@
 {
-  "photo": "photo.png",
-  "camera": {
-    "pos": [0, 42.0, 0],
-    "pitch_up_deg": 7.2,
-    "vfov_deg": 28
-  },
-  "sun": {
-    "azimuth_deg": 35,
-    "elevation_deg": 42
-  },
-  "exposure": 0.92,
-  "sky": {
-    "mode": "fog",
-    "color": "#f5f4f0",
-    "density": 0.0092
-  },
-  "sea": false,
-  "terrain": {
-    "color": "#17231d",
-    "x": [-320, 320],
-    "z": [220, -360],
-    "y_at_near": -52.8,
-    "rise_per_m": 0.24,
-    "cross_rise_per_m": 0.015,
-    "noise_m": 6,
-    "seed": 3
-  },
-  "library": [
-    {
-      "name": "fir",
-      "source": "polyhaven",
-      "asset": "fir_tree_01",
-      "as": "mesh"
-    },
-    {
-      "name": "fir_young",
-      "source": "polyhaven",
-      "asset": "fir_sapling_medium",
-      "as": "mesh"
-    },
-    {
-      "name": "pine",
-      "source": "polyhaven",
-      "asset": "pine_sapling_medium",
-      "as": "mesh"
-    }
+ "photo": "photo.png",
+ "camera": {
+  "pos": [
+   0,
+   42.0,
+   0
   ],
-  "generate": [],
-  "pieces": [],
-  "scatter": [
-    {
-      "files": [
-        "meshes/fir_*_near.glb",
-        "meshes/fir_young_*_near.glb",
-        "meshes/pine_*_near.glb"
-      ],
-      "weights": [6, 3, 1],
-      "count": 1150,
-      "x": [-130, 130],
-      "z": [-35, -170],
-      "height_m": [22, 36],
-      "min_gap_m": 3.8,
-      "lod_far_m": 120,
-      "seed": 1,
-      "tint": "#3f5c52"
-    },
-    {
-      "files": [
-        "meshes/fir_*_near.glb",
-        "meshes/fir_young_*_near.glb",
-        "meshes/pine_*_near.glb"
-      ],
-      "weights": [3, 6, 1],
-      "count": 350,
-      "x": [-100, 100],
-      "z": [-30, -110],
-      "height_m": [15, 25],
-      "min_gap_m": 3.2,
-      "lod_far_m": 120,
-      "seed": 2,
-      "tint": "#476659"
-    },
-    {
-      "files": [
-        "meshes/fir_*_near.glb",
-        "meshes/fir_young_*_near.glb",
-        "meshes/pine_*_near.glb"
-      ],
-      "weights": [5, 4, 1],
-      "count": 650,
-      "x": [-140, 140],
-      "z": [35, -35],
-      "height_m": [18, 28],
-      "min_gap_m": 3.8,
-      "lod_far_m": 120,
-      "seed": 7,
-      "tint": "#426055"
-    },
-    {
-      "files": [
-        "meshes/fir_*_near.glb",
-        "meshes/fir_young_*_near.glb",
-        "meshes/pine_*_near.glb"
-      ],
-      "weights": [6, 2, 2],
-      "count": 650,
-      "x": [-180, 180],
-      "z": [-170, -280],
-      "height_m": [24, 38],
-      "min_gap_m": 4.5,
-      "lod_far_m": 120,
-      "seed": 3,
-      "tint": "#3f5c52"
-    },
-    {
-      "files": [
-        "meshes/fir_*_near.glb",
-        "meshes/fir_young_*_near.glb",
-        "meshes/pine_*_near.glb"
-      ],
-      "weights": [6, 3, 1],
-      "count": 450,
-      "x": [-140, 140],
-      "z": [150, 35],
-      "height_m": [20, 34],
-      "min_gap_m": 4.5,
-      "lod_far_m": 120,
-      "seed": 6,
-      "tint": "#3f5c52"
-    },
-    {
-      "files": [
-        "meshes/fir_*_near.glb",
-        "meshes/fir_young_*_near.glb",
-        "meshes/pine_*_near.glb"
-      ],
-      "weights": [6, 3, 1],
-      "count": 350,
-      "x": [-230, -130],
-      "z": [120, -220],
-      "height_m": [20, 35],
-      "min_gap_m": 4.5,
-      "lod_far_m": 120,
-      "seed": 4,
-      "tint": "#3f5c52"
-    },
-    {
-      "files": [
-        "meshes/fir_*_near.glb",
-        "meshes/fir_young_*_near.glb",
-        "meshes/pine_*_near.glb"
-      ],
-      "weights": [6, 3, 1],
-      "count": 350,
-      "x": [130, 230],
-      "z": [120, -220],
-      "height_m": [20, 35],
-      "min_gap_m": 4.5,
-      "lod_far_m": 120,
-      "seed": 5,
-      "tint": "#3f5c52"
-    }
+  "pitch_up_deg": 7.8,
+  "vfov_deg": 28
+ },
+ "sun": {
+  "azimuth_deg": 20,
+  "elevation_deg": 38
+ },
+ "exposure": 0.88,
+ "sky": {
+  "mode": "fog",
+  "color": "#f6f1eb",
+  "density": 0.0076
+ },
+ "sea": false,
+ "terrain": {
+  "color": "#0e1812",
+  "x": [
+   -320,
+   320
   ],
-  "assets": null
+  "z": [
+   220,
+   -360
+  ],
+  "y_at_near": -58.3,
+  "rise_per_m": 0.265,
+  "cross_rise_per_m": 0.005,
+  "noise_m": 6,
+  "seed": 3
+ },
+ "library": [
+  {
+   "name": "fir",
+   "source": "polyhaven",
+   "asset": "fir_tree_01",
+   "as": "mesh"
+  },
+  {
+   "name": "fir_young",
+   "source": "polyhaven",
+   "asset": "fir_sapling_medium",
+   "as": "mesh"
+  },
+  {
+   "name": "pine",
+   "source": "polyhaven",
+   "asset": "pine_sapling_medium",
+   "as": "mesh"
+  }
+ ],
+ "generate": [],
+ "pieces": [],
+ "scatter": [
+  {
+   "files": [
+    "meshes/fir_*_near.glb",
+    "meshes/fir_young_*_near.glb",
+    "meshes/pine_*_near.glb"
+   ],
+   "weights": [
+    8,
+    2,
+    1
+   ],
+   "count": 1100,
+   "x": [
+    -130,
+    130
+   ],
+   "z": [
+    -45,
+    -170
+   ],
+   "height_m": [
+    22,
+    35
+   ],
+   "min_gap_m": 3.6,
+   "lod_far_m": 120,
+   "seed": 1,
+   "foliage_rgb": "#12261a"
+  },
+  {
+   "files": [
+    "meshes/fir_*_near.glb",
+    "meshes/fir_young_*_near.glb",
+    "meshes/pine_*_near.glb"
+   ],
+   "weights": [
+    5,
+    4,
+    1
+   ],
+   "count": 450,
+   "x": [
+    -110,
+    110
+   ],
+   "z": [
+    -25,
+    -100
+   ],
+   "height_m": [
+    16,
+    26
+   ],
+   "min_gap_m": 3.0,
+   "lod_far_m": 120,
+   "seed": 2,
+   "foliage_rgb": "#112418"
+  },
+  {
+   "files": [
+    "meshes/fir_*_near.glb",
+    "meshes/fir_young_*_near.glb",
+    "meshes/pine_*_near.glb"
+   ],
+   "weights": [
+    7,
+    3,
+    1
+   ],
+   "count": 700,
+   "x": [
+    -130,
+    130
+   ],
+   "z": [
+    35,
+    -30
+   ],
+   "height_m": [
+    18,
+    28
+   ],
+   "min_gap_m": 3.4,
+   "lod_far_m": 120,
+   "seed": 7,
+   "foliage_rgb": "#12261a"
+  },
+  {
+   "files": [
+    "meshes/fir_*_near.glb",
+    "meshes/fir_young_*_near.glb",
+    "meshes/pine_*_near.glb"
+   ],
+   "weights": [
+    8,
+    2,
+    1
+   ],
+   "count": 450,
+   "x": [
+    -70,
+    90
+   ],
+   "z": [
+    -170,
+    -290
+   ],
+   "height_m": [
+    28,
+    42
+   ],
+   "min_gap_m": 4.2,
+   "lod_far_m": 120,
+   "seed": 3,
+   "foliage_rgb": "#14291c"
+  },
+  {
+   "files": [
+    "meshes/fir_*_near.glb",
+    "meshes/fir_young_*_near.glb",
+    "meshes/pine_*_near.glb"
+   ],
+   "weights": [
+    8,
+    2,
+    1
+   ],
+   "count": 150,
+   "x": [
+    -190,
+    -70
+   ],
+   "z": [
+    -170,
+    -280
+   ],
+   "height_m": [
+    20,
+    32
+   ],
+   "min_gap_m": 4.8,
+   "lod_far_m": 120,
+   "seed": 8,
+   "foliage_rgb": "#14291c"
+  },
+  {
+   "files": [
+    "meshes/fir_*_near.glb",
+    "meshes/fir_young_*_near.glb",
+    "meshes/pine_*_near.glb"
+   ],
+   "weights": [
+    8,
+    2,
+    1
+   ],
+   "count": 150,
+   "x": [
+    90,
+    190
+   ],
+   "z": [
+    -170,
+    -280
+   ],
+   "height_m": [
+    20,
+    32
+   ],
+   "min_gap_m": 4.8,
+   "lod_far_m": 120,
+   "seed": 9,
+   "foliage_rgb": "#14291c"
+  },
+  {
+   "files": [
+    "meshes/fir_*_near.glb",
+    "meshes/fir_young_*_near.glb",
+    "meshes/pine_*_near.glb"
+   ],
+   "weights": [
+    8,
+    2,
+    1
+   ],
+   "count": 350,
+   "x": [
+    -140,
+    140
+   ],
+   "z": [
+    150,
+    35
+   ],
+   "height_m": [
+    20,
+    34
+   ],
+   "min_gap_m": 4.8,
+   "lod_far_m": 120,
+   "seed": 6,
+   "foliage_rgb": "#12261a"
+  },
+  {
+   "files": [
+    "meshes/fir_*_near.glb",
+    "meshes/fir_young_*_near.glb",
+    "meshes/pine_*_near.glb"
+   ],
+   "weights": [
+    8,
+    2,
+    1
+   ],
+   "count": 300,
+   "x": [
+    -230,
+    -130
+   ],
+   "z": [
+    120,
+    -220
+   ],
+   "height_m": [
+    20,
+    34
+   ],
+   "min_gap_m": 4.8,
+   "lod_far_m": 120,
+   "seed": 4,
+   "foliage_rgb": "#12261a"
+  },
+  {
+   "files": [
+    "meshes/fir_*_near.glb",
+    "meshes/fir_young_*_near.glb",
+    "meshes/pine_*_near.glb"
+   ],
+   "weights": [
+    8,
+    2,
+    1
+   ],
+   "count": 300,
+   "x": [
+    130,
+    230
+   ],
+   "z": [
+    120,
+    -220
+   ],
+   "height_m": [
+    20,
+    34
+   ],
+   "min_gap_m": 4.8,
+   "lod_far_m": 120,
+   "seed": 5,
+   "foliage_rgb": "#12261a"
+  }
+ ],
+ "assets": null
 }

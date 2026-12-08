@@ -6,8 +6,18 @@
 Axes: Y up, metres, sea/zero at y = 0, the photographer looks along -z.
 Every GLB, tree card PNG, the photo and scene.json are embedded; only three.js comes from a CDN.
 """
-import argparse, base64, glob, io, json, os
+import argparse, base64, glob, io, json, os, struct
 from PIL import Image, ImageChops
+
+try:
+    import numpy as np
+except ImportError:
+    np = None
+
+_SRGB_TO_LIN = [
+    (i / 255.0) / 12.92 if (i / 255.0) <= 0.04045 else (((i / 255.0) + 0.055) / 1.055) ** 2.4
+    for i in range(256)
+]
 
 
 def b64(data):
@@ -20,6 +30,95 @@ def far_sibling(f):
     if f.lower().endswith(".glb") and not f.lower().endswith("_far.glb"):
         return f[:-4] + "_far.glb"
     return None
+
+
+def _linear_mean_opaque_from_image(im):
+    """Return (sum_r, sum_g, sum_b, count) in linear space for pixels with alpha > 128."""
+    rgba = im.convert("RGBA")
+    if np is not None:
+        arr = np.asarray(rgba, dtype=np.uint8)
+        mask = arr[:, :, 3] > 128
+        cnt = int(mask.sum())
+        if cnt == 0:
+            return 0.0, 0.0, 0.0, 0
+        lut = np.asarray(_SRGB_TO_LIN, dtype=np.float64)
+        rgb = lut[arr[mask, :3]]
+        return float(rgb[:, 0].sum()), float(rgb[:, 1].sum()), float(rgb[:, 2].sum()), cnt
+    raw = rgba.tobytes()
+    lut = _SRGB_TO_LIN
+    sr = sg = sb = 0.0
+    cnt = 0
+    for i in range(0, len(raw), 4):
+        if raw[i + 3] > 128:
+            sr += lut[raw[i]]
+            sg += lut[raw[i + 1]]
+            sb += lut[raw[i + 2]]
+            cnt += 1
+    return sr, sg, sb, cnt
+
+
+def measure_glb_foliage_mean(glb_bytes):
+    """Measure mean linear RGB of opaque pixels (alpha > 128) across alpha-masked GLB textures."""
+    if len(glb_bytes) < 20 or glb_bytes[:4] != b"glTF":
+        return None
+    pos = 12
+    gltf = None
+    bin_chunk = b""
+    n = len(glb_bytes)
+    while pos + 8 <= n:
+        clen, ctype = struct.unpack_from("<I4s", glb_bytes, pos)
+        pos += 8
+        chunk = glb_bytes[pos : pos + clen]
+        pos += clen
+        if ctype == b"JSON":
+            gltf = json.loads(chunk.decode("utf-8"))
+        elif ctype == b"BIN\x00":
+            bin_chunk = chunk
+    if not gltf:
+        return None
+    mats = gltf.get("materials") or []
+    textures = gltf.get("textures") or []
+    images = gltf.get("images") or []
+    views = gltf.get("bufferViews") or []
+    img_indices = set()
+    for m in mats:
+        if m.get("alphaMode") not in ("MASK", "BLEND"):
+            continue
+        pbr = m.get("pbrMetallicRoughness") or {}
+        tex_info = pbr.get("baseColorTexture")
+        if not tex_info or "index" not in tex_info:
+            continue
+        ti = tex_info["index"]
+        if 0 <= ti < len(textures):
+            si = textures[ti].get("source")
+            if si is not None and 0 <= si < len(images):
+                img_indices.add(si)
+    if not img_indices:
+        return None
+    sr = sg = sb = 0.0
+    cnt = 0
+    for si in sorted(img_indices):
+        img_def = images[si]
+        img_bytes = None
+        if "bufferView" in img_def:
+            bv = views[img_def["bufferView"]]
+            off = bv.get("byteOffset", 0)
+            blen = bv["byteLength"]
+            img_bytes = bin_chunk[off : off + blen]
+        elif isinstance(img_def.get("uri"), str) and img_def["uri"].startswith("data:"):
+            _, b64part = img_def["uri"].split(",", 1)
+            img_bytes = base64.b64decode(b64part)
+        if not img_bytes:
+            continue
+        with Image.open(io.BytesIO(img_bytes)) as im:
+            r, g, b, c = _linear_mean_opaque_from_image(im)
+            sr += r
+            sg += g
+            sb += b
+            cnt += c
+    if cnt == 0:
+        return None
+    return [sr / cnt, sg / cnt, sb / cnt]
 
 
 def dilate_card_png(path):
@@ -75,6 +174,7 @@ def main():
 
     files = []
     lod_far = {}
+    scatter_files = set()
     for p in layout.get("pieces", []) or []:
         f = p["file"]
         far_f = far_sibling(f)
@@ -93,29 +193,42 @@ def main():
     for g in layout.get("scatter", []) or []:
         for f in g.get("files", []):
             files.append(f)
+            scatter_files.add(f)
             if "_near.glb" in f:
                 far_f = f.replace("_near.glb", "_far.glb")
                 if os.path.isfile(os.path.join(root, far_f)):
                     lod_far[f] = far_f
                     files.append(far_f)
+                    scatter_files.add(far_f)
     if layout.get("assets") and layout["assets"].get("file"):
         files.append(layout["assets"]["file"])
 
     glbs = {}
     cards = {}
+    foliage_mean = {}
     total_raw = 0
     for f in files:
         if f.lower().endswith(".png"):
             if f not in cards:
-                raw = dilate_card_png(os.path.join(root, f))
+                fpath = os.path.join(root, f)
+                raw = dilate_card_png(fpath)
                 cards[f] = b64(raw)
                 total_raw += len(raw)
+                if f in scatter_files:
+                    with Image.open(fpath) as im:
+                        sr, sg, sb, cnt = _linear_mean_opaque_from_image(im)
+                        if cnt > 0:
+                            foliage_mean[f] = [sr / cnt, sg / cnt, sb / cnt]
                 print(f"  card  {f:28s} {len(raw) / 1e6:6.2f} MB")
         else:
             if f not in glbs:
                 raw = open(os.path.join(root, f), "rb").read()
                 glbs[f] = b64(raw)
                 total_raw += len(raw)
+                if f in scatter_files:
+                    fm = measure_glb_foliage_mean(raw)
+                    if fm is not None:
+                        foliage_mean[f] = fm
                 print(f"  glb   {f:28s} {len(raw) / 1e6:6.2f} MB")
 
     sky_jpg = ""
@@ -145,7 +258,15 @@ def main():
         print(f"  photo {layout['photo']:28s} {len(raw_p) / 1e6:6.2f} MB ({im.width}x{im.height})")
 
     print(f"  total embedded                     {total_raw / 1e6:6.2f} MB ({len(glbs)} meshes, {len(cards)} cards)")
-    data = json.dumps({"layout": layout, "glbs": glbs, "cards": cards, "photo": photo, "lod_far": lod_far, "sky_jpg": sky_jpg}).replace("</", "<\\/")
+    data = json.dumps({
+        "layout": layout,
+        "glbs": glbs,
+        "cards": cards,
+        "photo": photo,
+        "lod_far": lod_far,
+        "sky_jpg": sky_jpg,
+        "foliage_mean": foliage_mean,
+    }).replace("</", "<\\/")
     html = TEMPLATE.replace("/*__DATA__*/null", data)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, "w") as f:
@@ -410,12 +531,14 @@ if (ROOM) {
     scene.environment = pm.fromScene(es, 0, 1, 500).texture; pm.dispose();
     scene.environmentIntensity = FOG_MODE ? 0.5 : 0.6;
   }
-  sunLight = new THREE.DirectionalLight(FOG_MODE ? '#F4F6F0' : '#FFBE8A', FOG_MODE ? 1.2 : 4.2);
+  sunLight = new THREE.DirectionalLight(FOG_MODE ? '#F4F6F0' : '#FFBE8A', FOG_MODE ? 0.9 : 4.2);
   sunLight.castShadow = true; sunLight.shadow.mapSize.set(4096, 4096);
   sunLight.shadow.bias = -0.0004; sunLight.shadow.normalBias = 0.10; sunLight.shadow.radius = 2.5;
+  if (FOG_MODE) sunLight.shadow.intensity = 0.45;
   scene.add(sunLight, sunLight.target);
-  hemiIntensity = HDRI_MODE ? 0.7 * 0.35 : (FOG_MODE ? 1.6 : 0.7);
-  scene.add(new THREE.HemisphereLight(FOG_MODE ? fogColor : '#BFC6DD', FOG_MODE ? '#485046' : '#5A5048', hemiIntensity));
+  hemiIntensity = HDRI_MODE ? 0.7 * 0.35 : (FOG_MODE ? 2.6 : 0.7);
+  scene.add(new THREE.HemisphereLight(FOG_MODE ? fogColor : '#BFC6DD', FOG_MODE ? '#6b7468' : '#5A5048', hemiIntensity));
+  if (FOG_MODE) scene.add(new THREE.AmbientLight('#ffffff', 0.5));
 }
 
 // ---------- terrain ----------
@@ -465,7 +588,77 @@ if (T) {
 }
 
 // ---------- models (load each GLB / card once) ----------
-const loader = new GLTFLoader(), glbCache = new Map(), cardCache = new Map(), triCache = new Map();
+const loader = new GLTFLoader(), glbCache = new Map(), cardCache = new Map(), triCache = new Map(), taperGeoCache = new Map(), treeMetricsCache = new Map();
+function getTreeMetrics(glbFile, prims, mCenter) {
+  if (treeMetricsCache.has(glbFile)) return treeMetricsCache.get(glbFile);
+  const v = new THREE.Vector3();
+  let yMin = Infinity, yMax = -Infinity;
+  let xMin = Infinity, xMax = -Infinity, zMin = Infinity, zMax = -Infinity;
+  const mPrims = prims.map((prim) => mCenter.clone().multiply(prim.matrixWorld));
+  for (let pi = 0; pi < prims.length; pi++) {
+    const pos = prims[pi].geometry.attributes.position;
+    if (!pos) continue;
+    const mPrim = mPrims[pi];
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(mPrim);
+      if (v.y < yMin) yMin = v.y;
+      if (v.y > yMax) yMax = v.y;
+      if (v.x < xMin) xMin = v.x;
+      if (v.x > xMax) xMax = v.x;
+      if (v.z < zMin) zMin = v.z;
+      if (v.z > zMax) zMax = v.z;
+    }
+  }
+  const y0 = Number.isFinite(yMin) ? yMin : 0;
+  const H = Number.isFinite(yMax) ? Math.max(1e-6, yMax - y0) : 1;
+  const yCut = y0 + 0.06 * H;
+  let bxMin = Infinity, bxMax = -Infinity, bzMin = Infinity, bzMax = -Infinity, baseCount = 0;
+  for (let pi = 0; pi < prims.length; pi++) {
+    const pos = prims[pi].geometry.attributes.position;
+    if (!pos) continue;
+    const mPrim = mPrims[pi];
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(mPrim);
+      if (v.y < yCut) {
+        if (v.x < bxMin) bxMin = v.x;
+        if (v.x > bxMax) bxMax = v.x;
+        if (v.z < bzMin) bzMin = v.z;
+        if (v.z > bzMax) bzMax = v.z;
+        baseCount++;
+      }
+    }
+  }
+  const cx = baseCount >= 3 ? 0.5 * (bxMin + bxMax) : (Number.isFinite(xMin) ? 0.5 * (xMin + xMax) : 0);
+  const cz = baseCount >= 3 ? 0.5 * (bzMin + bzMax) : (Number.isFinite(zMin) ? 0.5 * (zMin + zMax) : 0);
+  const metrics = { y0, H, cx, cz };
+  treeMetricsCache.set(glbFile, metrics);
+  return metrics;
+}
+function getTaperedGeometry(glbFile, primIdx, srcGeo, mPrim, metrics, taper, widthScale) {
+  if (taper === 0 && widthScale === 1) return srcGeo;
+  const key = `${glbFile}|${primIdx}|${taper}|${widthScale}`;
+  if (taperGeoCache.has(key)) return taperGeoCache.get(key);
+  const geo = srcGeo.clone();
+  const pos = geo.attributes.position;
+  const mPrimInv = mPrim.clone().invert();
+  const v = new THREE.Vector3();
+  const { y0, H, cx, cz } = metrics;
+  const yStart = y0 + 0.12 * H, ySpan = Math.max(1e-6, 0.88 * H);
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(mPrim);
+    const t = Math.min(1, Math.max(0, (v.y - yStart) / ySpan));
+    const f = widthScale * (1 - taper * t);
+    v.x = cx + (v.x - cx) * f;
+    v.z = cz + (v.z - cz) * f;
+    v.applyMatrix4(mPrimInv);
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  pos.needsUpdate = true;
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+  taperGeoCache.set(key, geo);
+  return geo;
+}
 function loadGLB(file) {
   if (!glbCache.has(file)) {
     glbCache.set(file, (async () => {
@@ -549,6 +742,17 @@ function cloneGLB(src, privateGeometry = false) {
 }
 function isAlphaMasked(mat) {
   return !!(mat && (mat.alphaTest > 0 || mat.transparent));
+}
+function applyFoliageColorMultiplier(mat, file, foliageRgb) {
+  const mean = D.foliage_mean && D.foliage_mean[file];
+  if (!foliageRgb || !mean) return false;
+  const target = new THREE.Color(foliageRgb);
+  const clamp = (v) => Math.min(6, Math.max(0.2, v));
+  const mr = clamp(target.r / Math.max(1e-4, mean[0]));
+  const mg = clamp(target.g / Math.max(1e-4, mean[1]));
+  const mb = clamp(target.b / Math.max(1e-4, mean[2]));
+  mat.color.setRGB(mat.color.r * mr, mat.color.g * mg, mat.color.b * mb);
+  return true;
 }
 function styleSlabFoliageMaterial(mat) {
   mat.alphaTest = 0.4;
@@ -788,6 +992,9 @@ function makeRng(seed) {
 async function addScatter(S) {
   const files = S.files || []; if (!files.length) return;
   const tint = new THREE.Color(S.tint || '#ffffff');
+  const foliageRgb = S.foliage_rgb || null;
+  const taper = Math.min(0.95, Math.max(0, Number(S.taper ?? 0) || 0));
+  const widthScale = S.width_scale != null ? Number(S.width_scale) : 1;
   const mInst = new THREE.Matrix4(), mFull = new THREE.Matrix4(), qY = new THREE.Quaternion(), vP = new THREE.Vector3(), vS = new THREE.Vector3(), cTmp = new THREE.Color();
   const up = new THREE.Vector3(0, 1, 0);
 
@@ -838,20 +1045,26 @@ async function addScatter(S) {
     const mCenter = new THREE.Matrix4().makeTranslation(-c.x, -bb.min.y, -c.z);
     const prims = [];
     src.traverse((o) => { if (o.isMesh) prims.push(o); });
+    const metrics = (taper !== 0 || widthScale !== 1) ? getTreeMetrics(glbFile, prims, mCenter) : null;
     qY.setFromAxisAngle(up, faceYaw);
     vS.set(scale, scale, scale);
-    for (const prim of prims) {
+    for (let pi = 0; pi < prims.length; pi++) {
+      const prim = prims[pi];
       const mPrim = mCenter.clone().multiply(prim.matrixWorld);
+      const geo = getTaperedGeometry(glbFile, pi, prim.geometry, mPrim, metrics, taper, widthScale);
       const baseMat = (Array.isArray(prim.material) ? prim.material[0] : prim.material).clone();
       const alphaMasked = isAlphaMasked(baseMat);
       if (alphaMasked) {
         styleSlabFoliageMaterial(baseMat);
+        if (!applyFoliageColorMultiplier(baseMat, glbFile, foliageRgb)) {
+          baseMat.color.multiply(tint);
+        }
       } else {
         baseMat.metalness = 0;
+        baseMat.color.multiply(tint);
       }
-      baseMat.color.multiply(tint);
       baseMat.needsUpdate = true;
-      const im = new THREE.InstancedMesh(prim.geometry, baseMat, list.length);
+      const im = new THREE.InstancedMesh(geo, baseMat, list.length);
       im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true;
       if (alphaMasked) im.customDepthMaterial = makeAlphaDepthMaterial(baseMat);
       for (let i = 0; i < list.length; i++) {
@@ -895,7 +1108,8 @@ async function addScatter(S) {
     const h = hMin + rng() * (hMax - hMin);
     const iy = ROOM ? floorY(x, z) : (T ? terrainY(x, z) : 0);
     scatterInstances.push({ x, y: iy, z, h });
-    perFile[pickFile()].push({ x, z, h, xz: 0.85 + rng() * 0.30, yaw: rng() * Math.PI * 2, br: 0.8 + rng() * 0.3, hue: rng() * 2 - 1 });
+    const br = foliageRgb ? (0.92 + rng() * 0.16) : (0.8 + rng() * 0.3);
+    perFile[pickFile()].push({ x, z, h, xz: 0.85 + rng() * 0.30, yaw: rng() * Math.PI * 2, br, hue: rng() * 2 - 1 });
     placed++;
   }
 
@@ -910,18 +1124,24 @@ async function addScatter(S) {
     const mCenter = new THREE.Matrix4().makeTranslation(-c.x, -bb.min.y, -c.z);
     const prims = [];
     src.traverse((o) => { if (o.isMesh) prims.push(o); });
-    for (const prim of prims) {
+    const metrics = (taper !== 0 || widthScale !== 1) ? getTreeMetrics(glbFile, prims, mCenter) : null;
+    for (let pi = 0; pi < prims.length; pi++) {
+      const prim = prims[pi];
       const mPrim = mCenter.clone().multiply(prim.matrixWorld);
+      const geo = getTaperedGeometry(glbFile, pi, prim.geometry, mPrim, metrics, taper, widthScale);
       const baseMat = (Array.isArray(prim.material) ? prim.material[0] : prim.material).clone();
       const alphaMasked = isAlphaMasked(baseMat);
       if (alphaMasked) {
         styleSlabFoliageMaterial(baseMat);
+        if (!applyFoliageColorMultiplier(baseMat, glbFile, foliageRgb)) {
+          baseMat.color.multiply(tint);
+        }
       } else {
         baseMat.metalness = 0; baseMat.roughness = 0.9; baseMat.side = THREE.DoubleSide;
+        baseMat.color.multiply(tint);
       }
-      baseMat.color.multiply(tint);
       baseMat.needsUpdate = true;
-      const im = new THREE.InstancedMesh(prim.geometry, baseMat, list.length);
+      const im = new THREE.InstancedMesh(geo, baseMat, list.length);
       im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true;
       if (alphaMasked) im.customDepthMaterial = makeAlphaDepthMaterial(baseMat);
       for (let i = 0; i < list.length; i++) {
@@ -954,9 +1174,12 @@ async function addScatter(S) {
         side: THREE.DoubleSide,
         roughness: 1,
         metalness: 0,
-        color: tint,
+        color: '#ffffff',
         fog: true,
       });
+      if (!applyFoliageColorMultiplier(mat, file, foliageRgb)) {
+        mat.color.copy(tint);
+      }
       mat.onBeforeCompile = (sh) => {
         sh.fragmentShader = sh.fragmentShader.replace(
           '#include <map_fragment>',

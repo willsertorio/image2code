@@ -2,12 +2,12 @@
   "stages": [
     {
       "stage": "plan",
-      "seconds": 94.17,
-      "cost": 0.199935,
-      "tokens_in": 11215,
-      "tokens_out": 11086,
+      "seconds": 0.0,
+      "cost": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
       "ok": true,
-      "note": ""
+      "note": "skipped (--resume)"
     },
     {
       "stage": "pieces_0",
@@ -20,7 +20,7 @@
     },
     {
       "stage": "library_0",
-      "seconds": 168.62,
+      "seconds": 0.06,
       "cost": 0.0,
       "tokens_in": 0,
       "tokens_out": 0,
@@ -29,18 +29,90 @@
     },
     {
       "stage": "build_0",
-      "seconds": 1092.87,
+      "seconds": 1152.48,
       "cost": 0.0,
       "tokens_in": 0,
       "tokens_out": 0,
-      "ok": false,
-      "note": "shots.js exit 1"
+      "ok": true,
+      "note": ""
+    },
+    {
+      "stage": "refine_1",
+      "seconds": 113.7,
+      "cost": 0.237465,
+      "tokens_in": 18550,
+      "tokens_out": 12121,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "stage": "pieces_1",
+      "seconds": 0.0,
+      "cost": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": true,
+      "note": "skipped (empty generate)"
+    },
+    {
+      "stage": "library_1",
+      "seconds": 0.06,
+      "cost": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "stage": "build_1",
+      "seconds": 1286.75,
+      "cost": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "stage": "refine_2",
+      "seconds": 141.44,
+      "cost": 0.305472,
+      "tokens_in": 18944,
+      "tokens_out": 16576,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "stage": "pieces_2",
+      "seconds": 0.0,
+      "cost": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": true,
+      "note": "skipped (empty generate)"
+    },
+    {
+      "stage": "library_2",
+      "seconds": 0.07,
+      "cost": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "stage": "build_2",
+      "seconds": 1032.25,
+      "cost": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": true,
+      "note": ""
     }
   ],
   "totals": {
-    "seconds": 1355.66,
-    "cost": 0.199935,
-    "neon_cost": 0.199935,
+    "seconds": 3726.81,
+    "cost": 0.542937,
+    "neon_cost": 0.542937,
     "pieces_cost": 0.0
   }
 }
