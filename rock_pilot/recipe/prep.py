@@ -9,6 +9,7 @@ usage: <blender python> prep.py src.glb dst.glb <target tris> <r|-> <g|-> <b|-> 
 import os
 import sys
 import bpy
+import bmesh
 import numpy as np
 
 
@@ -64,11 +65,35 @@ def main():
         share = target_tris * (n_before / max(total_before, 1))
         ratio = min(1.0, share / max(n_before, 1))
         if ratio < 1.0:
+            bb = np.array([list(c) for c in o.bound_box], dtype=np.float64)
+            diag = float(np.linalg.norm(bb.max(axis=0) - bb.min(axis=0)))
+            thresh = max(1e-6, 1e-5 * diag)
+
+            bm = bmesh.new()
+            bm.from_mesh(o.data)
+            v_before = len(bm.verts)
+            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=thresh)
+            v_after = len(bm.verts)
+            bm.to_mesh(o.data)
+            bm.free()
+            o.data.update()
+            print(f"weld {o.name}: {v_before} -> {v_after} verts (thresh {thresh:.2e})")
+
+            bpy.context.view_layer.objects.active = o
+            if o.data.has_custom_normals:
+                bpy.ops.mesh.customdata_custom_splitnormals_clear()
+
             mod = o.modifiers.new("Decimate", "DECIMATE")
             mod.decimate_type = "COLLAPSE"
             mod.ratio = ratio
-            bpy.context.view_layer.objects.active = o
             bpy.ops.object.modifier_apply(modifier=mod.name)
+
+            bm = bmesh.new()
+            bm.from_mesh(o.data)
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            bm.to_mesh(o.data)
+            bm.free()
+            o.data.update()
 
         if kind == "building":
             if hasattr(o.data, "shade_auto_smooth"):

@@ -1,49 +1,21 @@
 {
  "n": 69,
- "stage": "auto",
- "piece": "refine",
- "started_at": "2026-12-08T15:26:13Z",
- "ended_at": "2026-12-08T15:27:44Z",
+ "stage": "recipe",
+ "piece": "prep_weld",
+ "started_at": "2026-12-08T17:27:36Z",
+ "ended_at": "2026-12-08T17:28:15Z",
  "builder_model": "google/gemini-4-neon",
- "file": "scenes/plane/scene.json",
- "prompt": "Correct this scene's `scene.json` (attached, your file) by comparing the build with the photograph. Images: the photo; the build from the photographer's camera (Photo view); the same with the photo overlaid at 50% (Compare); then other views of the build (Orbit, Top, and a ground-level view when present).\n\nCompare region by region: horizon or tree line and where sky or fog begins, each mass or object (position, width, height of its top edge in the frame), size and density of repeated objects such as trees against the photo's, gaps where background shows but the photo has ground or foliage, pieces that hide something they should not, pieces that hover or stand as separate islands in the other views, brightness and colour against the photo (tint, exposure, fog colour and density), light direction. Then change only what is wrong: camera values, terrain values, piece pos/scale/yaw, scatter counts, ranges, heights, weights and tint, added or removed repeats of existing meshes, sky, exposure, sun. Compute positions with the \"Pixel to world\" formulas of SPEC.md. Do not change `generate` or `library` (the meshes exist already) unless an object is clearly missing and cannot be filled by reusing an existing mesh. Keep the triangle budget of the scatter rules (at most 1200 trees, about 250 within lod_far_m). Keep everything that already matches. Return the complete file.\n",
- "attachments": [
-  {
-   "type": "image",
-   "file": "scenes/plane/photo.png"
-  },
-  {
-   "type": "image",
-   "file": "scenes/plane/out/round_2/v_Photo.jpg"
-  },
-  {
-   "type": "image",
-   "file": "scenes/plane/out/round_2/v_Compare.jpg"
-  },
-  {
-   "type": "image",
-   "file": "scenes/plane/out/round_2/v_Orbit.jpg"
-  },
-  {
-   "type": "image",
-   "file": "scenes/plane/out/round_2/v_Top.jpg"
-  },
-  {
-   "type": "image",
-   "file": "scenes/plane/out/round_2/v_Walk.jpg"
-  }
- ],
- "context": [
-  "recipe/SPEC.md",
-  "recipe/polyhaven_trees.txt"
- ],
- "model_reply": "Adjusted the biplane position and scale slightly closer and left (`pos: [-0.78, 0, -6.78]`, `height_m: 2.65`), shifted the pilot mannequin slightly left and back to align with the photo (`pos: [-2.8, 0, -5.75]`), and enlarged/repositioned the foreground display panel (`height_m: 0.92`, `pos: [-0.95, 0, -2.15]`, `yaw_deg: -115`) so its top rail aligns with the photo's bottom-left edge. Darkened the museum room surfaces, lowered ambient light and exposure, and tightened the point-light ranges and fill intensities so the background walls fall into darkness like the photograph while keeping dramatic spotlighting on the biplane.\n\n```json\n{\n  \"photo\": \"photo.png\",\n  \"camera\": {\n    \"pos\": [0, 1.8, 0],\n    \"pitch_up_deg\": 1.2,\n    \"vfov_deg\": 58\n  },\n  \"exposure\": 1.05,\n  \"sea\": false,\n  \"terrain\": null,\n  \"room\": {\n    \"x\": [-12, 11],\n    \"z\": [3, -22],\n    \"height_m\": 6.5,\n    \"floor\": \"#0c0907\",\n    \"walls\": \"#030304\",\n    \"ceiling\": \"#020202\",\n    \"ambient\": 0.04,\n    \"lights\": [\n      {\n        \"pos\": [-3.2, 5.3, -2.2],\n        \"color\": \"#fff1da\",\n        \"intensity\": 2.2,\n        \"range_m\": 13\n      },\n      {\n        \"pos\": [0.5, 5.4, -5.0],\n        \"color\": \"#ffeed6\",\n        \"intensity\": 1.25,\n        \"range_m\": 12\n      },\n      {\n        \"pos\": [1.5, 1.2, -3.5],\n        \"color\": \"#f5e8d4\",\n        \"intensity\": 0.55,\n        \"range_m\": 9\n      },\n      {\n        \"pos\": [-2.2, 1.4, -2.2],\n        \"color\": \"#ffe9cc\",\n        \"intensity\": 0.45,\n        \"range_m\": 7\n      }\n    ],\n    \"floor_rise_per_m\": 0.0\n  },\n  \"generate\": [\n    {\n      \"name\": \"biplane\",\n      \"kind\": \"building\",\n      \"desc\": \"The full WWI Fokker D.VII biplane occupying the center of the photo, with its two-bladed wooden propeller on the left, olive-brown metal nose cowling, pale grey-blue fuselage marked 'U.10' and black crosses, lozenge-camouflage upper and lower wings, interplane struts, tailfin, and wheeled landing gear. Leave out the standing pilot mannequin next to the nose, the low table behind the mannequin, the foreground information display panel, and the museum room walls and floor.\",\n      \"faces\": 400000,\n      \"tris\": 40000\n    },\n    {\n      \"name\": \"pilot\",\n      \"kind\": \"person\",\n      \"desc\": \"The standing WWI pilot mannequin in a dark olive-brown flight suit and tall dark boots positioned on the floor just beneath and behind the left side of the biplane's nose and propeller. Leave out the biplane, propeller, landing gear, and the small low table behind the mannequin.\",\n      \"faces\": 200000,\n      \"tris\": 15000\n    },\n    {\n      \"name\": \"display_panel\",\n      \"kind\": \"building\",\n      \"desc\": \"The angled low museum information display stand and graphic panel in the bottom-left foreground with printed text ('THE PLYWOOD AIRPLANES'), diagrams, and a narrow dark frame. Leave out the biplane, the pilot mannequin, and the museum floor.\",\n      \"faces\": 400000,\n      \"tris\": 40000\n    }\n  ],\n  \"pieces\": [\n    {\n      \"name\": \"biplane\",\n      \"file\": \"meshes/biplane.glb\",\n      \"kind\": \"building\",\n      \"height_m\": 2.65,\n      \"pos\": [-0.78, 0, -6.78],\n      \"yaw_deg\": 60\n    },\n    {\n      \"name\": \"pilot\",\n      \"file\": \"meshes/pilot.glb\",\n      \"kind\": \"person\",\n      \"height_m\": 1.75,\n      \"pos\": [-2.8, 0, -5.75],\n      \"yaw_deg\": 40\n    },\n    {\n      \"name\": \"display_panel\",\n      \"file\": \"meshes/display_panel.glb\",\n      \"kind\": \"building\",\n      \"height_m\": 0.92,\n      \"pos\": [-0.95, 0, -2.15],\n      \"yaw_deg\": -115\n    }\n  ],\n  \"scatter\": [],\n  \"assets\": null\n}\n```",
+ "file": "recipe/prep.py",
+ "prompt": "Update `rock_pilot/recipe/prep.py` (your file, attached). Bug: strongly decimated copies (ratio about 0.08) come out cracked: the surface tears into loose triangles with gaps along UV seams, because the imported glTF mesh has duplicated vertices at every UV seam and normal split, and the Collapse decimator treats those as open borders. Fix: before decimating each mesh object, weld it: in edit/bmesh, merge vertices by distance (threshold 1e-5 of the object's bounding-box diagonal, at least 1e-6) so the surface is one closed manifold while UVs stay per face corner; clear custom split normals; then Decimate COLLAPSE with the same ratio; after applying, shade smooth and recalculate normals outward. Do this for every decimation (near and far copies). The exported GLB must keep its UVs and texture. Everything else unchanged. Return the complete file.\n",
+ "attachments": [],
+ "context": [],
+ "model_reply": "Added bmesh vertex welding (merge by distance at `max(1e-6, 1e-5 * bbox_diag)`) and custom split-normal clearing before `DECIMATE` (`COLLAPSE`), followed by outward normal recalculation via `bmesh.ops.recalc_face_normals` after applying the modifier, while preserving per-corner UVs and textures.\n\n```python\n\"\"\"Prepare a generated rock, tree, building, or person mesh: decimate, optionally unify colour, export a light GLB.\n\nusage: <blender python> prep.py src.glb dst.glb <target tris> <r|-> <g|-> <b|-> <kind> [max_tex]\n  kind: rock, tree, building, or person\n  r g b: target mean base colour in sRGB 0..1, or '-' to leave colour unchanged\n  max_tex: optional maximum texture size in pixels (default: 1024 for tree, 2048 otherwise)\n\"\"\"\n\nimport os\nimport sys\nimport bmesh\nimport bpy\nimport numpy as np\n\n\ndef parse_args():\n    argv = sys.argv\n    if \"--\" in argv:\n        a = argv[argv.index(\"--\") + 1 :]\n    else:\n        a = argv[1:]\n    if len(a) not in (7, 8):\n        raise SystemExit(\n            \"usage: prep.py src.glb dst.glb <target tris> <r|-> <g|-> <b|-> <kind> [max_tex]\"\n        )\n    src, dst = a[0], a[1]\n    target_tris = int(a[2])\n    rgb_args = a[3:6]\n    if \"-\" in rgb_args:\n        target_rgb = None\n    else:\n        target_rgb = np.array([float(x) for x in rgb_args], dtype=np.float32)\n    kind = a[6].lower()\n    if kind not in (\"rock\", \"tree\", \"building\", \"person\"):\n        raise ValueError(\n            f\"kind must be 'rock', 'tree', 'building', or 'person', got {kind!r}\"\n        )\n    max_tex = int(a[7]) if len(a) == 8 else None\n    if max_tex is not None and max_tex <= 0:\n        raise ValueError(f\"max_tex must be positive, got {max_tex}\")\n    return src, dst, target_tris, target_rgb, kind, max_tex\n\n\ndef count_tris(mesh_obj):\n    mesh_obj.data.calc_loop_triangles()\n    return len(mesh_obj.data.loop_triangles)\n\n\ndef main():\n    src, dst, target_tris, target_rgb, kind, max_tex = parse_args()\n\n    bpy.ops.wm.read_factory_settings(use_empty=True)\n    bpy.ops.import_scene.gltf(filepath=src)\n\n    meshes = [o for o in bpy.data.objects if o.type == \"MESH\"]\n    if not meshes:\n        raise RuntimeError(f\"No mesh objects found in {src}\")\n\n    tris_before = {o.name: count_tris(o) for o in meshes}\n    total_before = sum(tris_before.values())\n    total_after = 0\n\n    for o in meshes:\n        n_before = tris_before[o.name]\n        share = target_tris * (n_before / max(total_before, 1))\n        ratio = min(1.0, share / max(n_before, 1))\n        if ratio < 1.0:\n            bb = np.array([list(c) for c in o.bound_box], dtype=np.float64)\n            diag = float(np.linalg.norm(bb.max(axis=0) - bb.min(axis=0)))\n            thresh = max(1e-6, 1e-5 * diag)\n\n            bm = bmesh.new()\n            bm.from_mesh(o.data)\n            v_before = len(bm.verts)\n            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=thresh)\n            v_after = len(bm.verts)\n            bm.to_mesh(o.data)\n            bm.free()\n            o.data.update()\n            print(f\"weld {o.name}: {v_before} -> {v_after} verts (thresh {thresh:.2e})\")\n\n            bpy.context.view_layer.objects.active = o\n            if o.data.has_custom_normals:\n                bpy.ops.mesh.customdata_custom_splitnormals_clear()\n\n            mod = o.modifiers.new(\"Decimate\", \"DECIMATE\")\n            mod.decimate_type = \"COLLAPSE\"\n            mod.ratio = ratio\n            bpy.ops.object.modifier_apply(modifier=mod.name)\n\n            bm = bmesh.new()\n            bm.from_mesh(o.data)\n            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)\n            bm.to_mesh(o.data)\n            bm.free()\n            o.data.update()\n\n        if kind == \"building\":\n            if hasattr(o.data, \"shade_auto_smooth\"):\n                o.data.shade_auto_smooth()\n        else:\n            for p in o.data.polygons:\n                p.use_smooth = True\n\n        n_after = count_tris(o)\n        total_after += n_after\n        print(f\"mesh {o.name}: {n_before} -> {n_after} tris\")\n\n    print(f\"total tris: {total_before} -> {total_after}\")\n\n    max_dim = max_tex if max_tex is not None else (1024 if kind == \"tree\" else 2048)\n    processed_images = set()\n\n    for mat in bpy.data.materials:\n        if kind == \"tree\":\n            mat.use_backface_culling = False\n        if not mat.use_nodes or not mat.node_tree:\n            continue\n        for node in mat.node_tree.nodes:\n            if node.type != \"BSDF_PRINCIPLED\":\n                continue\n            links = node.inputs[\"Base Color\"].links\n            if not links or links[0].from_node.type != \"TEX_IMAGE\":\n                continue\n            img = links[0].from_node.image\n            if img is None or img.name in processed_images:\n                continue\n            processed_images.add(img.name)\n\n            w, h = img.size\n            px = np.empty(w * h * 4, dtype=np.float32)\n            img.pixels.foreach_get(px)\n            px = px.reshape(-1, 4)\n            rgb = px[:, :3]\n\n            if target_rgb is not None and kind not in (\"building\", \"person\"):\n                lum = rgb.mean(axis=1)\n                mask = lum > 0.05\n                mean = rgb[mask].mean(axis=0) if np.any(mask) else rgb.mean(axis=0)\n                gain = np.clip(target_rgb / np.maximum(mean, 1e-6), 0.5, 2.4)\n                rgb[:] = np.clip(rgb * gain, 0.0, 1.0)\n                print(\n                    f\"colour {img.name}: mean {mean.round(3).tolist()} -> gain {gain.round(3).tolist()}\"\n                )\n                img.pixels.foreach_set(px.ravel())\n                img.update()\n\n            if max(w, h) > max_dim:\n                scale = max_dim / max(w, h)\n                new_w = max(1, int(round(w * scale)))\n                new_h = max(1, int(round(h * scale)))\n                img.scale(new_w, new_h)\n                print(f\"resize {img.name}: {w}x{h} -> {new_w}x{new_h}\")\n\n            img.pack()\n\n    for img in bpy.data.images:\n        if img.name in processed_images:\n            continue\n        w, h = img.size\n        if w <= 0 or h <= 0:\n            continue\n        if max(w, h) > max_dim:\n            scale = max_dim / max(w, h)\n            new_w = max(1, int(round(w * scale)))\n            new_h = max(1, int(round(h * scale)))\n            img.scale(new_w, new_h)\n            print(f\"resize {img.name}: {w}x{h} -> {new_w}x{new_h}\")\n            img.pack()\n\n    if kind == \"tree\":\n        bpy.context.view_layer.update()\n        min_z = min(\n            (o.matrix_world @ v.co).z\n            for o in meshes\n            for v in o.data.vertices\n        )\n        for o in bpy.data.objects:\n            if o.parent is None:\n                o.location.z -= min_z\n        bpy.context.view_layer.update()\n        print(f\"grounded tree: shifted z by {-min_z:.4f}\")\n\n    dst_dir = os.path.dirname(os.path.abspath(dst))\n    if dst_dir:\n        os.makedirs(dst_dir, exist_ok=True)\n\n    bpy.ops.export_scene.gltf(\n        filepath=dst,\n        export_format=\"GLB\",\n        export_image_format=\"JPEG\",\n        export_jpeg_quality=88,\n    )\n\n    size_mb = os.path.getsize(dst) / (1024 * 1024)\n    print(f\"exported {dst}: {size_mb:.2f} MB\")\n\n\nif __name__ == \"__main__\":\n    main()\n```",
  "finish_reason": "stop",
  "usage": {
-  "prompt_tokens": 12107,
-  "completion_tokens": 9000,
-  "total_tokens": 21107,
-  "cost": 0.171321,
+  "prompt_tokens": 2807,
+  "completion_tokens": 4417,
+  "total_tokens": 7224,
+  "cost": 0.074676,
   "is_byok": false,
   "prompt_tokens_details": {
    "cached_tokens": 0,
@@ -52,12 +24,12 @@
    "video_tokens": 0
   },
   "cost_details": {
-   "upstream_inference_cost": 0.171321,
-   "upstream_inference_prompt_cost": 0.036321,
-   "upstream_inference_completions_cost": 0.135
+   "upstream_inference_cost": 0.074676,
+   "upstream_inference_prompt_cost": 0.008421,
+   "upstream_inference_completions_cost": 0.066255
   },
   "completion_tokens_details": {
-   "reasoning_tokens": 7737,
+   "reasoning_tokens": 2056,
    "image_tokens": 0,
    "audio_tokens": 0
   }

@@ -27,12 +27,12 @@
         },
         "far": {
           "status": "ok",
-          "made": false,
-          "seconds": 0.0,
+          "made": true,
+          "seconds": 18.21,
           "cost_usd": 0.0
         }
       },
-      "seconds": 0.0,
+      "seconds": 18.21,
       "cost_usd": 0.0
     },
     {
@@ -62,12 +62,12 @@
         },
         "far": {
           "status": "ok",
-          "made": false,
-          "seconds": 0.0,
+          "made": true,
+          "seconds": 14.74,
           "cost_usd": 0.0
         }
       },
-      "seconds": 0.0,
+      "seconds": 14.74,
       "cost_usd": 0.0
     },
     {
@@ -97,12 +97,12 @@
         },
         "far": {
           "status": "ok",
-          "made": false,
-          "seconds": 0.0,
+          "made": true,
+          "seconds": 16.81,
           "cost_usd": 0.0
         }
       },
-      "seconds": 0.0,
+      "seconds": 16.81,
       "cost_usd": 0.0
     },
     {
@@ -132,12 +132,12 @@
         },
         "far": {
           "status": "ok",
-          "made": false,
-          "seconds": 0.0,
+          "made": true,
+          "seconds": 14.55,
           "cost_usd": 0.0
         }
       },
-      "seconds": 0.0,
+      "seconds": 14.55,
       "cost_usd": 0.0
     },
     {
@@ -167,12 +167,12 @@
         },
         "far": {
           "status": "ok",
-          "made": false,
-          "seconds": 0.0,
+          "made": true,
+          "seconds": 12.84,
           "cost_usd": 0.0
         }
       },
-      "seconds": 0.0,
+      "seconds": 12.84,
       "cost_usd": 0.0
     },
     {
@@ -202,12 +202,12 @@
         },
         "far": {
           "status": "ok",
-          "made": false,
-          "seconds": 0.0,
+          "made": true,
+          "seconds": 25.43,
           "cost_usd": 0.0
         }
       },
-      "seconds": 0.0,
+      "seconds": 25.43,
       "cost_usd": 0.0
     },
     {
@@ -237,12 +237,12 @@
         },
         "far": {
           "status": "ok",
-          "made": false,
-          "seconds": 0.0,
+          "made": true,
+          "seconds": 12.69,
           "cost_usd": 0.0
         }
       },
-      "seconds": 0.0,
+      "seconds": 12.69,
       "cost_usd": 0.0
     },
     {
@@ -272,12 +272,12 @@
         },
         "far": {
           "status": "ok",
-          "made": false,
-          "seconds": 0.0,
+          "made": true,
+          "seconds": 12.54,
           "cost_usd": 0.0
         }
       },
-      "seconds": 0.0,
+      "seconds": 12.54,
       "cost_usd": 0.0
     },
     {
@@ -307,12 +307,12 @@
         },
         "far": {
           "status": "ok",
-          "made": false,
-          "seconds": 0.0,
+          "made": true,
+          "seconds": 8.04,
           "cost_usd": 0.0
         }
       },
-      "seconds": 0.0,
+      "seconds": 8.04,
       "cost_usd": 0.0
     },
     {
@@ -342,12 +342,12 @@
         },
         "far": {
           "status": "ok",
-          "made": false,
-          "seconds": 0.0,
+          "made": true,
+          "seconds": 8.42,
           "cost_usd": 0.0
         }
       },
-      "seconds": 0.0,
+      "seconds": 8.42,
       "cost_usd": 0.0
     }
   ],
@@ -355,8 +355,8 @@
     "cutouts_made": 0,
     "meshes_made": 0,
     "prepared_made": 0,
-    "far_made": 0,
-    "seconds": 0.0,
+    "far_made": 10,
+    "seconds": 144.28,
     "cost_usd": 0.0
   }
 }
