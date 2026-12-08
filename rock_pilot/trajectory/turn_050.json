@@ -1,0 +1,49 @@
+{
+ "n": 50,
+ "stage": "auto",
+ "piece": "plan",
+ "started_at": "2026-12-08T14:10:51Z",
+ "ended_at": "2026-12-08T14:12:12Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "scenes/forest_run/scene.json",
+ "prompt": "Write this scene's `scene.json` for the attached photograph, following SPEC.md exactly (valid JSON, no comments). Nothing exists yet for this photo: you plan everything from the image alone. The same pipeline serves any kind of photo; use the parts of SPEC.md that fit this one.\n\n1. Camera and scale. Estimate vfov_deg, pitch_up_deg and the camera height above the zero level (sea, or the lowest ground in view) from the photo: horizon position, known object sizes (a person 1.75 m, a door 2 m, a mature conifer 20-35 m, a house 6-8 m to the ridge). Derive the distance of each landmark from its pixel height and real size. Use the \"Pixel to world\" formulas of SPEC.md for every position.\n2. Sky, sea, sun, exposure from the photo's light (sun azimuth relative to the view direction: where are the lit sides and shadows?). Fog or haze: sky mode \"fog\" with a colour sampled from the photo and a density that hides things at the distance where they vanish in the photo. sea false when no water is in view.\n3. Choose how each kind of object is made:\n   - `generate` (image cutout -> 3D generator): single, compact, solid objects: rock masses and boulders, buildings, vehicles, furniture, people. For rocky ground: one entry per distinct rock mass plus ONE entry for the whole landmass as a low base that fills the gaps. 4 to 6 rock entries at most; 8 generate entries at most in total. Each `desc` must let an image model find that object in the photo (position in frame, shape, distinguishing marks) and say what to leave out. Rock: faces 400000-600000, tris 60000 for boulders, 150000 for large masses, 200000 for the base (faces 1000000), and the same target_rgb for all rock (the stone's own colour in neutral light, slightly dark). Building or vehicle: kind \"building\", faces 400000, tris 40000. Person: faces 200000, tris 15000.\n   - `library` with \"as\": \"mesh\": trees. The 3D generator cannot make trees (it returns bare trunks), so trees always come from the library; pick 2 or 3 assets from polyhaven_trees.txt that match the photo's species and shapes (for conifers: fir_tree_01 = tall mature fir, fir_sapling_medium = young conical fir, pine_sapling_medium = open-crowned pine, pine_tree_01 is too heavy to download: do not use it). Each asset gives 3 variants: files `meshes/<name>_0_near.glb` .. `_2_near.glb`.\n   - `terrain`: open ground, slopes and forest floor (colour from the photo). null when rock pieces form the ground.\n   - `scatter`: many repeats of library trees on the terrain: files as globs `meshes/<name>_*_near.glb`, weights by how common each kind is in the photo, `lod_far_m` 90. Budget: at most 1200 trees in total over all groups and at most about 250 of them within lod_far_m of the camera; cover the whole camera frustum out to the distance where the fog or the terrain hides them, densely enough that the canopy closes as in the photo (min_gap_m 3-5); heights in metres as the real trees (the library saplings are scaled up to full tree height by `height_m`). tint: a multiply colour that brings the library trees to the photo's foliage colour.\n4. `pieces`: place every generated mesh. Meshes are about 1 unit in their largest dimension, recentred with their base at pos. For each piece decide its distance, then from its pixel box compute the size in metres (scale) and the base position; rock pieces overlap each other and the base so no gaps show; a piece cropped by the frame edge continues outside the frame. Reuse a mesh two or three times with different yaw and scale to fill an area. Buildings and people per SPEC.md.\n5. `rock_tint` only for rock under coloured light; assets null.\nReturn the complete file.\n",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "scenes/forest_run/photo.png"
+  }
+ ],
+ "context": [
+  "recipe/SPEC.md",
+  "recipe/polyhaven_trees.txt"
+ ],
+ "model_reply": "Created `scenes/forest_run/scene.json` for the misty conifer forest hillside photograph, using a fog sky (`#eceee8`, density `0.011`), a gently rising forested slope (`rise_per_m: 0.24`, `cross_rise_per_m: 0.03`), and three Poly Haven conifer mesh assets (`fir_tree_01`, `fir_sapling_medium`, `pine_sapling_medium`). The canopy is populated with 1,100 scattered trees across three distance bands (~210 within `lod_far_m: 90`), tinted to match the photo's cool evergreen foliage.\n\n```json\n{\n  \"photo\": \"photo.png\",\n  \"camera\": {\n    \"pos\": [0, 12, 0],\n    \"pitch_up_deg\": 6.0,\n    \"vfov_deg\": 26\n  },\n  \"sun\": {\n    \"azimuth_deg\": -35,\n    \"elevation_deg\": 42\n  },\n  \"exposure\": 0.95,\n  \"sky\": {\n    \"mode\": \"fog\",\n    \"color\": \"#eceee8\",\n    \"density\": 0.011\n  },\n  \"sea\": false,\n  \"terrain\": {\n    \"color\": \"#18241d\",\n    \"x\": [-180, 180],\n    \"z\": [-20, -320],\n    \"y_at_near\": -17,\n    \"rise_per_m\": 0.24,\n    \"cross_rise_per_m\": 0.03,\n    \"noise_m\": 5,\n    \"seed\": 3\n  },\n  \"generate\": [],\n  \"library\": [\n    {\n      \"name\": \"fir\",\n      \"source\": \"polyhaven\",\n      \"asset\": \"fir_tree_01\",\n      \"as\": \"mesh\"\n    },\n    {\n      \"name\": \"young_fir\",\n      \"source\": \"polyhaven\",\n      \"asset\": \"fir_sapling_medium\",\n      \"as\": \"mesh\"\n    },\n    {\n      \"name\": \"pine\",\n      \"source\": \"polyhaven\",\n      \"asset\": \"pine_sapling_medium\",\n      \"as\": \"mesh\"\n    }\n  ],\n  \"pieces\": [],\n  \"scatter\": [\n    {\n      \"files\": [\n        \"meshes/fir_*_near.glb\",\n        \"meshes/young_fir_*_near.glb\",\n        \"meshes/pine_*_near.glb\"\n      ],\n      \"weights\": [4, 3, 2],\n      \"lod_far_m\": 90,\n      \"count\": 220,\n      \"x\": [-50, 50],\n      \"z\": [-35, -92],\n      \"height_m\": [18, 32],\n      \"min_gap_m\": 3.5,\n      \"seed\": 11,\n      \"tint\": \"#7a9488\"\n    },\n    {\n      \"files\": [\n        \"meshes/fir_*_near.glb\",\n        \"meshes/young_fir_*_near.glb\",\n        \"meshes/pine_*_near.glb\"\n      ],\n      \"weights\": [4, 3, 2],\n      \"lod_far_m\": 90,\n      \"count\": 480,\n      \"x\": [-85, 85],\n      \"z\": [-92, -165],\n      \"height_m\": [22, 36],\n      \"min_gap_m\": 4.0,\n      \"seed\": 22,\n      \"tint\": \"#7d968a\"\n    },\n    {\n      \"files\": [\n        \"meshes/fir_*_near.glb\",\n        \"meshes/young_fir_*_near.glb\",\n        \"meshes/pine_*_near.glb\"\n      ],\n      \"weights\": [4, 3, 2],\n      \"lod_far_m\": 90,\n      \"count\": 400,\n      \"x\": [-115, 115],\n      \"z\": [-165, -245],\n      \"height_m\": [24, 38],\n      \"min_gap_m\": 4.5,\n      \"seed\": 33,\n      \"tint\": \"#849c90\"\n    }\n  ],\n  \"assets\": null\n}\n```",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 5572,
+  "completion_tokens": 9507,
+  "total_tokens": 15079,
+  "cost": 0.159321,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.159321,
+   "upstream_inference_prompt_cost": 0.016716,
+   "upstream_inference_completions_cost": 0.142605
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 8417,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": null,
+ "critic_notes": null,
+ "accepted": null
+}

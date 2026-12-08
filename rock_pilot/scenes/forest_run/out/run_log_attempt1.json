@@ -1,0 +1,46 @@
+{
+  "stages": [
+    {
+      "stage": "plan",
+      "seconds": 81.61,
+      "cost": 0.159321,
+      "tokens_in": 5572,
+      "tokens_out": 9507,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "stage": "pieces_0",
+      "seconds": 0.0,
+      "cost": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": true,
+      "note": "skipped (empty generate)"
+    },
+    {
+      "stage": "library_0",
+      "seconds": 214.28,
+      "cost": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "stage": "build_0",
+      "seconds": 63.03,
+      "cost": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": false,
+      "note": "shots.js exit 1"
+    }
+  ],
+  "totals": {
+    "seconds": 358.92,
+    "cost": 0.159321,
+    "neon_cost": 0.159321,
+    "pieces_cost": 0.0
+  }
+}

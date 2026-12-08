@@ -12,7 +12,7 @@ const fs = require('fs');
   p.on('pageerror', (e) => console.log('PAGEERR', e.message.slice(0, 500)));
   await p.goto('file://' + path.resolve(html) + '?ui=1');
   try { await p.waitForFunction('window.__viewer && window.__viewer.ready', { timeout: 300000 }); } catch (e) { console.log('viewer never became ready'); }
-  const shot = async (n) => { await p.waitForTimeout(4000); await p.screenshot({ path: path.join(out, `v_${n}.jpg`), type: 'jpeg', quality: 88 }); console.log('saved', `v_${n}.jpg`); };
+  const shot = async (n) => { await p.waitForTimeout(4000); await p.screenshot({ path: path.join(out, `v_${n}.jpg`), type: 'jpeg', quality: 88, timeout: 600000 }); console.log('saved', `v_${n}.jpg`); };
   for (const n of (await p.evaluate(() => window.__viewer.views))) {
     await p.evaluate((v) => window.__viewer.setView(v), n);
     await shot(n);
