@@ -6,28 +6,28 @@
     "vfov_deg": 26
   },
   "sun": {
-    "azimuth_deg": -58,
-    "elevation_deg": 38
+    "azimuth_deg": -56,
+    "elevation_deg": 42
   },
-  "exposure": 1.12,
-  "rock_tint": "#dce4f2",
+  "exposure": 1.18,
+  "rock_tint": "#dce6f8",
   "sky": {
     "mode": "hdri",
     "file": "meshes/sky.jpg",
     "rotation_deg": 115,
-    "intensity": 1.55,
-    "color": "#ccd5e4",
-    "density": 0.00044
+    "intensity": 1.6,
+    "color": "#bec2c8",
+    "density": 0.00036
   },
   "sea": false,
   "terrain": {
-    "color": "#cfd8e8",
+    "color": "#d4dce8",
     "x": [-14000, 14000],
     "z": [12000, -14000],
     "y_at_near": 0,
     "rise_per_m": 0.0,
     "cross_rise_per_m": 0.0,
-    "noise_m": 14,
+    "noise_m": 2,
     "seed": 7
   },
   "library": [
@@ -126,42 +126,47 @@
     {
       "name": "central_peak",
       "file": "meshes/central_peak.glb",
-      "pos": [-8, 0, -760],
+      "pos": [-12, 0, -760],
       "yaw_deg": 0,
-      "scale": [455, 545, 380],
-      "kind": "rock"
+      "scale": [465, 595, 390],
+      "kind": "rock",
+      "lod": "near"
     },
     {
       "name": "left_ridge",
       "file": "meshes/left_ridge.glb",
       "pos": [-182, 0, -675],
       "yaw_deg": 0,
-      "scale": [295, 325, 235],
-      "kind": "rock"
+      "scale": [300, 325, 240],
+      "kind": "rock",
+      "lod": "near"
     },
     {
       "name": "right_saddle",
       "file": "meshes/fg_left_mass.glb",
-      "pos": [128, 0, -660],
+      "pos": [118, 0, -660],
       "yaw_deg": 190,
-      "scale": [210, 145, 190],
-      "kind": "rock"
+      "scale": [230, 205, 200],
+      "kind": "rock",
+      "lod": "near"
     },
     {
       "name": "right_ridge",
       "file": "meshes/left_ridge.glb",
-      "pos": [220, 0, -645],
+      "pos": [195, 0, -645],
       "yaw_deg": 175,
-      "scale": [285, 225, 225],
-      "kind": "rock"
+      "scale": [285, 265, 230],
+      "kind": "rock",
+      "lod": "near"
     },
     {
       "name": "far_right_shoulder",
       "file": "meshes/fg_left_mass.glb",
-      "pos": [330, 0, -650],
+      "pos": [258, 0, -640],
       "yaw_deg": 155,
-      "scale": [240, 215, 210],
-      "kind": "rock"
+      "scale": [280, 290, 230],
+      "kind": "rock",
+      "lod": "near"
     },
     {
       "name": "mid_center_buttress",
@@ -169,247 +174,521 @@
       "pos": [-25, 0, -580],
       "yaw_deg": 15,
       "scale": [240, 200, 190],
-      "kind": "rock"
+      "kind": "rock",
+      "lod": "near"
     },
     {
       "name": "fg_left_mass",
       "file": "meshes/fg_left_mass.glb",
       "pos": [-110, 0, -445],
       "yaw_deg": 0,
-      "scale": [220, 130, 180],
-      "kind": "rock"
+      "scale": [230, 132, 185],
+      "kind": "rock",
+      "lod": "near"
     },
     {
       "name": "fg_center_slope",
       "file": "meshes/fg_left_mass.glb",
-      "pos": [10, 0, -485],
+      "pos": [4, 0, -485],
       "yaw_deg": 160,
-      "scale": [240, 125, 190],
-      "kind": "rock"
+      "scale": [260, 114, 195],
+      "kind": "rock",
+      "lod": "near"
     },
     {
       "name": "fg_right_mound",
       "file": "meshes/fg_left_mass.glb",
       "pos": [125, 0, -435],
       "yaw_deg": 205,
-      "scale": [225, 122, 180],
-      "kind": "rock"
+      "scale": [235, 124, 185],
+      "kind": "rock",
+      "lod": "near"
+    },
+    {
+      "name": "foothill_nw",
+      "file": "meshes/fg_left_mass.glb",
+      "pos": [-320, 0, -440],
+      "yaw_deg": 45,
+      "scale": [440, 175, 400],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "foothill_ne",
+      "file": "meshes/fg_left_mass.glb",
+      "pos": [320, 0, -430],
+      "yaw_deg": 310,
+      "scale": [440, 175, 400],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "foothill_w",
       "file": "meshes/fg_left_mass.glb",
-      "pos": [-270, 0, -240],
+      "pos": [-270, 0, -220],
       "yaw_deg": 75,
-      "scale": [280, 130, 250],
-      "kind": "rock"
+      "scale": [440, 150, 400],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "foothill_e",
       "file": "meshes/fg_left_mass.glb",
-      "pos": [270, 0, -230],
+      "pos": [270, 0, -210],
       "yaw_deg": 265,
-      "scale": [280, 135, 250],
-      "kind": "rock"
+      "scale": [440, 155, 400],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "foothill_sw",
       "file": "meshes/fg_left_mass.glb",
-      "pos": [-200, 0, 110],
+      "pos": [-210, 0, 110],
       "yaw_deg": 135,
-      "scale": [320, 150, 260],
-      "kind": "rock"
+      "scale": [480, 170, 420],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "foothill_se",
       "file": "meshes/fg_left_mass.glb",
-      "pos": [210, 0, 100],
+      "pos": [215, 0, 100],
       "yaw_deg": 225,
-      "scale": [320, 150, 260],
-      "kind": "rock"
+      "scale": [480, 170, 420],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "foothill_s",
       "file": "meshes/fg_left_mass.glb",
       "pos": [0, 0, 220],
       "yaw_deg": 185,
-      "scale": [360, 165, 260],
-      "kind": "rock"
+      "scale": [520, 185, 420],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "massif_wnw",
       "file": "meshes/spire_peak.glb",
-      "pos": [-460, 0, -520],
+      "pos": [-470, 0, -520],
       "yaw_deg": 48,
-      "scale": [440, 380, 380],
-      "kind": "rock"
+      "scale": [720, 400, 640],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "massif_w",
       "file": "meshes/central_peak.glb",
-      "pos": [-480, 0, -210],
+      "pos": [-490, 0, -200],
       "yaw_deg": 92,
-      "scale": [480, 440, 420],
-      "kind": "rock"
+      "scale": [760, 445, 680],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "massif_wsw",
       "file": "meshes/left_ridge.glb",
-      "pos": [-430, 0, 140],
+      "pos": [-440, 0, 150],
       "yaw_deg": 128,
-      "scale": [460, 360, 380],
-      "kind": "rock"
+      "scale": [740, 380, 640],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "massif_sw",
       "file": "meshes/spire_peak.glb",
-      "pos": [-230, 0, 360],
+      "pos": [-230, 0, 380],
       "yaw_deg": 162,
-      "scale": [480, 430, 420],
-      "kind": "rock"
+      "scale": [760, 435, 680],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "massif_s",
       "file": "meshes/central_peak.glb",
-      "pos": [60, 0, 420],
+      "pos": [60, 0, 430],
       "yaw_deg": 205,
-      "scale": [520, 470, 450],
-      "kind": "rock"
+      "scale": [800, 475, 700],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "massif_se",
       "file": "meshes/left_ridge.glb",
-      "pos": [340, 0, 260],
+      "pos": [350, 0, 270],
       "yaw_deg": 238,
-      "scale": [460, 370, 390],
-      "kind": "rock"
+      "scale": [740, 390, 660],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "massif_ese",
       "file": "meshes/spire_peak.glb",
-      "pos": [470, 0, -30],
+      "pos": [480, 0, -30],
       "yaw_deg": 272,
-      "scale": [460, 420, 400],
-      "kind": "rock"
+      "scale": [740, 425, 660],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "massif_e",
       "file": "meshes/central_peak.glb",
-      "pos": [490, 0, -340],
+      "pos": [500, 0, -340],
       "yaw_deg": 305,
-      "scale": [480, 460, 420],
-      "kind": "rock"
+      "scale": [760, 465, 680],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "massif_ene",
       "file": "meshes/spire_peak.glb",
-      "pos": [520, 0, -600],
+      "pos": [530, 0, -610],
       "yaw_deg": 332,
-      "scale": [440, 390, 380],
-      "kind": "rock"
+      "scale": [720, 400, 640],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "back_n_peak",
       "file": "meshes/central_peak.glb",
-      "pos": [-70, 0, -1160],
+      "pos": [-5, 0, -1240],
       "yaw_deg": 165,
-      "scale": [560, 440, 460],
-      "kind": "rock"
+      "scale": [780, 390, 660],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "back_n_valley",
+      "file": "meshes/fg_left_mass.glb",
+      "pos": [0, 0, -1720],
+      "yaw_deg": 190,
+      "scale": [1100, 260, 950],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "outer_nw",
       "file": "meshes/central_peak.glb",
-      "pos": [-720, 0, -960],
+      "pos": [-760, 0, -980],
       "yaw_deg": 38,
-      "scale": [680, 560, 560],
-      "kind": "rock"
+      "scale": [1080, 560, 920],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "outer_wnw",
-      "file": "meshes/long_ridge.glb",
-      "pos": [-860, 0, -560],
+      "file": "meshes/fg_left_mass.glb",
+      "pos": [-900, 0, -560],
       "yaw_deg": 78,
-      "scale": [680, 460, 520],
-      "kind": "rock"
+      "scale": [1100, 460, 920],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "outer_w",
       "file": "meshes/spire_peak.glb",
-      "pos": [-920, 0, -120],
+      "pos": [-960, 0, -100],
       "yaw_deg": 112,
-      "scale": [740, 610, 620],
-      "kind": "rock"
+      "scale": [1150, 610, 960],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "outer_wsw",
       "file": "meshes/central_peak.glb",
-      "pos": [-780, 0, 380],
+      "pos": [-800, 0, 400],
       "yaw_deg": 148,
-      "scale": [760, 620, 620],
-      "kind": "rock"
+      "scale": [1180, 620, 980],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "outer_sw",
-      "file": "meshes/long_ridge.glb",
-      "pos": [-420, 0, 740],
+      "file": "meshes/left_ridge.glb",
+      "pos": [-420, 0, 780],
       "yaw_deg": 192,
-      "scale": [720, 480, 540],
-      "kind": "rock"
+      "scale": [1120, 510, 920],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "outer_s",
       "file": "meshes/spire_peak.glb",
-      "pos": [120, 0, 860],
+      "pos": [140, 0, 890],
       "yaw_deg": 215,
-      "scale": [780, 640, 640],
-      "kind": "rock"
+      "scale": [1200, 640, 980],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "outer_se",
       "file": "meshes/central_peak.glb",
-      "pos": [620, 0, 660],
+      "pos": [650, 0, 680],
       "yaw_deg": 248,
-      "scale": [760, 610, 620],
-      "kind": "rock"
+      "scale": [1180, 610, 980],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "outer_ese",
-      "file": "meshes/long_ridge.glb",
-      "pos": [880, 0, 240],
+      "file": "meshes/fg_left_mass.glb",
+      "pos": [920, 0, 240],
       "yaw_deg": 288,
-      "scale": [700, 470, 540],
-      "kind": "rock"
+      "scale": [1120, 470, 940],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "outer_e",
       "file": "meshes/spire_peak.glb",
-      "pos": [940, 0, -260],
+      "pos": [980, 0, -260],
       "yaw_deg": 312,
-      "scale": [740, 600, 620],
-      "kind": "rock"
+      "scale": [1150, 600, 960],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "outer_ene",
       "file": "meshes/central_peak.glb",
-      "pos": [820, 0, -840],
+      "pos": [860, 0, -860],
       "yaw_deg": 338,
-      "scale": [680, 540, 560],
-      "kind": "rock"
+      "scale": [1080, 540, 920],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "far_nw_ridge",
       "file": "meshes/left_ridge.glb",
-      "pos": [-860, 0, -1320],
+      "pos": [-920, 0, -1380],
       "yaw_deg": 195,
-      "scale": [760, 480, 560],
-      "kind": "rock"
+      "scale": [1100, 500, 900],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "far_ne_ridge",
       "file": "meshes/left_ridge.glb",
-      "pos": [880, 0, -1260],
+      "pos": [940, 0, -1320],
       "yaw_deg": 155,
-      "scale": [740, 480, 560],
-      "kind": "rock"
+      "scale": [1100, 500, 900],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "horizon_nw",
+      "file": "meshes/central_peak.glb",
+      "pos": [-1450, 0, -1700],
+      "yaw_deg": 35,
+      "scale": [1550, 650, 1250],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "horizon_wnw",
+      "file": "meshes/spire_peak.glb",
+      "pos": [-1720, 0, -1050],
+      "yaw_deg": 72,
+      "scale": [1550, 740, 1280],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "horizon_w",
+      "file": "meshes/central_peak.glb",
+      "pos": [-1820, 0, -280],
+      "yaw_deg": 108,
+      "scale": [1650, 780, 1320],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "horizon_wsw",
+      "file": "meshes/left_ridge.glb",
+      "pos": [-1600, 0, 600],
+      "yaw_deg": 142,
+      "scale": [1600, 660, 1250],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "horizon_sw",
+      "file": "meshes/spire_peak.glb",
+      "pos": [-1120, 0, 1380],
+      "yaw_deg": 175,
+      "scale": [1650, 770, 1320],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "horizon_ssw",
+      "file": "meshes/central_peak.glb",
+      "pos": [-340, 0, 1720],
+      "yaw_deg": 205,
+      "scale": [1700, 800, 1350],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "horizon_sse",
+      "file": "meshes/left_ridge.glb",
+      "pos": [520, 0, 1680],
+      "yaw_deg": 235,
+      "scale": [1650, 680, 1280],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "horizon_se",
+      "file": "meshes/spire_peak.glb",
+      "pos": [1320, 0, 1200],
+      "yaw_deg": 265,
+      "scale": [1650, 760, 1320],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "horizon_ese",
+      "file": "meshes/central_peak.glb",
+      "pos": [1720, 0, 460],
+      "yaw_deg": 295,
+      "scale": [1600, 740, 1300],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "horizon_e",
+      "file": "meshes/left_ridge.glb",
+      "pos": [1820, 0, -420],
+      "yaw_deg": 325,
+      "scale": [1600, 670, 1250],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "horizon_ene",
+      "file": "meshes/spire_peak.glb",
+      "pos": [1620, 0, -1180],
+      "yaw_deg": 350,
+      "scale": [1550, 720, 1280],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "horizon_ne",
+      "file": "meshes/central_peak.glb",
+      "pos": [1450, 0, -1700],
+      "yaw_deg": 18,
+      "scale": [1550, 680, 1250],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "distant_nw",
+      "file": "meshes/spire_peak.glb",
+      "pos": [-2250, 0, -2300],
+      "yaw_deg": 52,
+      "scale": [2200, 860, 1750],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "distant_wnw",
+      "file": "meshes/central_peak.glb",
+      "pos": [-2950, 0, -1250],
+      "yaw_deg": 88,
+      "scale": [2300, 920, 1800],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "distant_w",
+      "file": "meshes/left_ridge.glb",
+      "pos": [-3100, 0, -50],
+      "yaw_deg": 124,
+      "scale": [2300, 820, 1750],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "distant_wsw",
+      "file": "meshes/spire_peak.glb",
+      "pos": [-2750, 0, 1250],
+      "yaw_deg": 158,
+      "scale": [2350, 940, 1800],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "distant_sw",
+      "file": "meshes/central_peak.glb",
+      "pos": [-1850, 0, 2350],
+      "yaw_deg": 190,
+      "scale": [2400, 960, 1850],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "distant_ssw",
+      "file": "meshes/left_ridge.glb",
+      "pos": [-550, 0, 2950],
+      "yaw_deg": 222,
+      "scale": [2350, 840, 1800],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "distant_sse",
+      "file": "meshes/spire_peak.glb",
+      "pos": [850, 0, 2900],
+      "yaw_deg": 252,
+      "scale": [2400, 950, 1850],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "distant_se",
+      "file": "meshes/central_peak.glb",
+      "pos": [2100, 0, 2150],
+      "yaw_deg": 284,
+      "scale": [2350, 920, 1800],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "distant_ese",
+      "file": "meshes/left_ridge.glb",
+      "pos": [2900, 0, 1000],
+      "yaw_deg": 314,
+      "scale": [2300, 830, 1750],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "distant_e",
+      "file": "meshes/spire_peak.glb",
+      "pos": [3100, 0, -350],
+      "yaw_deg": 342,
+      "scale": [2350, 930, 1800],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "distant_ene",
+      "file": "meshes/central_peak.glb",
+      "pos": [2850, 0, -1550],
+      "yaw_deg": 14,
+      "scale": [2300, 900, 1800],
+      "kind": "rock",
+      "lod": "far"
+    },
+    {
+      "name": "distant_ne",
+      "file": "meshes/spire_peak.glb",
+      "pos": [2250, 0, -2350],
+      "yaw_deg": 36,
+      "scale": [2200, 860, 1750],
+      "kind": "rock",
+      "lod": "far"
     },
     {
       "name": "village_church",
