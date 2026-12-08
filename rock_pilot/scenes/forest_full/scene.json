@@ -1,28 +1,28 @@
 {
   "photo": "photo.png",
   "camera": {
-    "pos": [0, 43.0, 0],
-    "pitch_up_deg": 6.0,
+    "pos": [0, 42.0, 0],
+    "pitch_up_deg": 7.8,
     "vfov_deg": 28
   },
   "sun": {
-    "azimuth_deg": 35,
-    "elevation_deg": 42
+    "azimuth_deg": -135,
+    "elevation_deg": 55
   },
   "exposure": 0.95,
   "sky": {
     "mode": "fog",
-    "color": "#f0f1ec",
-    "density": 0.0075
+    "color": "#f6f2ec",
+    "density": 0.0086
   },
   "sea": false,
   "terrain": {
-    "color": "#1a261f",
+    "color": "#223026",
     "x": [-320, 320],
     "z": [220, -360],
     "y_at_near": -52.8,
     "rise_per_m": 0.24,
-    "cross_rise_per_m": 0.06,
+    "cross_rise_per_m": -0.008,
     "noise_m": 6,
     "seed": 3
   },
@@ -55,15 +55,15 @@
         "meshes/fir_young_*_near.glb",
         "meshes/pine_*_near.glb"
       ],
-      "weights": [5, 2, 3],
-      "count": 1300,
-      "x": [-140, 140],
-      "z": [-40, -210],
+      "weights": [8, 2, 1],
+      "count": 1150,
+      "x": [-130, 130],
+      "z": [-35, -170],
       "height_m": [22, 36],
-      "min_gap_m": 4.0,
-      "lod_far_m": 140,
+      "min_gap_m": 3.8,
+      "lod_far_m": 120,
       "seed": 1,
-      "tint": "#6e8c82"
+      "tint": "#38755d"
     },
     {
       "files": [
@@ -71,15 +71,15 @@
         "meshes/fir_young_*_near.glb",
         "meshes/pine_*_near.glb"
       ],
-      "weights": [2, 4, 1],
+      "weights": [4, 5, 1],
       "count": 350,
       "x": [-100, 100],
-      "z": [-35, -120],
-      "height_m": [15, 24],
-      "min_gap_m": 3.5,
-      "lod_far_m": 140,
+      "z": [-30, -110],
+      "height_m": [15, 25],
+      "min_gap_m": 3.2,
+      "lod_far_m": 120,
       "seed": 2,
-      "tint": "#7c9988"
+      "tint": "#408267"
     },
     {
       "files": [
@@ -87,15 +87,31 @@
         "meshes/fir_young_*_near.glb",
         "meshes/pine_*_near.glb"
       ],
-      "weights": [5, 1, 4],
+      "weights": [7, 3, 1],
+      "count": 650,
+      "x": [-140, 140],
+      "z": [35, -35],
+      "height_m": [18, 28],
+      "min_gap_m": 3.8,
+      "lod_far_m": 120,
+      "seed": 7,
+      "tint": "#346e58"
+    },
+    {
+      "files": [
+        "meshes/fir_*_near.glb",
+        "meshes/fir_young_*_near.glb",
+        "meshes/pine_*_near.glb"
+      ],
+      "weights": [8, 2, 1],
       "count": 650,
       "x": [-180, 180],
-      "z": [-210, -330],
+      "z": [-170, -280],
       "height_m": [24, 38],
       "min_gap_m": 4.5,
-      "lod_far_m": 140,
+      "lod_far_m": 120,
       "seed": 3,
-      "tint": "#6e8c82"
+      "tint": "#38755d"
     },
     {
       "files": [
@@ -103,47 +119,15 @@
         "meshes/fir_young_*_near.glb",
         "meshes/pine_*_near.glb"
       ],
-      "weights": [5, 2, 3],
-      "count": 500,
-      "x": [-300, -140],
-      "z": [180, -300],
-      "height_m": [20, 35],
-      "min_gap_m": 5.0,
-      "lod_far_m": 140,
-      "seed": 4,
-      "tint": "#6e8c82"
-    },
-    {
-      "files": [
-        "meshes/fir_*_near.glb",
-        "meshes/fir_young_*_near.glb",
-        "meshes/pine_*_near.glb"
-      ],
-      "weights": [5, 2, 3],
-      "count": 500,
-      "x": [140, 300],
-      "z": [180, -300],
-      "height_m": [20, 35],
-      "min_gap_m": 5.0,
-      "lod_far_m": 140,
-      "seed": 5,
-      "tint": "#6e8c82"
-    },
-    {
-      "files": [
-        "meshes/fir_*_near.glb",
-        "meshes/fir_young_*_near.glb",
-        "meshes/pine_*_near.glb"
-      ],
-      "weights": [5, 2, 3],
+      "weights": [8, 2, 1],
       "count": 450,
       "x": [-140, 140],
-      "z": [200, 10],
+      "z": [150, 35],
       "height_m": [20, 34],
-      "min_gap_m": 5.0,
-      "lod_far_m": 140,
+      "min_gap_m": 4.5,
+      "lod_far_m": 120,
       "seed": 6,
-      "tint": "#6e8c82"
+      "tint": "#38755d"
     },
     {
       "files": [
@@ -151,15 +135,31 @@
         "meshes/fir_young_*_near.glb",
         "meshes/pine_*_near.glb"
       ],
-      "weights": [2, 5, 1],
-      "count": 100,
-      "x": [-140, 140],
-      "z": [10, -40],
-      "height_m": [14, 22],
+      "weights": [8, 2, 1],
+      "count": 350,
+      "x": [-230, -130],
+      "z": [120, -220],
+      "height_m": [20, 35],
       "min_gap_m": 4.5,
-      "lod_far_m": 140,
-      "seed": 7,
-      "tint": "#7c9988"
+      "lod_far_m": 120,
+      "seed": 4,
+      "tint": "#38755d"
+    },
+    {
+      "files": [
+        "meshes/fir_*_near.glb",
+        "meshes/fir_young_*_near.glb",
+        "meshes/pine_*_near.glb"
+      ],
+      "weights": [8, 2, 1],
+      "count": 350,
+      "x": [130, 230],
+      "z": [120, -220],
+      "height_m": [20, 35],
+      "min_gap_m": 4.5,
+      "lod_far_m": 120,
+      "seed": 5,
+      "tint": "#38755d"
     }
   ],
   "assets": null

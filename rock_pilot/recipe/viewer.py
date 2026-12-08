@@ -286,6 +286,8 @@ const piecesBox = new THREE.Box3();
 const scatterBox = new THREE.Box3();
 const terrainBox = new THREE.Box3();
 let outdoorBounds = null;
+let forestView = null;
+const scatterInstances = [];
 
 // ---------- room (indoors) vs sky/sun/sea (outdoors) ----------
 let roomBounds = null;
@@ -822,6 +824,7 @@ async function addScatter(S) {
         const wz = origin[1] - lx * sinA + lz * cosA;
         const wy = ROOM ? floorY(wx, wz) : (T ? terrainY(wx, wz) : 0);
         list.push({ x: wx, y: wy, z: wz });
+        scatterInstances.push({ x: wx, y: wy, z: wz, h: targetH });
         scatterBox.expandByPoint(vP.set(wx, wy, wz));
         scatterBox.expandByPoint(vP.set(wx, wy + targetH, wz));
       }
@@ -889,7 +892,10 @@ async function addScatter(S) {
     const key = cx + ',' + cz;
     if (!grid.has(key)) grid.set(key, []);
     grid.get(key).push([x, z]);
-    perFile[pickFile()].push({ x, z, h: hMin + rng() * (hMax - hMin), xz: 0.85 + rng() * 0.30, yaw: rng() * Math.PI * 2, br: 0.8 + rng() * 0.3, hue: rng() * 2 - 1 });
+    const h = hMin + rng() * (hMax - hMin);
+    const iy = ROOM ? floorY(x, z) : (T ? terrainY(x, z) : 0);
+    scatterInstances.push({ x, y: iy, z, h });
+    perFile[pickFile()].push({ x, z, h, xz: 0.85 + rng() * 0.30, yaw: rng() * Math.PI * 2, br: 0.8 + rng() * 0.3, hue: rng() * 2 - 1 });
     placed++;
   }
 
@@ -1053,6 +1059,27 @@ async function addAssets(A) {
 }
 
 // ---------- views ----------
+function findClearSpot(fx, fz, minDist = 2.5) {
+  const minD2 = minDist * minDist;
+  const isClear = (x, z) => {
+    for (let i = 0; i < scatterInstances.length; i++) {
+      const dx = scatterInstances[i].x - x, dz = scatterInstances[i].z - z;
+      if (dx * dx + dz * dz < minD2) return false;
+    }
+    return true;
+  };
+  if (isClear(fx, fz)) return [fx, fz];
+  for (let r = 0.5; r <= 30.0; r += 0.5) {
+    const steps = Math.max(8, Math.ceil((2 * Math.PI * r) / 0.5));
+    for (let k = 0; k < steps; k++) {
+      const a = (k / steps) * Math.PI * 2;
+      const wx = fx + Math.cos(a) * r, wz = fz + Math.sin(a) * r;
+      if (isClear(wx, wz)) return [wx, wz];
+    }
+  }
+  return [fx, fz];
+}
+
 const views = ROOM ? ['Photo', 'Orbit', 'Drone', 'Walk', 'Top'] : ['Photo', 'Orbit', 'Back', 'Drone', 'Walk', 'Top'];
 function setView(name) {
   const P = new THREE.Vector3().fromArray(L.camera.pos), p = rad(L.camera.pitch_up_deg || 0);
@@ -1084,6 +1111,40 @@ function setView(name) {
     } else {
       name = 'Photo'; pos = P; fov = L.camera.vfov_deg;
       tgt = P.clone().add(new THREE.Vector3(0, Math.sin(p), -Math.cos(p)).multiplyScalar(10));
+    }
+  } else if (!ROOM && name !== 'Photo' && forestView) {
+    const { F, H, viewDist, baseAng, walkPos } = forestView;
+    const rotXZ = (deg) => {
+      const a = baseAng + rad(deg);
+      return [Math.sin(a), Math.cos(a)];
+    };
+    if (name === 'Orbit') {
+      const [rx, rz] = rotXZ(40);
+      const cx = F.x + rx * viewDist, cz = F.z + rz * viewDist;
+      const cy = (T ? terrainY(cx, cz) : F.y) + H + 12;
+      pos = new THREE.Vector3(cx, cy, cz);
+      tgt = new THREE.Vector3(F.x, F.y + 0.5 * H, F.z);
+    } else if (name === 'Back') {
+      const [rx, rz] = rotXZ(180);
+      const cx = F.x + rx * viewDist, cz = F.z + rz * viewDist;
+      const cy = (T ? terrainY(cx, cz) : F.y) + H + 12;
+      pos = new THREE.Vector3(cx, cy, cz);
+      tgt = new THREE.Vector3(F.x, F.y + 0.5 * H, F.z);
+    } else if (name === 'Drone') {
+      const [rx, rz] = rotXZ(0);
+      const cx = F.x + rx * 0.5 * viewDist, cz = F.z + rz * 0.5 * viewDist;
+      const cy = Math.max(F.y, T ? terrainY(cx, cz) : F.y) + H + 0.6 * viewDist;
+      pos = new THREE.Vector3(cx, cy, cz);
+      tgt = F.clone();
+    } else if (name === 'Walk') {
+      const wy = (T ? terrainY(walkPos[0], walkPos[1]) : 0) + 1.7;
+      pos = new THREE.Vector3(walkPos[0], wy, walkPos[1]);
+      const pitch = rad(8);
+      tgt = pos.clone().add(new THREE.Vector3(0, Math.sin(pitch), -Math.cos(pitch)).multiplyScalar(20));
+      fov = 45;
+    } else {
+      tgt = F.clone();
+      pos = new THREE.Vector3(F.x, F.y + H + 0.8 * viewDist, F.z + 0.5);
     }
   } else if (!ROOM && name !== 'Photo' && outdoorBounds) {
     const { box: B, C, R } = outdoorBounds;
@@ -1293,7 +1354,42 @@ function tick() {
     camera.far = far;
     camera.near = Math.max(0.1, far / 50000);
     camera.updateProjectionMatrix();
-    controls.target.copy(C);
+    if (!pieceBoxes.length) {
+      let fx = P.x, fz = P.z - 70;
+      let sx = 0, sz = 0, nearCount = 0;
+      for (let i = 0; i < scatterInstances.length; i++) {
+        const it = scatterInstances[i];
+        if (Math.hypot(it.x - P.x, it.z - P.z) <= 120) {
+          sx += it.x; sz += it.z; nearCount++;
+        }
+      }
+      if (nearCount > 0) {
+        const cx = sx / nearCount, cz = sz / nearCount;
+        if (Math.hypot(cx - P.x, cz - P.z) < 70) { fx = cx; fz = cz; }
+      }
+      const fy = T ? terrainY(fx, fz) : 0;
+      const F = new THREE.Vector3(fx, fy, fz);
+      const heights = [];
+      for (let i = 0; i < scatterInstances.length; i++) {
+        const it = scatterInstances[i];
+        if (Math.hypot(it.x - fx, it.z - fz) <= 80) heights.push(it.h);
+      }
+      if (!heights.length) {
+        for (let i = 0; i < scatterInstances.length; i++) heights.push(scatterInstances[i].h);
+      }
+      heights.sort((a, b) => a - b);
+      const H = heights.length ? heights[Math.min(heights.length - 1, Math.floor(heights.length * 0.8))] : 15;
+      const fogDensity = scene.fog ? scene.fog.density : 0;
+      const viewDist = fogDensity > 0 ? Math.min(90, 0.9 / fogDensity) : 90;
+      let dx = P.x - F.x, dz = P.z - F.z;
+      if (Math.hypot(dx, dz) < 1e-4) { dx = 0; dz = 1; }
+      const baseAng = Math.atan2(dx, dz);
+      const walkPos = findClearSpot(F.x, F.z, 2.5);
+      forestView = { F, H, viewDist, baseAng, walkPos };
+      controls.target.set(F.x, F.y + 0.5 * H, F.z);
+    } else {
+      controls.target.copy(C);
+    }
     controls.maxDistance = 8 * fullR;
     controls.update();
   }
