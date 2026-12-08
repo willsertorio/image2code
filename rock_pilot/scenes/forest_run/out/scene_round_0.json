@@ -1,0 +1,102 @@
+{
+  "photo": "photo.png",
+  "camera": {
+    "pos": [0, 12, 0],
+    "pitch_up_deg": 6.0,
+    "vfov_deg": 26
+  },
+  "sun": {
+    "azimuth_deg": -35,
+    "elevation_deg": 42
+  },
+  "exposure": 0.95,
+  "sky": {
+    "mode": "fog",
+    "color": "#eceee8",
+    "density": 0.011
+  },
+  "sea": false,
+  "terrain": {
+    "color": "#18241d",
+    "x": [-180, 180],
+    "z": [-20, -320],
+    "y_at_near": -17,
+    "rise_per_m": 0.24,
+    "cross_rise_per_m": 0.03,
+    "noise_m": 5,
+    "seed": 3
+  },
+  "generate": [],
+  "library": [
+    {
+      "name": "fir",
+      "source": "polyhaven",
+      "asset": "fir_tree_01",
+      "as": "mesh"
+    },
+    {
+      "name": "young_fir",
+      "source": "polyhaven",
+      "asset": "fir_sapling_medium",
+      "as": "mesh"
+    },
+    {
+      "name": "pine",
+      "source": "polyhaven",
+      "asset": "pine_sapling_medium",
+      "as": "mesh"
+    }
+  ],
+  "pieces": [],
+  "scatter": [
+    {
+      "files": [
+        "meshes/fir_*_near.glb",
+        "meshes/young_fir_*_near.glb",
+        "meshes/pine_*_near.glb"
+      ],
+      "weights": [4, 3, 2],
+      "lod_far_m": 90,
+      "count": 220,
+      "x": [-50, 50],
+      "z": [-35, -92],
+      "height_m": [18, 32],
+      "min_gap_m": 3.5,
+      "seed": 11,
+      "tint": "#7a9488"
+    },
+    {
+      "files": [
+        "meshes/fir_*_near.glb",
+        "meshes/young_fir_*_near.glb",
+        "meshes/pine_*_near.glb"
+      ],
+      "weights": [4, 3, 2],
+      "lod_far_m": 90,
+      "count": 480,
+      "x": [-85, 85],
+      "z": [-92, -165],
+      "height_m": [22, 36],
+      "min_gap_m": 4.0,
+      "seed": 22,
+      "tint": "#7d968a"
+    },
+    {
+      "files": [
+        "meshes/fir_*_near.glb",
+        "meshes/young_fir_*_near.glb",
+        "meshes/pine_*_near.glb"
+      ],
+      "weights": [4, 3, 2],
+      "lod_far_m": 90,
+      "count": 400,
+      "x": [-115, 115],
+      "z": [-165, -245],
+      "height_m": [24, 38],
+      "min_gap_m": 4.5,
+      "seed": 33,
+      "tint": "#849c90"
+    }
+  ],
+  "assets": null
+}

@@ -1,0 +1,101 @@
+{
+  "photo": "photo.png",
+  "camera": {
+    "pos": [0, 12, 0],
+    "pitch_up_deg": 6.5,
+    "vfov_deg": 24
+  },
+  "sun": {
+    "azimuth_deg": -35,
+    "elevation_deg": 50
+  },
+  "exposure": 0.90,
+  "sky": {
+    "mode": "fog",
+    "color": "#f6f2ee",
+    "density": 0.0076
+  },
+  "sea": false,
+  "terrain": {
+    "color": "#0e1d14",
+    "x": [-180, 180],
+    "z": [-20, -340],
+    "y_at_near": -13,
+    "rise_per_m": 0.175,
+    "cross_rise_per_m": 0.015,
+    "noise_m": 5,
+    "seed": 3
+  },
+  "generate": [],
+  "library": [
+    {
+      "name": "fir",
+      "source": "polyhaven",
+      "asset": "fir_tree_01",
+      "as": "mesh"
+    },
+    {
+      "name": "young_fir",
+      "source": "polyhaven",
+      "asset": "fir_sapling_medium",
+      "as": "mesh"
+    },
+    {
+      "name": "pine",
+      "source": "polyhaven",
+      "asset": "pine_sapling_medium",
+      "as": "mesh"
+    }
+  ],
+  "pieces": [],
+  "scatter": [
+    {
+      "files": [
+        "meshes/fir_*_near.glb",
+        "meshes/young_fir_*_near.glb",
+        "meshes/pine_*_near.glb"
+      ],
+      "weights": [6, 2, 1],
+      "lod_far_m": 92,
+      "count": 250,
+      "x": [-42, 45],
+      "z": [-35, -92],
+      "height_m": [18, 28],
+      "min_gap_m": 2.5,
+      "seed": 11,
+      "tint": "#17472f"
+    },
+    {
+      "files": [
+        "meshes/fir_*_near.glb",
+        "meshes/young_fir_*_near.glb",
+        "meshes/pine_*_near.glb"
+      ],
+      "weights": [6, 2, 1],
+      "lod_far_m": 92,
+      "count": 490,
+      "x": [-85, 85],
+      "z": [-92, -165],
+      "height_m": [21, 32],
+      "min_gap_m": 3.4,
+      "seed": 22,
+      "tint": "#245c40"
+    },
+    {
+      "files": [
+        "meshes/fir_*_near.glb",
+        "meshes/young_fir_*_near.glb"
+      ],
+      "weights": [6, 2],
+      "lod_far_m": 92,
+      "count": 340,
+      "x": [-55, 48],
+      "z": [-165, -250],
+      "height_m": [27, 39],
+      "min_gap_m": 3.8,
+      "seed": 33,
+      "tint": "#2f6b4c"
+    }
+  ],
+  "assets": null
+}

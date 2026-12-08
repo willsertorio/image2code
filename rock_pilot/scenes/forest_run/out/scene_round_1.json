@@ -1,0 +1,99 @@
+{
+  "photo": "photo.png",
+  "camera": {
+    "pos": [0, 12, 0],
+    "pitch_up_deg": 7.5,
+    "vfov_deg": 24
+  },
+  "sun": {
+    "azimuth_deg": -35,
+    "elevation_deg": 48
+  },
+  "exposure": 1.0,
+  "sky": {
+    "mode": "fog",
+    "color": "#f4f2ec",
+    "density": 0.0078
+  },
+  "sea": false,
+  "terrain": {
+    "color": "#132019",
+    "x": [-180, 180],
+    "z": [-20, -340],
+    "y_at_near": -16,
+    "rise_per_m": 0.18,
+    "cross_rise_per_m": -0.035,
+    "noise_m": 5,
+    "seed": 3
+  },
+  "generate": [],
+  "library": [
+    {
+      "name": "fir",
+      "source": "polyhaven",
+      "asset": "fir_tree_01",
+      "as": "mesh"
+    },
+    {
+      "name": "young_fir",
+      "source": "polyhaven",
+      "asset": "fir_sapling_medium",
+      "as": "mesh"
+    },
+    {
+      "name": "pine",
+      "source": "polyhaven",
+      "asset": "pine_sapling_medium",
+      "as": "mesh"
+    }
+  ],
+  "pieces": [],
+  "scatter": [
+    {
+      "files": [
+        "meshes/fir_*_near.glb",
+        "meshes/young_fir_*_near.glb"
+      ],
+      "weights": [5, 2],
+      "lod_far_m": 110,
+      "count": 240,
+      "x": [-52, 52],
+      "z": [-56, -110],
+      "height_m": [18, 27],
+      "min_gap_m": 3.0,
+      "seed": 11,
+      "tint": "#3e6358"
+    },
+    {
+      "files": [
+        "meshes/fir_*_near.glb",
+        "meshes/young_fir_*_near.glb"
+      ],
+      "weights": [5, 2],
+      "lod_far_m": 110,
+      "count": 500,
+      "x": [-85, 85],
+      "z": [-110, -178],
+      "height_m": [22, 33],
+      "min_gap_m": 3.8,
+      "seed": 22,
+      "tint": "#4a7065"
+    },
+    {
+      "files": [
+        "meshes/fir_*_near.glb",
+        "meshes/young_fir_*_near.glb"
+      ],
+      "weights": [5, 2],
+      "lod_far_m": 110,
+      "count": 440,
+      "x": [-120, 120],
+      "z": [-178, -260],
+      "height_m": [25, 37],
+      "min_gap_m": 4.5,
+      "seed": 33,
+      "tint": "#587c72"
+    }
+  ],
+  "assets": null
+}

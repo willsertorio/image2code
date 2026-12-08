@@ -1,0 +1,101 @@
+{
+  "photo": "photo.png",
+  "camera": {
+    "pos": [0, 12, 0],
+    "pitch_up_deg": 7.5,
+    "vfov_deg": 24
+  },
+  "sun": {
+    "azimuth_deg": -35,
+    "elevation_deg": 55
+  },
+  "exposure": 1.05,
+  "sky": {
+    "mode": "fog",
+    "color": "#f5f3ee",
+    "density": 0.0072
+  },
+  "sea": false,
+  "terrain": {
+    "color": "#122419",
+    "x": [-180, 180],
+    "z": [-20, -340],
+    "y_at_near": -19,
+    "rise_per_m": 0.215,
+    "cross_rise_per_m": 0.06,
+    "noise_m": 5,
+    "seed": 3
+  },
+  "generate": [],
+  "library": [
+    {
+      "name": "fir",
+      "source": "polyhaven",
+      "asset": "fir_tree_01",
+      "as": "mesh"
+    },
+    {
+      "name": "young_fir",
+      "source": "polyhaven",
+      "asset": "fir_sapling_medium",
+      "as": "mesh"
+    },
+    {
+      "name": "pine",
+      "source": "polyhaven",
+      "asset": "pine_sapling_medium",
+      "as": "mesh"
+    }
+  ],
+  "pieces": [],
+  "scatter": [
+    {
+      "files": [
+        "meshes/fir_*_near.glb",
+        "meshes/young_fir_*_near.glb",
+        "meshes/pine_*_near.glb"
+      ],
+      "weights": [5, 2, 2],
+      "lod_far_m": 105,
+      "count": 250,
+      "x": [-50, 50],
+      "z": [-44, -105],
+      "height_m": [17, 26],
+      "min_gap_m": 2.8,
+      "seed": 11,
+      "tint": "#286e4c"
+    },
+    {
+      "files": [
+        "meshes/fir_*_near.glb",
+        "meshes/young_fir_*_near.glb",
+        "meshes/pine_*_near.glb"
+      ],
+      "weights": [5, 2, 1],
+      "lod_far_m": 105,
+      "count": 490,
+      "x": [-85, 85],
+      "z": [-105, -175],
+      "height_m": [22, 33],
+      "min_gap_m": 3.6,
+      "seed": 22,
+      "tint": "#337d59"
+    },
+    {
+      "files": [
+        "meshes/fir_*_near.glb",
+        "meshes/young_fir_*_near.glb"
+      ],
+      "weights": [5, 2],
+      "lod_far_m": 105,
+      "count": 440,
+      "x": [-95, 125],
+      "z": [-175, -260],
+      "height_m": [25, 38],
+      "min_gap_m": 4.4,
+      "seed": 33,
+      "tint": "#428a66"
+    }
+  ],
+  "assets": null
+}
