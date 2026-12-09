@@ -1,14 +1,29 @@
 {
- "fov_deg": 30,
- "relief": 0.6,
+ "crop": [
+  0.12,
+  0.1,
+  0.88,
+  0.9
+ ],
+ "subject": [
+  0.5,
+  0.66
+ ],
  "bands": 3,
  "style": "cutouts",
  "sky": false,
- "orbit_deg": 25,
+ "orbit_deg": 10,
+ "up_deg": 3,
  "note": [
-  "band 0: the nearest dark green conifer crowns along the bottom of the frame, including the small yellow larch; behind them paint more dense mid-distance conifer trunks and branches fading slightly into mist.",
-  "band 1: the middle rows of tall pines and firs climbing the slope with clear spiky silhouettes; behind them paint paler, fog-softened conifers on the upper hillside dissolving into white mist.",
-  "band 2: the farthest faint tree silhouettes and the thick white fog bank on the upper slope; behind them paint continuous soft white-green fog with barely visible ghostly tree shapes and no hard edges."
+  "band 0: the nearest dark green conifers and leafy treetops along the bottom and lower right, including the small yellow tree; behind them paint more dark conifer forest on the slope, trunks and lower branches of the mid-row pines, with no bright gaps",
+  "band 1: the middle row of tall, distinct pines across the centre and left, slightly hazed; behind them paint pale green-grey fog with faint, soft silhouettes of distant conifers, with no sharp trunks or ghost outlines",
+  "band 2: the faint far trees dissolving into fog on the ridge and right-hand slope, plus the fog bank itself as the farthest surface; behind it paint only smooth, creamy white fog fading upward, with no tree shapes"
  ],
- "reason": "The scene is layered spiky conifers standing in front of progressively denser fog, so cutout cards in three depth bands give convincing parallax without smearing the thin tree outlines. A moderate field of view and relief keep the orbit sculpted, while fog as the far backdrop hides the gaps that open at larger angles."
+ "motion": {
+  "sky_drift": 0,
+  "fog_drift": 0.5,
+  "sway": 0.3,
+  "water": 0
+ },
+ "reason": "Thin conifers stacked in three clear depth tiers in front of fog suit cutouts with 3 bands, so near trees can slide over painted forest and fog without rubber stretching. The white top is fog rather than a distinct sky, so it stays part of the farthest fog surface, with fog drift and a gentle sway as the only motion."
 }

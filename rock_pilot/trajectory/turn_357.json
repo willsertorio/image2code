@@ -1,0 +1,53 @@
+{
+ "n": 357,
+ "role": "steer",
+ "stage": "photo_steer",
+ "piece": "motion1",
+ "started_at": "2026-12-09T20:04:01Z",
+ "ended_at": "2026-12-09T20:04:08Z",
+ "seconds": 6.9,
+ "model": "anthropic/claude-fable-5.2",
+ "prompt": "The still scene is accepted. Now the soft motion. You see the photo view at two moments 2.5 seconds apart, and a picture of where they differ (difference amplified 8 times; black = nothing moved).\n\nMotion strengths used: {\"sky_drift\": 0.4}\nMask fractions: no mask needed\n\nJudge: does only the right material move (sky, fog, vegetation, water), is anything solid moving that should not (rock, buildings, people), and is the amount subtle (visible on a second look, never wobbling)? You may adjust the strengths once.\n\n```json\n{\"ok\": true, \"seen\": \"what moves and where\", \"motion\": {\"sky_drift\": 0, \"fog_drift\": 0, \"sway\": 0, \"water\": 0}}\n```\n",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "photo view at t = 0",
+   "file": "/home/user/image2code/rock_pilot/scenes/mountain_photo/relief/shots/motion1/photo_t0.jpg"
+  },
+  {
+   "type": "image",
+   "label": "photo view at t = 2.5 s",
+   "file": "/home/user/image2code/rock_pilot/scenes/mountain_photo/relief/shots/motion1/photo_t1.jpg"
+  },
+  {
+   "type": "image",
+   "label": "difference, amplified 8 times",
+   "file": "/home/user/image2code/rock_pilot/scenes/mountain_photo/relief/shots/motion1/diff.jpg"
+  }
+ ],
+ "model_reply": "```json\n{\"ok\": true, \"seen\": \"Only the sky moves: a faint, even cloud drift across the whole area above the ridgeline, visible only in the amplified difference. The snow and rock of every mountain band are fully black (static). There is a thin flicker along the silhouette and a few brighter pixels at the small ridge-top structures on the right (around x=990, y=470), which is sky shifting behind the edge rather than the rock moving, and it is negligible. The amount is subtle with no wobble. The photo has no water, vegetation or fog, so those stay at 0.\", \"motion\": {\"sky_drift\": 0.4, \"fog_drift\": 0, \"sway\": 0, \"water\": 0}}\n```",
+ "usage": {
+  "prompt_tokens": 5393,
+  "completion_tokens": 355,
+  "total_tokens": 5748,
+  "cost": 0.057344,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.057344,
+   "upstream_inference_prompt_cost": 0.043144,
+   "upstream_inference_completions_cost": 0.0142
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 123,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.057344
+}

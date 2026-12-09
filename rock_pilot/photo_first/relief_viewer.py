@@ -282,6 +282,7 @@ def build_html(
     window.__ready = false;
 
     const SKY_FOLLOW = 0.5;
+    const SKIRT_FRAC = 0.35;
 
     const statusEl = document.getElementById("status");
     const controlsEl = document.getElementById("controls");
@@ -322,6 +323,30 @@ def build_html(
 
     function clamp(v, lo, hi) {{
       return Math.max(lo, Math.min(hi, v));
+    }}
+
+    function mirrorIndex(k, n) {{
+      if (n <= 1) return 0;
+      const period = 2 * (n - 1);
+      let m = k % period;
+      if (m < 0) m += period;
+      return m <= (n - 1) ? m : period - m;
+    }}
+
+    function mirrorGridFloat(src, gridW, gridH, padX, padY) {{
+      const extW = gridW + 2 * padX;
+      const extH = gridH + 2 * padY;
+      const dst = new Float32Array(extW * extH);
+      for (let ej = 0; ej < extH; ej++) {{
+        const mj = mirrorIndex(ej - padY, gridH);
+        const srcRow = mj * gridW;
+        const dstRow = ej * extW;
+        for (let ei = 0; ei < extW; ei++) {{
+          const mi = mirrorIndex(ei - padX, gridW);
+          dst[dstRow + ei] = src[srcRow + mi];
+        }}
+      }}
+      return dst;
     }}
 
     function decodeBase64ToBytes(b64) {{
@@ -368,13 +393,13 @@ def build_html(
       tex.generateMipmaps = false;
       tex.minFilter = THREE.LinearFilter;
       tex.magFilter = THREE.LinearFilter;
-      tex.wrapS = THREE.ClampToEdgeWrapping;
-      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.wrapS = THREE.MirroredRepeatWrapping;
+      tex.wrapT = THREE.MirroredRepeatWrapping;
       tex.needsUpdate = true;
       return tex;
     }}
 
-    function buildAlphaGridInfo(alphaImg, gridW, gridH) {{
+    function buildOpaqueGrid(alphaImg, gridW, gridH) {{
       const off = document.createElement("canvas");
       off.width = gridW;
       off.height = gridH;
@@ -386,17 +411,20 @@ def build_html(
       for (let i = 0; i < gridW * gridH; i++) {{
         opaque[i] = rgba[i * 4] >= 250 ? 1 : 0;
       }}
+      return opaque;
+    }}
 
-      const nearBoundary = new Uint8Array(gridW * gridH);
-      for (let j = 0; j < gridH; j++) {{
+    function computeNearBoundary(opaque, w, h) {{
+      const nearBoundary = new Uint8Array(w * h);
+      for (let j = 0; j < h; j++) {{
         const j0 = Math.max(0, j - 1);
-        const j1 = Math.min(gridH - 1, j + 1);
-        for (let i = 0; i < gridW; i++) {{
+        const j1 = Math.min(h - 1, j + 1);
+        for (let i = 0; i < w; i++) {{
           const i0 = Math.max(0, i - 1);
-          const i1 = Math.min(gridW - 1, i + 1);
+          const i1 = Math.min(w - 1, i + 1);
           let hasNonOpaque = 0;
           for (let jj = j0; jj <= j1 && !hasNonOpaque; jj++) {{
-            const row = jj * gridW;
+            const row = jj * w;
             for (let ii = i0; ii <= i1; ii++) {{
               if (opaque[row + ii] === 0) {{
                 hasNonOpaque = 1;
@@ -404,10 +432,10 @@ def build_html(
               }}
             }}
           }}
-          nearBoundary[j * gridW + i] = hasNonOpaque;
+          nearBoundary[j * w + i] = hasNonOpaque;
         }}
       }}
-      return {{ opaque, nearBoundary }};
+      return nearBoundary;
     }}
 
     function computeAlphaInterior(opaque, gridW, gridH, canvasW, canvasH) {{
@@ -618,9 +646,8 @@ def build_html(
           }}
         }}
 
-        sampleUv = clamp(sampleUv, 0.0, 1.0);
         vec4 texelColor = texture2D(uMap, sampleUv);
-        gl_FragColor = vec4(texelColor.rgb, alpha);
+        gl_FragColor = vec4(texelColor.rgb, 1.0);
         #include <colorspace_fragment>
       }}
     `;
@@ -660,26 +687,37 @@ def build_html(
       const invMax = PACK.inv_max;
       const farFallback = PACK.far * 1.5;
 
+      const padX = Math.max(1, Math.ceil((gridW - 1) * SKIRT_FRAC));
+      const padY = Math.max(1, Math.ceil((gridH - 1) * SKIRT_FRAC));
+      const extW = gridW + 2 * padX;
+      const extH = gridH + 2 * padY;
+
       const depthBytes = decodeBase64ToBytes(layer.depth);
       const depthView = new DataView(depthBytes.buffer, depthBytes.byteOffset, depthBytes.byteLength);
 
-      const nVerts = gridW * gridH;
+      const nVerts = extW * extH;
       const positions = new Float32Array(nVerts * 3);
       const uvs = new Float32Array(nVerts * 2);
       const depths = new Float32Array(nVerts);
 
-      for (let j = 0; j < gridH; j++) {{
-        const vNorm = j / (gridH - 1);
+      for (let ej = 0; ej < extH; ej++) {{
+        const gj = ej - padY;
+        const mj = mirrorIndex(gj, gridH);
+        const vNorm = gj / (gridH - 1);
         const v = vNorm * canvasH;
         const dy = -(v - cy) / f;
         const uvY = 1.0 - vNorm;
-        for (let i = 0; i < gridW; i++) {{
-          const idx = j * gridW + i;
-          const uNorm = i / (gridW - 1);
+        const dstRow = ej * extW;
+        const srcRow = mj * gridW;
+        for (let ei = 0; ei < extW; ei++) {{
+          const gi = ei - padX;
+          const mi = mirrorIndex(gi, gridW);
+          const idx = dstRow + ei;
+          const uNorm = gi / (gridW - 1);
           const u = uNorm * canvasW;
           const dx = (u - cx) / f;
 
-          const raw = depthView.getUint16(idx * 2, true);
+          const raw = depthView.getUint16((srcRow + mi) * 2, true);
           const z = raw === 0 ? farFallback : 1.0 / ((raw / 65535.0) * invMax);
           depths[idx] = z;
 
@@ -694,8 +732,20 @@ def build_html(
         }}
       }}
 
-      const {{ opaque, nearBoundary }} = buildAlphaGridInfo(alphaImg, gridW, gridH);
-      const maxTris = (gridW - 1) * (gridH - 1) * 2;
+      const opaqueOrig = buildOpaqueGrid(alphaImg, gridW, gridH);
+      const opaqueExt = new Uint8Array(nVerts);
+      for (let ej = 0; ej < extH; ej++) {{
+        const mj = mirrorIndex(ej - padY, gridH);
+        const srcRow = mj * gridW;
+        const dstRow = ej * extW;
+        for (let ei = 0; ei < extW; ei++) {{
+          const mi = mirrorIndex(ei - padX, gridW);
+          opaqueExt[dstRow + ei] = opaqueOrig[srcRow + mi];
+        }}
+      }}
+      const nearBoundary = computeNearBoundary(opaqueExt, extW, extH);
+
+      const maxTris = (extW - 1) * (extH - 1) * 2;
       const tempIndices = new Uint32Array(maxTris * 3);
       let outCount = 0;
 
@@ -715,10 +765,10 @@ def build_html(
         tempIndices[outCount++] = c;
       }}
 
-      for (let j = 0; j < gridH - 1; j++) {{
-        const row0 = j * gridW;
-        const row1 = (j + 1) * gridW;
-        for (let i = 0; i < gridW - 1; i++) {{
+      for (let j = 0; j < extH - 1; j++) {{
+        const row0 = j * extW;
+        const row1 = (j + 1) * extW;
+        for (let i = 0; i < extW - 1; i++) {{
           const v00 = row0 + i;
           const v10 = row0 + i + 1;
           const v01 = row1 + i;
@@ -735,15 +785,31 @@ def build_html(
       geom.setIndex(new THREE.BufferAttribute(indices, 1));
 
       const colorTex = makeTexture(colorImg, true, maxAniso);
+      colorTex.wrapS = THREE.MirroredRepeatWrapping;
+      colorTex.wrapT = THREE.MirroredRepeatWrapping;
       const alphaTex = makeTexture(alphaImg, false, maxAniso);
+      alphaTex.wrapS = THREE.MirroredRepeatWrapping;
+      alphaTex.wrapT = THREE.MirroredRepeatWrapping;
 
       let mat;
       if (motionCtx && motionCtx.enabled) {{
         const alphaInterior = isFarthest && MOTION_CFG.fog_drift > 0
-          ? computeAlphaInterior(opaque, gridW, gridH, canvasW, canvasH)
+          ? mirrorGridFloat(
+              computeAlphaInterior(opaqueOrig, gridW, gridH, canvasW, canvasH),
+              gridW,
+              gridH,
+              padX,
+              padY
+            )
           : new Float32Array(nVerts);
         const swayHeight = MOTION_CFG.sway > 0 && motionCtx.motionMaskImg
-          ? computeSwayHeight(motionCtx.motionMaskImg, opaque, gridW, gridH)
+          ? mirrorGridFloat(
+              computeSwayHeight(motionCtx.motionMaskImg, opaqueOrig, gridW, gridH),
+              gridW,
+              gridH,
+              padX,
+              padY
+            )
           : new Float32Array(nVerts);
         geom.setAttribute("aAlphaInterior", new THREE.BufferAttribute(alphaInterior, 1));
         geom.setAttribute("aSwayHeight", new THREE.BufferAttribute(swayHeight, 1));

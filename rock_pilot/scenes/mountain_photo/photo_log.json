@@ -214,5 +214,33 @@
   "cost": 0.0621,
   "turn": 258,
   "note": "score 6 pass False"
+ },
+ {
+  "step": "motion_plan",
+  "who": "steer",
+  "seconds": 3.8,
+  "cost": 0.0318,
+  "turn": 356,
+  "note": "",
+  "tokens_in": 3334,
+  "tokens_out": 129
+ },
+ {
+  "step": "viewer_motion1",
+  "who": "tool",
+  "seconds": 0.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "motion1",
+  "who": "steer",
+  "seconds": 6.9,
+  "cost": 0.0573,
+  "turn": 357,
+  "note": "",
+  "tokens_in": 5393,
+  "tokens_out": 355
  }
 ]

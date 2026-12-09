@@ -1,0 +1,53 @@
+{
+ "n": 355,
+ "role": "steer",
+ "stage": "photo_steer",
+ "piece": "motion1",
+ "started_at": "2026-12-09T20:03:11Z",
+ "ended_at": "2026-12-09T20:03:22Z",
+ "seconds": 11.5,
+ "model": "anthropic/claude-fable-5.2",
+ "prompt": "The still scene is accepted. Now the soft motion. You see the photo view at two moments 2.5 seconds apart, and a picture of where they differ (difference amplified 8 times; black = nothing moved).\n\nMotion strengths used: {\"sky_drift\": 0.15, \"sway\": 0.15}\nMask fractions: [motionmask] water=0.0127 veg=0.0047 sky=0.5548\n\nJudge: does only the right material move (sky, fog, vegetation, water), is anything solid moving that should not (rock, buildings, people), and is the amount subtle (visible on a second look, never wobbling)? You may adjust the strengths once.\n\n```json\n{\"ok\": true, \"seen\": \"what moves and where\", \"motion\": {\"sky_drift\": 0, \"fog_drift\": 0, \"sway\": 0, \"water\": 0}}\n```\n",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "photo view at t = 0",
+   "file": "/home/user/image2code/rock_pilot/scenes/lighthouse_photo/relief/shots/motion1/photo_t0.jpg"
+  },
+  {
+   "type": "image",
+   "label": "photo view at t = 2.5 s",
+   "file": "/home/user/image2code/rock_pilot/scenes/lighthouse_photo/relief/shots/motion1/photo_t1.jpg"
+  },
+  {
+   "type": "image",
+   "label": "difference, amplified 8 times",
+   "file": "/home/user/image2code/rock_pilot/scenes/lighthouse_photo/relief/shots/motion1/diff.jpg"
+  }
+ ],
+ "model_reply": "```json\n{\"ok\": true, \"seen\": \"Only very faint drift shows in the clear gradient sky, plus one small patch of sway in the brown vegetation in the rock crevices at lower right (around x=1000, y=580). The lighthouse, the two people and all the rock are fully black in the difference, so nothing solid moves. The amount is very subtle with no wobble. The photo view shows no water, so water stays at 0 despite the small water mask. Strengths are kept low because the sky is cloudless and the vegetation is sparse.\", \"motion\": {\"sky_drift\": 0.15, \"fog_drift\": 0, \"sway\": 0.15, \"water\": 0}}\n```",
+ "usage": {
+  "prompt_tokens": 5425,
+  "completion_tokens": 710,
+  "total_tokens": 6135,
+  "cost": 0.0718,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.0718,
+   "upstream_inference_prompt_cost": 0.0434,
+   "upstream_inference_completions_cost": 0.0284
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 489,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.0718
+}

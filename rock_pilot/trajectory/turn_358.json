@@ -1,0 +1,43 @@
+{
+ "n": 358,
+ "role": "steer",
+ "stage": "photo_steer",
+ "piece": "plan",
+ "started_at": "2026-12-09T20:05:31Z",
+ "ended_at": "2026-12-09T20:05:45Z",
+ "seconds": 14.2,
+ "model": "anthropic/claude-fable-5.2",
+ "prompt": "Here is the photograph. Plan the scene.\n\n- crop: the comparison area as fractions [x0, y0, x1, y1] of the photograph (origin top-left). Keep the main subject and a good composition, and keep in the crop what gives the scene life (some of the water, clouds, vegetation), since the motion step can only animate what the client sees, same aspect ratio as the photograph where possible, and leave real picture outside it: at least 12% of the photograph's width on the left and right and about 10% of its height above and below, more on the sides if the subject allows. A subject close to a border of the photograph limits the margin there; that is acceptable.\n- subject: the point the camera orbits around, as fractions [x, y] of the photograph: the base of the main subject (where it stands on the ground).\n- the settings (see the system text), a note per band for the image model (what the band contains and what should be painted BEHIND it), and the motion strengths that fit what the photograph contains.\n\n```json\n{\"crop\": [0.12, 0.1, 0.88, 0.9], \"subject\": [0.5, 0.6], \"bands\": 0, \"style\": \"solid\", \"sky\": true, \"orbit_deg\": 10, \"up_deg\": 4, \"note\": [\"band 0 ...\", \"band 1 ...\"], \"motion\": {\"sky_drift\": 0, \"fog_drift\": 0, \"sway\": 0, \"water\": 0}, \"reason\": \"two sentences\"}\n```\n",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the photograph",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_photo/photo.png"
+  }
+ ],
+ "model_reply": "```json\n{\"crop\": [0.12, 0.1, 0.88, 0.9], \"subject\": [0.5, 0.66], \"bands\": 3, \"style\": \"cutouts\", \"sky\": false, \"orbit_deg\": 10, \"up_deg\": 3, \"note\": [\"band 0: the nearest dark green conifers and leafy treetops along the bottom and lower right, including the small yellow tree; behind them paint more dark conifer forest on the slope, trunks and lower branches of the mid-row pines, with no bright gaps\", \"band 1: the middle row of tall, distinct pines across the centre and left, slightly hazed; behind them paint pale green-grey fog with faint, soft silhouettes of distant conifers, with no sharp trunks or ghost outlines\", \"band 2: the faint far trees dissolving into fog on the ridge and right-hand slope, plus the fog bank itself as the farthest surface; behind it paint only smooth, creamy white fog fading upward, with no tree shapes\"], \"motion\": {\"sky_drift\": 0, \"fog_drift\": 0.5, \"sway\": 0.3, \"water\": 0}, \"reason\": \"Thin conifers stacked in three clear depth tiers in front of fog suit cutouts with 3 bands, so near trees can slide over painted forest and fog without rubber stretching. The white top is fog rather than a distinct sky, so it stays part of the farthest fog surface, with fog drift and a gentle sway as the only motion.\"}\n```",
+ "usage": {
+  "prompt_tokens": 3652,
+  "completion_tokens": 986,
+  "total_tokens": 4638,
+  "cost": 0.068656,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.068656,
+   "upstream_inference_prompt_cost": 0.029216,
+   "upstream_inference_completions_cost": 0.03944
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 496,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.068656
+}
