@@ -1,0 +1,13 @@
+{
+ "fov_deg": 26,
+ "relief": 0.6,
+ "bands": 3,
+ "sky": true,
+ "orbit_deg": 30,
+ "note": [
+  "band 0: the nearest dark green conifer crowns along the bottom of the frame; paint behind them more dense, slightly lighter conifer trunks and crowns continuing up the slope, softened by light mist.",
+  "band 1: the mid-slope wall of tall pines and firs reaching into the fog; paint behind them paler, mist-veiled conifer silhouettes thinning upward into the white fog.",
+  "band 2: the farthest faint tree silhouettes and drifting fog banks near the ridgeline; paint behind them a soft, even pale white-grey fog and overcast sky with no hard detail."
+ ],
+ "reason": "The photo is a moderately telephoto view across a fog-filled conifer slope, so a 26-degree field of view keeps some perspective change without the flattening of a true long lens, and a 0.6 relief gives a sculpted look without shearing the misty layers. The scene reads as three occluding layers: near crowns, the mid-slope tree wall, and the faint fog-shrouded trees against the white sky."
+}

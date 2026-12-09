@@ -7,10 +7,10 @@ Judge, in this order:
 
 Current settings: {settings}
 
-You may change the settings for one more round: fov_deg (20 to 50; scene camera lens, larger = more perspective change during the orbit), relief (depth of the whole scene as a multiple of the photograph's width at the subject, 0.3 to 1.5: more = more parallax and more stretching), bands (1 to 4), orbit_deg (15 to 35), up_deg (0 to 15). Only change what the pictures justify. If the scene is good enough to show, pass it.
+You may change the settings for one more round: fov_deg (20 to 50; scene camera lens, larger = more perspective change during the orbit), relief (depth of the whole scene as a multiple of the photograph's width at the subject, 0.3 to 1.5: more = more parallax and more stretching), bands (1 to 4), style ("solid" = unbroken relief per band, for continuous surfaces; "cutouts" = objects flattened to cards and bands cut open at depth edges, for thin objects such as trees in front of fog or sky; needs at least 2 bands), orbit_deg (15 to 35), up_deg (0 to 15). Only change what the pictures justify. If the scene is good enough to show, pass it.
 
 Reply with one fenced JSON block and nothing after it:
 ```json
-{"pass": false, "score": 0, "seen": "what you see, concretely, per view", "worst": "the single worst flaw", "settings": {"fov_deg": 0, "relief": 0, "bands": 0, "orbit_deg": 0, "up_deg": 0}}
+{"pass": false, "score": 0, "seen": "what you see, concretely, per view", "worst": "the single worst flaw", "settings": {"fov_deg": 0, "relief": 0, "bands": 0, "style": "solid", "orbit_deg": 0, "up_deg": 0}}
 ```
 score is 0 to 10 for how convincing the scene is within its orbit (7 = showable).

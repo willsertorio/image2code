@@ -1,0 +1,73 @@
+{
+ "n": 265,
+ "role": "director",
+ "stage": "photo_first",
+ "piece": "review2",
+ "started_at": "2026-12-09T16:10:05Z",
+ "ended_at": "2026-12-09T16:10:18Z",
+ "seconds": 12.8,
+ "model": "anthropic/claude-opus-5.5",
+ "prompt": "You review a 3D \"relief layers\" scene built automatically from one photograph. You see: the photograph; the scene from the photograph's camera (\"photo view\"); and the scene orbited half-way and fully to the left and right, and from higher up. The scene is meant to hold up within this orbit only.\n\nJudge, in this order:\n1. Photo view against the photograph: it should be nearly identical inside the photograph's frame.\n2. Orbited views: does it read as a solid 3D landscape seen from a moved camera? Look for: holes or background colour showing through, torn or rubber-sheet stretched surfaces, band edges that look like cardboard cutouts, too little change between views (a flat postcard that barely turns), duplicated (\"ghost\") copies of the subject painted behind itself, painted areas that do not match their surroundings, flatness (no parallax), depth that is exaggerated or inverted, empty areas at the frame edges, sky seams.\n3. Whether the orbit limit should be narrower to hide flaws at the extremes.\n\nCurrent settings: {\"fov_deg\": 24, \"relief\": 0.35, \"bands\": 2, \"orbit_deg\": 18, \"up_deg\": 5}\n\nYou may change the settings for one more round: fov_deg (20 to 50; scene camera lens, larger = more perspective change during the orbit), relief (depth of the whole scene as a multiple of the photograph's width at the subject, 0.3 to 1.5: more = more parallax and more stretching), bands (1 to 4), orbit_deg (15 to 35), up_deg (0 to 15). Only change what the pictures justify. If the scene is good enough to show, pass it.\n\nReply with one fenced JSON block and nothing after it:\n```json\n{\"pass\": false, \"score\": 0, \"seen\": \"what you see, concretely, per view\", \"worst\": \"the single worst flaw\", \"settings\": {\"fov_deg\": 0, \"relief\": 0, \"bands\": 0, \"orbit_deg\": 0, \"up_deg\": 0}}\n```\nscore is 0 to 10 for how convincing the scene is within its orbit (7 = showable).\n",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the photograph",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_photo/photo.png"
+  },
+  {
+   "type": "image",
+   "label": "scene, photo view",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_photo/relief/shots/r2/photo.jpg"
+  },
+  {
+   "type": "image",
+   "label": "scene, orbited half-way left",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_photo/relief/shots/r2/halfleft.jpg"
+  },
+  {
+   "type": "image",
+   "label": "scene, orbited fully left",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_photo/relief/shots/r2/left.jpg"
+  },
+  {
+   "type": "image",
+   "label": "scene, orbited half-way right",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_photo/relief/shots/r2/halfright.jpg"
+  },
+  {
+   "type": "image",
+   "label": "scene, orbited fully right",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_photo/relief/shots/r2/right.jpg"
+  },
+  {
+   "type": "image",
+   "label": "scene, from higher up",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_photo/relief/shots/r2/high.jpg"
+  }
+ ],
+ "model_reply": "```json\n{\"pass\": false, \"score\": 3, \"seen\": \"Photo view: framing and colours match the photograph, but it is not identical. Several opaque dark blob-shaped silhouettes sit in the fog band in the centre-left (around x 420-600, y 390-520) with white halos around them, and none of these exist in the photograph. There is also a dark strip at the top-left edge and a white gap wedge at the right edge (x~1180, y 500-600). Half-way left/right: some plausible parallax between the foreground trees and the fog, but the dark blobs and halos stay visible and read as cardboard cutouts. The fog/tree boundary forms a jagged, sawtooth silhouette along the top of the forest, and an empty patch shows at the left edge. Fully left/right: heavy horizontal rubber-sheet smearing on foreground trees, especially the left, right and bottom edges and the yellow tree. Tree crowns are streaked and the cutout blobs are more pronounced. Higher up: the least smeared view, but it has the same blob cutouts, a jagged band edge and smeared treetops at the upper left.\", \"worst\": \"Opaque dark blob cutouts with white halos in the fog band, caused by the band split cutting through the gradual fog. They are visible even in the photo view and become cardboard cutouts in every orbit.\", \"settings\": {\"fov_deg\": 24, \"relief\": 0.3, \"bands\": 1, \"orbit_deg\": 15, \"up_deg\": 5}}\n```",
+ "usage": {
+  "prompt_tokens": 10104,
+  "completion_tokens": 958,
+  "total_tokens": 11062,
+  "cost": 0.059576,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.059576,
+   "upstream_inference_prompt_cost": 0.040416,
+   "upstream_inference_completions_cost": 0.01916
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 462,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.059576
+}

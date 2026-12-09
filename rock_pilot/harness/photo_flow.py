@@ -55,13 +55,14 @@ def main():
         t0 = time.time()
         reply, _, cost, n = llm.call(llm.DIRECTOR, (P / "director_plan.md").read_text(), [("the photograph", photo), ("the wider canvas", W / "wide.png"), ("depth map of the canvas, white = near", W / "disp_wide.png")], stage="photo_first", piece="plan")
         planp.write_text(json.dumps(jblock(reply), indent=1)); run.add("plan", "director", time.time() - t0, cost, n)
-    plan = json.loads(planp.read_text()); st = {k: plan[k] for k in ("fov_deg", "relief", "bands", "orbit_deg")}; st["up_deg"] = plan.get("up_deg", 8)
+    plan = json.loads(planp.read_text()); st = {k: plan[k] for k in ("fov_deg", "relief", "bands", "orbit_deg")}; st["style"] = plan.get("style", "solid"); st["up_deg"] = plan.get("up_deg", 8)
     statep = W / "state.json"; state = json.loads(statep.read_text()) if statep.exists() else {"history": [], "best": None}
     if state["best"]: st.update(state["best"]["settings"])
     built_bands = None
 
     for r in range(len(state["history"]) + 1, a.max_rounds + 1):
-        if built_bands != st["bands"]:
+        if st.get("style") == "cutouts": st["bands"] = max(2, st["bands"])  # something must lie behind the cut-out objects
+        if built_bands != (st["bands"], st.get("style")):
             print(tool(run, f"split_r{r}", "split", W, "--bands", st["bands"], "--sky", "auto" if plan.get("sky", True) else "none"))
             sp = json.loads((W / "split.json").read_text()); nb = sp["bands"]; notes = plan.get("note", [])
             jobs = [(f"behind_band{k}_r{r}", (P / "image_behind.md").read_text().replace("{note}", " ".join(notes[:k + 1])), W / "inpaint" / f"band_{k}_in.png", W / "inpaint" / f"band_{k}_mask.png", W / "plates" / f"band_{k}.png") for k in range(1, nb)]
@@ -69,10 +70,10 @@ def main():
             with cf.ThreadPoolExecutor(6) as ex:
                 for o in ex.map(lambda j: paint(run, j[0], j[1], j[2], j[3], j[4], W), jobs): print(o.strip()[-300:])
             for k in range(1, nb): depth(f"depth_band{k}_r{r}", W / "plates" / f"band_{k}.png", W / f"disp_band_{k}.npy")
-            built_bands = st["bands"]
+            built_bands = (st["bands"], st.get("style"))
         # the scene has no absolute scale: only the field of view and the depth range relative to the photo's width matter
         D = 1000.0; wp = 2 * D * math.tan(math.radians(st["fov_deg"]) / 2); near = max(0.3 * D, D - 0.4 * st["relief"] * wp); far = D + 0.6 * st["relief"] * wp
-        print(tool(run, f"pack_r{r}", "pack", W, "--fov", st["fov_deg"], "--near", round(near, 1), "--far", round(far, 1)))
+        print(tool(run, f"pack_r{r}", "pack", W, "--fov", st["fov_deg"], "--near", round(near, 1), "--far", round(far, 1), *(["--far-solid", "--flatten", 24, "--tear", 0.25] if st.get("style") == "cutouts" else [])))
         t0 = time.time(); html = scene / "out" / f"viewer_r{r}.html"; html.parent.mkdir(exist_ok=True); sh = W / "shots" / f"r{r}"; sh.mkdir(exist_ok=True)
         x = subprocess.run(["python3", str(PF / "relief_viewer.py"), W / "pack", html, "--orbit-deg", str(st["orbit_deg"]), "--up-deg", str(st["up_deg"])], capture_output=True, text=True)
         if x.returncode: sys.exit("viewer failed:\n" + x.stderr[-3000:])

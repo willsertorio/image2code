@@ -1,0 +1,37 @@
+{
+  "canvas_w": 2752,
+  "canvas_h": 1548,
+  "photo_box": [
+    567,
+    234,
+    2185,
+    1314
+  ],
+  "f": 3806.0457585680697,
+  "fov_photo_deg": 24.0,
+  "grid_w": 640,
+  "grid_h": 360,
+  "inv_max": 0.0013171759747102212,
+  "near": 949.0,
+  "far": 1076.5,
+  "layers": [
+    {
+      "k": 0,
+      "color": "layer_0.jpg",
+      "alpha": "layer_0_alpha.png",
+      "depth": "layer_0_depth.bin",
+      "z_median": 1031.37890625,
+      "coverage": 0.7221137739619014
+    }
+  ],
+  "sky": {
+    "file": "sky.jpg",
+    "tiles": 3
+  },
+  "background": [
+    246,
+    239,
+    226
+  ],
+  "pivot_z": 1050.596435546875
+}

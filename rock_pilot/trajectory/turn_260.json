@@ -1,0 +1,53 @@
+{
+ "n": 260,
+ "role": "director",
+ "stage": "photo_first",
+ "piece": "plan",
+ "started_at": "2026-12-09T16:06:49Z",
+ "ended_at": "2026-12-09T16:06:59Z",
+ "seconds": 10.2,
+ "model": "anthropic/claude-opus-5.5",
+ "prompt": "You direct an automated pipeline that turns one photograph into a 3D \"relief layers\" scene: the land is split into depth bands (near to far), each band becomes a relief mesh textured with the photograph, and an image model paints what is hidden behind nearer bands. The viewer orbits about 35 degrees to each side around the main subject.\n\nYou see the photograph, the wider canvas (the photograph extended outward by an image model), and the depth model's map of the canvas (white = near).\n\nDecide, for this photograph:\n- fov_deg: the horizontal field of view used for the scene camera (20 to 50). The photo view looks the same whatever you choose; the value decides how much the perspective changes during the orbit. A true telephoto value (under 20) makes the orbit look flat, like turning a postcard, so for telephoto photographs use 20 to 28; for normal and wide photographs use your estimate of the real lens.\n- relief: how deep the scene is built, as a multiple of the photograph's width at the subject (0.3 to 1.5). The scene has no absolute scale; all the land is fitted into this depth range, nearest to farthest. True distances of a telephoto landscape (kilometres of depth across a narrow view) cannot survive an orbit: everything shears into streaks. A value around 0.6 gives a solid, sculpted look with clear parallax; larger values give more parallax and more stretching.\n- bands: how many depth bands the land needs (1 to 4). Use one band per group of things that clearly occlude what is behind them (a foreground ridge in front of a peak; near trees in front of a far tree wall). More bands than needed cost time and add seams.\n- sky: true if sky is visible.\n- note: one sentence per band, nearest first, saying what the band contains and what should be painted BEHIND it (this text is given to the image model).\n- orbit_deg: the orbit limit you expect to hold up (15 to 35).\n\nReply with one fenced JSON block and nothing after it:\n```json\n{\"fov_deg\": 0, \"relief\": 0.6, \"bands\": 0, \"sky\": true, \"orbit_deg\": 35, \"note\": [\"band 0 ...\", \"band 1 ...\"], \"reason\": \"two sentences\"}\n```\n",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the photograph",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_photo/photo.png"
+  },
+  {
+   "type": "image",
+   "label": "the wider canvas",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_photo/relief/wide.png"
+  },
+  {
+   "type": "image",
+   "label": "depth map of the canvas, white = near",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_photo/relief/disp_wide.png"
+  }
+ ],
+ "model_reply": "```json\n{\"fov_deg\": 26, \"relief\": 0.6, \"bands\": 3, \"sky\": true, \"orbit_deg\": 30, \"note\": [\"band 0: the nearest dark green conifer crowns along the bottom of the frame; paint behind them more dense, slightly lighter conifer trunks and crowns continuing up the slope, softened by light mist.\", \"band 1: the mid-slope wall of tall pines and firs reaching into the fog; paint behind them paler, mist-veiled conifer silhouettes thinning upward into the white fog.\", \"band 2: the farthest faint tree silhouettes and drifting fog banks near the ridgeline; paint behind them a soft, even pale white-grey fog and overcast sky with no hard detail.\"], \"reason\": \"The photo is a moderately telephoto view across a fog-filled conifer slope, so a 26-degree field of view keeps some perspective change without the flattening of a true long lens, and a 0.6 relief gives a sculpted look without shearing the misty layers. The scene reads as three occluding layers: near crowns, the mid-slope tree wall, and the faint fog-shrouded trees against the white sky.\"}\n```",
+ "usage": {
+  "prompt_tokens": 12163,
+  "completion_tokens": 513,
+  "total_tokens": 12676,
+  "cost": 0.058912,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.058912,
+   "upstream_inference_prompt_cost": 0.048652,
+   "upstream_inference_completions_cost": 0.01026
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 123,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.058912
+}
