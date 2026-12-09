@@ -66,10 +66,10 @@ sample6 = {"id": "generated-pieces", "name": "Peggy's Cove Lighthouse", "menu": 
            "ref": "img/ref.jpg", "thumb": "img/ref_thumb.jpg", "render": "img/render_generated.jpg", "render_label": "3D render",
            "files": files6, "sources": sources6, "rubric": [dict(r, m=None, r=None, mc="", rc="") for r in rubric], "costs": costs6}
 
-def auto_sample(sid, menu, sub, html_name, files_type, srcs, costs):
+def auto_sample(sid, menu, sub, html_name, files_type, srcs, costs, model=""):
     fl = [{"name": html_name, "bytes": size("samples/" + html_name), "type": files_type}]
     for f in fl: f["size"] = mb(f["bytes"])
-    return {"id": sid, "name": "Automatic run from one photo", "menu": menu, "sub": sub, "model": "", "redesign": "samples/" + html_name,
+    return {"id": sid, "name": "Automatic run from one photo", "menu": menu, "sub": sub, "model": model, "redesign": "samples/" + html_name,
             "ref": f"img/ref_{sid}.jpg", "thumb": f"img/ref_{sid}.jpg", "render": f"img/render_{sid}.jpg", "render_label": "3D render",
             "files": fl, "sources": srcs, "rubric": [], "costs": costs}
 _none = dict(turns=0, tokens_in=None, tokens_out=None, tokens=None)
@@ -84,7 +84,7 @@ sample7 = auto_sample("mountains", "Mountains", "Mountains: one automatic run fr
       dict(_none, step="Cutout images and ten generated meshes, four of them invented surroundings (list price, cutout retries included)", cost=16.80, time="20 min 08 s"),
       dict(_none, step="Six scene builds with screenshots (no paid calls)", cost=0, time="11 min 28 s"),
       {"step": "Four automatic correction rounds against the photo", "turns": 4, "tokens_in": 87882, "tokens_out": 88544, "tokens": 176426, "cost": 1.59, "time": "13 min 34 s"}],
-     "total": {"step": "Total", "turns": 5, "tokens_in": 98336, "tokens_out": 109745, "tokens": 208081, "cost": 18.74, "time": "48 min"}})
+     "total": {"step": "Total", "turns": 5, "tokens_in": 98336, "tokens_out": 109745, "tokens": 208081, "cost": 18.74, "time": "48 min"}}, model="samples/model_mountains.html")
 sample8 = auto_sample("forest", "Pine forest", "Pine forest: one automatic run from the photo; about 4,000 trees from a free library, converted to light models and scattered in every direction, with fog matched to the photo",
     "forest.html", "The whole scene in one file: player code and nine tree models (three species, near and far copies)",
     [{"name": "Reference photo", "source": "", "licence": "Provided with the task"},
@@ -95,7 +95,7 @@ sample8 = auto_sample("forest", "Pine forest", "Pine forest: one automatic run f
       dict(_none, step="Library trees downloaded and converted to light models (no paid calls)", cost=0, time="about 2 min"),
       dict(_none, step="Scene builds with screenshots, including two attempts that were too heavy and were redone (no paid calls)", cost=0, time="about 1 h 30 min"),
       {"step": "Four automatic correction rounds against the photo", "turns": 4, "tokens_in": 73704, "tokens_out": 50643, "tokens": 124347, "cost": 0.98, "time": "about 8 min"}],
-     "total": {"step": "Total", "turns": 5, "tokens_in": 84919, "tokens_out": 61729, "tokens": 146648, "cost": 1.18, "time": "about 1 h 45 min"}})
+     "total": {"step": "Total", "turns": 5, "tokens_in": 84919, "tokens_out": 61729, "tokens": 146648, "cost": 1.18, "time": "about 1 h 45 min"}}, model="samples/model_forest.html")
 
 sample9 = auto_sample("forest-assets", "Pine forest", "Pine forest: every tree is modelled from code in Blender and reviewed by an automatic director against reference drawings; the forest is laid out in Blender, then exported with fog and colour matched to the photo",
     "forest_assets.html", "The whole scene in one file: player code, nine tree models (three species, three shapes each) with near and far copies, about 8,200 placements, terrain",
@@ -112,7 +112,7 @@ sample9 = auto_sample("forest-assets", "Pine forest", "Pine forest: every tree i
       {"step": "Coder: scene layout script, five rounds", "turns": 5, "tokens_in": 99051, "tokens_out": 162791, "tokens": 261842, "cost": 2.74, "time": "23 min 09 s"},
       dict(_none, step="Blender builds and review renders (no paid calls)", cost=0, time="30 min 12 s"),
       {"step": "Not used: one extra layout round for composition, discarded because it scored lower", "turns": 4, "tokens_in": 102787, "tokens_out": 117256, "tokens": 220043, "cost": 0.72, "time": "15 min 04 s"}],
-     "total": {"step": "Total", "turns": 55, "tokens_in": 615448, "tokens_out": 513441, "tokens": 1128889, "cost": 9.85, "time": "1 h 47 min"}})
+     "total": {"step": "Total", "turns": 55, "tokens_in": 615448, "tokens_out": 513441, "tokens": 1128889, "cost": 9.85, "time": "1 h 47 min"}}, model="samples/model_forest.html")
 _TECH = [(sample, "Photo-first", "Lighthouse"), (sample5, "Assets-first", "Lighthouse"), (sample9, "Assets-first", "Pine forest"),
          (sample6, "Generated pieces", "Lighthouse"), (sample7, "Generated pieces", "Mountains"), (sample8, "Generated pieces", "Pine forest")]
 for _s, _t, _l in _TECH: _s["tech"] = _t; _s["label"] = _l
