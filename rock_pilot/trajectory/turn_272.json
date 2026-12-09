@@ -1,0 +1,73 @@
+{
+ "n": 272,
+ "role": "director",
+ "stage": "photo_first",
+ "piece": "review1",
+ "started_at": "2026-12-09T16:18:00Z",
+ "ended_at": "2026-12-09T16:18:13Z",
+ "seconds": 12.4,
+ "model": "anthropic/claude-opus-5.5",
+ "prompt": "You review a 3D \"relief layers\" scene built automatically from one photograph. You see: the photograph; the scene from the photograph's camera (\"photo view\"); and the scene orbited half-way and fully to the left and right, and from higher up. The scene is meant to hold up within this orbit only.\n\nJudge, in this order:\n1. Photo view against the photograph: it should be nearly identical inside the photograph's frame.\n2. Orbited views: does it read as a solid 3D landscape seen from a moved camera? Look for: holes or background colour showing through, torn or rubber-sheet stretched surfaces, band edges that look like cardboard cutouts, too little change between views (a flat postcard that barely turns), duplicated (\"ghost\") copies of the subject painted behind itself, painted areas that do not match their surroundings, flatness (no parallax), depth that is exaggerated or inverted, empty areas at the frame edges, sky seams.\n3. Whether the orbit limit should be narrower to hide flaws at the extremes.\n\nCurrent settings: {\"fov_deg\": 30, \"relief\": 0.6, \"bands\": 3, \"orbit_deg\": 25, \"style\": \"cutouts\", \"up_deg\": 8}\n\nYou may change the settings for one more round: fov_deg (20 to 50; scene camera lens, larger = more perspective change during the orbit), relief (depth of the whole scene as a multiple of the photograph's width at the subject, 0.3 to 1.5: more = more parallax and more stretching), bands (1 to 4), style (\"solid\" = unbroken relief per band, for continuous surfaces; \"cutouts\" = objects flattened to cards and bands cut open at depth edges, for thin objects such as trees in front of fog or sky; needs at least 2 bands), orbit_deg (15 to 35), up_deg (0 to 15). Only change what the pictures justify. If the scene is good enough to show, pass it.\n\nReply with one fenced JSON block and nothing after it:\n```json\n{\"pass\": false, \"score\": 0, \"seen\": \"what you see, concretely, per view\", \"worst\": \"the single worst flaw\", \"settings\": {\"fov_deg\": 0, \"relief\": 0, \"bands\": 0, \"style\": \"solid\", \"orbit_deg\": 0, \"up_deg\": 0}}\n```\nscore is 0 to 10 for how convincing the scene is within its orbit (7 = showable).\n",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the photograph",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_photo/photo.png"
+  },
+  {
+   "type": "image",
+   "label": "scene, photo view",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_photo/relief/shots/r1/photo.jpg"
+  },
+  {
+   "type": "image",
+   "label": "scene, orbited half-way left",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_photo/relief/shots/r1/halfleft.jpg"
+  },
+  {
+   "type": "image",
+   "label": "scene, orbited fully left",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_photo/relief/shots/r1/left.jpg"
+  },
+  {
+   "type": "image",
+   "label": "scene, orbited half-way right",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_photo/relief/shots/r1/halfright.jpg"
+  },
+  {
+   "type": "image",
+   "label": "scene, orbited fully right",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_photo/relief/shots/r1/right.jpg"
+  },
+  {
+   "type": "image",
+   "label": "scene, from higher up",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_photo/relief/shots/r1/high.jpg"
+  }
+ ],
+ "model_reply": "```json\n{\"pass\": false, \"score\": 3, \"seen\": \"Photo view: not a match to the photograph. The soft fog-to-sky transition along the upper treeline is replaced by a hard, jagged cardboard-like silhouette with a grey halo outline running across the whole frame. A grey smear line runs along the right edge at the top. Lower forest and the yellow tree match reasonably. Half-way left/right: clear parallax between the foreground canopy and the fog band. Many mid trees are sheared and streaked, so they look wind-blown, and the jagged fog edge reads as a cut-out flat. Fully left: heavy rubber-sheet streaking across most trees and the lower hillside. A grey vertical strip shows at the right frame edge, and dark tree-top cards float above the fog edge with grey shadow halos. Fully right: the same strong streaking, worst on the lower left and right hills, plus a grey/dark empty strip at the left frame edge. From higher up: fewer smears, but the same jagged fog cutout and halo outline.\", \"worst\": \"The hard jagged cutout edge of the fog band with grey halos against the sky. It turns soft fog into a cardboard silhouette and is visible even in the photo view.\", \"settings\": {\"fov_deg\": 30, \"relief\": 0.4, \"bands\": 2, \"style\": \"solid\", \"orbit_deg\": 18, \"up_deg\": 6}}\n```",
+ "usage": {
+  "prompt_tokens": 10200,
+  "completion_tokens": 885,
+  "total_tokens": 11085,
+  "cost": 0.0585,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.0585,
+   "upstream_inference_prompt_cost": 0.0408,
+   "upstream_inference_completions_cost": 0.0177
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 417,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.0585
+}

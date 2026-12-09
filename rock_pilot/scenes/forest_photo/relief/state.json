@@ -1,0 +1,85 @@
+{
+ "history": [
+  {
+   "pass": false,
+   "score": 3,
+   "seen": "Photo view: not a match to the photograph. The soft fog-to-sky transition along the upper treeline is replaced by a hard, jagged cardboard-like silhouette with a grey halo outline running across the whole frame. A grey smear line runs along the right edge at the top. Lower forest and the yellow tree match reasonably. Half-way left/right: clear parallax between the foreground canopy and the fog band. Many mid trees are sheared and streaked, so they look wind-blown, and the jagged fog edge reads as a cut-out flat. Fully left: heavy rubber-sheet streaking across most trees and the lower hillside. A grey vertical strip shows at the right frame edge, and dark tree-top cards float above the fog edge with grey shadow halos. Fully right: the same strong streaking, worst on the lower left and right hills, plus a grey/dark empty strip at the left frame edge. From higher up: fewer smears, but the same jagged fog cutout and halo outline.",
+   "worst": "The hard jagged cutout edge of the fog band with grey halos against the sky. It turns soft fog into a cardboard silhouette and is visible even in the photo view.",
+   "settings": {
+    "fov_deg": 30,
+    "relief": 0.4,
+    "bands": 2,
+    "style": "solid",
+    "orbit_deg": 18,
+    "up_deg": 6
+   },
+   "round": 1,
+   "used": {
+    "fov_deg": 30,
+    "relief": 0.6,
+    "bands": 3,
+    "orbit_deg": 25,
+    "style": "cutouts",
+    "up_deg": 8
+   }
+  },
+  {
+   "pass": false,
+   "score": 3,
+   "seen": "Photo view: does not match the photograph closely. The bottom-left foreground conifers are re-rendered as pale, washed-out green copies with holes in them. A bright white seam line runs across the fog on the right, from about x=800 to the right edge at roughly y=360-400. White torn patches sit near x=830, y=450, and dark smudges appear in the fog above the tree tops near x=460 and x=630, y=300. Half-left: the same seam and patches persist. The foreground trees show stretched, streaky edges, and some tree crowns smear sideways. Full-left: heavy rubber-sheet streaking across mid and foreground trees, especially on the right half and the bottom-left foreground. The pale foreground band reads as cardboard with smeared texture at its edges. The seam widens. Half-right: similar to half-left, with the seam and patches visible and smearing on the right-side trees. Full-right: strong streak smearing on many crowns, and the foreground band looks like torn, stretched paper. Higher view: least smearing, but the seam, white patches, dark fog smudges and ghostly pale foreground copies remain. Parallax is present and the depth direction is plausible, but the surfaces tear and stretch.",
+   "worst": "A white band-boundary seam cuts across the fog on the right, together with pale ghost duplicates of the foreground trees. Both are visible even in the photo view.",
+   "settings": {
+    "fov_deg": 30,
+    "relief": 0.35,
+    "bands": 3,
+    "style": "cutouts",
+    "orbit_deg": 15,
+    "up_deg": 6
+   },
+   "round": 2,
+   "used": {
+    "fov_deg": 30,
+    "relief": 0.4,
+    "bands": 2,
+    "orbit_deg": 18,
+    "style": "solid",
+    "up_deg": 6
+   }
+  },
+  {
+   "pass": false,
+   "score": 6,
+   "seen": "Photo view: matches the photograph closely in framing, fog, tree layout and the yellow larch, so it is essentially identical. Half-way left and right: believable parallax between the foreground firs, the mid-slope pines and the fogged ridge, with no holes and no sky seams. Fully left and fully right: the left-side pines and the bottom-right foreground canopy bend and swirl like wind-blown rubber. Trunks lean and curve, and foliage smears sideways. The fog band behind looks clean. From higher up: reads well, with mild leaning on the left-edge trees only. No ghosts or empty frame edges in any view.",
+   "worst": "In the fully orbited left and right views, the tree cards warp: left-side pines bend and smear, and the bottom-right foreground canopy stretches like a rubber sheet.",
+   "settings": {
+    "fov_deg": 25,
+    "relief": 0.3,
+    "bands": 3,
+    "style": "cutouts",
+    "orbit_deg": 15,
+    "up_deg": 6
+   },
+   "round": 3,
+   "used": {
+    "fov_deg": 30,
+    "relief": 0.35,
+    "bands": 3,
+    "orbit_deg": 15,
+    "style": "cutouts",
+    "up_deg": 6
+   }
+  }
+ ],
+ "best": {
+  "round": 3,
+  "score": 6,
+  "settings": {
+   "fov_deg": 30,
+   "relief": 0.35,
+   "bands": 3,
+   "orbit_deg": 15,
+   "style": "cutouts",
+   "up_deg": 6
+  }
+ }
+}

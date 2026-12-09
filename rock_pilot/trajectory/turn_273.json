@@ -1,0 +1,43 @@
+{
+ "n": 273,
+ "role": "image",
+ "stage": "photo_first",
+ "piece": "behind_band1_r2",
+ "started_at": "2026-12-09T16:18:15Z",
+ "ended_at": "2026-12-09T16:18:39Z",
+ "seconds": 23.9,
+ "model": "google/gemini-3-pro-image",
+ "prompt": "In this photograph the magenta area covers things that were close to the camera and have been removed. Fill ALL of the magenta area with what lies BEHIND them: continue the more distant land that is visible around the magenta area (its slopes, ridges, texture, snow, vegetation, haze and light), ending against the sky where that is natural. Do not repaint the removed near objects, and do not put anything new in front. Keep every non-magenta pixel exactly as it is, at the same position and size. No magenta may remain. Scene note: band 0: the nearest dark green conifer crowns along the bottom of the frame, including the small yellow larch; behind them paint more dense mid-distance conifer trunks and branches fading slightly into mist. band 1: the middle rows of tall pines and firs climbing the slope with clear spiky silhouettes; behind them paint paler, fog-softened conifers on the upper hillside dissolving into white mist.\n",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "picture to complete",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_photo/relief/inpaint/band_1_in.png"
+  }
+ ],
+ "model_reply": "",
+ "usage": {
+  "prompt_tokens": 761,
+  "completion_tokens": 1431,
+  "total_tokens": 2192,
+  "cost": 0.139654,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.139654,
+   "upstream_inference_prompt_cost": 0.001522,
+   "upstream_inference_completions_cost": 0.138132
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 311,
+   "image_tokens": 1120,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.139654
+}
