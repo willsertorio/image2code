@@ -128,19 +128,19 @@ def terrain_height(x, y):
     y_neg = np.minimum(y_arr, 0.0)
     h_back = 38.0 * (1.0 - np.exp(-((y_neg / 200.0) ** 2)))
 
-    # 2. Foreground slope (y = 0..84): drops to z = -8 m at y = 84 so 9-16 m fir/oak
-    #    crowns fill the bottom 25% of the -10 deg pitched photo frame and the hero yellow
-    #    oak at (8, 78) sits ~15% from the bottom; then drops into valley floor z = -34 at y = ys.
+    # 2. Foreground slope (y = 0..84): drops to z = -8 m at y = 84 so broad near conifers
+    #    fill the bottom 40-55% of the frame and the yellow oak at (12, 92) sits low-centre;
+    #    then drops into valley floor z = -50 at y = ys.
     h_bench = -8.0 * smoothstep(8.0, 84.0, y_arr)
-    h_drop = -26.0 * smoothstep(84.0, ys, y_arr)
+    h_drop = -42.0 * smoothstep(84.0, ys, y_arr)
 
-    # 3. Opposite slope rising from y = ys (z = -34) to broad ridge at y ~= 420 (z ~= 0),
-    #    then rolling gently down beyond.
+    # 3. Opposite slope dropped 30 m at the ridge: rises smoothly from y = ys (z = -50) to
+    #    broad ridge at y ~= 420 (z ~= -30 instead of 0), then rolls gently down beyond.
     dy = np.maximum(y_arr - ys, 0.0)
     dy_eff = np.sqrt(dy * dy + 16.0 * 16.0) - 16.0
     ridge_dy = 282.0  # 138 + 282 = 420
     u = dy_eff / ridge_dy
-    rise_total = 34.0  # -34 + 34 = 0 at Y = 420, X = 0
+    rise_total = 20.0  # -50 + 20 = -30 at Y = 420, X = 0
     rise = np.where(
         u <= 0.85,
         rise_total * (u / 0.92),
@@ -152,9 +152,10 @@ def terrain_height(x, y):
 
     h_base = np.where(y_arr < 0.0, h_back, h_bench + h_drop + h_opp)
 
-    # 4. Cross gradient on opposite slope: climbs from lower-left to upper-right
+    # 4. Cross gradient on opposite slope: +0.25 m/m climbing from lower-left to upper-right
+    #    so left skyline sits ~45% down and right skyline ~25% down.
     w_opp = smoothstep(ys - 20.0, ys + 55.0, y_arr)
-    h_cross = 0.20 * 195.0 * np.tanh(x_arr / 195.0) * w_opp
+    h_cross = 0.25 * 145.0 * np.tanh(x_arr / 145.0) * w_opp
 
     # 5. Valley ends / side spurs rising smoothly to +60 m so no edge is ever in view
     h_spurs = 60.0 * smoothstep(420.0, 780.0, np.abs(x_arr))
@@ -162,9 +163,9 @@ def terrain_height(x, y):
     # 6. Dense gully running down opposite slope at X = -210: cut 10 m deep
     h_gully = -10.0 * np.exp(-(((x_arr + 210.0) / 22.0) ** 2)) * w_opp
 
-    # 7. Undulation damped near camera (0, 0) and near hero oak (8, 78)
+    # 7. Undulation damped near camera (0, 0) and near hero oak (12, 92)
     r_cam = np.sqrt(x_arr * x_arr + y_arr * y_arr)
-    r_hero = np.sqrt((x_arr - 8.0) ** 2 + (y_arr - 78.0) ** 2)
+    r_hero = np.sqrt((x_arr - 12.0) ** 2 + (y_arr - 92.0) ** 2)
     w_noise = smoothstep(10.0, 55.0, r_cam) * (0.15 + 0.85 * smoothstep(12.0, 45.0, r_hero))
     h_noise = _undulation_raw(x_arr, y_arr) * w_noise
 
@@ -549,7 +550,7 @@ def build_cameras():
 
 
 # ---------------------------------------------------------------------------
-# Deterministic Planting (Poisson-disc + 25 m Clumping Noise)
+# Deterministic Planting (Poisson-disc, Clumps, Anti-Repetition)
 # ---------------------------------------------------------------------------
 class SpatialHash:
     def __init__(self, cell_size=5.0):
@@ -567,16 +568,44 @@ class SpatialHash:
             for iy in range(cy - r, cy + r + 1):
                 pts = self.cells.get((ix, iy))
                 if pts:
-                    for px, py in pts:
+                    for px, py, _, _, _ in pts:
                         dx = x - px
                         dy = y - py
                         if dx * dx + dy * dy < md2:
                             return False
         return True
 
-    def add(self, x, y):
+    def neighbors(self, x, y, radius):
+        r = int(math.ceil(radius / self.cell_size))
+        cx, cy = self._key(x, y)
+        r2 = radius * radius
+        out = []
+        for ix in range(cx - r, cx + r + 1):
+            for iy in range(cy - r, cy + r + 1):
+                pts = self.cells.get((ix, iy))
+                if pts:
+                    for item in pts:
+                        dx = x - item[0]
+                        dy = y - item[1]
+                        d2 = dx * dx + dy * dy
+                        if d2 <= r2:
+                            out.append((d2, item))
+        return out
+
+    def has_similar_neighbor(self, x, y, asset, variant, scale, radius=11.0, scale_tol=0.10):
+        """Reject if an adjacent tree shares (asset, variant) with scale within scale_tol,
+        or if >= 2 nearby neighbors already share (asset, variant) (prevents >3 in a row)."""
+        same_var_count = 0
+        for _, (_, _, a, v, sc) in self.neighbors(x, y, radius):
+            if a == asset and v == variant:
+                if abs(sc - scale) < scale_tol:
+                    return True
+                same_var_count += 1
+        return same_var_count >= 2
+
+    def add(self, x, y, asset="", variant=0, scale=1.0):
         k = self._key(x, y)
-        self.cells.setdefault(k, []).append((x, y))
+        self.cells.setdefault(k, []).append((x, y, asset, variant, scale))
 
 
 def clump_noise_25m(x, y):
@@ -624,29 +653,65 @@ def in_gully(x, y):
     return (y >= 115.0) and (y <= 400.0) and (abs(x + 210.0) <= 20.0)
 
 
-def in_photo_fg_view(x, y):
-    """Region directly in front of the photo camera (Y 15..112) where tall_pine trunks must not intrude."""
-    return (15.0 <= y <= 112.0) and (abs(x) <= (0.85 * y + 25.0))
+def in_immediate_fg(x, y):
+    """Immediate foreground (Y 15..58) where tall_pine trunks must not intrude."""
+    return (15.0 <= y <= 58.0) and (abs(x) <= (0.85 * y + 25.0))
+
+
+def in_hero_sightline(x, y):
+    """Narrow sightline to hero oak (12, 92) between flanking firs at (5, 84) and (18, 86)."""
+    if (x - 12.0) ** 2 + (y - 92.0) ** 2 < 25.0:
+        return True
+    if 58.0 <= y <= 94.0:
+        ray_x = (12.0 / 92.0) * y
+        if abs(x - ray_x) < 4.4:
+            return True
+    return False
 
 
 def generate_placements(rng, orbit_cam_xy):
     """Generate deterministic placements and per-zone counts."""
     grid = SpatialHash(cell_size=5.0)
+    understory_grid = SpatialHash(cell_size=4.0)
     placements = []
     zone_counts = {}
 
-    def add_plant(zone, asset, variant, x, y, scale, min_dist=0.0):
-        if min_dist > 0.0 and not grid.can_place(x, y, min_dist):
+    def pick_variant_40_30_30():
+        r = rng.random()
+        if r < 0.40:
+            return 0
+        if r < 0.70:
+            return 1
+        return 2
+
+    def choose_variant_and_scale(x, y, asset, scale_range, oak_v01_only=False, use_40_30_30=True, anti_repeat=True):
+        best_v = 0
+        best_sc = float(rng.uniform(scale_range[0], scale_range[1]))
+        for _ in range(8):
+            if asset == "understory_oak" and oak_v01_only:
+                v = int(rng.integers(0, 2))
+            elif use_40_30_30:
+                v = pick_variant_40_30_30()
+            else:
+                v = int(rng.integers(0, 3))
+            sc = float(rng.uniform(scale_range[0], scale_range[1]))
+            best_v, best_sc = v, sc
+            if not anti_repeat or not grid.has_similar_neighbor(x, y, asset, v, sc, radius=11.0, scale_tol=0.10):
+                return v, sc
+        return best_v, best_sc
+
+    def add_plant(zone, asset, variant, x, y, scale, min_dist=0.0, max_tilt_deg=3.0, target_grid=None):
+        g = grid if target_grid is None else target_grid
+        if min_dist > 0.0 and not g.can_place(x, y, min_dist):
             return False
-        # Snap origin to terrain sampled at trunk base, sunk 0.15 m
         z = terrain_height(x, y) - 0.15
         yaw = float(rng.uniform(0.0, 360.0))
-        tilt_mag = math.radians(float(rng.uniform(0.0, 3.0)))
+        tilt_mag = math.radians(float(rng.uniform(0.0, max_tilt_deg)))
         tilt_ang = float(rng.uniform(0.0, 2.0 * math.pi))
         tilt_x = tilt_mag * math.cos(tilt_ang)
         tilt_y = tilt_mag * math.sin(tilt_ang)
         placements.append((asset, int(variant), float(x), float(y), float(z), yaw, float(scale), tilt_x, tilt_y))
-        grid.add(x, y)
+        g.add(x, y, asset, int(variant), float(scale))
         zone_counts[zone] = zone_counts.get(zone, 0) + 1
         return True
 
@@ -659,32 +724,49 @@ def generate_placements(rng, orbit_cam_xy):
                 return name
         return weights[-1][0]
 
-    # 1. Hero yellow-green oak (understory_oak v2) at (8, 78)
-    add_plant("hero_oak", "understory_oak", 2, 8.0, 78.0, 1.28, min_dist=0.0)
+    # 1. Shrunk yellow accent oak (understory_oak v2) at (12, 92), scale 0.55 (~7 m tall),
+    #    flanked by two 14 m young_fir v1 (scale 1.1) at (5, 84) and (18, 86).
+    add_plant("hero_oak", "understory_oak", 2, 12.0, 92.0, 0.55, min_dist=0.0, max_tilt_deg=1.5)
+    add_plant("hero_flank", "young_fir", 1, 5.0, 84.0, 1.10, min_dist=0.0, max_tilt_deg=1.5)
+    add_plant("hero_flank", "young_fir", 1, 18.0, 86.0, 1.10, min_dist=0.0, max_tilt_deg=1.5)
 
-    # 2. Emergent pine ridge line: ~75 tall_pine scaled 1.15-1.30 on 25 m wide band
-    #    from (-180, 190) to (+260, 400)
-    p0 = np.array([-180.0, 190.0])
+    # 2. Emergent pine ridge line: 25 tall_pine scaled 1.15-1.30 ONLY at X > +40
+    #    along the right segment (+40, 295) to (+260, 400), 25 m wide, so left skyline stays low.
+    p0 = np.array([40.0, 295.0])
     p1 = np.array([260.0, 400.0])
     d_vec = p1 - p0
     length = float(np.linalg.norm(d_vec))
     perp = np.array([-d_vec[1], d_vec[0]]) / length
     emergent_count = 0
-    for _ in range(1000):
-        if emergent_count >= 75:
+    for _ in range(800):
+        if emergent_count >= 25:
             break
         t = rng.uniform(0.0, 1.0)
         offset = rng.uniform(-12.5, 12.5)
         pt = p0 + t * d_vec + offset * perp
         x, y = float(pt[0]), float(pt[1])
-        if in_any_camera_gap(x, y, orbit_cam_xy):
+        if x <= 40.0 or in_any_camera_gap(x, y, orbit_cam_xy):
             continue
-        v = int(rng.integers(0, 3))
-        sc = float(rng.uniform(1.15, 1.30))
-        if add_plant("emergents", "tall_pine", v, x, y, sc, min_dist=4.2):
+        v, sc = choose_variant_and_scale(x, y, "tall_pine", (1.15, 1.30), use_40_30_30=True, anti_repeat=True)
+        if add_plant("emergents", "tall_pine", v, x, y, sc, min_dist=6.0, max_tilt_deg=4.0):
             emergent_count += 1
 
-    # 3. Orbit feature: Dense gully at X = -210 (400/ha, young_fir dominant)
+    # 3. Near zone large conifers (Y 60-110, X -90..+90): ~220 tall_pine & young_fir
+    #    at scale 1.3-1.7 (18-30 m tall), Poisson disk with 5.0 m minimum spacing.
+    near_big_placed = 0
+    for _ in range(9000):
+        if near_big_placed >= 220:
+            break
+        x = float(rng.uniform(-90.0, 90.0))
+        y = float(rng.uniform(60.0, 110.0))
+        if in_any_camera_gap(x, y, orbit_cam_xy) or in_hero_sightline(x, y):
+            continue
+        asset = "tall_pine" if rng.random() < 0.45 else "young_fir"
+        v, sc = choose_variant_and_scale(x, y, asset, (1.30, 1.70), use_40_30_30=True, anti_repeat=True)
+        if add_plant("near_large_conifers", asset, v, x, y, sc, min_dist=5.0, max_tilt_deg=4.0):
+            near_big_placed += 1
+
+    # 4. Orbit feature: Dense gully at X = -210 (400/ha, young_fir dominant)
     gully_target = 280
     gully_placed = 0
     for _ in range(6000):
@@ -695,12 +777,11 @@ def generate_placements(rng, orbit_cam_xy):
         if in_any_camera_gap(x, y, orbit_cam_xy):
             continue
         asset = pick_asset([("young_fir", 0.72), ("tall_pine", 0.18), ("understory_oak", 0.10)])
-        v = int(rng.integers(0, 3))
-        sc = float(rng.uniform(0.75, 1.25))
-        if add_plant("gully", asset, v, x, y, sc, min_dist=2.4):
+        v, sc = choose_variant_and_scale(x, y, asset, (0.70, 1.35), use_40_30_30=True, anti_repeat=True)
+        if add_plant("gully", asset, v, x, y, sc, min_dist=2.4, max_tilt_deg=4.5):
             gully_placed += 1
 
-    # 4. Orbit feature: Sparse stream corridor oaks (15 m wide along stream_y)
+    # 5. Orbit feature: Sparse stream corridor oaks (15 m wide along stream_y)
     stream_placed = 0
     for _ in range(1000):
         if stream_placed >= 60:
@@ -711,10 +792,10 @@ def generate_placements(rng, orbit_cam_xy):
             continue
         v = int(rng.integers(0, 2))
         sc = float(rng.uniform(0.80, 1.20))
-        if add_plant("stream_oaks", "understory_oak", v, x, y, sc, min_dist=6.5):
+        if add_plant("stream_oaks", "understory_oak", v, x, y, sc, min_dist=6.5, max_tilt_deg=3.5):
             stream_placed += 1
 
-    # 5. Orbit feature: Ring of oaks around meadow clearing (-40, -190), radius 35 m
+    # 6. Orbit feature: Ring of oaks around meadow clearing (-40, -190), radius 35 m
     for i in range(24):
         ang = (2.0 * math.pi * i / 24.0) + float(rng.uniform(-0.12, 0.12))
         rad = MEADOW_RADIUS + float(rng.uniform(1.5, 5.5))
@@ -724,10 +805,10 @@ def generate_placements(rng, orbit_cam_xy):
             continue
         v = int(rng.integers(0, 3))
         sc = float(rng.uniform(0.85, 1.25))
-        add_plant("meadow_edge", "understory_oak", v, x, y, sc, min_dist=3.5)
+        add_plant("meadow_edge", "understory_oak", v, x, y, sc, min_dist=3.5, max_tilt_deg=3.5)
 
-    # 6. Main zones with Poisson-disc spacing + 40% clumping noise at 25 m scale
-    def fill_zone(
+    # Helper for clumped non-lattice placement (clumps of 3-8 trees with 10-20 m gaps)
+    def fill_zone_clumped(
         zone_name,
         target_count,
         x_min,
@@ -735,122 +816,218 @@ def generate_placements(rng, orbit_cam_xy):
         y_min,
         y_max,
         weights,
-        base_min_dist,
+        min_tree_dist,
+        clump_center_min_dist=12.0,
+        clump_radius_range=(4.5, 9.5),
+        clump_size_range=(3, 8),
+        scale_range=(0.60, 1.45),
+        max_tilt_deg=5.0,
         oak_v01_only=False,
         exclude_fn=None,
-        scale_range=(0.75, 1.25),
-        clump_strength=0.40,
-        no_tall_pine_in_fg=False,
+        no_tall_pine_in_imm_fg=False,
     ):
         placed = 0
-        max_attempts = target_count * 35
-        for _ in range(max_attempts):
+        clump_centers = SpatialHash(cell_size=max(clump_center_min_dist, 6.0))
+        max_clump_attempts = max(int(target_count * 4), 2000)
+
+        for _ in range(max_clump_attempts):
             if placed >= target_count:
                 break
-            x = float(rng.uniform(x_min, x_max))
-            y = float(rng.uniform(y_min, y_max))
-            if in_any_camera_gap(x, y, orbit_cam_xy) or in_meadow(x, y):
+            cx = float(rng.uniform(x_min, x_max))
+            cy = float(rng.uniform(y_min, y_max))
+            if in_any_camera_gap(cx, cy, orbit_cam_xy) or in_meadow(cx, cy):
                 continue
-            if exclude_fn is not None and exclude_fn(x, y):
+            if exclude_fn is not None and exclude_fn(cx, cy):
                 continue
-            if in_stream_corridor(x, y) and rng.random() < 0.80:
+            if in_stream_corridor(cx, cy) and rng.random() < 0.80:
+                continue
+            if not clump_centers.can_place(cx, cy, clump_center_min_dist):
                 continue
 
-            c = clump_noise_25m(x, y)
-            if clump_strength > 0.0 and rng.random() > ((1.0 - clump_strength) + clump_strength * c):
-                continue
-            local_min_dist = base_min_dist * (1.15 - 0.30 * c)
+            clump_centers.add(cx, cy)
+            clump_n = int(rng.integers(clump_size_range[0], clump_size_range[1] + 1))
+            clump_r = float(rng.uniform(clump_radius_range[0], clump_radius_range[1]))
 
-            asset = pick_asset(weights)
-            if no_tall_pine_in_fg and asset == "tall_pine" and in_photo_fg_view(x, y):
-                asset = "understory_oak" if rng.random() < 0.55 else "young_fir"
+            clump_placed = 0
+            for _ in range(clump_n * 10):
+                if placed >= target_count or clump_placed >= clump_n:
+                    break
+                ang = float(rng.uniform(0.0, 2.0 * math.pi))
+                rad = clump_r * math.sqrt(float(rng.uniform(0.0, 1.0)))
+                x = cx + rad * math.cos(ang)
+                y = cy + rad * math.sin(ang)
+                if not (x_min <= x <= x_max and y_min <= y <= y_max):
+                    continue
+                if in_any_camera_gap(x, y, orbit_cam_xy) or in_meadow(x, y):
+                    continue
+                if exclude_fn is not None and exclude_fn(x, y):
+                    continue
+                if in_stream_corridor(x, y) and rng.random() < 0.80:
+                    continue
 
-            if asset == "understory_oak" and oak_v01_only:
-                v = int(rng.integers(0, 2))
-            else:
-                v = int(rng.integers(0, 3))
-            sc = float(rng.uniform(scale_range[0], scale_range[1]))
-            if add_plant(zone_name, asset, v, x, y, sc, min_dist=local_min_dist):
-                placed += 1
+                asset = pick_asset(weights)
+                if no_tall_pine_in_imm_fg and asset == "tall_pine" and in_immediate_fg(x, y):
+                    asset = "young_fir" if rng.random() < 0.70 else "understory_oak"
 
-    # Near foreground crown carpet (Y 60-110, X +/-130): >= 300/ha (1.3 ha -> ~440) of 9-16 m
-    # young_fir and understory_oak v0/v1 so the bottom 25% of the photo frame is touching crowns
-    # with no tall trunks reaching the bottom edge.
-    fill_zone(
+                v, sc = choose_variant_and_scale(
+                    x, y, asset, scale_range, oak_v01_only=oak_v01_only, use_40_30_30=True, anti_repeat=True
+                )
+                if add_plant(zone_name, asset, v, x, y, sc, min_dist=min_tree_dist, max_tilt_deg=max_tilt_deg):
+                    placed += 1
+                    clump_placed += 1
+
+        # Top up remaining quota in random non-lattice pockets if needed
+        if placed < target_count:
+            for _ in range((target_count - placed) * 20):
+                if placed >= target_count:
+                    break
+                x = float(rng.uniform(x_min, x_max))
+                y = float(rng.uniform(y_min, y_max))
+                if in_any_camera_gap(x, y, orbit_cam_xy) or in_meadow(x, y):
+                    continue
+                if exclude_fn is not None and exclude_fn(x, y):
+                    continue
+                if in_stream_corridor(x, y) and rng.random() < 0.80:
+                    continue
+                asset = pick_asset(weights)
+                if no_tall_pine_in_imm_fg and asset == "tall_pine" and in_immediate_fg(x, y):
+                    asset = "young_fir" if rng.random() < 0.70 else "understory_oak"
+                v, sc = choose_variant_and_scale(
+                    x, y, asset, scale_range, oak_v01_only=oak_v01_only, use_40_30_30=True, anti_repeat=True
+                )
+                if add_plant(zone_name, asset, v, x, y, sc, min_dist=min_tree_dist, max_tilt_deg=max_tilt_deg):
+                    placed += 1
+
+    # 7. Near canopy fill (Y 60-110, X +/-130): conifer-dominant, understory_oak cut to 8%
+    fill_zone_clumped(
         "near_canopy",
-        440,
+        220,
         -130.0,
         130.0,
         60.0,
         110.0,
-        [("young_fir", 0.45), ("understory_oak", 0.55)],
-        base_min_dist=2.6,
+        [("tall_pine", 0.42), ("young_fir", 0.50), ("understory_oak", 0.08)],
+        min_tree_dist=3.0,
+        clump_center_min_dist=10.0,
+        clump_radius_range=(4.0, 8.0),
+        clump_size_range=(3, 7),
+        scale_range=(0.85, 1.30),
+        max_tilt_deg=4.5,
         oak_v01_only=True,
-        scale_range=(0.85, 1.25),
-        clump_strength=0.20,
+        exclude_fn=in_hero_sightline,
     )
 
-    # Near transition (Y 110-150, X +/-140): ~260/ha mostly tall_pine + oak so no spike-cone rows
-    fill_zone(
+    # 8. Near transition (Y 110-150, X +/-140)
+    fill_zone_clumped(
         "near_rear",
         300,
         -140.0,
         140.0,
         110.0,
         150.0,
-        [("tall_pine", 0.70), ("young_fir", 0.10), ("understory_oak", 0.20)],
-        base_min_dist=3.0,
+        [("tall_pine", 0.65), ("young_fir", 0.25), ("understory_oak", 0.10)],
+        min_tree_dist=2.8,
+        clump_center_min_dist=11.0,
+        clump_radius_range=(4.5, 8.5),
+        clump_size_range=(3, 8),
+        scale_range=(0.65, 1.40),
+        max_tilt_deg=5.0,
         oak_v01_only=True,
-        scale_range=(0.75, 1.25),
     )
 
-    # Middle: Y 150-300, X +/-260 (~7.8 ha, 210/ha -> ~1650): continuous pine crown canopy
-    # (>70% of young_fir replaced by tall_pine v0/v1/v2 at scale 0.75-1.25, 3 m min, 40% clumping)
-    fill_zone(
+    # 9. Middle zone (Y 150-300, X +/-260, 7.8 ha): raised to 280/ha (~2180 trees),
+    #    clumps of 3-8 with 10-20 m gaps, scale 0.60-1.45, v0/v1/v2 40/30/30, tilt 0-5 deg,
+    #    no two adjacent trees with same variant and scale within 0.10.
+    fill_zone_clumped(
         "middle",
-        1650,
+        2180,
         -260.0,
         260.0,
         150.0,
         300.0,
-        [("tall_pine", 0.82), ("young_fir", 0.08), ("understory_oak", 0.10)],
-        base_min_dist=3.0,
+        [("tall_pine", 0.72), ("young_fir", 0.20), ("understory_oak", 0.08)],
+        min_tree_dist=2.5,
+        clump_center_min_dist=11.0,
+        clump_radius_range=(4.5, 9.0),
+        clump_size_range=(3, 8),
+        scale_range=(0.60, 1.45),
+        max_tilt_deg=5.0,
         exclude_fn=in_gully,
-        scale_range=(0.75, 1.25),
-        clump_strength=0.40,
     )
 
-    # Far: Y 300-480, X +/-380 (~13.7 ha, 100+/ha -> ~1450)
-    fill_zone(
+    # 10. Understory: ~900 young_fir at scale 0.35-0.70 (3-7 m) across near and middle zones
+    #     (~150/ha under the tall pines) to fill bare ground in orbit0, orbit1 and drone views.
+    understory_placed = 0
+    for _ in range(18000):
+        if understory_placed >= 900:
+            break
+        if rng.random() < 0.30:
+            x = float(rng.uniform(-130.0, 130.0))
+            y = float(rng.uniform(60.0, 150.0))
+        else:
+            x = float(rng.uniform(-260.0, 260.0))
+            y = float(rng.uniform(150.0, 300.0))
+        if in_any_camera_gap(x, y, orbit_cam_xy) or in_meadow(x, y) or in_hero_sightline(x, y):
+            continue
+        if in_stream_corridor(x, y) and rng.random() < 0.75:
+            continue
+        # Avoid intersecting tall trunks (1.8 m) and space understory firs >= 2.6 m apart
+        if not grid.can_place(x, y, 1.8):
+            continue
+        v = pick_variant_40_30_30()
+        sc = float(rng.uniform(0.35, 0.70))
+        if add_plant(
+            "understory_firs",
+            "young_fir",
+            v,
+            x,
+            y,
+            sc,
+            min_dist=2.6,
+            max_tilt_deg=5.0,
+            target_grid=understory_grid,
+        ):
+            understory_placed += 1
+
+    # 11. Far zone (Y 300-480, X +/-380): clumped non-lattice, 6 m min spacing, 40/30/30, anti-repeat
+    fill_zone_clumped(
         "far",
         1450,
         -380.0,
         380.0,
         300.0,
         480.0,
-        [("tall_pine", 0.90), ("young_fir", 0.10)],
-        base_min_dist=3.8,
+        [("tall_pine", 0.85), ("young_fir", 0.15)],
+        min_tree_dist=6.0,
+        clump_center_min_dist=14.0,
+        clump_radius_range=(6.0, 13.0),
+        clump_size_range=(3, 8),
+        scale_range=(0.60, 1.45),
+        max_tilt_deg=5.0,
         exclude_fn=in_gully,
-        scale_range=(0.75, 1.25),
     )
 
-    # Camera slope (Y -120 to +60, X +/-220): continuous forest for orbit0/1/3 and drone,
-    # keeping tall_pine out of the immediate photo foreground cone (Y 15..60)
-    fill_zone(
+    # 12. Camera slope (Y -120 to +60, X +/-220): continuous forest for orbit0/1/3 and drone
+    fill_zone_clumped(
         "camera_slope",
-        880,
+        920,
         -220.0,
         220.0,
         -120.0,
         60.0,
-        [("tall_pine", 0.55), ("young_fir", 0.20), ("understory_oak", 0.25)],
-        base_min_dist=3.4,
+        [("tall_pine", 0.55), ("young_fir", 0.30), ("understory_oak", 0.15)],
+        min_tree_dist=3.2,
+        clump_center_min_dist=11.0,
+        clump_radius_range=(4.5, 9.0),
+        clump_size_range=(3, 8),
+        scale_range=(0.65, 1.40),
+        max_tilt_deg=5.0,
         oak_v01_only=True,
-        no_tall_pine_in_fg=True,
+        no_tall_pine_in_imm_fg=True,
     )
 
-    # Beyond ridge: Y 480-760, X +/-640, ~600
-    fill_zone(
+    # 13. Beyond ridge (Y 480-760, X +/-640): clumped, 6 m min spacing
+    fill_zone_clumped(
         "beyond_ridge",
         600,
         -640.0,
@@ -858,10 +1035,15 @@ def generate_placements(rng, orbit_cam_xy):
         480.0,
         760.0,
         [("tall_pine", 0.85), ("young_fir", 0.15)],
-        base_min_dist=7.0,
+        min_tree_dist=6.0,
+        clump_center_min_dist=16.0,
+        clump_radius_range=(7.0, 15.0),
+        clump_size_range=(3, 8),
+        scale_range=(0.65, 1.40),
+        max_tilt_deg=5.0,
     )
 
-    # Sides: X +/-220 to +/-760, Y -120 to 480, ~1050
+    # 14. Sides (X +/-220 to +/-760, Y -120 to 480): clumped non-lattice, 6 m min spacing
     def in_core_zones(x, y):
         if -120.0 <= y <= 60.0 and abs(x) <= 220.0:
             return True
@@ -873,20 +1055,25 @@ def generate_placements(rng, orbit_cam_xy):
             return True
         return in_gully(x, y)
 
-    fill_zone(
+    fill_zone_clumped(
         "sides",
         1050,
         -760.0,
         760.0,
         -120.0,
         480.0,
-        [("tall_pine", 0.65), ("young_fir", 0.20), ("understory_oak", 0.15)],
-        base_min_dist=5.5,
+        [("tall_pine", 0.65), ("young_fir", 0.25), ("understory_oak", 0.10)],
+        min_tree_dist=6.0,
+        clump_center_min_dist=15.0,
+        clump_radius_range=(7.0, 14.0),
+        clump_size_range=(3, 8),
+        scale_range=(0.60, 1.45),
+        max_tilt_deg=5.0,
         exclude_fn=in_core_zones,
     )
 
-    # Meadow surround (Y -280 to -120, X -160 to +100): denser surround so clearing pops
-    fill_zone(
+    # 15. Meadow surround (Y -280 to -120, X -160 to +100): denser surround so clearing pops
+    fill_zone_clumped(
         "meadow_surround",
         420,
         -160.0,
@@ -894,22 +1081,32 @@ def generate_placements(rng, orbit_cam_xy):
         -280.0,
         -120.0,
         [("tall_pine", 0.55), ("young_fir", 0.25), ("understory_oak", 0.20)],
-        base_min_dist=3.8,
+        min_tree_dist=3.8,
+        clump_center_min_dist=12.0,
+        clump_radius_range=(5.0, 10.0),
+        clump_size_range=(3, 8),
+        scale_range=(0.65, 1.35),
+        max_tilt_deg=4.5,
     )
 
-    # Behind: Y -760 to -120, X +/-760, ~950
+    # 16. Behind (Y -760 to -120, X +/-760): clumped non-lattice, 6 m min spacing
     def in_meadow_surround(x, y):
         return (-280.0 <= y <= -120.0) and (-160.0 <= x <= 100.0)
 
-    fill_zone(
+    fill_zone_clumped(
         "behind",
         950,
         -760.0,
         760.0,
         -760.0,
         -120.0,
-        [("tall_pine", 0.55), ("young_fir", 0.20), ("understory_oak", 0.25)],
-        base_min_dist=6.5,
+        [("tall_pine", 0.55), ("young_fir", 0.25), ("understory_oak", 0.20)],
+        min_tree_dist=6.0,
+        clump_center_min_dist=16.0,
+        clump_radius_range=(7.0, 15.0),
+        clump_size_range=(3, 8),
+        scale_range=(0.65, 1.40),
+        max_tilt_deg=5.0,
         exclude_fn=in_meadow_surround,
     )
 
@@ -1309,9 +1506,10 @@ def main():
             "size_m": TERRAIN_SIZE,
             "note": (
                 "1800x1800 m centred at (0, 60); foreground slope Y=0..84 to z=-8 dropping to "
-                "meandering valley floor z=-34 around Y=138; opposite slope rises to ridge z=0 "
-                "at Y=420 with +0.20*X cross gradient, -10 m gully at X=-210, +60 m side spurs "
-                "beyond |X|=420, +38 m hill behind camera, plus 250 m (+/-12 m) and 60 m (+/-3.5 m) undulation"
+                "meandering valley floor z=-50 around Y=138; opposite slope dropped 30 m at ridge "
+                "rising to z=-30 at Y=420 with +0.25*X cross gradient, -10 m gully at X=-210, "
+                "+60 m side spurs beyond |X|=420, +38 m hill behind camera, plus 250 m (+/-12 m) "
+                "and 60 m (+/-3.5 m) undulation"
             ),
         },
         "plants": [

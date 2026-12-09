@@ -1,0 +1,7 @@
+{"photo": "photo.png",
+ "sun": {"azimuth_deg": -40, "elevation_deg": 40},
+ "exposure": 1.0,
+ "sky": {"mode": "fog", "from_photo": true, "density": 0.003, "patches": 28},
+ "grade": {"match_photo": true, "strength": 0.75, "vignette": 0.12},
+ "sea": false,
+ "blender_layout": {"placements": "blender/r4/placements.json", "heights": "blender/r4/terrain_heights.npy", "terrain_x": [-900, 900], "terrain_y": [-840, 960], "lod_far_m": 90}}

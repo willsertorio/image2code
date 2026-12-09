@@ -23,6 +23,12 @@ NEAR_ATLAS_COLS = 8
 NEAR_ATLAS_ROWS = 4
 NEAR_ATLAS_W = NEAR_ATLAS_COLS * CELL_W  # 2048
 NEAR_ATLAS_H = NEAR_ATLAS_ROWS * CELL_H  # 2048
+TOP_NUM_SLABS = 4
+TOP_CELL_SIZE = 512
+TOP_ATLAS_COLS = 2
+TOP_ATLAS_ROWS = 2
+TOP_ATLAS_W = TOP_ATLAS_COLS * TOP_CELL_SIZE  # 1024
+TOP_ATLAS_H = TOP_ATLAS_ROWS * TOP_CELL_SIZE  # 1024
 FAR_ATLAS_W = 4 * CELL_W  # 1024
 FAR_ATLAS_H = CELL_H  # 512
 WOOD_TARGET_TRIS = 700
@@ -47,7 +53,7 @@ def is_foliage_material(mat):
     if mat is None:
         return False
     low = mat.name.lower()
-    return ("twig" in low) or ("leaf" in low) or ("needle" in low)
+    return ("twig" in low) or ("leaf" in low) or ("needle" in low) or ("foliage" in low)
 
 
 def set_active_scene(scene):
@@ -222,20 +228,22 @@ def bake_and_center_on_trunk(obj):
         is_foliage_poly = np.zeros(n_polys, dtype=bool)
 
     wood_poly_idx = np.flatnonzero(~is_foliage_poly)
+    foliage_poly_idx = np.flatnonzero(is_foliage_poly)
+
+    n_loops = len(mesh.loops)
+    loop_start = np.empty(n_polys, dtype=np.int32)
+    loop_total = np.empty(n_polys, dtype=np.int32)
+    mesh.polygons.foreach_get("loop_start", loop_start)
+    mesh.polygons.foreach_get("loop_total", loop_total)
+    loop_verts = np.empty(n_loops, dtype=np.int32)
+    mesh.loops.foreach_get("vertex_index", loop_verts)
+
+    contiguous = (
+        loop_start[0] == 0
+        and np.all(loop_start[1:] == loop_start[:-1] + loop_total[:-1])
+    )
 
     if wood_poly_idx.size > 0:
-        n_loops = len(mesh.loops)
-        loop_start = np.empty(n_polys, dtype=np.int32)
-        loop_total = np.empty(n_polys, dtype=np.int32)
-        mesh.polygons.foreach_get("loop_start", loop_start)
-        mesh.polygons.foreach_get("loop_total", loop_total)
-        loop_verts = np.empty(n_loops, dtype=np.int32)
-        mesh.loops.foreach_get("vertex_index", loop_verts)
-
-        contiguous = (
-            loop_start[0] == 0
-            and np.all(loop_start[1:] == loop_start[:-1] + loop_total[:-1])
-        )
         if contiguous:
             is_wood_loop = np.repeat(~is_foliage_poly, loop_total)
         else:
@@ -272,7 +280,33 @@ def bake_and_center_on_trunk(obj):
     if radius <= 1e-4 or height <= 1e-4:
         raise RuntimeError(f"Variant {obj.name} has degenerate bounds: radius={radius}, height={height}")
 
-    return height, radius, is_foliage_poly
+    if foliage_poly_idx.size > 0:
+        if contiguous:
+            is_foliage_loop = np.repeat(is_foliage_poly, loop_total)
+        else:
+            is_foliage_loop = np.zeros(n_loops, dtype=bool)
+            for p in foliage_poly_idx:
+                s = loop_start[p]
+                is_foliage_loop[s : s + loop_total[p]] = True
+        foliage_verts = np.unique(loop_verts[is_foliage_loop])
+        foliage_co = co[foliage_verts]
+    else:
+        foliage_co = co
+
+    fx_min = float(foliage_co[:, 0].min())
+    fx_max = float(foliage_co[:, 0].max())
+    fy_min = float(foliage_co[:, 1].min())
+    fy_max = float(foliage_co[:, 1].max())
+    fz_min = float(foliage_co[:, 2].min())
+    fz_max = float(foliage_co[:, 2].max())
+    crown_cx = 0.5 * (fx_min + fx_max)
+    crown_cy = 0.5 * (fy_min + fy_max)
+    crown_size = max(fx_max - fx_min, fy_max - fy_min, 1e-3)
+    if fz_max - fz_min < 1e-3:
+        fz_min, fz_max = 0.0, height
+
+    crown_bounds = (crown_cx, crown_cy, crown_size, fz_min, fz_max)
+    return height, radius, is_foliage_poly, crown_bounds
 
 
 def dilate_rgb(rgba_u8, iterations=8, alpha_thresh=16):
@@ -328,6 +362,23 @@ def render_view_to_cell(scene, cam_obj, az_deg, radius, height, clip_start, clip
     cell_im = Image.fromarray(rgba, mode="RGBA").resize((CELL_W, CELL_H), Image.Resampling.BILINEAR)
     cell_arr = dilate_rgb(np.asarray(cell_im, dtype=np.uint8), iterations=6, alpha_thresh=16)
     return Image.fromarray(cell_arr, mode="RGBA")
+
+
+def render_top_view_to_cell(scene, cam_obj, crown_cx, crown_cy, crown_size, cam_z, clip_start, clip_end, tmp_png):
+    cam_obj.location = (crown_cx, crown_cy, cam_z)
+    cam_obj.rotation_euler = Euler((0.0, 0.0, 0.0), "XYZ")
+    cam_obj.data.ortho_scale = crown_size
+    cam_obj.data.clip_start = max(1e-3, clip_start)
+    cam_obj.data.clip_end = max(cam_obj.data.clip_start + 1e-3, clip_end)
+
+    scene.render.filepath = tmp_png
+    bpy.ops.render.render(write_still=True)
+
+    with Image.open(tmp_png) as im:
+        rgba = np.asarray(im.convert("RGBA"), dtype=np.uint8)
+
+    rgba = dilate_rgb(rgba, iterations=12, alpha_thresh=16)
+    return Image.fromarray(rgba, mode="RGBA")
 
 
 def extract_wood_mesh_object(orig_obj, is_foliage_poly, name):
@@ -612,6 +663,24 @@ def make_quad_spec(az_deg, s_mid, half_w, height, col, row, atlas_w, atlas_h):
     }
 
 
+def make_top_quad_spec(crown_cx, crown_cy, crown_size, z_mid, col, row, atlas_w, atlas_h):
+    half_s = 0.5 * crown_size
+    bl = (crown_cx - half_s, crown_cy - half_s, z_mid)
+    br = (crown_cx + half_s, crown_cy - half_s, z_mid)
+    tr = (crown_cx + half_s, crown_cy + half_s, z_mid)
+    tl = (crown_cx - half_s, crown_cy + half_s, z_mid)
+
+    u0 = (col * TOP_CELL_SIZE + 0.5) / float(atlas_w)
+    u1 = ((col + 1) * TOP_CELL_SIZE - 0.5) / float(atlas_w)
+    v1 = 1.0 - (row * TOP_CELL_SIZE + 0.5) / float(atlas_h)
+    v0 = 1.0 - ((row + 1) * TOP_CELL_SIZE - 0.5) / float(atlas_h)
+
+    return {
+        "corners": (bl, br, tr, tl),
+        "uvs": ((u0, v0), (u1, v0), (u1, v1), (u0, v1)),
+    }
+
+
 def count_mesh_tris(obj):
     if obj is None or obj.data is None:
         return 0
@@ -671,7 +740,8 @@ def process_variant(render_scene, cam_obj, transparent_mat, orig_obj, idx, out_d
     orig_obj.hide_viewport = False
     orig_obj.hide_set(False)
 
-    height, radius, is_foliage_poly = bake_and_center_on_trunk(orig_obj)
+    height, radius, is_foliage_poly, crown_bounds = bake_and_center_on_trunk(orig_obj)
+    crown_cx, crown_cy, crown_size, crown_z_min, crown_z_max = crown_bounds
     width = 2.0 * radius
 
     # Render at the tree's true aspect ratio (no letterboxing), then resize to 256x512 cell.
@@ -687,11 +757,12 @@ def process_variant(render_scene, cam_obj, transparent_mat, orig_obj, idx, out_d
     with tempfile.TemporaryDirectory(prefix=f"tree_slabs_{idx}_") as tmp_dir:
         tmp_render_png = os.path.join(tmp_dir, "cell.png")
         near_atlas_png = os.path.join(tmp_dir, f"{base_name}_{idx}_near_atlas.png")
+        top_atlas_png = os.path.join(tmp_dir, f"{base_name}_{idx}_top_atlas.png")
         far_atlas_png = os.path.join(tmp_dir, f"{base_name}_{idx}_far_atlas.png")
 
         t_render_start = time.perf_counter()
 
-        # 1. Render 30 foliage slabs with non-foliage materials hidden via transparent BSDF
+        # 1. Render 30 vertical foliage slabs with non-foliage materials hidden via transparent BSDF
         orig_mats = list(orig_obj.data.materials)
         for slot_idx, mat in enumerate(orig_mats):
             if not is_foliage_material(mat):
@@ -726,7 +797,41 @@ def process_variant(render_scene, cam_obj, transparent_mat, orig_obj, idx, out_d
                 )
                 cell_idx += 1
 
-        # 2. Restore all materials and render 3 full-tree far cards
+        # 1b. Render 4 horizontal top-down foliage slices (wood still hidden)
+        render_scene.render.resolution_x = TOP_CELL_SIZE
+        render_scene.render.resolution_y = TOP_CELL_SIZE
+        top_atlas = Image.new("RGBA", (TOP_ATLAS_W, TOP_ATLAS_H), (0, 0, 0, 0))
+        top_quads = []
+        top_cam_z = max(height, crown_z_max) + 1.0
+        crown_slice_h = (crown_z_max - crown_z_min) / float(TOP_NUM_SLABS)
+
+        for i in range(TOP_NUM_SLABS):
+            z0 = crown_z_min + i * crown_slice_h
+            z1 = crown_z_min + (i + 1) * crown_slice_h
+            z_mid = 0.5 * (z0 + z1)
+            eps_top = 1e-3 if i == TOP_NUM_SLABS - 1 else 0.0
+            eps_bot = 1e-3 if i == 0 else 0.0
+            cell_im = render_top_view_to_cell(
+                render_scene,
+                cam_obj,
+                crown_cx,
+                crown_cy,
+                crown_size,
+                top_cam_z,
+                top_cam_z - (z1 + eps_top),
+                top_cam_z - (z0 - eps_bot),
+                tmp_render_png,
+            )
+            col = i % TOP_ATLAS_COLS
+            row = i // TOP_ATLAS_COLS
+            top_atlas.paste(cell_im, (col * TOP_CELL_SIZE, row * TOP_CELL_SIZE))
+            top_quads.append(
+                make_top_quad_spec(crown_cx, crown_cy, crown_size, z_mid, col, row, TOP_ATLAS_W, TOP_ATLAS_H)
+            )
+
+        # 2. Restore all materials and resolution, then render 3 full-tree far cards
+        render_scene.render.resolution_x = res_x
+        render_scene.render.resolution_y = res_y
         for slot_idx, mat in enumerate(orig_mats):
             orig_obj.data.materials[slot_idx] = mat
         orig_obj.data.update()
@@ -754,6 +859,7 @@ def process_variant(render_scene, cam_obj, transparent_mat, orig_obj, idx, out_d
         render_seconds = time.perf_counter() - t_render_start
 
         near_atlas.save(near_atlas_png, format="PNG")
+        top_atlas.save(top_atlas_png, format="PNG")
         far_atlas.save(far_atlas_png, format="PNG")
 
         # 3. Extract wood geometry, then remove heavy source variant to free memory
@@ -761,7 +867,7 @@ def process_variant(render_scene, cam_obj, transparent_mat, orig_obj, idx, out_d
         remove_object_and_data(orig_obj)
         gc.collect()
 
-        # 4. Build and export NEAR GLB (decimated wood + 30 foliage slab quads)
+        # 4. Build and export NEAR GLB (decimated wood + 30 vertical foliage slabs + 4 horizontal top slabs)
         near_path = os.path.join(out_dir, f"{base_name}_{idx}_near.glb")
         wood_temp_images = []
         wood_mats_to_clean = []
@@ -785,18 +891,26 @@ def process_variant(render_scene, cam_obj, transparent_mat, orig_obj, idx, out_d
         near_mat, near_img = create_atlas_material(f"{base_name}_{idx}_slabs_mat", near_atlas_png)
         near_slabs_obj = build_quads_object(f"{base_name}_{idx}_slabs", near_quads, radius, near_mat)
 
-        near_objects = [near_slabs_obj] + ([wood_obj] if wood_obj is not None else [])
+        top_mat, top_img = create_atlas_material(f"{base_name}_{idx}_top_mat", top_atlas_png)
+        top_obj = build_quads_object(f"{base_name}_{idx}_top", top_quads, radius, top_mat)
+
+        near_objects = [near_slabs_obj, top_obj] + ([wood_obj] if wood_obj is not None else [])
         near_tris = sum(count_mesh_tris(o) for o in near_objects)
         export_fresh_scene_glb(near_objects, near_path)
         near_bytes = os.path.getsize(near_path)
 
         remove_object_and_data(near_slabs_obj)
+        remove_object_and_data(top_obj)
         if wood_obj is not None:
             remove_object_and_data(wood_obj)
         if near_mat.users == 0:
             bpy.data.materials.remove(near_mat)
         if near_img.users == 0:
             bpy.data.images.remove(near_img)
+        if top_mat.users == 0:
+            bpy.data.materials.remove(top_mat)
+        if top_img.users == 0:
+            bpy.data.images.remove(top_img)
         for m in wood_mats_to_clean:
             if m.users == 0:
                 bpy.data.materials.remove(m)
@@ -820,7 +934,7 @@ def process_variant(render_scene, cam_obj, transparent_mat, orig_obj, idx, out_d
 
     print(
         f"[tree_slabs] variant={idx} ({variant_name}) | "
-        f"height={height:.2f}m radius={radius:.2f}m render={render_seconds:.2f}s | "
+        f"height={height:.2f}m radius={radius:.2f}m render={render_seconds:.2f}s top_quads={len(top_quads)} | "
         f"near={os.path.basename(near_path)} tris={near_tris} bytes={near_bytes} | "
         f"far={os.path.basename(far_path)} tris={far_tris} bytes={far_bytes}",
         flush=True,

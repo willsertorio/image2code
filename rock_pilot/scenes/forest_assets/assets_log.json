@@ -694,5 +694,37 @@
   "cost": 0.0792,
   "turn": 137,
   "note": "composition score 4"
+ },
+ {
+  "step": "scene_comp",
+  "who": "neon",
+  "seconds": 236.0,
+  "cost": 0,
+  "turn": 138,
+  "note": "NOT WRITTEN "
+ },
+ {
+  "step": "scene_comp_fix1",
+  "who": "neon",
+  "seconds": 286.0,
+  "cost": 0.5549,
+  "turn": 138,
+  "note": ""
+ },
+ {
+  "step": "scene_comp_render",
+  "who": "blender",
+  "seconds": 325.5,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "scene_composition_check",
+  "who": "director",
+  "seconds": 30.8,
+  "cost": 0.0888,
+  "turn": 151,
+  "note": "composition score 3"
  }
 ]

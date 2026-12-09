@@ -6,7 +6,7 @@
 Axes: Y up, metres, sea/zero at y = 0, the photographer looks along -z.
 Every GLB, tree card PNG, the photo and scene.json are embedded; only three.js comes from a CDN.
 """
-import argparse, base64, glob, io, json, os, struct
+import argparse, base64, glob, io, json, math, os, struct
 from PIL import Image, ImageChops
 
 try:
@@ -162,6 +162,33 @@ def expand_scatter_globs(layout, root):
             g["weights"] = new_weights
 
 
+def resample_heights_256(arr):
+    """Bilinearly resample a 2D float32 height grid to at most 256 x 256."""
+    arr = np.asarray(arr, dtype=np.float32)
+    if arr.ndim != 2:
+        raise ValueError(f"terrain heights must be 2D, got shape {arr.shape}")
+    ny, nx = arr.shape
+    if ny <= 256 and nx <= 256:
+        return arr
+    new_ny = min(ny, 256)
+    new_nx = min(nx, 256)
+    ry = np.linspace(0.0, ny - 1, new_ny)
+    rx = np.linspace(0.0, nx - 1, new_nx)
+    y0 = np.floor(ry).astype(np.int32)
+    x0 = np.floor(rx).astype(np.int32)
+    y1 = np.minimum(y0 + 1, ny - 1)
+    x1 = np.minimum(x0 + 1, nx - 1)
+    fy = (ry - y0)[:, None]
+    fx = (rx - x0)[None, :]
+    out = (
+        arr[y0[:, None], x0[None, :]] * (1.0 - fy) * (1.0 - fx)
+        + arr[y0[:, None], x1[None, :]] * (1.0 - fy) * fx
+        + arr[y1[:, None], x0[None, :]] * fy * (1.0 - fx)
+        + arr[y1[:, None], x1[None, :]] * fy * fx
+    )
+    return out.astype(np.float32)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("scene_dir")
@@ -170,43 +197,122 @@ def main():
     root = os.path.abspath(a.scene_dir)
     scene_path = os.path.join(root, "scene.json")
     layout = json.load(open(scene_path))
-    expand_scatter_globs(layout, root)
 
     files = []
     lod_far = {}
     scatter_files = set()
-    for p in layout.get("pieces", []) or []:
-        f = p["file"]
-        far_f = far_sibling(f)
-        has_far = bool(far_f and os.path.isfile(os.path.join(root, far_f)))
-        lod = p.get("lod")
-        if lod == "far" and has_far:
-            lod_far[f] = far_f
-            files.append(far_f)
-        elif lod == "near":
-            files.append(f)
-        else:
-            files.append(f)
-            if has_far:
-                lod_far[f] = far_f
-                files.append(far_f)
-    for g in layout.get("scatter", []) or []:
-        for f in g.get("files", []):
-            files.append(f)
-            scatter_files.add(f)
-            if "_near.glb" in f:
-                far_f = f.replace("_near.glb", "_far.glb")
-                if os.path.isfile(os.path.join(root, far_f)):
-                    lod_far[f] = far_f
+    blender_data = None
+    total_raw = 0
+
+    bl_cfg = layout.get("blender_layout")
+    if isinstance(bl_cfg, dict):
+        if np is None:
+            raise RuntimeError("numpy is required for blender_layout")
+        pl_path = os.path.join(root, bl_cfg["placements"])
+        placements = json.load(open(pl_path))
+        bcam = placements["camera"]
+        bpos = bcam["pos"]
+        layout["camera"] = {
+            "pos": [float(bpos[0]), float(bpos[2]), float(-bpos[1])],
+            "pitch_up_deg": float(bcam.get("pitch_deg", 0.0)),
+            "vfov_deg": float(bcam.get("vfov_deg", 40.0)),
+        }
+
+        h_path = os.path.join(root, bl_cfg["heights"])
+        raw_h = np.load(h_path)
+        h_grid = resample_heights_256(raw_h)
+        ny, nx = h_grid.shape
+        h_bytes = h_grid.astype("<f4").tobytes()
+        total_raw += len(h_bytes)
+        print(f"  grid  {bl_cfg['heights']:28s} {len(h_bytes) / 1e6:6.2f} MB ({raw_h.shape[1]}x{raw_h.shape[0]} -> {nx}x{ny})")
+
+        raw_plants = placements.get("plants") or []
+        type_map = {}
+        plant_types = []
+        n_plants = len(raw_plants)
+        type_idx_arr = np.empty(n_plants, dtype="<u2")
+        plant_data_arr = np.empty((n_plants, 5), dtype="<f4")
+
+        for i, pl in enumerate(raw_plants):
+            asset, variant, bx, by, bz, yaw_deg, scale = pl
+            key = (str(asset), str(variant))
+            ti = type_map.get(key)
+            if ti is None:
+                ti = len(plant_types)
+                type_map[key] = ti
+                near_f = f"meshes/{asset}_{variant}_near.glb"
+                far_f = f"meshes/{asset}_{variant}_far.glb"
+                if not os.path.isfile(os.path.join(root, near_f)):
+                    raise FileNotFoundError(f"missing plant mesh: {near_f}")
+                has_far = os.path.isfile(os.path.join(root, far_f))
+                plant_types.append({"near": near_f, "far": far_f if has_far else None})
+                files.append(near_f)
+                scatter_files.add(near_f)
+                if has_far:
+                    lod_far[near_f] = far_f
                     files.append(far_f)
                     scatter_files.add(far_f)
-    if layout.get("assets") and layout["assets"].get("file"):
-        files.append(layout["assets"]["file"])
+            type_idx_arr[i] = ti
+            plant_data_arr[i, 0] = float(bx)
+            plant_data_arr[i, 1] = float(bz)
+            plant_data_arr[i, 2] = float(-by)
+            plant_data_arr[i, 3] = math.radians(float(yaw_deg))
+            plant_data_arr[i, 4] = float(scale)
+
+        tidx_bytes = type_idx_arr.tobytes()
+        pdata_bytes = plant_data_arr.tobytes()
+        total_raw += len(tidx_bytes) + len(pdata_bytes)
+        print(f"  plant {n_plants} instances ({len(plant_types)} types)   {(len(tidx_bytes) + len(pdata_bytes)) / 1e6:6.2f} MB")
+
+        blender_data = {
+            "ground_color": placements.get("ground_color", "#27352a"),
+            "lod_far_m": float(bl_cfg.get("lod_far_m", 90.0)),
+            "foliage_rgb": bl_cfg.get("foliage_rgb"),
+            "terrain": {
+                "nx": int(nx),
+                "ny": int(ny),
+                "x": [float(bl_cfg["terrain_x"][0]), float(bl_cfg["terrain_x"][1])],
+                "y": [float(bl_cfg["terrain_y"][0]), float(bl_cfg["terrain_y"][1])],
+                "heights": b64(h_bytes),
+            },
+            "plant_types": plant_types,
+            "plant_count": n_plants,
+            "plant_type_idx": b64(tidx_bytes),
+            "plant_data": b64(pdata_bytes),
+        }
+    else:
+        expand_scatter_globs(layout, root)
+        for p in layout.get("pieces", []) or []:
+            f = p["file"]
+            far_f = far_sibling(f)
+            has_far = bool(far_f and os.path.isfile(os.path.join(root, far_f)))
+            lod = p.get("lod")
+            if lod == "far" and has_far:
+                lod_far[f] = far_f
+                files.append(far_f)
+            elif lod == "near":
+                files.append(f)
+            else:
+                files.append(f)
+                if has_far:
+                    lod_far[f] = far_f
+                    files.append(far_f)
+        for g in layout.get("scatter", []) or []:
+            for f in g.get("files", []):
+                files.append(f)
+                scatter_files.add(f)
+                if "_near.glb" in f:
+                    far_f = f.replace("_near.glb", "_far.glb")
+                    if os.path.isfile(os.path.join(root, far_f)):
+                        lod_far[f] = far_f
+                        files.append(far_f)
+                        scatter_files.add(far_f)
+        if layout.get("assets") and layout["assets"].get("file"):
+            files.append(layout["assets"]["file"])
 
     glbs = {}
     cards = {}
     foliage_mean = {}
-    total_raw = 0
     for f in files:
         if f.lower().endswith(".png"):
             if f not in cards:
@@ -246,8 +352,41 @@ def main():
             sky_cfg["mode"] = "fog"
 
     photo = {"data": "", "w": 3, "h": 2}
+    photo_cdf = None
+    want_sky_from_photo = isinstance(sky_cfg, dict) and sky_cfg.get("mode") == "fog" and bool(sky_cfg.get("from_photo"))
+    grade_cfg = layout.get("grade")
+    want_grade_photo = isinstance(grade_cfg, dict) and bool(grade_cfg.get("match_photo"))
+
     if layout.get("photo"):
-        im = Image.open(os.path.join(root, layout["photo"])).convert("RGB")
+        im_full = Image.open(os.path.join(root, layout["photo"])).convert("RGB")
+        if want_sky_from_photo:
+            if np is None:
+                raise RuntimeError("numpy is required for sky.from_photo")
+            arr = np.asarray(im_full, dtype=np.uint8)
+            top_h = max(1, round(arr.shape[0] * 0.12))
+            med = np.median(arr[:top_h, :, :], axis=(0, 1))
+            r, g, b = (int(round(float(v))) for v in med)
+            fog_hex = f"#{r:02x}{g:02x}{b:02x}"
+            sky_cfg["color"] = fog_hex
+            print(f"  sky   from_photo median top 12%    {fog_hex} (rgb {r},{g},{b})")
+        if want_grade_photo:
+            if np is None:
+                raise RuntimeError("numpy is required for grade.match_photo")
+            w256 = 256
+            h256 = max(1, round(im_full.height * w256 / im_full.width))
+            im256 = im_full.resize((w256, h256), Image.LANCZOS)
+            a256 = np.asarray(im256, dtype=np.uint8)
+            cdfs = []
+            p50 = []
+            for c in range(3):
+                hist = np.bincount(a256[:, :, c].ravel(), minlength=256).astype(np.float64)
+                cdf = np.cumsum(hist) / float(max(1.0, hist.sum()))
+                cdfs.append([round(float(v), 6) for v in cdf])
+                p50.append(int(np.searchsorted(cdf, 0.5)))
+            photo_cdf = cdfs
+            print(f"  grade photo cdf (256x{h256})         p50={p50}")
+
+        im = im_full
         if im.width > 1280:
             im = im.resize((1280, round(im.height * 1280 / im.width)), Image.LANCZOS)
         buf = io.BytesIO()
@@ -256,6 +395,11 @@ def main():
         total_raw += len(raw_p)
         photo = {"data": b64(raw_p), "w": im.width, "h": im.height}
         print(f"  photo {layout['photo']:28s} {len(raw_p) / 1e6:6.2f} MB ({im.width}x{im.height})")
+    else:
+        if want_sky_from_photo:
+            raise ValueError("sky.from_photo requires layout.photo")
+        if want_grade_photo:
+            raise ValueError("grade.match_photo requires layout.photo")
 
     print(f"  total embedded                     {total_raw / 1e6:6.2f} MB ({len(glbs)} meshes, {len(cards)} cards)")
     data = json.dumps({
@@ -266,6 +410,8 @@ def main():
         "lod_far": lod_far,
         "sky_jpg": sky_jpg,
         "foliage_mean": foliage_mean,
+        "blender_layout": blender_data,
+        "photo_cdf": photo_cdf,
     }).replace("</", "<\\/")
     html = TEMPLATE.replace("/*__DATA__*/null", data)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
@@ -301,19 +447,29 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const D = window.__DATA, L = D.layout, rad = THREE.MathUtils.degToRad;
-const ROOM = L.room || null;
+const BL = D.blender_layout || null;
+const ROOM = BL ? null : (L.room || null);
 const SKY = L.sky || { mode: 'sunset' };
 const HDRI_MODE = !ROOM && SKY.mode === 'hdri' && !!D.sky_jpg;
 const FOG_MODE = !ROOM && SKY.mode === 'fog';
 const HAS_SEA = !ROOM && L.sea !== false;
 const SEA_Y = L.sea_level_m ?? 0;
+const GRADE = L.grade || null;
+const GRADE_ON = !!GRADE;
 const SUN_CFG = L.sun || { azimuth_deg: -125, elevation_deg: 10 };
 const az = rad(SUN_CFG.azimuth_deg), el = rad(SUN_CFG.elevation_deg);
 const SUN = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
 
+function b64ToBytes(s) {
+  const bin = atob(s);
+  const u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return u8;
+}
+
 // ---------- sky + sea GLSL (colours authored in sRGB, written straight to the canvas) ----------
 const GLSL = /* glsl */`
-uniform float uTime; uniform vec3 uSunDir; uniform vec3 uFogCol; uniform float uFogMode; uniform float uHasSea; uniform float uSeaLevel;
+uniform float uTime; uniform vec3 uSunDir; uniform vec3 uFogCol; uniform float uFogMode; uniform float uHasSea; uniform float uSeaLevel; uniform float uLinearOut;
 float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float noise(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y); }
@@ -386,8 +542,12 @@ document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const fogColor = new THREE.Color(SKY.color || '#eef0ea');
-if (FOG_MODE) scene.fog = new THREE.FogExp2(fogColor, SKY.density ?? 0.01);
-else if (HDRI_MODE && (SKY.density ?? 0) > 0) scene.fog = new THREE.FogExp2(fogColor, SKY.density);
+if (FOG_MODE) {
+  scene.fog = new THREE.FogExp2(fogColor, SKY.density ?? 0.01);
+  if (SKY.from_photo) document.body.style.background = SKY.color || '#eef0ea';
+} else if (HDRI_MODE && (SKY.density ?? 0) > 0) {
+  scene.fog = new THREE.FogExp2(fogColor, SKY.density);
+}
 
 const camera = new THREE.PerspectiveCamera(L.camera.vfov_deg, innerWidth / innerHeight, 0.1, 20000);
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -398,7 +558,7 @@ const fogSrgb = new THREE.Vector3();
 const U = {
   uTime: { value: 0 }, uSunDir: { value: SUN.clone() },
   uFogCol: { value: fogSrgb }, uFogMode: { value: FOG_MODE ? 1 : 0 }, uHasSea: { value: HAS_SEA ? 1 : 0 },
-  uSeaLevel: { value: SEA_Y },
+  uSeaLevel: { value: SEA_Y }, uLinearOut: { value: GRADE_ON ? 1 : 0 },
 };
 let dome = null, seaMesh = null, sunLight = null;
 let hemiIntensity = 0.7;
@@ -409,6 +569,107 @@ const terrainBox = new THREE.Box3();
 let outdoorBounds = null;
 let forestView = null;
 const scatterInstances = [];
+const fogPatches = [];
+const blPlantGroups = [];
+const staticTopSlabMeshes = [];
+const lastLodCamPos = new THREE.Vector3(1e9, 1e9, 1e9);
+let lastLodFarM = -1;
+let lastShowTop = null;
+
+// ---------- full-screen grade pass (256x1 RGBA LUT histogram match) ----------
+let gradeRT = null, gradeScene = null, gradeCam = null, gradeMat = null, lutData = null, lutTex = null;
+if (GRADE_ON) {
+  const dpr = renderer.getPixelRatio();
+  const rw = Math.max(1, Math.floor(innerWidth * dpr));
+  const rh = Math.max(1, Math.floor(innerHeight * dpr));
+  gradeRT = new THREE.WebGLRenderTarget(rw, rh, {
+    type: THREE.HalfFloatType,
+    samples: renderer.capabilities.isWebGL2 ? 4 : 0,
+  });
+  lutData = new Uint8Array(256 * 4);
+  for (let i = 0; i < 256; i++) {
+    lutData[i * 4] = i;
+    lutData[i * 4 + 1] = i;
+    lutData[i * 4 + 2] = i;
+    lutData[i * 4 + 3] = 255;
+  }
+  lutTex = new THREE.DataTexture(lutData, 256, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
+  lutTex.minFilter = THREE.LinearFilter;
+  lutTex.magFilter = THREE.LinearFilter;
+  lutTex.wrapS = THREE.ClampToEdgeWrapping;
+  lutTex.wrapT = THREE.ClampToEdgeWrapping;
+  lutTex.generateMipmaps = false;
+  lutTex.colorSpace = THREE.NoColorSpace;
+  lutTex.needsUpdate = true;
+
+  gradeScene = new THREE.Scene();
+  gradeCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  gradeMat = new THREE.ShaderMaterial({
+    uniforms: {
+      tScene: { value: gradeRT.texture },
+      tLut: { value: lutTex },
+      uExposure: { value: renderer.toneMappingExposure },
+      uStrength: { value: 0 },
+      uVignette: { value: 0 },
+    },
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+    fragmentShader: `
+      uniform sampler2D tScene;
+      uniform sampler2D tLut;
+      uniform float uExposure;
+      uniform float uStrength;
+      uniform float uVignette;
+      varying vec2 vUv;
+      float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+      vec3 RRTAndODTFit(vec3 v){
+        vec3 a = v * (v + 0.0245786) - 0.000090537;
+        vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;
+        return a / b;
+      }
+      vec3 ACESFilmic(vec3 color){
+        const mat3 ACESInputMat = mat3(
+          vec3(0.59719, 0.07600, 0.02840),
+          vec3(0.35458, 0.90834, 0.13383),
+          vec3(0.04823, 0.01566, 0.83777)
+        );
+        const mat3 ACESOutputMat = mat3(
+          vec3( 1.60475, -0.10208, -0.00327),
+          vec3(-0.53108,  1.10813, -0.07276),
+          vec3(-0.07367, -0.00605,  1.07602)
+        );
+        color *= uExposure / 0.6;
+        color = ACESInputMat * color;
+        color = RRTAndODTFit(color);
+        color = ACESOutputMat * color;
+        return clamp(color, 0.0, 1.0);
+      }
+      vec3 toSrgb(vec3 c){
+        c = clamp(c, 0.0, 1.0);
+        return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
+      }
+      void main(){
+        vec3 lin = max(texture2D(tScene, vUv).rgb, vec3(0.0));
+        vec3 disp = toSrgb(ACESFilmic(lin));
+        vec3 graded = vec3(
+          texture2D(tLut, vec2((disp.r * 255.0 + 0.5) / 256.0, 0.5)).r,
+          texture2D(tLut, vec2((disp.g * 255.0 + 0.5) / 256.0, 0.5)).g,
+          texture2D(tLut, vec2((disp.b * 255.0 + 0.5) / 256.0, 0.5)).b
+        );
+        vec3 col = mix(disp, graded, uStrength);
+        if (uVignette > 0.0) {
+          vec2 d = (vUv - 0.5) * 2.0;
+          float r2 = 0.5 * dot(d, d);
+          col *= 1.0 - uVignette * r2;
+        }
+        col += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
+        gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+      }`,
+  });
+  gradeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), gradeMat));
+}
 
 // ---------- room (indoors) vs sky/sun/sea (outdoors) ----------
 let roomBounds = null;
@@ -505,7 +766,8 @@ if (ROOM) {
       fragmentShader: `varying vec3 vRay; ${GLSL}
         void main(){ vec3 d = normalize(vRay);
           vec3 c = d.y >= 0.0 ? sky(d) : (uHasSea > 0.5 ? sea(cameraPosition, d) : (uFogMode > 0.5 ? uFogCol : skyBase(normalize(vec3(d.x, 0.004, d.z)))));
-          c += (hash(gl_FragCoord.xy) - 0.5) / 255.0; gl_FragColor = vec4(c, 1.0); }` }));
+          if (uLinearOut > 0.5) { gl_FragColor = vec4(toLin(c), 1.0); }
+          else { c += (hash(gl_FragCoord.xy) - 0.5) / 255.0; gl_FragColor = vec4(c, 1.0); } }` }));
     dome.renderOrder = -10; dome.frustumCulled = false; scene.add(dome);
   }
 
@@ -514,7 +776,9 @@ if (ROOM) {
     seaMesh = new THREE.Mesh(seaGeo, new THREE.ShaderMaterial({
       uniforms: U, toneMapped: false, vertexShader: rayVS,
       fragmentShader: `varying vec3 vRay; ${GLSL}
-        void main(){ vec3 c = sea(cameraPosition, normalize(vRay)); c += (hash(gl_FragCoord.xy) - 0.5) / 255.0; gl_FragColor = vec4(c, 1.0); }` }));
+        void main(){ vec3 c = sea(cameraPosition, normalize(vRay));
+          if (uLinearOut > 0.5) { gl_FragColor = vec4(toLin(c), 1.0); }
+          else { c += (hash(gl_FragCoord.xy) - 0.5) / 255.0; gl_FragColor = vec4(c, 1.0); } }` }));
     seaMesh.frustumCulled = false; scene.add(seaMesh);
   }
 
@@ -554,15 +818,59 @@ function vnoise(x, z, seed) {
   const c = hash2(ix, iz + 1, seed), d = hash2(ix + 1, iz + 1, seed);
   return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
 }
-const T = ROOM ? null : (L.terrain || null);
+const T = (ROOM || BL) ? null : (L.terrain || null);
 const T_ZNEAR = T ? Math.max(T.z[0], T.z[1]) : 0;
+let blTerrain = null, blHeights = null;
+if (BL && BL.terrain) {
+  blTerrain = BL.terrain;
+  const hBytes = b64ToBytes(blTerrain.heights);
+  blHeights = new Float32Array(hBytes.buffer, hBytes.byteOffset, hBytes.byteLength / 4);
+}
+const HAS_TERRAIN = !!(T || blTerrain);
+
 function terrainY(x, z) {
+  if (blTerrain && blHeights) {
+    const tx0 = blTerrain.x[0], tx1 = blTerrain.x[1];
+    const ty0 = blTerrain.y[0], ty1 = blTerrain.y[1];
+    const nx = blTerrain.nx, ny = blTerrain.ny;
+    const fx = Math.min(nx - 1, Math.max(0, ((x - tx0) / (tx1 - tx0)) * (nx - 1)));
+    const fy = Math.min(ny - 1, Math.max(0, ((-z - ty0) / (ty1 - ty0)) * (ny - 1)));
+    const ix0 = Math.floor(fx), iy0 = Math.floor(fy);
+    const ix1 = Math.min(nx - 1, ix0 + 1), iy1 = Math.min(ny - 1, iy0 + 1);
+    const sx = fx - ix0, sy = fy - iy0;
+    const h00 = blHeights[iy0 * nx + ix0];
+    const h10 = blHeights[iy0 * nx + ix1];
+    const h01 = blHeights[iy1 * nx + ix0];
+    const h11 = blHeights[iy1 * nx + ix1];
+    return h00 * (1 - sx) * (1 - sy) + h10 * sx * (1 - sy) + h01 * (1 - sx) * sy + h11 * sx * sy;
+  }
   if (!T) return 0;
   const s = T.seed || 1;
   const n = (0.7 * vnoise(x / 90, z / 90, s) + 0.3 * vnoise(x / 30, z / 30, s + 101)) * 2 - 1;
   return (T.y_at_near || 0) + (T.rise_per_m || 0) * (T_ZNEAR - z) + (T.cross_rise_per_m || 0) * x + (T.noise_m || 0) * n;
 }
-if (T) {
+if (blTerrain && blHeights) {
+  const xMin = Math.min(blTerrain.x[0], blTerrain.x[1]), xMax = Math.max(blTerrain.x[0], blTerrain.x[1]);
+  const zMin = Math.min(-blTerrain.y[0], -blTerrain.y[1]), zMax = Math.max(-blTerrain.y[0], -blTerrain.y[1]);
+  const geo = new THREE.PlaneGeometry(xMax - xMin, zMax - zMin, blTerrain.nx - 1, blTerrain.ny - 1);
+  geo.rotateX(-Math.PI / 2);
+  geo.translate((xMin + xMax) / 2, 0, (zMin + zMax) / 2);
+  const pos = geo.attributes.position, cols = new Float32Array(pos.count * 3);
+  const base = new THREE.Color(BL.ground_color || '#27352a');
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i), y = terrainY(x, z);
+    pos.setY(i, y);
+    const v = 0.85 + 0.20 * vnoise(x / 65, z / 65, 19) + 0.10 * vnoise(x / 18, z / 18, 37);
+    cols[i * 3] = base.r * v; cols[i * 3 + 1] = base.g * v; cols[i * 3 + 2] = base.b * v;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }));
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+  sceneBox.expandByObject(mesh);
+  terrainBox.expandByObject(mesh);
+} else if (T) {
   const x0 = Math.min(T.x[0], T.x[1]), x1 = Math.max(T.x[0], T.x[1]);
   const z0 = Math.min(T.z[0], T.z[1]), z1 = Math.max(T.z[0], T.z[1]);
   const nx = Math.min(256, Math.max(2, Math.round((x1 - x0) / 3)));
@@ -587,8 +895,87 @@ if (T) {
   terrainBox.expandByObject(mesh);
 }
 
+// ---------- drifting mist patches ----------
+function makeRng(seed) {
+  let a = (seed >>> 0) || 1;
+  return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+if (!ROOM && SKY.patches && Number(SKY.patches) > 0) {
+  const nPatches = Math.floor(Number(SKY.patches));
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,255,255,0.55)');
+  g.addColorStop(0.45, 'rgba(255,255,255,0.30)');
+  g.addColorStop(1, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const patchTex = new THREE.CanvasTexture(c);
+  const patchMat = new THREE.SpriteMaterial({
+    map: patchTex,
+    color: fogColor,
+    transparent: true,
+    depthTest: true,
+    depthWrite: false,
+    fog: false,
+    toneMapped: false,
+  });
+  const rng = makeRng(42);
+  const P = L.camera.pos || [0, 0, 0];
+  const pitch = rad(L.camera.pitch_up_deg || 0);
+  const vfov = rad(L.camera.vfov_deg || 40);
+  const tanHalfV = Math.tan(vfov * 0.5);
+  const frustumCount = Math.min(nPatches, Math.max(12, Math.round(nPatches * 0.45)));
+  const remCount = nPatches - frustumCount;
+  const anyCount = Math.round(remCount / 3);
+  const wedgeCount = remCount - anyCount;
+  for (let i = 0; i < nPatches; i++) {
+    let px, pz, py, hOff;
+    if (i < frustumCount) {
+      const dist = 80 + rng() * 220;
+      const hh = dist * tanHalfV;
+      const u = (rng() - 0.5) * 1.4;
+      const v = (rng() - 0.5) * 0.7;
+      px = P[0] + u * hh;
+      pz = P[2] - dist * Math.cos(pitch);
+      const gy = HAS_TERRAIN ? terrainY(px, pz) : 0;
+      const rayY = P[1] + dist * Math.sin(pitch) + v * hh;
+      py = Math.max(gy + 12, rayY);
+      hOff = py - gy;
+    } else if (i < frustumCount + wedgeCount) {
+      const dist = 90 + rng() * 290;
+      const ang = (rng() - 0.5) * rad(100);
+      px = P[0] + Math.sin(ang) * dist;
+      pz = P[2] - Math.cos(ang) * dist;
+      hOff = 15 + rng() * 30;
+      py = (HAS_TERRAIN ? terrainY(px, pz) : 0) + hOff;
+    } else {
+      const dist = 40 + Math.sqrt(rng()) * 360;
+      const ang = rng() * Math.PI * 2;
+      px = P[0] + Math.sin(ang) * dist;
+      pz = P[2] + Math.cos(ang) * dist;
+      hOff = 15 + rng() * 30;
+      py = (HAS_TERRAIN ? terrainY(px, pz) : 0) + hOff;
+    }
+    const sz = 70 + rng() * 110;
+    const sp = new THREE.Sprite(patchMat);
+    sp.position.set(px, py, pz);
+    sp.scale.set(sz, sz, 1);
+    sp.renderOrder = 10;
+    scene.add(sp);
+    fogPatches.push({ sprite: sp, baseX: px, z: pz, hOff });
+  }
+}
+
 // ---------- models (load each GLB / card once) ----------
 const loader = new GLTFLoader(), glbCache = new Map(), cardCache = new Map(), triCache = new Map(), taperGeoCache = new Map(), treeMetricsCache = new Map();
+function isTopSlabNode(o, root) {
+  if (o.name && o.name.toLowerCase().includes('top')) return true;
+  if (o.parent && o.parent !== root && o.parent.name && o.parent.name.toLowerCase().includes('top')) return true;
+  return false;
+}
 function getTreeMetrics(glbFile, prims, mCenter) {
   if (treeMetricsCache.has(glbFile)) return treeMetricsCache.get(glbFile);
   const v = new THREE.Vector3();
@@ -845,7 +1232,7 @@ function groundAt(x, z, objs = rocks) {
     const h = ray.intersectObjects(objs, true);
     if (h.length) return h[0].point.y;
   }
-  return T ? terrainY(x, z) : null;
+  return HAS_TERRAIN ? terrainY(x, z) : null;
 }
 function seatHost(host, obj, targetY, seatPiece = true) {
   if (!host) return;
@@ -957,6 +1344,10 @@ async function addPiece(p, fileToUse, privateGeo = false) {
       o.material = Array.isArray(o.material) ? styled : styled[0];
       const alphaMat = styled.find(isAlphaMasked);
       if (alphaMat) o.customDepthMaterial = makeAlphaDepthMaterial(alphaMat);
+      if (isTopSlabNode(o, g)) {
+        o.visible = false;
+        staticTopSlabMeshes.push(o);
+      }
     } else if (kind === 'rock' || kind === 'building') {
       if (Array.isArray(o.material)) o.material = o.material.map((m) => styleMaterialForKind(m, kind));
       else if (o.material) o.material = styleMaterialForKind(o.material, kind);
@@ -983,12 +1374,202 @@ async function addPiece(p, fileToUse, privateGeo = false) {
   piecesBox.expandByObject(holder);
 }
 
-// ---------- scatter (instanced trees: GLB meshes or PNG cards, plus regular "rows" layout) ----------
-function makeRng(seed) {
-  let a = (seed >>> 0) || 1;
-  return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+// ---------- blender_layout instanced plants with dynamic LOD re-bucketing ----------
+async function addBlenderPlants() {
+  if (!BL || !BL.plant_count) return;
+  const n = BL.plant_count;
+  const tiBytes = b64ToBytes(BL.plant_type_idx);
+  const typeIdx = new Uint16Array(tiBytes.buffer, tiBytes.byteOffset, tiBytes.byteLength / 2);
+  const pdBytes = b64ToBytes(BL.plant_data);
+  const pData = new Float32Array(pdBytes.buffer, pdBytes.byteOffset, pdBytes.byteLength / 4);
+  const foliageRgb = BL.foliage_rgb || null;
+  const rng = makeRng(1337);
+  const vP = new THREE.Vector3(), cTmp = new THREE.Color(1, 1, 1);
+
+  const perType = BL.plant_types.map(() => []);
+  for (let i = 0; i < n; i++) perType[typeIdx[i]].push(i);
+
+  async function buildMeshesForFile(glbFile, cap) {
+    const src = await loadGLB(glbFile);
+    const bb = new THREE.Box3().setFromObject(src), c = bb.getCenter(new THREE.Vector3());
+    const meshH = Math.max(0.01, bb.max.y - bb.min.y);
+    const mCenter = new THREE.Matrix4().makeTranslation(-c.x, -bb.min.y, -c.z);
+    const prims = [];
+    src.traverse((o) => { if (o.isMesh) prims.push(o); });
+    const meshes = [];
+    for (let pi = 0; pi < prims.length; pi++) {
+      const prim = prims[pi];
+      const isTop = isTopSlabNode(prim, src);
+      const mPrim = mCenter.clone().multiply(prim.matrixWorld);
+      const baseMat = (Array.isArray(prim.material) ? prim.material[0] : prim.material).clone();
+      const alphaMasked = isAlphaMasked(baseMat);
+      if (alphaMasked) {
+        styleSlabFoliageMaterial(baseMat);
+        applyFoliageColorMultiplier(baseMat, glbFile, foliageRgb);
+      } else {
+        baseMat.metalness = 0; baseMat.roughness = 0.9; baseMat.side = THREE.DoubleSide;
+      }
+      baseMat.needsUpdate = true;
+      const im = new THREE.InstancedMesh(prim.geometry, baseMat, cap);
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true;
+      if (alphaMasked) im.customDepthMaterial = makeAlphaDepthMaterial(baseMat);
+      im.setColorAt(0, cTmp);
+      im.count = 0;
+      im.visible = false;
+      scene.add(im);
+      meshes.push({ im, mPrim, isTop });
+    }
+    return { meshes, meshH };
+  }
+
+  await Promise.all(BL.plant_types.map(async (pt, ti) => {
+    const indices = perType[ti];
+    const cnt = indices.length;
+    if (!cnt) return;
+    const nearBuilt = await buildMeshesForFile(pt.near, cnt);
+    const farBuilt = pt.far ? await buildMeshesForFile(pt.far, cnt) : null;
+    const xs = new Float32Array(cnt), ys = new Float32Array(cnt), zs = new Float32Array(cnt);
+    const yaws = new Float32Array(cnt), scales = new Float32Array(cnt), brs = new Float32Array(cnt);
+    for (let k = 0; k < cnt; k++) {
+      const base = indices[k] * 5;
+      const x = pData[base], y = pData[base + 1], z = pData[base + 2];
+      const yaw = pData[base + 3], sc = pData[base + 4];
+      const br = 0.92 + rng() * 0.16;
+      xs[k] = x; ys[k] = y; zs[k] = z; yaws[k] = yaw; scales[k] = sc; brs[k] = br;
+      const h = sc * nearBuilt.meshH;
+      scatterInstances.push({ x, y, z, h });
+      scatterBox.expandByPoint(vP.set(x, y, z));
+      scatterBox.expandByPoint(vP.set(x, y + h, z));
+    }
+    blPlantGroups.push({
+      cnt,
+      xs, ys, zs, yaws, scales, brs,
+      buckets: new Uint8Array(cnt).fill(255),
+      nearMeshes: nearBuilt.meshes,
+      farMeshes: farBuilt ? farBuilt.meshes : [],
+      initialized: false,
+    });
+  }));
 }
+
+const _mInst = new THREE.Matrix4(), _mFull = new THREE.Matrix4(), _qY = new THREE.Quaternion();
+const _vP = new THREE.Vector3(), _vS = new THREE.Vector3(), _cTmp = new THREE.Color(), _up = new THREE.Vector3(0, 1, 0);
+const _camDir = new THREE.Vector3();
+function updatePlantLOD(force = false) {
+  camera.getWorldDirection(_camDir);
+  const steepDown = _camDir.y < -0.55;
+  const showTop = _camDir.y < -0.35;
+  if (showTop !== lastShowTop) {
+    lastShowTop = showTop;
+    for (let i = 0; i < staticTopSlabMeshes.length; i++) staticTopSlabMeshes[i].visible = showTop;
+    for (let gi = 0; gi < blPlantGroups.length; gi++) {
+      const g = blPlantGroups[gi];
+      for (let mi = 0; mi < g.nearMeshes.length; mi++) {
+        const entry = g.nearMeshes[mi];
+        if (entry.isTop) entry.im.visible = entry.im.count > 0 && showTop;
+      }
+      for (let mi = 0; mi < g.farMeshes.length; mi++) {
+        const entry = g.farMeshes[mi];
+        if (entry.isTop) entry.im.visible = entry.im.count > 0 && showTop;
+      }
+    }
+  }
+  if (!blPlantGroups.length) return;
+  const farM = steepDown ? 300 : (BL ? BL.lod_far_m : 90);
+  if (!force && farM === lastLodFarM && camera.position.distanceToSquared(lastLodCamPos) <= 64) return;
+  lastLodCamPos.copy(camera.position);
+  lastLodFarM = farM;
+  const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+  const far2 = farM * farM;
+
+  for (let gi = 0; gi < blPlantGroups.length; gi++) {
+    const g = blPlantGroups[gi];
+    const hasFar = g.farMeshes.length > 0;
+    if (!hasFar) {
+      if (g.initialized) continue;
+      for (let k = 0; k < g.cnt; k++) {
+        _vP.set(g.xs[k], g.ys[k], g.zs[k]);
+        _qY.setFromAxisAngle(_up, g.yaws[k]);
+        _vS.setScalar(g.scales[k]);
+        _mInst.compose(_vP, _qY, _vS);
+        _cTmp.setScalar(g.brs[k]);
+        for (let mi = 0; mi < g.nearMeshes.length; mi++) {
+          const entry = g.nearMeshes[mi];
+          _mFull.multiplyMatrices(_mInst, entry.mPrim);
+          entry.im.setMatrixAt(k, _mFull);
+          entry.im.setColorAt(k, _cTmp);
+        }
+      }
+      for (let mi = 0; mi < g.nearMeshes.length; mi++) {
+        const entry = g.nearMeshes[mi];
+        const im = entry.im;
+        im.count = g.cnt;
+        im.visible = g.cnt > 0 && (!entry.isTop || showTop);
+        im.instanceMatrix.needsUpdate = true;
+        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      }
+      g.initialized = true;
+      continue;
+    }
+
+    let changed = !g.initialized;
+    for (let k = 0; k < g.cnt; k++) {
+      const dx = g.xs[k] - cx, dy = g.ys[k] - cy, dz = g.zs[k] - cz;
+      const b = (dx * dx + dy * dy + dz * dz > far2) ? 1 : 0;
+      if (g.buckets[k] !== b) {
+        g.buckets[k] = b;
+        changed = true;
+      }
+    }
+    if (!changed) continue;
+
+    let nNear = 0, nFar = 0;
+    for (let k = 0; k < g.cnt; k++) {
+      _vP.set(g.xs[k], g.ys[k], g.zs[k]);
+      _qY.setFromAxisAngle(_up, g.yaws[k]);
+      _vS.setScalar(g.scales[k]);
+      _mInst.compose(_vP, _qY, _vS);
+      _cTmp.setScalar(g.brs[k]);
+      if (g.buckets[k] === 0) {
+        for (let mi = 0; mi < g.nearMeshes.length; mi++) {
+          const entry = g.nearMeshes[mi];
+          _mFull.multiplyMatrices(_mInst, entry.mPrim);
+          entry.im.setMatrixAt(nNear, _mFull);
+          entry.im.setColorAt(nNear, _cTmp);
+        }
+        nNear++;
+      } else {
+        for (let mi = 0; mi < g.farMeshes.length; mi++) {
+          const entry = g.farMeshes[mi];
+          _mFull.multiplyMatrices(_mInst, entry.mPrim);
+          entry.im.setMatrixAt(nFar, _mFull);
+          entry.im.setColorAt(nFar, _cTmp);
+        }
+        nFar++;
+      }
+    }
+    for (let mi = 0; mi < g.nearMeshes.length; mi++) {
+      const entry = g.nearMeshes[mi];
+      const im = entry.im;
+      im.count = nNear;
+      im.visible = nNear > 0 && (!entry.isTop || showTop);
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    }
+    for (let mi = 0; mi < g.farMeshes.length; mi++) {
+      const entry = g.farMeshes[mi];
+      const im = entry.im;
+      im.count = nFar;
+      im.visible = nFar > 0 && (!entry.isTop || showTop);
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    }
+    g.initialized = true;
+  }
+}
+
+// ---------- scatter (instanced trees: GLB meshes or PNG cards, plus regular "rows" layout) ----------
 async function addScatter(S) {
   const files = S.files || []; if (!files.length) return;
   const tint = new THREE.Color(S.tint || '#ffffff');
@@ -1050,6 +1631,7 @@ async function addScatter(S) {
     vS.set(scale, scale, scale);
     for (let pi = 0; pi < prims.length; pi++) {
       const prim = prims[pi];
+      const isTop = isTopSlabNode(prim, src);
       const mPrim = mCenter.clone().multiply(prim.matrixWorld);
       const geo = getTaperedGeometry(glbFile, pi, prim.geometry, mPrim, metrics, taper, widthScale);
       const baseMat = (Array.isArray(prim.material) ? prim.material[0] : prim.material).clone();
@@ -1075,6 +1657,7 @@ async function addScatter(S) {
         im.setMatrixAt(i, mFull);
       }
       im.instanceMatrix.needsUpdate = true;
+      if (isTop) { im.visible = false; staticTopSlabMeshes.push(im); }
       scene.add(im);
     }
     return;
@@ -1127,6 +1710,7 @@ async function addScatter(S) {
     const metrics = (taper !== 0 || widthScale !== 1) ? getTreeMetrics(glbFile, prims, mCenter) : null;
     for (let pi = 0; pi < prims.length; pi++) {
       const prim = prims[pi];
+      const isTop = isTopSlabNode(prim, src);
       const mPrim = mCenter.clone().multiply(prim.matrixWorld);
       const geo = getTaperedGeometry(glbFile, pi, prim.geometry, mPrim, metrics, taper, widthScale);
       const baseMat = (Array.isArray(prim.material) ? prim.material[0] : prim.material).clone();
@@ -1158,6 +1742,7 @@ async function addScatter(S) {
       }
       im.instanceMatrix.needsUpdate = true;
       if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      if (isTop) { im.visible = false; staticTopSlabMeshes.push(im); }
       scene.add(im);
     }
   }
@@ -1282,7 +1867,7 @@ async function addAssets(A) {
 }
 
 // ---------- views ----------
-function findClearSpot(fx, fz, minDist = 2.5) {
+function findClearSpot(fx, fz, minDist = 2.5, maxRadius = 30.0) {
   const minD2 = minDist * minDist;
   const isClear = (x, z) => {
     for (let i = 0; i < scatterInstances.length; i++) {
@@ -1292,8 +1877,9 @@ function findClearSpot(fx, fz, minDist = 2.5) {
     return true;
   };
   if (isClear(fx, fz)) return [fx, fz];
-  for (let r = 0.5; r <= 30.0; r += 0.5) {
-    const steps = Math.max(8, Math.ceil((2 * Math.PI * r) / 0.5));
+  const stepR = maxRadius > 35 ? 1.0 : 0.5;
+  for (let r = stepR; r <= maxRadius; r += stepR) {
+    const steps = Math.max(8, Math.ceil((2 * Math.PI * r) / stepR));
     for (let k = 0; k < steps; k++) {
       const a = (k / steps) * Math.PI * 2;
       const wx = fx + Math.cos(a) * r, wz = fz + Math.sin(a) * r;
@@ -1301,6 +1887,33 @@ function findClearSpot(fx, fz, minDist = 2.5) {
     }
   }
   return [fx, fz];
+}
+
+function clearAirCamPos(F, rx, rz, dist, fallbackH) {
+  let cx = F.x + rx * dist, cz = F.z + rz * dist;
+  const r8_2 = 8 * 8;
+  const hasTrunkNear = (x, z) => {
+    for (let i = 0; i < scatterInstances.length; i++) {
+      const dx = scatterInstances[i].x - x, dz = scatterInstances[i].z - z;
+      if (dx * dx + dz * dz < r8_2) return true;
+    }
+    return false;
+  };
+  for (let step = 0; step < 60 && hasTrunkNear(cx, cz); step++) {
+    cx += rx * 5.0;
+    cz += rz * 5.0;
+  }
+  let maxH = fallbackH, found = false;
+  const r60_2 = 60 * 60;
+  for (let i = 0; i < scatterInstances.length; i++) {
+    const it = scatterInstances[i];
+    const dx = it.x - cx, dz = it.z - cz;
+    if (dx * dx + dz * dz <= r60_2) {
+      if (!found || it.h > maxH) { maxH = it.h; found = true; }
+    }
+  }
+  const cy = (HAS_TERRAIN ? terrainY(cx, cz) : F.y) + maxH + 12;
+  return new THREE.Vector3(cx, cy, cz);
 }
 
 const views = ROOM ? ['Photo', 'Orbit', 'Drone', 'Walk', 'Top'] : ['Photo', 'Orbit', 'Back', 'Drone', 'Walk', 'Top'];
@@ -1343,24 +1956,38 @@ function setView(name) {
     };
     if (name === 'Orbit') {
       const [rx, rz] = rotXZ(40);
-      const cx = F.x + rx * viewDist, cz = F.z + rz * viewDist;
-      const cy = (T ? terrainY(cx, cz) : F.y) + H + 12;
-      pos = new THREE.Vector3(cx, cy, cz);
+      if (BL) {
+        pos = clearAirCamPos(F, rx, rz, viewDist, H);
+      } else {
+        const cx = F.x + rx * viewDist, cz = F.z + rz * viewDist;
+        const cy = (HAS_TERRAIN ? terrainY(cx, cz) : F.y) + H + 12;
+        pos = new THREE.Vector3(cx, cy, cz);
+      }
       tgt = new THREE.Vector3(F.x, F.y + 0.5 * H, F.z);
     } else if (name === 'Back') {
       const [rx, rz] = rotXZ(180);
-      const cx = F.x + rx * viewDist, cz = F.z + rz * viewDist;
-      const cy = (T ? terrainY(cx, cz) : F.y) + H + 12;
-      pos = new THREE.Vector3(cx, cy, cz);
+      if (BL) {
+        pos = clearAirCamPos(F, rx, rz, viewDist, H);
+      } else {
+        const cx = F.x + rx * viewDist, cz = F.z + rz * viewDist;
+        const cy = (HAS_TERRAIN ? terrainY(cx, cz) : F.y) + H + 12;
+        pos = new THREE.Vector3(cx, cy, cz);
+      }
       tgt = new THREE.Vector3(F.x, F.y + 0.5 * H, F.z);
     } else if (name === 'Drone') {
       const [rx, rz] = rotXZ(0);
-      const cx = F.x + rx * 0.5 * viewDist, cz = F.z + rz * 0.5 * viewDist;
-      const cy = Math.max(F.y, T ? terrainY(cx, cz) : F.y) + H + 0.6 * viewDist;
-      pos = new THREE.Vector3(cx, cy, cz);
-      tgt = F.clone();
+      if (BL) {
+        const dh = 140 / Math.tan(rad(60));
+        pos = new THREE.Vector3(F.x + rx * dh, F.y + 140, F.z + rz * dh);
+        tgt = F.clone();
+      } else {
+        const cx = F.x + rx * 0.5 * viewDist, cz = F.z + rz * 0.5 * viewDist;
+        const cy = Math.max(F.y, HAS_TERRAIN ? terrainY(cx, cz) : F.y) + H + 0.6 * viewDist;
+        pos = new THREE.Vector3(cx, cy, cz);
+        tgt = F.clone();
+      }
     } else if (name === 'Walk') {
-      const wy = (T ? terrainY(walkPos[0], walkPos[1]) : 0) + 1.7;
+      const wy = (HAS_TERRAIN ? terrainY(walkPos[0], walkPos[1]) : 0) + 1.7;
       pos = new THREE.Vector3(walkPos[0], wy, walkPos[1]);
       const pitch = rad(8);
       tgt = pos.clone().add(new THREE.Vector3(0, Math.sin(pitch), -Math.cos(pitch)).multiplyScalar(20));
@@ -1415,6 +2042,7 @@ function setView(name) {
   camera.fov = fov; camera.updateProjectionMatrix();
   camera.position.copy(pos); controls.target.copy(tgt); controls.update();
   document.querySelectorAll('#btns button').forEach((b) => b.classList.toggle('on', b.textContent === name));
+  if (loaded) renderFrame();
 }
 for (const v of views) {
   const b = document.createElement('button'); b.textContent = v; b.onclick = () => setView(v);
@@ -1433,13 +2061,22 @@ function setCompare(on) {
   cmpBox.checked = show;
 }
 cmpBox.onchange = (e) => setCompare(e.target.checked);
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  if (gradeRT) {
+    const dpr = renderer.getPixelRatio();
+    gradeRT.setSize(Math.max(1, Math.floor(innerWidth * dpr)), Math.max(1, Math.floor(innerHeight * dpr)));
+  }
+});
 
-const V = window.__viewer = { scene, camera, renderer, controls, ready: false, error: null, setView, views, setCompare };
-let loaded = false, frames = 0, t0 = performance.now(), fps = 0;
+const V = window.__viewer = { scene, camera, renderer, controls, ready: false, error: null, setView, views, setCompare, grade: null };
+let loaded = false, frames = 0, t0 = performance.now(), fps = 0, lastSceneTris = 0;
 const clock = new THREE.Clock(), stat = document.getElementById('stat');
-const showStat = () => { stat.textContent = renderer.info.render.triangles.toLocaleString() + ' triangles · ' + fps.toFixed(0) + ' fps'; };
-function renderFrame() {
+const showStat = () => { stat.textContent = lastSceneTris.toLocaleString() + ' triangles · ' + fps.toFixed(0) + ' fps'; };
+
+function updateSceneForCamera() {
   U.uTime.value = clock.getElapsedTime();
   controls.update();
   if (ROOM) {
@@ -1451,13 +2088,112 @@ function renderFrame() {
     camera.position.y = Math.min(maxY, Math.max(minY, camera.position.y));
   } else {
     let minY = HAS_SEA ? SEA_Y + 0.5 : -Infinity;
-    if (T) minY = Math.max(minY, terrainY(camera.position.x, camera.position.z) + 0.8);
+    if (HAS_TERRAIN) minY = Math.max(minY, terrainY(camera.position.x, camera.position.z) + 0.8);
     if (camera.position.y < minY) camera.position.y = minY;
     if (dome) dome.position.copy(camera.position);
     if (seaMesh) seaMesh.position.set(camera.position.x, SEA_Y, camera.position.z);
   }
-  renderer.render(scene, camera);
+  if (fogPatches.length) {
+    const t = U.uTime.value;
+    const minX = (L.camera.pos ? L.camera.pos[0] : 0) - 420, spanX = 840;
+    for (let i = 0; i < fogPatches.length; i++) {
+      const fp = fogPatches[i];
+      let nx = fp.baseX + 0.3 * t;
+      nx = minX + ((((nx - minX) % spanX) + spanX) % spanX);
+      fp.sprite.position.x = nx;
+      fp.sprite.position.y = (HAS_TERRAIN ? terrainY(nx, fp.z) : 0) + fp.hOff;
+    }
+  }
+  updatePlantLOD(false);
 }
+
+function renderFrame() {
+  updateSceneForCamera();
+  if (GRADE_ON) {
+    renderer.setRenderTarget(gradeRT);
+    renderer.render(scene, camera);
+    lastSceneTris = renderer.info.render.triangles;
+    gradeMat.uniforms.tScene.value = gradeRT.texture;
+    renderer.setRenderTarget(null);
+    renderer.render(gradeScene, gradeCam);
+  } else {
+    renderer.render(scene, camera);
+    lastSceneTris = renderer.info.render.triangles;
+  }
+}
+
+function measureGradeFromPhotoView() {
+  if (!GRADE_ON) return;
+  const vignette = Number(GRADE.vignette ?? 0) || 0;
+  const strength = Number(GRADE.strength ?? 0.75);
+  if (!GRADE.match_photo || !D.photo_cdf) {
+    gradeMat.uniforms.uStrength.value = 0;
+    gradeMat.uniforms.uVignette.value = vignette;
+    V.grade = { lut_ready: false, strength: 0 };
+    return;
+  }
+  setView('Photo');
+  updateSceneForCamera();
+  updatePlantLOD(true);
+  const w = 256;
+  const h = Math.max(1, Math.round(w / Math.max(0.1, camera.aspect)));
+  const rtSceneSmall = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType });
+  const rtDisplaySmall = new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType });
+  renderer.setRenderTarget(rtSceneSmall);
+  renderer.render(scene, camera);
+  gradeMat.uniforms.tScene.value = rtSceneSmall.texture;
+  gradeMat.uniforms.uStrength.value = 0;
+  gradeMat.uniforms.uVignette.value = 0;
+  renderer.setRenderTarget(rtDisplaySmall);
+  renderer.render(gradeScene, gradeCam);
+  const buf = new Uint8Array(w * h * 4);
+  renderer.readRenderTargetPixels(rtDisplaySmall, 0, 0, w, h, buf);
+  renderer.setRenderTarget(null);
+  rtSceneSmall.dispose();
+  rtDisplaySmall.dispose();
+
+  const n = w * h;
+  for (let c = 0; c < 3; c++) {
+    const hist = new Uint32Array(256);
+    for (let i = c; i < buf.length; i += 4) hist[buf[i]]++;
+    const cdfR = new Float64Array(256);
+    let acc = 0;
+    for (let i = 0; i < 256; i++) {
+      acc += hist[i];
+      cdfR[i] = acc / n;
+    }
+    const cdfP = D.photo_cdf[c];
+    const rawLut = new Float64Array(256);
+    let j = 0;
+    for (let i = 0; i < 256; i++) {
+      const f = cdfR[i];
+      while (j < 255 && cdfP[j] < f) j++;
+      rawLut[i] = j;
+    }
+    const smLut = new Float64Array(256);
+    for (let i = 0; i < 256; i++) {
+      let s = 0;
+      for (let k = -4; k <= 4; k++) {
+        const idx = Math.min(255, Math.max(0, i + k));
+        s += rawLut[idx];
+      }
+      smLut[i] = s / 9;
+    }
+    let prev = 0;
+    for (let i = 0; i < 256; i++) {
+      let v = Math.round(Math.min(255, Math.max(0, smLut[i])));
+      if (v < prev) v = prev;
+      prev = v;
+      lutData[i * 4 + c] = v;
+    }
+  }
+  lutTex.needsUpdate = true;
+  gradeMat.uniforms.tScene.value = gradeRT.texture;
+  gradeMat.uniforms.uStrength.value = strength;
+  gradeMat.uniforms.uVignette.value = vignette;
+  V.grade = { lut_ready: true, strength };
+}
+
 function tick() {
   requestAnimationFrame(tick);
   renderFrame();
@@ -1494,61 +2230,66 @@ function tick() {
     if (scene.environmentRotation) scene.environmentRotation.y = rotY;
   }
 
-  const allPieces = L.pieces || [];
-  const TRI_BUDGET = 2500000;
-  const camPos = L.camera.pos || [0, 0, 0];
-  const pieceFile = new Map();
-  for (const p of allPieces) {
-    const farF = D.lod_far && D.lod_far[p.file];
-    pieceFile.set(p, (p.lod === 'far' && farF) ? farF : p.file);
-  }
-  const initFiles = [...new Set(pieceFile.values())];
-  await Promise.all(initFiles.map(getTriCount));
-  let totalPieceTris = 0;
-  for (const p of allPieces) totalPieceTris += triCache.get(pieceFile.get(p)) || 0;
-  if (totalPieceTris > TRI_BUDGET) {
-    const candidates = allPieces
-      .filter((p) => p.lod !== 'near' && p.lod !== 'far' && D.lod_far && D.lod_far[p.file])
-      .map((p) => {
-        const pos = p.pos || [0, 0, 0];
-        const py = p.y != null ? p.y : (pos[1] || 0);
-        return { p, d: Math.hypot(pos[0] - camPos[0], py - camPos[1], pos[2] - camPos[2]) };
-      })
-      .sort((a, b) => b.d - a.d);
-    for (const { p } of candidates) {
-      if (totalPieceTris <= TRI_BUDGET) break;
-      const curF = pieceFile.get(p);
-      const farF = D.lod_far[p.file];
-      if (!farF || curF === farF) continue;
-      const nearT = await getTriCount(curF);
-      const farT = await getTriCount(farF);
-      pieceFile.set(p, farF);
-      totalPieceTris = totalPieceTris - nearT + farT;
+  if (BL) {
+    await addBlenderPlants();
+  } else {
+    const allPieces = L.pieces || [];
+    const TRI_BUDGET = 2500000;
+    const camPos = L.camera.pos || [0, 0, 0];
+    const pieceFile = new Map();
+    for (const p of allPieces) {
+      const farF = D.lod_far && D.lod_far[p.file];
+      pieceFile.set(p, (p.lod === 'far' && farF) ? farF : p.file);
     }
+    const initFiles = [...new Set(pieceFile.values())];
+    await Promise.all(initFiles.map(getTriCount));
+    let totalPieceTris = 0;
+    for (const p of allPieces) totalPieceTris += triCache.get(pieceFile.get(p)) || 0;
+    if (totalPieceTris > TRI_BUDGET) {
+      const candidates = allPieces
+        .filter((p) => p.lod !== 'near' && p.lod !== 'far' && D.lod_far && D.lod_far[p.file])
+        .map((p) => {
+          const pos = p.pos || [0, 0, 0];
+          const py = p.y != null ? p.y : (pos[1] || 0);
+          return { p, d: Math.hypot(pos[0] - camPos[0], py - camPos[1], pos[2] - camPos[2]) };
+        })
+        .sort((a, b) => b.d - a.d);
+      for (const { p } of candidates) {
+        if (totalPieceTris <= TRI_BUDGET) break;
+        const curF = pieceFile.get(p);
+        const farF = D.lod_far[p.file];
+        if (!farF || curF === farF) continue;
+        const nearT = await getTriCount(curF);
+        const farT = await getTriCount(farF);
+        pieceFile.set(p, farF);
+        totalPieceTris = totalPieceTris - nearT + farT;
+      }
+    }
+
+    const hostNames = new Set();
+    if (!ROOM) {
+      for (const bp of allPieces) {
+        if (bp.kind === 'building' && bp.on_piece) hostNames.add(bp.on_piece);
+      }
+      if (L.assets && L.assets.on_piece) hostNames.add(L.assets.on_piece);
+    }
+    const needsPrivateGeo = (p) => {
+      if (ROOM) return false;
+      const kind = p.kind || 'rock';
+      const isToSea = kind === 'rock' && (p.to_sea === true || (p.to_sea !== false && HAS_SEA));
+      return isToSea || hostNames.has(p.name);
+    };
+
+    const rockPieces = allPieces.filter((p) => (p.kind || 'rock') !== 'building' && p.kind !== 'person');
+    const buildingPieces = allPieces.filter((p) => p.kind === 'building');
+    const personPieces = allPieces.filter((p) => p.kind === 'person');
+    await Promise.all(rockPieces.map((p) => addPiece(p, pieceFile.get(p), needsPrivateGeo(p))));
+    for (const p of buildingPieces) await addPiece(p, pieceFile.get(p), needsPrivateGeo(p));
+    for (const p of personPieces) await addPiece(p, pieceFile.get(p), needsPrivateGeo(p));
+    if (L.assets) await addAssets(L.assets);
+    for (const s of L.scatter || []) await addScatter(s);
   }
 
-  const hostNames = new Set();
-  if (!ROOM) {
-    for (const bp of allPieces) {
-      if (bp.kind === 'building' && bp.on_piece) hostNames.add(bp.on_piece);
-    }
-    if (L.assets && L.assets.on_piece) hostNames.add(L.assets.on_piece);
-  }
-  const needsPrivateGeo = (p) => {
-    if (ROOM) return false;
-    const kind = p.kind || 'rock';
-    const isToSea = kind === 'rock' && (p.to_sea === true || (p.to_sea !== false && HAS_SEA));
-    return isToSea || hostNames.has(p.name);
-  };
-
-  const rockPieces = allPieces.filter((p) => (p.kind || 'rock') !== 'building' && p.kind !== 'person');
-  const buildingPieces = allPieces.filter((p) => p.kind === 'building');
-  const personPieces = allPieces.filter((p) => p.kind === 'person');
-  await Promise.all(rockPieces.map((p) => addPiece(p, pieceFile.get(p), needsPrivateGeo(p))));
-  for (const p of buildingPieces) await addPiece(p, pieceFile.get(p), needsPrivateGeo(p));
-  for (const p of personPieces) await addPiece(p, pieceFile.get(p), needsPrivateGeo(p));
-  if (L.assets) await addAssets(L.assets);
-  for (const s of L.scatter || []) await addScatter(s);
   if (sceneBox.isEmpty()) sceneBox.set(new THREE.Vector3(-50, 0, -150), new THREE.Vector3(50, 30, 0));
   if (!ROOM) {
     const pieceBoxes = [];
@@ -1579,18 +2320,20 @@ function tick() {
     camera.updateProjectionMatrix();
     if (!pieceBoxes.length) {
       let fx = P.x, fz = P.z - 70;
-      let sx = 0, sz = 0, nearCount = 0;
-      for (let i = 0; i < scatterInstances.length; i++) {
-        const it = scatterInstances[i];
-        if (Math.hypot(it.x - P.x, it.z - P.z) <= 120) {
-          sx += it.x; sz += it.z; nearCount++;
+      if (!BL) {
+        let sx = 0, sz = 0, nearCount = 0;
+        for (let i = 0; i < scatterInstances.length; i++) {
+          const it = scatterInstances[i];
+          if (Math.hypot(it.x - P.x, it.z - P.z) <= 120) {
+            sx += it.x; sz += it.z; nearCount++;
+          }
+        }
+        if (nearCount > 0) {
+          const cx = sx / nearCount, cz = sz / nearCount;
+          if (Math.hypot(cx - P.x, cz - P.z) < 70) { fx = cx; fz = cz; }
         }
       }
-      if (nearCount > 0) {
-        const cx = sx / nearCount, cz = sz / nearCount;
-        if (Math.hypot(cx - P.x, cz - P.z) < 70) { fx = cx; fz = cz; }
-      }
-      const fy = T ? terrainY(fx, fz) : 0;
+      const fy = HAS_TERRAIN ? terrainY(fx, fz) : 0;
       const F = new THREE.Vector3(fx, fy, fz);
       const heights = [];
       for (let i = 0; i < scatterInstances.length; i++) {
@@ -1607,7 +2350,7 @@ function tick() {
       let dx = P.x - F.x, dz = P.z - F.z;
       if (Math.hypot(dx, dz) < 1e-4) { dx = 0; dz = 1; }
       const baseAng = Math.atan2(dx, dz);
-      const walkPos = findClearSpot(F.x, F.z, 2.5);
+      const walkPos = BL ? findClearSpot(F.x, F.z, 4.0, 60.0) : findClearSpot(F.x, F.z, 2.5, 30.0);
       forestView = { F, H, viewDist, baseAng, walkPos };
       controls.target.set(F.x, F.y + 0.5 * H, F.z);
     } else {
@@ -1618,7 +2361,7 @@ function tick() {
   }
   if (sunLight) {
     const sc = sunLight.shadow.camera;
-    if (T) {
+    if (HAS_TERRAIN) {
       const P = new THREE.Vector3().fromArray(L.camera.pos);
       const ctr = new THREE.Vector3(P.x, terrainY(P.x, P.z - 150) + 15, P.z - 150), R = 160;
       sunLight.target.position.copy(ctr);
@@ -1631,8 +2374,10 @@ function tick() {
       sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 0.5; sc.far = R * 4; sc.updateProjectionMatrix();
     }
   }
+  if (GRADE_ON) measureGradeFromPhotoView();
   const want = new URLSearchParams(location.search).get('view');
   setView(views.find((v) => v.toLowerCase() === (want || '').toLowerCase()) || 'Photo');
+  updatePlantLOD(true);
   loaded = true;
   renderFrame();
   if (!V.ready) { V.ready = true; document.getElementById('load').style.display = 'none'; showStat(); }
