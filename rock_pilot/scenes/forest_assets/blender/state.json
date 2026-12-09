@@ -1,0 +1,52 @@
+{
+ "round": 3,
+ "history": [
+  {
+   "pass": false,
+   "score": 3,
+   "seen": "The photo view is a flat, desaturated grey wall of fog with near-identical conifer silhouettes in regular, almost grid-like rows filling the frame to the top edge; there is no dark blue-green foreground canopy, no cream sky band, no left-to-right climbing canopy line and no yellow accent. The orbit views confirm the trees are planted and standing upright, but the fog is so thick that anything past about 60 m vanishes; orbit0 shows a hard ground horizon line with bare sky beyond, and orbit2 has a palm-like frond intruding at bottom right. The drone view is almost pure grey fog with faint crown blobs, so neither the forest coverage, the gully, the meadow nor the ridge line can be judged.",
+   "corrections": [
+    "Cut the fog drastically. Set the world volume to 0.0035 /m. Replace the 'doubles per 60 m' height fog with a layer that is dense only between z=-60 and z=+40 and falls to 25% of that above z=+80. Target contrast: crowns at Y 70-100 read deep #1e3a2e at about 70% contrast, trees at Y\u2248300 read as ghosts, and the drone view clearly shows the canopy.",
+    "Fix the photo framing so the top 30% is fog and sky. Raise the camera to z=+35, keep pitch -3\u00b0, and lower the opposite ridge to z\u2248+25 at Y=420 (slope about 12\u00b0 instead of 22\u00b0). Keep the +0.25 m/m cross gradient so the canopy line sits about 45% down at the left edge and about 25% down at the right.",
+    "Restore colour. Give the conifer foliage base colour #1f3d2c to #2c4a3a and change the grade saturation from -20% to -5%. Crush blacks to #13261d and warm the sky to #f6f1ea at strength 1.2. The render is currently neutral grey everywhere; the near canopy should be saturated dark green and the yellow v2 oak at (8, 78) must be visible.",
+    "Break up the regular rows. Use Poisson-disc spacing with about 3 m minimum distance plus 40% clumping noise at 25 m scale. Widen the per-instance scale to 0.75-1.25 and mix in more young_fir and oak in the Near zone so crown shapes vary.",
+    "Remove the palm-like frond in front of orbit2. Swap out whatever asset that is (no palms in this biome), and enforce the 8 m no-plant radius around every camera position, including orbit and drone cameras.",
+    "Extend the terrain and side spurs so orbit0 shows no bare ground horizon line with empty sky beyond it. Make the plane at least 1600\u00d71600 m and plant the Sides and Behind zones out to the edge of view. Then re-render the orbits and drone at the reduced fog so the meadow at (-40, -190), the gully at X=-210 and the emergent band are visible."
+   ],
+   "round": 1
+  },
+  {
+   "pass": false,
+   "score": 3,
+   "seen": "The photo view is still a flat grey haze with no green: a few tall, sparse pines stand with trunks visible to the frame bottom, so we look through a thin stand rather than down onto a dense, crown-cut canopy, and the yellow oak is only a faint smudge at the bottom edge. The orbit views show a widely spaced forest of isolated pines and cones on bare grey ground, with white speckles (fireflies) on the foliage; the fog still erases everything beyond about 150 m, so the meadow, gully and emergent band cannot be read. The palm frond and terrain edge are gone, but the drone view is almost uniform fog with only ghostly crown blobs, which falls well short of 'clearly shows the canopy'.",
+   "corrections": [
+    "Fog is still several times too dense, so the round-1 values were apparently not applied. Verify the world Volume Scatter/Absorption density actually reads 0.0035 or lower; if it is already set, drop it to 0.002. Make sure the height layer is a separate density gradient (full strength from z=-60 to +40, 25% above +80) and is not multiplied on top of a leftover 'doubles per 60 m' term. Acceptance test: near crowns at Y 70-100 must render darker than #2c4a3a, and in the drone view individual crowns must read at over 50% contrast against the ground.",
+    "Colour is still neutral grey. Check that the conifer foliage materials use base colour #1f3d2c to #2c4a3a (not a grey leaf texture). Set the volume colour to #e6e8dc, not white/grey. Use view transform Filmic or AgX with Look 'Medium Low Contrast' and saturation -5%. Make the world background #f6f1ea at strength 1.2. Sample the render: the near canopy pixels must be green-dominant (G > R+15), not equal RGB.",
+    "Density is far below the brief. The photo view and orbits show perhaps 20-40 trees/ha with bare ground between them. Print the actual instance counts per zone and bring them up to Near 250/ha (about 520), Middle 180/ha and Far 100/ha. Keep the Poisson-disc spacing (3 m minimum) so crowns touch and form a continuous canopy with no visible ground in the photo view beyond Y=100.",
+    "Fix the photo framing so we look down onto crowns. Trunks currently reach the frame bottom. Confirm the camera is at z=+35 with ground at z\u2248-35 at Y=70. Pitch down to -8\u00b0. Fill Y 60-110 with 9-16 m firs and oaks so the bottom 25% of frame is crown tops cut by the frame edge. Confirm the yellow v2 oak at (8, 78) sits about 15% from the bottom, near centre.",
+    "Remove the white sparkle speckles on the foliage: set Clamp Indirect to 1.0, raise samples to 256 or more with the OpenImageDenoise denoiser, and check that the leaf alpha uses Alpha Clip/Hashed correctly, not transparent-to-sky.",
+    "Add variety and grounding. The young_fir renders as smooth uniform cones and some small round bushes look pasted on, so replace or vary those with v0/v1/v2 meshes at scale 0.75-1.25. Snap every instance origin to the terrain surface sampled at the trunk base, sunk 0.3 m, so there is no floating. Re-render the orbits so the meadow at (-40, -190), the gully at X=-210 and the emergent band are identifiable."
+   ],
+   "round": 2
+  },
+  {
+   "pass": false,
+   "score": 4,
+   "seen": "The photo view now has the right overall structure: a hazy ridge climbing from left to right, about 30% fog and sky at the top, a visible yellow oak low and centre-right, and continuous forest with no terrain edge in any orbit. The whole scene is still neutral grey rather than blue-green, and the fog is still several times too dense: trees at about 150 m are already pale grey ghosts, and the drone view is almost a uniform grey sheet with only faint crowns. The camera still looks level at trunks of isolated tall pines instead of down onto a dense, touching canopy; the mid-ground young_fir are uniform spike cones in regular stands; and white sparkle speckles remain on all foliage.",
+   "corrections": [
+    "Fog is still far too dense, so the round-1 and round-2 values have not taken effect. Print the world volume node values and set Principled Volume density to 0.0015 with colour #e6e8dc and anisotropy 0.3. Delete any extra volume cube or domain, and any height-fog math multiplying density. Acceptance: in the drone view, crowns at about 35 m distance must read at over 60% contrast, and in the photo view trees at Y\u2248150 must still read dark green-sage #4f6b5a, not grey.",
+    "Colour is still grey. Sample the near-canopy pixels and require G > R+15. Set conifer leaf BSDF base colour to #1f3d2c through #2c4a3a with no grey image texture multiplied in, and oak leaves to #2e4a2a. Set view transform to AgX, Look to Medium Low Contrast, and saturation to 0.95, not 0.8. Set the world background to #f6f1ea at strength 1.2.",
+    "Fix the photo camera so it looks down onto crowns. Set the camera to (0, 0, 35) and pitch to -10\u00b0. Plant Y 60\u2013110 at 300/ha with 9\u201316 m young_fir and oak so that the bottom 25% of the frame is crown tops cut by the frame edge and no trunk reaches the bottom. Keep the yellow v2 oak at (8, 78), about 15% up from the bottom near centre.",
+    "Make the Middle zone (Y 150\u2013300) a continuous canopy of mixed pine crowns, not rows of spike cones. Replace at least 70% of the narrow young_fir cones with tall_pine v0/v1/v2 at scale 0.75\u20131.25. Keep Poisson-disc spacing at 3 m minimum with 40% clumping at 25 m, so crowns overlap and no ground shows beyond Y=100.",
+    "Remove the white sparkle speckles. Set leaf materials to Alpha Clip at threshold 0.5 (or Alpha Hashed in Cycles), Clamp Indirect to 1.0 and Clamp Direct to 4. Use 512 samples with OpenImageDenoise. Check that no leaf has an emission or transparency channel that shows the sky through it.",
+    "Lower the sun strength to 0.6 at 40\u00b0 elevation with a 20\u00b0 angle. Add a 10% vignette and lift the mids slightly, so the sky reads #f6f1ea and the near canopy reaches about #13261d in the darkest shadows."
+   ],
+   "round": 3
+  }
+ ],
+ "passed": false,
+ "best": {
+  "round": 3,
+  "score": 4
+ }
+}

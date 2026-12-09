@@ -8,6 +8,8 @@ Your layout brief was:
 Your corrections from earlier rounds:
 {history}
 
+How the coder's scene works, so your corrections can be applied: the fog is NOT a volume. It is a distance fog mixed over the render (fog colour, start distance, and the distances at which the fog covers 50% and 90%), plus an optional height term; the script has no volume density to set. Give fog corrections in those terms, and colours as hex. Rendering is Cycles at low sample counts on a CPU, so do not ask for more than 64 samples; ask for clamping to remove sparkles.
+
 Judge strictly, as the final check before the scene is shown to the client: does the photo view read as the same place as the photograph (same kind of forest, same slope, same fog depth, same colour), and do the orbit and drone views hold up (forest in every direction, no terrain edge, no empty quarter, no floating or buried trees, no trees on top of the camera, believable variety)?
 
 Reply with ONE JSON object in a fenced code block, nothing else:

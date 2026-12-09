@@ -36,6 +36,9 @@ def main():
     contract = (P / "neon_scene.md").read_text().replace("{asset_lines}", "; ".join(f"`{x['name']}.glb`" for x in plan["assets"]))
     base = contract + "\n\nLAYOUT BRIEF from the director:\n" + brief + "\n"
     feedback = ""; shots = []
+    if state["history"]:   # resume: carry the last review forward
+        v = state["history"][-1]; out = scene / "blender" / f"r{state['round']}"; shots = [out / f"{x}.jpg" for x in VIEWS]
+        feedback = "\n\nThe director reviewed your renders. What the director saw: " + v.get("seen", "") + "\nCORRECTIONS, most important first:\n" + "\n".join(f"{i+1}. {c}" for i, c in enumerate(v.get("corrections", [])))
     while not state["passed"] and state["round"] < a.max_rounds:
         state["round"] += 1; r = state["round"]; out = scene / "blender" / f"r{r}"
         for attempt in range(3):
