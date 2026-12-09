@@ -7,6 +7,7 @@ _LOCK = threading.Lock()
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 API = "https://openrouter.ai/api/v1/chat/completions"
 DIRECTOR = "anthropic/claude-opus-5.5"
+STEER = "anthropic/claude-fable-5.2"
 IMAGE = "google/gemini-3-pro-image"
 IMAGE_LIST_PRICE = 0.14
 

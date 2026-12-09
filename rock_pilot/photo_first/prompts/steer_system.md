@@ -14,6 +14,11 @@ Settings you control
 - orbit_deg (10 to 35) and up_deg (0 to 15): orbit limits. Narrow them only as a last resort; the goal is the widest orbit that still looks solid.
 - motion: {"sky_drift", "fog_drift", "sway", "water"}, each 0 to 1. Subtle is right: 0.3 to 0.6 for what the photograph really contains, 0 for the rest.
 
+Rules learned the hard way
+- A first build is usually close. Change the code only for a flaw you have located precisely (use "look" first); a brief that rewrites how edges or masks work can damage every silhouette. After a code change you are shown before and after; the change is undone automatically unless your score goes up.
+- Straight man-made edges (walls, towers, roofs) must stay straight and unbroken in every view: a ragged or stair-stepped building edge is worse than any flaw in the sky or on rock, and must lower the score sharply.
+- Judge at full attention: two builds that look different must not get the same score.
+
 Known weaknesses (from earlier scenes)
 - Surfaces seen edge-on stretch like rubber at the orbit limits; depth blurred across a silhouette makes streaks. Less relief or a narrower orbit hides it; code changes can fix causes.
 - Painted areas can contain ghosts of what was removed.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Photo-first "relief layers" run, steered by Claude Opus through OpenRouter.
+"""Photo-first "relief layers" run, steered by Claude (llm.STEER) through OpenRouter.
 Harness plumbing only. Opus plans (crop, settings, motion), judges every build and chooses the next action:
 new settings, a closer look, reading code, an experiment, a brief for the coder (Neon), revert, or accept.
 Every paid call is logged with its cost; the run stops at the budget cap.
@@ -56,7 +56,7 @@ def paint(run, step, prompt, src, mask, out):
 
 def steer(run, step, text, images):
     t0 = time.time()
-    reply, _, cost, n = llm.call(llm.DIRECTOR, text, images, system=(P / "steer_system.md").read_text(), max_tokens=8000, stage="photo_steer", piece=step, role="steer")
+    reply, _, cost, n = llm.call(llm.STEER, text, images, system=(P / "steer_system.md").read_text(), max_tokens=8000, stage="photo_steer", piece=step, role="steer")
     run.add(step, "steer", time.time() - t0, cost, n, usage=usage_of(n))
     return jblock(reply)
 
@@ -109,7 +109,7 @@ def main():
         nonlocal last_code, built
         if last_code: shutil.copy(W / "code" / (last_code + ".bak"), PF / last_code); last_code = None; built = None
 
-    step = 0; dirty = True
+    step = 0; dirty = True; pending_code = False
     while step < a.max_steps and run.spent() < a.cap:
         step += 1
         if dirty:
@@ -118,18 +118,28 @@ def main():
                 journal.append(f"step {step}: BUILD FAILED: {str(e)[-1200:]}" + (" The code change was rolled back." if last_code else ""))
                 print(journal[-1])
                 if not last_code: break
-                rollback(); build(step)
+                rollback(); pending_code = False; build(step)
             dirty = False
         sh = W / "shots" / f"s{step}"
         if not (sh / "photo.jpg").exists(): sh = max((p for p in (W / "shots").glob("s*") if (p / "photo.jpg").exists()), key=lambda p: p.stat().st_mtime)
         txt = (P / "steer_step.md").read_text()
         for k, v in (("{step}", step), ("{max_steps}", a.max_steps), ("{spent}", f"{run.spent():.2f}"), ("{cap}", f"{a.cap:.2f}"), ("{settings}", json.dumps(st)), ("{tool_out}", tool_out or "(none)"),
                      ("{journal}", "\n".join(journal) or "(first step)"), ("{extra_images}", ", then what you asked for in your last step" if extra else "")): txt = txt.replace(k, str(v))
-        v = steer(run, f"steer{step}", txt, [("comparison area of the photograph", crop)] + [(lab, sh / f"{n}.jpg") for n, lab in VIEWS] + extra); extra = []
+        before = []
+        if pending_code and best:
+            before = [(f"BEFORE the code change: {lab}", pathlib.Path(best["shots"]) / f"{n}.jpg") for n, lab in VIEWS if n in ("photo", "left", "high")]
+            txt += "\n\nA code change was just applied. The last three pictures show the build BEFORE it (photo view, fully left, higher up). Compare them view by view with the current build, say in `seen` what got better and what got worse, and score the current build on the same scale as before (the build before scored " + str(best["score"]) + "). Unless the score is higher, the change is undone automatically."
+        v = steer(run, f"steer{step}", txt, [("comparison area of the photograph", crop)] + [(lab, sh / f"{n}.jpg") for n, lab in VIEWS] + extra + before); extra = []
         act = v.get("action") or {}; do = act.get("do"); score = v.get("score", 0)
         journal.append(f"step {step}: settings {json.dumps(st)}; score {score}; worst: {v.get('worst')}; action: {json.dumps(act)[:1500]}")
         print(journal[-1][:600], flush=True)
-        if do not in ("look", "read", "experiment") and (best is None or score >= best["score"]):
+        if pending_code:
+            if best and score <= best["score"]:
+                journal.append(f"  the code change did not raise the score ({score} against {best['score']}): it was undone automatically. Do not repeat the same idea.")
+                rollback(); dirty = True; pending_code = False; print(journal[-1], flush=True)
+                if do != "accept": continue
+            pending_code = False
+        if do not in ("look", "read", "experiment") and not dirty and (best is None or score > best["score"]):
             best = {"score": score, "step": step, "settings": dict(st), "seen": v.get("seen"), "worst": v.get("worst"), "shots": str(sh)}
             shutil.copy(html, out / "viewer_best.html")
             for f in ("relief.py", "relief_viewer.py"): shutil.copy(PF / f, W / "code" / (f + ".best"))
@@ -161,7 +171,7 @@ def main():
                                 "--stage", "photo_steer", "--piece", f, "--reasoning", "medium", "--max-tokens", "60000"], cwd=ROOT, capture_output=True, text=True)
             u = usage_of(n); run.add(f"code_s{step}", "neon", time.time() - t0, u.get("cost", 0), n, "" if r.returncode == 0 else "NOT WRITTEN", usage=u)
             if r.returncode: journal.append("  the coder did not return a complete file; nothing changed")
-            else: last_code = f; built = None if f == "relief.py" else built; dirty = True
+            else: last_code = f; built = None if f == "relief.py" else built; dirty = True; pending_code = True
         elif do == "revert":
             rollback(); dirty = True
 
@@ -192,8 +202,8 @@ def main():
             shutil.copy(html, out / "viewer_best.html")
         except ToolError as e: journal.append(f"motion failed, scene kept without motion: {str(e)[-600:]}"); print(journal[-1])
     if best:
-        shutil.copy(out / "viewer_best.html", out / "viewer.html")
-        (W / "state.json").write_text(json.dumps({"best": best, "journal": journal, "settings": st, "motion": motion, "spent": run.spent()}, indent=1))
+        final = out / f"{scene.name}_{time.strftime('%Y%m%d_%H%M', time.gmtime())}.html"; shutil.copy(out / "viewer_best.html", final); print("viewer", final)
+        (W / "state.json").write_text(json.dumps({"best": best, "journal": journal, "settings": st, "motion": motion, "spent": run.spent(), "viewer": str(final)}, indent=1))
     print("best", best and {k: best[k] for k in ("score", "step", "settings")}, "spent", round(run.spent(), 2))
 
 

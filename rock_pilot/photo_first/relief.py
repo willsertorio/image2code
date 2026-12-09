@@ -111,57 +111,6 @@ def _outward_fill(arr: np.ndarray, valid: np.ndarray) -> np.ndarray:
     return arr.copy()
 
 
-def _build_sky_row_fill(
-    wide: np.ndarray,
-    dilated_land: np.ndarray,
-    sky_mask: np.ndarray,
-) -> np.ndarray:
-    h, w = dilated_land.shape
-    known = sky_mask & (~dilated_land)
-    wide_f = wide.astype(np.float32)
-
-    if not np.any(known):
-        if np.any(sky_mask):
-            mean_rgb = wide_f[sky_mask].mean(axis=0)
-        else:
-            mean_rgb = wide_f.mean(axis=(0, 1))
-        return np.broadcast_to(mean_rgb[None, None, :], (h, w, 3)).astype(np.float32).copy()
-
-    xs_all = np.arange(w, dtype=np.float32)
-    k_counts_x = known.sum(axis=0)
-    valid_x = k_counts_x > 0
-    col_mean = np.zeros((w, 3), dtype=np.float32)
-    k_sum_x = (wide_f * known[:, :, None]).sum(axis=0)
-    col_mean[valid_x] = k_sum_x[valid_x] / k_counts_x[valid_x, None]
-    if not np.all(valid_x):
-        valid_xs = np.flatnonzero(valid_x).astype(np.float32)
-        for c in range(3):
-            col_mean[:, c] = np.interp(xs_all, valid_xs, col_mean[valid_x, c])
-
-    filled = wide_f.copy()
-    last_k_row: np.ndarray | None = None
-    for y in range(h):
-        xs_k = np.flatnonzero(known[y])
-        if xs_k.size > 0:
-            if xs_k.size < w:
-                xs_kf = xs_k.astype(np.float32)
-                row = np.empty((w, 3), dtype=np.float32)
-                for c in range(3):
-                    row[:, c] = np.interp(xs_all, xs_kf, wide_f[y, xs_k, c])
-                filled[y] = row
-            else:
-                row = wide_f[y]
-            last_k_row = row
-        else:
-            if last_k_row is not None:
-                filled[y] = last_k_row
-            else:
-                filled[y] = col_mean
-
-    sigma_blur = max(1.0, 0.02 * w)
-    return cv2.GaussianBlur(filled, (0, 0), sigmaX=sigma_blur, sigmaY=sigma_blur)
-
-
 def cmd_canvas(args: argparse.Namespace) -> None:
     photo_path = Path(args.photo)
     work = Path(args.work)
@@ -547,57 +496,6 @@ def cmd_split(args: argparse.Namespace) -> None:
     label_img = cv2.medianBlur(label_img, 7)
     label_img[sky_mask] = 255
 
-    # Reassign thin structures standing against the sky (railings, poles, branches)
-    # from sky_mask to their nearest land band so they are removed by sky inpaint
-    # and rendered once on the land band.
-    thin_to_land = 0
-    if np.any(sky_mask) and np.any(land_mask):
-        rgb_f = wide.astype(np.float32)
-        sky_f = sky_mask.astype(np.float32)
-        sigma_sky = max(15.0, 0.025 * min(h, w))
-        w_blur = cv2.GaussianBlur(sky_f, (0, 0), sigmaX=sigma_sky, sigmaY=sigma_sky)
-        num_blur = cv2.GaussianBlur(
-            rgb_f * sky_f[:, :, None], (0, 0), sigmaX=sigma_sky, sigmaY=sigma_sky
-        )
-        local_sky = num_blur / np.maximum(w_blur[:, :, None], 1e-6)
-        diff = np.linalg.norm(rgb_f - local_sky, axis=-1)
-
-        sky_diffs = diff[sky_mask]
-        med_d = float(np.median(sky_diffs))
-        mad_d = float(np.median(np.abs(sky_diffs - med_d)))
-        color_thresh = max(20.0, med_d + 3.0 * 1.4826 * mad_d)
-
-        cand = sky_mask & (diff > color_thresh)
-        if np.any(cand):
-            dist_to_land = cv2.distanceTransform(
-                sky_mask.astype(np.uint8), cv2.DIST_L2, 5
-            )
-            near_land = dist_to_land <= 10.0
-            k3 = np.ones((3, 3), dtype=np.uint8)
-            cand_conn = cv2.dilate(cand.astype(np.uint8), k3) > 0
-            n_cc, cc_labels = cv2.connectedComponents(
-                cand_conn.astype(np.uint8), connectivity=8
-            )
-            if n_cc > 1:
-                keep_labels = np.unique(cc_labels[cand & near_land])
-                keep_labels = keep_labels[keep_labels != 0]
-                if keep_labels.size > 0:
-                    thin_mask = np.isin(cc_labels, keep_labels) & cand
-                    thin_mask = (
-                        cv2.dilate(thin_mask.astype(np.uint8), k3) > 0
-                    ) & sky_mask
-
-                    _, nearest_idx = distance_transform_edt(
-                        ~land_mask, return_indices=True
-                    )
-                    label_img[thin_mask] = label_img[
-                        nearest_idx[0][thin_mask], nearest_idx[1][thin_mask]
-                    ]
-                    sky_mask[thin_mask] = False
-                    land_mask = ~sky_mask
-                    sky_frac = float(np.mean(sky_mask))
-                    thin_to_land = int(thin_mask.sum())
-
     masks_dir = work / "masks"
     inpaint_dir = work / "inpaint"
     masks_dir.mkdir(parents=True, exist_ok=True)
@@ -621,7 +519,6 @@ def cmd_split(args: argparse.Namespace) -> None:
         "sky_frac": sky_frac,
         "disp_lo": disp_lo,
         "disp_hi": disp_hi,
-        "thin_to_land": thin_to_land,
     }
     (work / "split.json").write_text(
         json.dumps(split_meta, indent=2) + "\n", encoding="utf-8"
@@ -716,13 +613,13 @@ def cmd_pack(args: argparse.Namespace) -> None:
     thresholds = [float(t) for t in split_meta["thresholds"]]
     sky_threshold = float(split_meta["sky_threshold"])
     sky_frac = float(split_meta["sky_frac"])
-    thin_to_land = int(split_meta.get("thin_to_land", 0))
 
     fov = float(args.fov)
     near = float(args.near)
     far = float(args.far)
-    grid_w = max(2, int(args.grid))
-    grid_h = max(2, int(round(grid_w * h / w)))
+    grid_w = int(args.grid)
+    grid_h = int(round(grid_w * h / w))
+    edge_feather = float(args.edge_feather)
     edge_trust = int(args.edge_trust)
     far_solid = bool(args.far_solid)
     flatten_px = float(args.flatten)
@@ -767,27 +664,16 @@ def cmd_pack(args: argparse.Namespace) -> None:
     pack_dir = work / "pack"
     pack_dir.mkdir(parents=True, exist_ok=True)
 
-    cell_px = w / float(grid_w)
-    rim_px = max(edge_trust, int(round(3.5 * cell_px)))
-    k_rim = cv2.getStructuringElement(
-        cv2.MORPH_ELLIPSE, (2 * rim_px + 1, 2 * rim_px + 1)
-    )
-
-    # Precompute canvas-to-grid-triangle mapping for dropping boundary / discontinuity triangles
-    v_px = np.round(np.linspace(0, w - 1, grid_w)).astype(np.int32)
-    v_py = np.round(np.linspace(0, h - 1, grid_h)).astype(np.int32)
-    fx = np.arange(w, dtype=np.float32) * ((grid_w - 1) / float(max(1, w - 1)))
-    fy = np.arange(h, dtype=np.float32) * ((grid_h - 1) / float(max(1, h - 1)))
-    cell_gx = np.minimum(np.floor(fx).astype(np.int32), grid_w - 2)
-    cell_gy = np.minimum(np.floor(fy).astype(np.int32), grid_h - 2)
-    tx = fx - cell_gx
-    ty = fy - cell_gy
-    in_tri_a = (tx[None, :] + ty[:, None]) <= 1.0
-    k_grid_edge = np.ones((13, 13), dtype=np.uint8)
-
     k_near_dil = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 25))
     k_dil3 = np.ones((3, 3), dtype=np.uint8)
     k_tear = np.ones((5, 5), dtype=np.uint8)
+    k_erode = (
+        cv2.getStructuringElement(
+            cv2.MORPH_ELLIPSE, (2 * edge_trust + 1, 2 * edge_trust + 1)
+        )
+        if edge_trust > 0
+        else None
+    )
     k_sky_near = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13))
     k_alpha_erode2 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
     k_color_erode3 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
@@ -797,13 +683,6 @@ def cmd_pack(args: argparse.Namespace) -> None:
         else np.zeros((h, w), dtype=bool)
     )
     has_near_sky = bool(np.any(near_sky)) and (not far_solid)
-
-    def _trim_sky_edge(raw_bool: np.ndarray) -> np.ndarray:
-        eroded = cv2.erode(raw_bool.astype(np.uint8), k_alpha_erode2) > 0
-        opened = cv2.dilate(eroded.astype(np.uint8), k_alpha_erode2) > 0
-        thin_part = raw_bool & (~opened)
-        trimmed = eroded | thin_part
-        return np.where(near_sky, trimmed, raw_bool)
 
     def _fill_plate_color(plate_rgb: np.ndarray, vis_mask: np.ndarray) -> np.ndarray:
         if has_near_sky:
@@ -822,27 +701,11 @@ def cmd_pack(args: argparse.Namespace) -> None:
     for k in range(n):
         is_farthest = k == n - 1
 
-        # 1. Build band visible mask, erode rim at sky / farther-band boundaries,
-        #    outward-fill rim and padding depths, and fit disparity on cleaned depths.
+        # 1. Fit disparity
         if k == 0:
             plate = wide
-            if far_solid and is_farthest:
-                raw_alpha = np.ones((h, w), dtype=np.float32)
-            else:
-                raw_alpha = band_masks[0].astype(np.float32)
-
-            if has_near_sky:
-                raw_alpha = _trim_sky_edge(raw_alpha > 0.5).astype(np.float32)
-
-            visible = raw_alpha > 0.5
-            if far_solid and is_farthest:
-                trust = np.ones((h, w), dtype=bool)
-                rim_refilled = 0
-                d_fitted = disp_norm
-            else:
-                trust = _erode_valid_mask(visible, k_rim)
-                rim_refilled = int((visible & (~trust)).sum())
-                d_fitted = _outward_fill(disp_norm, trust)
+            d_fitted = disp_norm
+            inpaint_mask = None
         else:
             plate = _load_rgb(work / "plates" / f"band_{k}.png")
             d_raw = np.load(work / f"disp_band_{k}.npy").astype(np.float32)
@@ -852,63 +715,13 @@ def cmd_pack(args: argparse.Namespace) -> None:
             for j in range(k, n):
                 ge_mask |= band_masks[j]
             unchanged = ge_mask & (~inpaint_mask)
+            fit_sel = unchanged if int(unchanged.sum()) >= 100 else ge_mask
 
-            if has_sky and not far_solid:
-                ge_trust = _erode_valid_mask(ge_mask, k_rim)
-                fit_sel0 = unchanged & ge_trust
-            else:
-                fit_sel0 = unchanged
-            if int(fit_sel0.sum()) < 100:
-                fit_sel0 = unchanged if int(unchanged.sum()) >= 100 else ge_mask
-
-            p0, q0, _ = _fit_disparity_affine(d_raw, disp_norm, fit_sel0)
-            d_init = (p0 * d_raw + q0).astype(np.float32)
-
-            if far_solid and is_farthest:
-                raw_alpha = np.ones((h, w), dtype=np.float32)
-            else:
-                if has_sky and not far_solid:
-                    plate_sky = (d_init < sky_threshold) & (sky_mask | inpaint_mask)
-                else:
-                    plate_sky = np.zeros((h, w), dtype=bool)
-
-                if not is_farthest:
-                    t_low = thresholds[n - 2 - k]
-                    own_alpha = (d_init >= t_low) | band_masks[k]
-                else:
-                    own_alpha = ~plate_sky
-
-                nearer_union = np.zeros((h, w), dtype=np.uint8)
-                for j in range(k):
-                    nearer_union |= band_masks[j].astype(np.uint8)
-                nearer_dilated = cv2.dilate(nearer_union, k_near_dil) > 0
-
-                raw_alpha = ((own_alpha | nearer_dilated) & (~plate_sky)).astype(
-                    np.float32
-                )
-
-            if has_near_sky:
-                raw_alpha = _trim_sky_edge(raw_alpha > 0.5).astype(np.float32)
-
-            visible = raw_alpha > 0.5
-            if far_solid and is_farthest:
-                trust = np.ones((h, w), dtype=bool)
-                rim_refilled = 0
-                d_raw_clean = d_raw
-            else:
-                trust = _erode_valid_mask(visible, k_rim)
-                rim_refilled = int((visible & (~trust)).sum())
-                d_raw_clean = _outward_fill(d_raw, trust)
-
-            fit_sel = unchanged & trust
-            if int(fit_sel.sum()) < 100:
-                fit_sel = fit_sel0
-
-            p, q, med_res = _fit_disparity_affine(d_raw_clean, disp_norm, fit_sel)
+            p, q, med_res = _fit_disparity_affine(d_raw, disp_norm, fit_sel)
             print(
                 f"[pack] band {k} disp fit: p={p:.6f} q={q:.6f} median_abs_res={med_res:.5f}"
             )
-            d_fitted = (p * d_raw_clean + q).astype(np.float32)
+            d_fitted = (p * d_raw + q).astype(np.float32)
 
         # 2. Metric depth (clamp farthest band <= far under --far-solid)
         z_map = _disp_to_z(d_fitted)
@@ -918,14 +731,53 @@ def cmd_pack(args: argparse.Namespace) -> None:
         else:
             inv_z_min_layer = inv_z_min
 
-        # 3. Hard binary silhouette alpha (255 on band pixels, 0 elsewhere) and colour fill
-        visible = raw_alpha > 0.5
-        alpha_u8 = np.where(visible, 255, 0).astype(np.uint8)
+        # 3. Alpha mask (with --far-solid rule)
+        if far_solid and is_farthest:
+            raw_alpha = np.ones((h, w), dtype=np.float32)
+        elif k == 0:
+            raw_alpha = band_masks[0].astype(np.float32)
+        else:
+            if has_sky and not far_solid:
+                plate_sky = (d_fitted < sky_threshold) & (sky_mask | inpaint_mask)
+            else:
+                plate_sky = np.zeros((h, w), dtype=bool)
 
-        z_filled = z_map
+            if not is_farthest:
+                t_low = thresholds[n - 2 - k]
+                own_alpha = d_fitted >= t_low
+            else:
+                own_alpha = ~plate_sky
+
+            nearer_union = np.zeros((h, w), dtype=np.uint8)
+            for j in range(k):
+                nearer_union |= band_masks[j].astype(np.uint8)
+            nearer_dilated = cv2.dilate(nearer_union, k_near_dil) > 0
+
+            raw_alpha = ((own_alpha | nearer_dilated) & (~plate_sky)).astype(np.float32)
+
+        # Erode alpha by 2 px where it borders the sky (within 6 px of masks/sky.png)
+        if has_near_sky:
+            raw_bool = raw_alpha > 0.5
+            eroded_raw = cv2.erode(raw_bool.astype(np.uint8), k_alpha_erode2) > 0
+            raw_alpha = np.where(near_sky, eroded_raw, raw_bool).astype(np.float32)
+
+        if far_solid and is_farthest:
+            alpha_f = raw_alpha
+        elif edge_feather > 0.0:
+            alpha_f = cv2.GaussianBlur(
+                raw_alpha, (0, 0), sigmaX=edge_feather, sigmaY=edge_feather
+            )
+        else:
+            alpha_f = raw_alpha
+        alpha_u8 = np.clip(np.round(alpha_f * 255.0), 0, 255).astype(np.uint8)
+        visible = alpha_u8 > 127
+
+        # 4. Outward fill (edge-trust erosion + EDT fill of depth and colour)
+        valid = _erode_valid_mask(visible, k_erode)
+        z_filled = _outward_fill(z_map, valid)
         plate_filled = _fill_plate_color(plate, visible)
 
-        # 4. Flatten (guided filter on inverse depth + median of PX / 2)
+        # 5. Flatten (guided filter on inverse depth + median of PX / 2)
         if flatten_px > 0.0:
             inv_z = (1.0 / z_filled).astype(np.float32)
             guide = (
@@ -940,7 +792,7 @@ def cmd_pack(args: argparse.Namespace) -> None:
                 inv_z = _median_filter_f32(inv_z, k_med)
             z_filled = (1.0 / inv_z).astype(np.float32)
 
-        # 5. Tear (cut far side of depth jumps, drop < 60 px islands, refill)
+        # 6. Tear (cut far side of depth jumps, drop < 60 px islands, refill)
         if tear_frac > 0.0 and not is_farthest:
             inv_z = (1.0 / z_filled).astype(np.float32)
             before_count = int(visible.sum())
@@ -986,12 +838,12 @@ def cmd_pack(args: argparse.Namespace) -> None:
                 f"({before_count - after_count}/{before_count} px)"
             )
 
-            valid = _erode_valid_mask(visible, k_rim)
+            valid = _erode_valid_mask(visible, k_erode)
             inv_z = _outward_fill(inv_z, valid)
             z_filled = (1.0 / inv_z).astype(np.float32)
             plate_filled = _fill_plate_color(plate, visible)
 
-        # 6. Median, grid downsample, clamp
+        # 7. Median, grid downsample, clamp
         z_med = cv2.medianBlur(z_filled.astype(np.float32), 5)
         inv_z_full = (1.0 / z_med).astype(np.float32)
         inv_z_grid = cv2.resize(
@@ -1008,58 +860,6 @@ def cmd_pack(args: argparse.Namespace) -> None:
         clamp_sel = (alpha_grid < 0.98) & (inv_z_grid < clamp_floor)
         clamped_count = int(clamp_sel.sum())
         inv_z_grid = np.where(clamp_sel, clamp_floor, inv_z_grid)
-
-        # 7. Drop grid triangles straddling the band mask or spanning a depth jump
-        if far_solid and is_farthest:
-            dropped_tris = 0
-        else:
-            vis_grid = visible[np.ix_(v_py, v_px)]
-            v00 = vis_grid[:-1, :-1]
-            v10 = vis_grid[1:, :-1]
-            v01 = vis_grid[:-1, 1:]
-            v11 = vis_grid[1:, 1:]
-
-            a_in = v00 & v10 & v01
-            b_in = v10 & v11 & v01
-            a_active = v00 | v10 | v01
-            b_active = v10 | v11 | v01
-
-            d00 = inv_z_grid[:-1, :-1]
-            d10 = inv_z_grid[1:, :-1]
-            d01 = inv_z_grid[:-1, 1:]
-            d11 = inv_z_grid[1:, 1:]
-
-            a_max = np.maximum(np.maximum(d00, d10), d01)
-            a_min = np.minimum(np.minimum(d00, d10), d01)
-            a_ratio = a_max / np.maximum(a_min, 1e-12)
-
-            b_max = np.maximum(np.maximum(d10, d11), d01)
-            b_min = np.minimum(np.minimum(d10, d11), d01)
-            b_ratio = b_max / np.maximum(b_min, 1e-12)
-
-            if is_farthest:
-                near_out_g = cv2.dilate((~vis_grid).astype(np.uint8), k_grid_edge) > 0
-                cell_near_edge = (
-                    near_out_g[:-1, :-1]
-                    | near_out_g[1:, :-1]
-                    | near_out_g[:-1, 1:]
-                    | near_out_g[1:, 1:]
-                )
-                z_ratio_thresh = np.where(cell_near_edge, 1.03, 1.12)
-            else:
-                z_ratio_thresh = 1.03
-
-            a_drop = (~a_in) | (a_ratio > z_ratio_thresh)
-            b_drop = (~b_in) | (b_ratio > z_ratio_thresh)
-            dropped_tris = int((a_active & a_drop).sum() + (b_active & b_drop).sum())
-
-            tri_dropped = np.where(
-                in_tri_a,
-                a_drop[cell_gy[:, None], cell_gx[None, :]],
-                b_drop[cell_gy[:, None], cell_gx[None, :]],
-            )
-            alpha_u8[tri_dropped] = 0
-            visible = alpha_u8 > 127
 
         depth_u16 = np.clip(
             np.round(65535.0 * inv_z_grid / inv_max), 0, 65535
@@ -1087,60 +887,37 @@ def cmd_pack(args: argparse.Namespace) -> None:
         )
         print(
             f"[pack] layer {k}: coverage={coverage:.4f} z_median={z_median:.2f}m "
-            f"clamped={clamped_count} rim_refilled={rim_refilled} dropped_tris={dropped_tris}"
+            f"clamped={clamped_count}"
         )
 
-    # g. Sky plate & background colour: use painted sky inside dilated land margin
-    #    (29 px ellipse + 4 px = 37 px ellipse), or pure-sky row interpolation fallback,
-    #    feathered outside the dilated land margin.
-    painted_frac = 0.0
-    fallback_frac = 0.0
-    sky_source = "none"
+    # g. Sky plate & background colour (synthesized from wide.png and masks/sky.png)
     if has_sky:
-        k_sky_margin = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (37, 37))
-        dilated_land = cv2.dilate(land_mask.astype(np.uint8), k_sky_margin) > 0
+        k_sky_erode4 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
+        kept_sky = cv2.erode(sky_mask.astype(np.uint8), k_sky_erode4) > 0
+        if not np.any(kept_sky):
+            kept_sky = sky_mask.copy()
+
+        _, sky_indices = distance_transform_edt(~kept_sky, return_indices=True)
+        sky_ext = wide[sky_indices[0], sky_indices[1]].astype(np.float32)
+
+        haze_sigma = max(1.0, 0.025 * w)
+        sky_blurred = cv2.GaussianBlur(
+            sky_ext, (0, 0), sigmaX=haze_sigma, sigmaY=haze_sigma
+        )
+
         dist_out_sky = cv2.distanceTransform(
-            (~dilated_land).astype(np.uint8), cv2.DIST_L2, 5
+            (~kept_sky).astype(np.uint8), cv2.DIST_L2, 5
         )
-        sky_feather = 7.0
-        sky_blend = np.clip(1.0 - dist_out_sky / sky_feather, 0.0, 1.0).astype(
-            np.float32
-        )
-
-        sky_candidates = [
-            work / "plates" / "sky.png",
-            work / "plates" / "sky_out.png",
-            work / "plates" / "sky_painted.png",
-            work / "inpaint" / "sky_out.png",
-            work / "inpaint" / "sky.png",
-            work / "inpaint" / "sky_painted.png",
-            work / "sky.png",
-            work / "sky_out.png",
-            work / "sky_painted.png",
-        ]
-        sky_inpaint_path = next((p for p in sky_candidates if p.is_file()), None)
-
-        if sky_inpaint_path is not None:
-            with Image.open(sky_inpaint_path) as im:
-                im = ImageOps.exif_transpose(im).convert("RGB")
-                if im.size != (w, h):
-                    im = im.resize((w, h), Image.Resampling.LANCZOS)
-                sky_fill = np.asarray(im, dtype=np.float32)
-            painted_frac = float(np.mean(dilated_land))
-            sky_source = str(sky_inpaint_path)
-        else:
-            sky_fill = _build_sky_row_fill(wide, dilated_land, sky_mask)
-            fallback_frac = float(np.mean(dilated_land))
-            sky_source = "fallback"
-
+        haze_alpha = np.clip(dist_out_sky / 24.0, 0.0, 1.0)
         sky_f = (
-            sky_blend[:, :, None] * sky_fill
-            + (1.0 - sky_blend[:, :, None]) * wide.astype(np.float32)
+            (1.0 - haze_alpha[:, :, None]) * sky_ext
+            + haze_alpha[:, :, None] * sky_blurred
         )
         sky_plate = np.clip(np.round(sky_f), 0, 255).astype(np.uint8)
 
-        if np.any(dilated_land):
-            bg_rgb = [int(round(v)) for v in sky_f[dilated_land].mean(axis=0)]
+        filled_mask = ~kept_sky
+        if np.any(filled_mask):
+            bg_rgb = [int(round(v)) for v in sky_f[filled_mask].mean(axis=0)]
         else:
             bg_rgb = [int(round(v)) for v in sky_f.mean(axis=(0, 1))]
 
@@ -1162,11 +939,6 @@ def cmd_pack(args: argparse.Namespace) -> None:
         top_rows = max(1, int(round(h * 0.05)))
         bg_rgb = [int(round(v)) for v in wide[:top_rows, :, :].mean(axis=(0, 1))]
         sky_meta = None
-
-    print(
-        f"[pack] sky texture: source={sky_source} painted_frac={painted_frac:.4f} "
-        f"fallback_frac={fallback_frac:.4f} thin_to_land={thin_to_land}"
-    )
 
     # h. Pivot depth (central third of photo_box, nearest visible land surface)
     x0, y0, x1, y1 = photo_box
