@@ -1,0 +1,724 @@
+#!/usr/bin/env python3
+"""Relief-layers pipeline CLI: canvas, merge, depth, split, pack."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import time
+from pathlib import Path
+
+import cv2
+import numpy as np
+from PIL import Image, ImageOps
+from scipy.ndimage import distance_transform_edt
+
+
+def _even(val: float) -> int:
+    return max(2, int(round(val / 2.0)) * 2)
+
+
+def _load_rgb(path: Path) -> np.ndarray:
+    with Image.open(path) as im:
+        im = ImageOps.exif_transpose(im).convert("RGB")
+        return np.asarray(im, dtype=np.uint8)
+
+
+def _load_gray(path: Path) -> np.ndarray:
+    with Image.open(path) as im:
+        return np.asarray(im.convert("L"), dtype=np.uint8)
+
+
+def _save_rgb(path: Path, arr: np.ndarray, quality: int | None = None) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    im = Image.fromarray(arr.astype(np.uint8), mode="RGB")
+    if quality is not None:
+        im.save(path, quality=quality)
+    else:
+        im.save(path)
+
+
+def _save_gray(path: Path, arr: np.ndarray) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(arr.astype(np.uint8), mode="L").save(path)
+
+
+def _is_near_magenta(rgb_u8: np.ndarray, tol: int = 40) -> np.ndarray:
+    arr = rgb_u8.astype(np.int16)
+    return (
+        (np.abs(arr[:, :, 0] - 255) <= tol)
+        & (np.abs(arr[:, :, 1] - 0) <= tol)
+        & (np.abs(arr[:, :, 2] - 255) <= tol)
+    )
+
+
+def cmd_canvas(args: argparse.Namespace) -> None:
+    photo_path = Path(args.photo)
+    work = Path(args.work)
+    work.mkdir(parents=True, exist_ok=True)
+
+    parts = args.aspect.split(":")
+    if len(parts) != 2:
+        raise ValueError(f"Invalid aspect ratio '{args.aspect}', expected W:H (e.g. 16:9)")
+    aw, ah = float(parts[0]), float(parts[1])
+    if aw <= 0 or ah <= 0:
+        raise ValueError(f"Aspect ratio must be positive: '{args.aspect}'")
+    aspect = aw / ah
+
+    canvas_w = _even(args.canvas_width)
+    canvas_h = _even(canvas_w / aspect)
+
+    with Image.open(photo_path) as im:
+        im = ImageOps.exif_transpose(im).convert("RGB")
+        orig_w, orig_h = im.size
+        scale = (canvas_w / args.width_scale) / orig_w
+        if orig_h * scale > canvas_h:
+            scale = canvas_h / orig_h
+        photo_w = min(canvas_w, _even(orig_w * scale))
+        photo_h = min(canvas_h, _even(orig_h * scale))
+        resized = im.resize((photo_w, photo_h), Image.Resampling.LANCZOS)
+        photo_arr = np.asarray(resized, dtype=np.uint8)
+
+    x0 = (canvas_w - photo_w) // 2
+    y0 = (canvas_h - photo_h) // 2
+    x1 = x0 + photo_w
+    y1 = y0 + photo_h
+
+    canvas = np.empty((canvas_h, canvas_w, 3), dtype=np.uint8)
+    canvas[:, :] = (255, 0, 255)
+    canvas[y0:y1, x0:x1] = photo_arr
+
+    mask = np.full((canvas_h, canvas_w), 255, dtype=np.uint8)
+    mask[y0:y1, x0:x1] = 0
+
+    _save_rgb(work / "canvas_in.png", canvas)
+    _save_gray(work / "canvas_mask.png", mask)
+
+    meta = {
+        "canvas_w": canvas_w,
+        "canvas_h": canvas_h,
+        "photo_box": [x0, y0, x1, y1],
+        "photo_w": photo_w,
+        "photo_h": photo_h,
+    }
+    (work / "canvas.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    print(
+        f"[canvas] {canvas_w}x{canvas_h}, photo {photo_w}x{photo_h} "
+        f"at box [{x0}, {y0}, {x1}, {y1}]"
+    )
+
+
+def cmd_merge(args: argparse.Namespace) -> None:
+    gen_path = Path(args.generated)
+    base_path = Path(args.base)
+    mask_path = Path(args.mask)
+    out_path = Path(args.out)
+    feather = float(args.feather)
+
+    base_u8 = _load_rgb(base_path)
+    h, w = base_u8.shape[:2]
+
+    with Image.open(gen_path) as im:
+        im = ImageOps.exif_transpose(im).convert("RGB")
+        if im.size != (w, h):
+            im = im.resize((w, h), Image.Resampling.LANCZOS)
+        gen_u8 = np.asarray(im, dtype=np.uint8)
+
+    with Image.open(mask_path) as im:
+        im = im.convert("L")
+        if im.size != (w, h):
+            im = im.resize((w, h), Image.Resampling.NEAREST)
+        mask_u8 = np.asarray(im, dtype=np.uint8)
+
+    base = base_u8.astype(np.float32)
+    gen = gen_u8.astype(np.float32)
+
+    mask_bin = mask_u8 > 127
+    base_magenta = _is_near_magenta(base_u8, tol=40)
+    unmasked = (~mask_bin) & (~base_magenta)
+
+    gains = [1.0, 1.0, 1.0]
+    offsets = [0.0, 0.0, 0.0]
+    gen_matched = gen.copy()
+
+    if int(unmasked.sum()) >= 10:
+        for c in range(3):
+            gv = gen[unmasked, c].astype(np.float64)
+            bv = base[unmasked, c].astype(np.float64)
+            gm = float(gv.mean())
+            bm = float(bv.mean())
+            var_g = float(np.mean((gv - gm) ** 2))
+            if var_g > 1e-6:
+                cov = float(np.mean((gv - gm) * (bv - bm)))
+                gain = float(np.clip(cov / var_g, 0.8, 1.25))
+            else:
+                gain = 1.0
+            offset = float(bm - gain * gm)
+            gains[c] = gain
+            offsets[c] = offset
+            gen_matched[:, :, c] = np.clip(gain * gen[:, :, c] + offset, 0.0, 255.0)
+        mad = float(np.mean(np.abs(gen_matched[unmasked] - base[unmasked])))
+    else:
+        mad = 0.0
+
+    # Keep alpha=1 everywhere inside the mask or where base is magenta so base
+    # magenta can never blend into the output; feather outward into non-magenta base.
+    effective_mask = mask_bin | base_magenta
+    if feather > 0.0:
+        dist_out = cv2.distanceTransform(
+            (~effective_mask).astype(np.uint8), cv2.DIST_L2, 5
+        )
+        alpha = np.clip(1.0 - dist_out / feather, 0.0, 1.0)
+    else:
+        alpha = effective_mask.astype(np.float32)
+
+    alpha[effective_mask] = 1.0
+    out = alpha[:, :, None] * gen_matched + (1.0 - alpha[:, :, None]) * base
+    out_u8 = np.clip(np.round(out), 0, 255).astype(np.uint8)
+
+    leak_count = int(_is_near_magenta(out_u8, tol=40).sum())
+    if leak_count > 0:
+        raise RuntimeError(
+            f"Magenta leak detected in merged output: {leak_count} pixels within 40 of (255, 0, 255)"
+        )
+
+    _save_rgb(out_path, out_u8)
+    print(
+        f"[merge] gains=({gains[0]:.4f}, {gains[1]:.4f}, {gains[2]:.4f}) "
+        f"offsets=({offsets[0]:.2f}, {offsets[1]:.2f}, {offsets[2]:.2f}) "
+        f"unmasked_mad={mad:.3f}"
+    )
+
+
+def cmd_depth(args: argparse.Namespace) -> None:
+    import onnxruntime as ort
+
+    t0 = time.perf_counter()
+    img_path = Path(args.image)
+    out_npy = Path(args.out)
+    model_path = Path(args.model)
+
+    rgb = _load_rgb(img_path)
+    orig_h, orig_w = rgb.shape[:2]
+
+    scale = float(args.long_side) / max(orig_w, orig_h)
+    in_w = max(14, int(round((orig_w * scale) / 14.0)) * 14)
+    in_h = max(14, int(round((orig_h * scale) / 14.0)) * 14)
+
+    resized = cv2.resize(rgb, (in_w, in_h), interpolation=cv2.INTER_CUBIC)
+    x = resized.astype(np.float32) / 255.0
+    mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
+    std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+    x = (x - mean) / std
+    x = np.ascontiguousarray(np.transpose(x, (2, 0, 1))[None, ...], dtype=np.float32)
+
+    sess = ort.InferenceSession(str(model_path), providers=["CPUExecutionProvider"])
+    input_name = sess.get_inputs()[0].name
+    raw_out = sess.run(None, {input_name: x})[0]
+    pred = np.squeeze(raw_out).astype(np.float32)
+    if pred.ndim != 2:
+        raise RuntimeError(f"Unexpected depth output shape: {raw_out.shape}")
+
+    disp = cv2.resize(pred, (orig_w, orig_h), interpolation=cv2.INTER_CUBIC).astype(
+        np.float32
+    )
+
+    out_npy.parent.mkdir(parents=True, exist_ok=True)
+    np.save(out_npy, disp)
+
+    d_min = float(disp.min())
+    d_max = float(disp.max())
+    if d_max > d_min:
+        vis = (disp - d_min) / (d_max - d_min)
+    else:
+        vis = np.zeros_like(disp)
+    vis_u8 = np.clip(np.round(vis * 255.0), 0, 255).astype(np.uint8)
+    preview_path = out_npy.with_suffix(".png")
+    _save_gray(preview_path, vis_u8)
+
+    elapsed = time.perf_counter() - t0
+    print(
+        f"[depth] {orig_w}x{orig_h} (net {in_w}x{in_h}) "
+        f"min={d_min:.4f} max={d_max:.4f} time={elapsed:.2f}s"
+    )
+
+
+def _kmeans_1d(values: np.ndarray, k: int, iters: int = 20) -> np.ndarray:
+    qs = np.linspace(0.5 / k, 1.0 - 0.5 / k, k)
+    centres = np.quantile(values, qs).astype(np.float64)
+    for _ in range(iters):
+        centres.sort()
+        mids = 0.5 * (centres[:-1] + centres[1:])
+        assign = np.searchsorted(mids, values)
+        for c in range(k):
+            sel = values[assign == c]
+            if sel.size > 0:
+                centres[c] = float(sel.mean())
+    centres.sort()
+    return centres
+
+
+def cmd_split(args: argparse.Namespace) -> None:
+    work = Path(args.work)
+    wide = _load_rgb(work / "wide.png")
+    disp = np.load(work / "disp_wide.npy").astype(np.float32)
+    h, w = disp.shape
+    if wide.shape[:2] != (h, w):
+        raise ValueError(
+            f"wide.png shape {wide.shape[:2]} does not match disp_wide.npy {(h, w)}"
+        )
+
+    disp_lo = float(np.percentile(disp, 0.5))
+    disp_hi = float(np.percentile(disp, 99.5))
+    if disp_hi <= disp_lo:
+        raise ValueError(f"Degenerate disparity range: lo={disp_lo}, hi={disp_hi}")
+
+    disp_norm = np.clip((disp - disp_lo) / (disp_hi - disp_lo), 0.0, 1.0).astype(
+        np.float32
+    )
+    np.save(work / "disp_norm.npy", disp_norm)
+
+    # Sky mask
+    if args.sky == "auto":
+        top_h = max(1, int(round(h * 0.4)))
+        top_u8 = np.clip(np.round(disp_norm[:top_h, :] * 255.0), 0, 255).astype(np.uint8)
+        otsu_val, _ = cv2.threshold(top_u8, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        sky_threshold = float(np.clip(otsu_val / 255.0, 0.02, 0.2))
+
+        cand = (disp_norm < sky_threshold).astype(np.uint8)
+        _, cc_labels = cv2.connectedComponents(cand, connectivity=8)
+        top_labels = [int(v) for v in np.unique(cc_labels[0, :]) if v != 0]
+        sky_u8 = np.isin(cc_labels, top_labels).astype(np.uint8) * 255
+
+        k9 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
+        sky_u8 = cv2.morphologyEx(sky_u8, cv2.MORPH_CLOSE, k9)
+
+        inv = (sky_u8 == 0).astype(np.uint8)
+        n_inv, inv_labels, inv_stats, _ = cv2.connectedComponentsWithStats(
+            inv, connectivity=8
+        )
+        min_hole_area = 0.005 * h * w
+        for lbl in range(1, n_inv):
+            if inv_stats[lbl, cv2.CC_STAT_AREA] < min_hole_area:
+                sky_u8[inv_labels == lbl] = 255
+
+        sky_frac = float(np.mean(sky_u8 > 0))
+        if sky_frac < 0.02:
+            sky_mask = np.zeros((h, w), dtype=bool)
+            sky_frac = 0.0
+            sky_threshold = 0.0
+        else:
+            sky_mask = sky_u8 > 0
+    else:
+        sky_mask = np.zeros((h, w), dtype=bool)
+        sky_frac = 0.0
+        sky_threshold = 0.0
+
+    land_mask = ~sky_mask
+    land_disp = disp_norm[land_mask]
+    if land_disp.size == 0:
+        raise ValueError("No land pixels remain after sky segmentation")
+
+    log_land = np.log(land_disp.astype(np.float64) + 0.05)
+
+    n = int(args.bands)
+    if n < 1:
+        raise ValueError("--bands must be >= 1")
+
+    thresholds: list[float] = []
+    while n >= 1:
+        if n == 1:
+            thresholds = []
+            break
+        centres = _kmeans_1d(log_land, n, iters=20)
+        log_mids = 0.5 * (centres[:-1] + centres[1:])
+        cand_thresh = [float(np.exp(m) - 0.05) for m in log_mids]
+        idx = np.searchsorted(cand_thresh, land_disp)
+        band_assign = (n - 1) - idx
+        land_fracs = [float(np.mean(band_assign == k)) for k in range(n)]
+        if min(land_fracs) >= args.min_band_frac:
+            thresholds = cand_thresh
+            break
+        print(
+            f"[split] n={n} had min band frac {min(land_fracs):.4f} < {args.min_band_frac}; retrying with {n - 1}"
+        )
+        n -= 1
+
+    # Assign label image: 0..n-1 for land (0 = nearest), sky filled with n-1 before
+    # median filtering so sky border does not inject invalid labels, then restored.
+    idx_full = np.searchsorted(thresholds, disp_norm) if n > 1 else np.zeros((h, w), dtype=np.int64)
+    label_img = ((n - 1) - idx_full).astype(np.uint8)
+    label_img[sky_mask] = n - 1
+    label_img = cv2.medianBlur(label_img, 7)
+    label_img[sky_mask] = 255
+
+    masks_dir = work / "masks"
+    inpaint_dir = work / "inpaint"
+    masks_dir.mkdir(parents=True, exist_ok=True)
+    inpaint_dir.mkdir(parents=True, exist_ok=True)
+
+    band_masks: list[np.ndarray] = []
+    band_fracs: list[float] = []
+    for k in range(n):
+        bm = (label_img == k).astype(np.uint8) * 255
+        band_masks.append(bm)
+        band_fracs.append(float(np.mean(label_img == k)))
+        _save_gray(masks_dir / f"band_{k}.png", bm)
+
+    _save_gray(masks_dir / "sky.png", sky_mask.astype(np.uint8) * 255)
+
+    split_meta = {
+        "bands": n,
+        "thresholds": thresholds,
+        "sky_threshold": sky_threshold,
+        "band_fracs": band_fracs,
+        "sky_frac": sky_frac,
+        "disp_lo": disp_lo,
+        "disp_hi": disp_hi,
+    }
+    (work / "split.json").write_text(
+        json.dumps(split_meta, indent=2) + "\n", encoding="utf-8"
+    )
+
+    k_band = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (21, 21))
+    for k in range(1, n):
+        nearer = np.zeros((h, w), dtype=np.uint8)
+        for j in range(k):
+            nearer |= band_masks[j]
+        dilated = cv2.dilate(nearer, k_band)
+        inp = wide.copy()
+        inp[dilated > 0] = (255, 0, 255)
+        _save_rgb(inpaint_dir / f"band_{k}_in.png", inp)
+        _save_gray(inpaint_dir / f"band_{k}_mask.png", dilated)
+
+    if sky_frac > 0.0:
+        k_sky = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (29, 29))
+        land_u8 = land_mask.astype(np.uint8) * 255
+        dilated_land = cv2.dilate(land_u8, k_sky)
+        sky_inp = wide.copy()
+        sky_inp[dilated_land > 0] = (255, 0, 255)
+        _save_rgb(inpaint_dir / "sky_in.png", sky_inp)
+        _save_gray(inpaint_dir / "sky_mask.png", dilated_land)
+
+    # Preview at half size with tinted bands and untouched sky
+    palette = [
+        (255, 70, 70),
+        (255, 180, 40),
+        (60, 220, 90),
+        (40, 190, 255),
+        (180, 90, 255),
+        (255, 100, 200),
+    ]
+    preview = wide.astype(np.float32)
+    for k in range(n):
+        col = np.array(palette[k % len(palette)], dtype=np.float32)
+        sel = label_img == k
+        preview[sel] = 0.65 * preview[sel] + 0.35 * col
+    preview_u8 = np.clip(np.round(preview), 0, 255).astype(np.uint8)
+    preview_half = cv2.resize(
+        preview_u8, (max(1, w // 2), max(1, h // 2)), interpolation=cv2.INTER_AREA
+    )
+    _save_rgb(work / "split_preview.jpg", preview_half, quality=88)
+
+    print(
+        f"[split] bands={n} thresholds={[round(t, 4) for t in thresholds]} "
+        f"sky_thresh={sky_threshold:.4f} sky_frac={sky_frac:.4f} "
+        f"band_fracs={[round(f, 4) for f in band_fracs]}"
+    )
+
+
+def _fit_disparity_affine(
+    d_src: np.ndarray, d_ref: np.ndarray, mask: np.ndarray
+) -> tuple[float, float, float]:
+    x = d_src[mask].astype(np.float64)
+    y = d_ref[mask].astype(np.float64)
+    if x.size < 10:
+        raise ValueError(f"Too few pixels ({x.size}) to fit disparity scale")
+
+    def _lsq(xv: np.ndarray, yv: np.ndarray) -> tuple[float, float]:
+        xm = float(xv.mean())
+        ym = float(yv.mean())
+        vx = float(np.mean((xv - xm) ** 2))
+        if vx > 1e-12:
+            p_val = float(np.mean((xv - xm) * (yv - ym)) / vx)
+        else:
+            p_val = 1.0
+        q_val = float(ym - p_val * xm)
+        return p_val, q_val
+
+    p, q = _lsq(x, y)
+    res = np.abs(y - (p * x + q))
+    cutoff = float(np.percentile(res, 90.0))
+    keep = res <= cutoff
+    if int(keep.sum()) >= 10:
+        p, q = _lsq(x[keep], y[keep])
+
+    med_res = float(np.median(np.abs(y - (p * x + q))))
+    return p, q, med_res
+
+
+def cmd_pack(args: argparse.Namespace) -> None:
+    work = Path(args.work)
+    canvas_meta = json.loads((work / "canvas.json").read_text(encoding="utf-8"))
+    split_meta = json.loads((work / "split.json").read_text(encoding="utf-8"))
+
+    w = int(canvas_meta["canvas_w"])
+    h = int(canvas_meta["canvas_h"])
+    photo_box = [int(v) for v in canvas_meta["photo_box"]]
+    n = int(split_meta["bands"])
+    thresholds = [float(t) for t in split_meta["thresholds"]]
+    sky_threshold = float(split_meta["sky_threshold"])
+    sky_frac = float(split_meta["sky_frac"])
+
+    fov = float(args.fov)
+    near = float(args.near)
+    far = float(args.far)
+    grid_w = int(args.grid)
+    grid_h = int(round(grid_w * h / w))
+    edge_feather = float(args.edge_feather)
+
+    if near <= 0 or far <= near:
+        raise ValueError(f"Invalid near/far depths: near={near}, far={far}")
+    if fov <= 0 or fov >= 180:
+        raise ValueError(f"Invalid fov: {fov}")
+
+    wide = _load_rgb(work / "wide.png")
+    disp_norm = np.load(work / "disp_norm.npy").astype(np.float32)
+    sky_mask = _load_gray(work / "masks" / "sky.png") > 127
+    band_masks = [_load_gray(work / "masks" / f"band_{k}.png") > 127 for k in range(n)]
+    land_mask = ~sky_mask
+    has_sky = sky_frac > 0.0 and (work / "plates" / "sky.png").exists()
+
+    # a. Focal length in canvas pixels
+    photo_w = photo_box[2] - photo_box[0]
+    f_px = (photo_w / 2.0) / math.tan(math.radians(fov / 2.0))
+
+    # c. Metric mapping constants a, b
+    d_near = 1.0
+    d_far = float(np.percentile(disp_norm[land_mask], 0.5))
+    if d_far >= d_near - 1e-4:
+        raise ValueError(f"Degenerate land disparity: d_far={d_far} >= d_near={d_near}")
+    a = (1.0 / near - 1.0 / far) / (d_near - d_far)
+    b = (1.0 / near) - a * d_near
+
+    inv_z_min = 1.0 / (far * 1.5)
+    inv_z_max = 1.0 / (near * 0.8)
+    inv_max = inv_z_max
+
+    def _disp_to_z(d: np.ndarray) -> np.ndarray:
+        inv_z = np.clip(a * d + b, inv_z_min, inv_z_max)
+        return (1.0 / inv_z).astype(np.float32)
+
+    pack_dir = work / "pack"
+    pack_dir.mkdir(parents=True, exist_ok=True)
+
+    layers_meta: list[dict] = []
+
+    for k in range(n):
+        if k == 0:
+            plate = wide
+            d_fitted = disp_norm
+            raw_alpha = band_masks[0].astype(np.float32)
+        else:
+            plate = _load_rgb(work / "plates" / f"band_{k}.png")
+            d_raw = np.load(work / f"disp_band_{k}.npy").astype(np.float32)
+            inpaint_mask = _load_gray(work / "inpaint" / f"band_{k}_mask.png") > 127
+
+            # b. Fit d_norm = p * d_k + q over bands >= k (preferring unchanged pixels)
+            ge_mask = np.zeros((h, w), dtype=bool)
+            for j in range(k, n):
+                ge_mask |= band_masks[j]
+            unchanged = ge_mask & (~inpaint_mask)
+            fit_sel = unchanged if int(unchanged.sum()) >= 100 else ge_mask
+
+            p, q, med_res = _fit_disparity_affine(d_raw, disp_norm, fit_sel)
+            print(
+                f"[pack] band {k} disp fit: p={p:.6f} q={q:.6f} median_abs_res={med_res:.5f}"
+            )
+            d_fitted = (p * d_raw + q).astype(np.float32)
+
+            # d. Alpha mask
+            if k < n - 1:
+                t_low = thresholds[n - 2 - k]
+                raw_alpha = (d_fitted >= t_low).astype(np.float32)
+            else:
+                if has_sky:
+                    plate_sky = (d_fitted < sky_threshold) & (sky_mask | inpaint_mask)
+                    raw_alpha = (~plate_sky).astype(np.float32)
+                else:
+                    raw_alpha = np.ones((h, w), dtype=np.float32)
+
+        if edge_feather > 0.0:
+            alpha_f = cv2.GaussianBlur(
+                raw_alpha, (0, 0), sigmaX=edge_feather, sigmaY=edge_feather
+            )
+        else:
+            alpha_f = raw_alpha
+        alpha_u8 = np.clip(np.round(alpha_f * 255.0), 0, 255).astype(np.uint8)
+        visible = alpha_u8 > 127
+
+        # e. Metric depth, outward fill, 5px median, area-mean downsample of 1/z
+        z_map = _disp_to_z(d_fitted)
+        if not np.all(visible) and np.any(visible):
+            _, indices = distance_transform_edt(~visible, return_indices=True)
+            z_filled = z_map[indices[0], indices[1]]
+            plate_filled = plate[indices[0], indices[1]]
+        else:
+            z_filled = z_map.copy()
+            plate_filled = plate.copy()
+
+        z_med = cv2.medianBlur(z_filled.astype(np.float32), 5)
+        inv_z_full = (1.0 / z_med).astype(np.float32)
+        inv_z_grid = cv2.resize(
+            inv_z_full, (grid_w, grid_h), interpolation=cv2.INTER_AREA
+        )
+        depth_u16 = np.clip(
+            np.round(65535.0 * inv_z_grid / inv_max), 0, 65535
+        ).astype("<u2")
+
+        depth_name = f"layer_{k}_depth.bin"
+        color_name = f"layer_{k}.jpg"
+        alpha_name = f"layer_{k}_alpha.png"
+
+        depth_u16.tofile(pack_dir / depth_name)
+        _save_rgb(pack_dir / color_name, plate_filled, quality=90)
+        _save_gray(pack_dir / alpha_name, alpha_u8)
+
+        coverage = float(np.mean(visible))
+        z_median = float(np.median(z_map[visible])) if np.any(visible) else float(far)
+        layers_meta.append(
+            {
+                "k": k,
+                "color": color_name,
+                "alpha": alpha_name,
+                "depth": depth_name,
+                "z_median": z_median,
+                "coverage": coverage,
+            }
+        )
+        print(f"[pack] layer {k}: coverage={coverage:.4f} z_median={z_median:.2f}m")
+
+    # g. Sky plate & background colour
+    if has_sky:
+        sky_plate = _load_rgb(work / "plates" / "sky.png")
+        sh = sky_plate.shape[0]
+        low_rows = max(1, int(round(sh * 0.10)))
+        bg_rgb = [int(round(v)) for v in sky_plate[-low_rows:, :, :].mean(axis=(0, 1))]
+
+        flip = np.fliplr(sky_plate)
+        tiled = np.concatenate([flip, sky_plate, flip], axis=1)
+        th, tw = tiled.shape[:2]
+        if tw > 6144:
+            new_w = 6144
+            new_h = max(1, int(round(th * (6144.0 / tw))))
+            tiled = np.asarray(
+                Image.fromarray(tiled, mode="RGB").resize(
+                    (new_w, new_h), Image.Resampling.LANCZOS
+                ),
+                dtype=np.uint8,
+            )
+        _save_rgb(pack_dir / "sky.jpg", tiled, quality=88)
+        sky_meta = {"file": "sky.jpg", "tiles": 3}
+    else:
+        top_rows = max(1, int(round(h * 0.05)))
+        bg_rgb = [int(round(v)) for v in wide[:top_rows, :, :].mean(axis=(0, 1))]
+        sky_meta = None
+
+    # h. Pivot depth (central third of photo_box, nearest visible land surface)
+    x0, y0, x1, y1 = photo_box
+    pw = x1 - x0
+    ph = y1 - y0
+    cx0 = int(round(x0 + pw / 3.0))
+    cx1 = int(round(x0 + 2.0 * pw / 3.0))
+    cy0 = int(round(y0 + ph / 3.0))
+    cy1 = int(round(y0 + 2.0 * ph / 3.0))
+
+    z_wide = _disp_to_z(disp_norm)
+    roi_land = land_mask[cy0:cy1, cx0:cx1]
+    if np.any(roi_land):
+        pivot_z = float(np.median(z_wide[cy0:cy1, cx0:cx1][roi_land]))
+    else:
+        pivot_z = float(np.median(z_wide[land_mask]))
+
+    pack_meta = {
+        "canvas_w": w,
+        "canvas_h": h,
+        "photo_box": photo_box,
+        "f": f_px,
+        "fov_photo_deg": fov,
+        "grid_w": grid_w,
+        "grid_h": grid_h,
+        "inv_max": inv_max,
+        "near": near,
+        "far": far,
+        "layers": layers_meta,
+        "sky": sky_meta,
+        "background": bg_rgb,
+        "pivot_z": pivot_z,
+    }
+    (pack_dir / "pack.json").write_text(
+        json.dumps(pack_meta, indent=2) + "\n", encoding="utf-8"
+    )
+    print(
+        f"[pack] f={f_px:.2f}px grid={grid_w}x{grid_h} pivot_z={pivot_z:.2f}m bg={bg_rgb}"
+    )
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="relief.py",
+        description="Automated relief-layers pipeline for landscape photographs.",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_canvas = sub.add_parser("canvas", help="Place photo on a magenta canvas for outpainting.")
+    p_canvas.add_argument("photo", help="Path to input photograph.")
+    p_canvas.add_argument("work", help="Working directory.")
+    p_canvas.add_argument("--width-scale", type=float, default=1.7)
+    p_canvas.add_argument("--aspect", default="16:9")
+    p_canvas.add_argument("--canvas-width", type=int, default=2752)
+    p_canvas.set_defaults(func=cmd_canvas)
+
+    p_merge = sub.add_parser("merge", help="Colour-match and blend generated image into base.")
+    p_merge.add_argument("generated", help="Generated image from image model.")
+    p_merge.add_argument("base", help="Base image with magenta regions.")
+    p_merge.add_argument("mask", help="8-bit mask (white = painted region).")
+    p_merge.add_argument("out", help="Output merged image path.")
+    p_merge.add_argument("--feather", type=float, default=12.0)
+    p_merge.set_defaults(func=cmd_merge)
+
+    p_depth = sub.add_parser("depth", help="Run Depth Anything V2 ONNX model.")
+    p_depth.add_argument("image", help="Input RGB image.")
+    p_depth.add_argument("out", help="Output .npy path.")
+    p_depth.add_argument("--model", required=True, help="Path to ONNX model.")
+    p_depth.add_argument("--long-side", type=int, default=1036)
+    p_depth.set_defaults(func=cmd_depth)
+
+    p_split = sub.add_parser("split", help="Segment sky and land depth bands.")
+    p_split.add_argument("work", help="Working directory.")
+    p_split.add_argument("--bands", type=int, required=True, help="Target number of land bands.")
+    p_split.add_argument("--sky", choices=("auto", "none"), default="auto")
+    p_split.add_argument("--min-band-frac", type=float, default=0.06)
+    p_split.set_defaults(func=cmd_split)
+
+    p_pack = sub.add_parser("pack", help="Pack relief layers and metadata for web viewer.")
+    p_pack.add_argument("work", help="Working directory.")
+    p_pack.add_argument("--fov", type=float, required=True, help="Horizontal FOV of original photo (deg).")
+    p_pack.add_argument("--near", type=float, required=True, help="Nearest land depth (m).")
+    p_pack.add_argument("--far", type=float, required=True, help="Farthest land depth (m).")
+    p_pack.add_argument("--grid", type=int, default=640)
+    p_pack.add_argument("--edge-feather", type=float, default=3.0)
+    p_pack.set_defaults(func=cmd_pack)
+
+    return parser
+
+
+def main() -> None:
+    parser = build_parser()
+    args = parser.parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()
