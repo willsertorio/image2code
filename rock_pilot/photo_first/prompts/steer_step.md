@@ -9,7 +9,9 @@ Tool output of the last build:
 Your journal so far (your earlier steps and what came of them):
 {journal}
 
-First judge the scene: photo view against the photograph (should be nearly identical), then the orbited views (solid 3D landscape from a moved camera? holes, torn or rubber-sheet surfaces, cardboard edges, ghosts, flatness, empty frame edges, sky seams).
+First judge the scene: photo view against the photograph (should be nearly identical). Then DEPTH: between the fully left and fully right views, do near things slide clearly more than far things, as the real distances listed below require, while the subject stays in place? Then solidity: holes, torn or rubber-sheet surfaces, cardboard edges, ghosts, empty frame edges, sky seams, and whether buildings stay straight and rigid.
+
+Real geometry of this scene: {geometry}
 
 Then choose ONE action:
 - {"do": "settings", "settings": {...only the keys you change...}}: rebuild with new settings.
@@ -23,4 +25,4 @@ Then choose ONE action:
 ```json
 {"score": 0, "seen": "what you see, concretely, per view", "worst": "the single worst flaw", "why": "why this action", "action": {"do": "..."}}
 ```
-score is 0 to 10 for how convincing the scene is within its orbit (7 = showable).
+score is 0 to 10 for how convincing the scene is as a real 3D place within its orbit (7 = showable; a flat scene cannot score above 3).

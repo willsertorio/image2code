@@ -16,7 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 PF = ROOT / "photo_first"; P = PF / "prompts"; NEON = "google/gemini-4-neon"
 VIEWS = [("photo", "scene, photo view"), ("halfleft", "scene, orbited half-way left"), ("left", "scene, orbited fully left"),
          ("halfright", "scene, orbited half-way right"), ("right", "scene, orbited fully right"), ("high", "scene, from higher up")]
-KEYS = ("fov_deg", "relief", "bands", "style", "orbit_deg", "up_deg")
+KEYS = ("bands", "style", "orbit_deg", "up_deg")
 
 
 class ToolError(Exception):
@@ -73,26 +73,26 @@ def shots(html, out, views=None, extra="", suffix=""):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("scene"); ap.add_argument("--cap", type=float, default=5.0); ap.add_argument("--max-steps", type=int, default=8)
-    ap.add_argument("--depth-model", default="/home/user/depth_models/dav2_large.onnx"); a = ap.parse_args()
+    ap.add_argument("--depth-model", default="/home/user/depth_models/moge2_vitl_normal.onnx"); a = ap.parse_args()
     scene = (ROOT / a.scene).resolve(); W = scene / "relief"; run = Run(scene); photo = scene / "photo.png"; out = scene / "out"; out.mkdir(exist_ok=True)
     for d in ("", "plates", "inpaint", "masks", "pack", "shots", "code"): (W / d).mkdir(parents=True, exist_ok=True)
-    depth = lambda step, src, dst: tool(run, step, "depth", src, dst, "--model", a.depth_model)
+    depth = lambda step, src, dst: tool(run, step, "geometry", src, dst, "--model", a.depth_model)
 
     planp = W / "plan.json"
     if not planp.exists(): planp.write_text(json.dumps(steer(run, "plan", (P / "steer_plan.md").read_text(), [("the photograph", photo)]), indent=1))
-    plan = json.loads(planp.read_text()); st = {k: plan[k] for k in KEYS if k in plan}; st.setdefault("up_deg", 8); st.setdefault("style", "solid")
+    plan = json.loads(planp.read_text()); st = {k: plan[k] for k in KEYS if k in plan}; st.setdefault("up_deg", 4); st.setdefault("orbit_deg", 10); st.setdefault("style", "solid")
     if not (W / "wide.png").exists():
         o = tool(run, "canvas", "canvas", photo, W, "--crop", *plan["crop"]); print(o)
         if "no outpaint needed" not in o: print(paint(run, "outpaint", (P / "image_outpaint.md").read_text(), W / "canvas_in.png", W / "canvas_mask.png", W / "wide.png"))
     if not (W / "disp_wide.npy").exists(): depth("depth_wide", W / "wide.png", W / "disp_wide.npy")
     crop = W / "photo_crop.png"
 
-    journal = []; best = None; built = None
+    journal = []; best = None; built = None; geometry = ""
     if (W / "state.json").exists(): _s = json.loads((W / "state.json").read_text()); journal = _s.get("journal", []); best = _s.get("best")
     built = None; tool_out = ""; extra = []; last_code = None; html = out / "viewer_work.html"
 
     def build(step):
-        nonlocal built, tool_out
+        nonlocal built, tool_out, geometry
         if st.get("style") == "cutouts": st["bands"] = max(2, st["bands"])
         log = []
         if built != (st["bands"], st.get("style")):
@@ -102,8 +102,17 @@ def main():
             with cf.ThreadPoolExecutor(6) as ex: list(ex.map(lambda j: paint(run, *j), jobs))
             for k in range(1, sp["bands"]): depth(f"depth_band{k}_s{step}", W / "plates" / f"band_{k}.png", W / f"disp_band_{k}.npy")
             built = (st["bands"], st.get("style"))
-        D = 1000.0; wp = 2 * D * math.tan(math.radians(st["fov_deg"]) / 2); near = max(0.3 * D, D - 0.4 * st["relief"] * wp); far = D + 0.6 * st["relief"] * wp
-        log.append(tool(run, f"pack_s{step}", "pack", W, "--fov", st["fov_deg"], "--near", round(near, 1), "--far", round(far, 1), *(["--far-solid", "--flatten", 24, "--tear", 0.25] if st.get("style") == "cutouts" else [])))
+        # real geometry: lens and distances come from the geometry model, not from settings
+        import numpy as np
+        geo = json.loads((W / "disp_wide.json").read_text()); cj = json.loads((W / "canvas.json").read_text()); sp = json.loads((W / "split.json").read_text())
+        x0, y0, x1, y1 = cj["photo_box"]; fov = 2 * math.degrees(math.atan((x1 - x0) / (2 * geo["f_px"])))
+        dn = np.load(W / "disp_norm.npy"); lo, hi = sp["disp_lo"], sp["disp_hi"]; land = dn > max(sp.get("sky_threshold") or 0, 1e-4)
+        zof = lambda d: 1.0 / max(1e-6, lo + float(d) * (hi - lo)); near = zof(1.0); far = zof(np.percentile(dn[land], 0.5))
+        su, sv = plan.get("subject", [0.5, 0.6]); cr = plan["crop"]; px = int(x0 + (su - cr[0]) / (cr[2] - cr[0]) * (x1 - x0)); py = int(y0 + (sv - cr[1]) / (cr[3] - cr[1]) * (y1 - y0)); r = int(0.012 * dn.shape[1])
+        win = dn[max(0, py - r):py + r, max(0, px - r):px + r]; win = win[win > max(sp.get("sky_threshold") or 0, 1e-4)]; subj = zof(np.median(win)) if win.size else zof(np.median(dn[land]))
+        geometry = f"lens {fov:.0f} degrees across the comparison area; nearest land {near:.1f} m, subject {subj:.1f} m, farthest land {far:.1f} m; orbit pivot at the subject"
+        log.append(tool(run, f"pack_s{step}", "pack", W, "--fov", round(fov, 3), "--near", round(near, 3), "--far", round(far, 3), *(["--far-solid", "--flatten", 24, "--tear", 0.25] if st.get("style") == "cutouts" else [])))
+        pj = json.loads((W / "pack" / "pack.json").read_text()); pj["pivot_z"] = subj; (W / "pack" / "pack.json").write_text(json.dumps(pj))
         page(step); tool_out = "\n".join(log)[-2500:]
 
     def page(step, motion=None):
@@ -129,7 +138,7 @@ def main():
         sh = W / "shots" / f"s{step}"
         if not (sh / "photo.jpg").exists(): sh = max((p for p in (W / "shots").glob("s*") if (p / "photo.jpg").exists()), key=lambda p: p.stat().st_mtime)
         txt = (P / "steer_step.md").read_text()
-        for k, v in (("{step}", step), ("{max_steps}", a.max_steps), ("{spent}", f"{run.spent():.2f}"), ("{cap}", f"{a.cap:.2f}"), ("{settings}", json.dumps(st)), ("{tool_out}", tool_out or "(none)"),
+        for k, v in (("{step}", step), ("{max_steps}", a.max_steps), ("{spent}", f"{run.spent():.2f}"), ("{cap}", f"{a.cap:.2f}"), ("{settings}", json.dumps(st)), ("{geometry}", geometry), ("{tool_out}", tool_out or "(none)"),
                      ("{journal}", "\n".join(journal) or "(first step)"), ("{extra_images}", ", then what you asked for in your last step" if extra else "")): txt = txt.replace(k, str(v))
         before = []
         if pending_code and best:

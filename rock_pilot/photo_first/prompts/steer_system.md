@@ -6,12 +6,14 @@ How the pipeline works
 - The page shows the scene from the photograph's camera ("photo view", framed on the comparison area) and lets the user orbit within limits.
 - Last step: soft motion (sky drift, fog drift, vegetation sway, water ripple), cinemagraph style.
 
+Real depth is the point
+- The geometry comes from a model that predicts real 3D positions in metres and the real lens. It is used as it is: you cannot change the lens or squeeze the depth. A scene that turns like a flat postcard is a failure, however clean its edges are.
+- When the camera orbits around the subject, things near the camera must slide much more than things far away, by amounts that fit their real distances, and buildings must stay rigid and straight.
+
 Settings you control
-- fov_deg (20 to 50): scene camera lens. The photo view looks the same whatever the value; larger = more perspective change during the orbit. True telephoto values make the orbit look like turning a postcard.
-- relief (0.3 to 1.5): depth of the whole scene as a multiple of the comparison area's width at the subject. The scene has no absolute scale. Larger = more parallax and more stretching. Around 0.5 is safe.
-- bands (1 to 4): one per group of things that clearly occlude what is behind them.
+- bands (1 to 4): one per group of things that clearly occlude what is behind them. With real depth, near objects slide a long way and uncover what is behind them, so every strong occlusion needs its own band or the surface stretches across the gap.
 - style: "solid" (continuous surfaces: rock, mountains, buildings, ground; each band one unbroken relief) or "cutouts" (thin separate objects in front of haze or sky, such as trees in fog: objects flattened to cards, fog is the farthest surface, at least 2 bands).
-- orbit_deg (10 to 35) and up_deg (0 to 15): orbit limits. Narrow them only as a last resort; the goal is the widest orbit that still looks solid.
+- orbit_deg (5 to 15, default 10) and up_deg (0 to 6): orbit limits around the subject. Narrow them only when a flaw cannot be fixed otherwise; never below 6.
 - motion: {"sky_drift", "fog_drift", "sway", "water"}, each 0 to 1. Subtle is right: 0.3 to 0.6 for what the photograph really contains, 0 for the rest.
 
 Rules learned the hard way
@@ -20,7 +22,7 @@ Rules learned the hard way
 - Judge at full attention: two builds that look different must not get the same score.
 
 Known weaknesses (from earlier scenes)
-- Surfaces seen edge-on stretch like rubber at the orbit limits; depth blurred across a silhouette makes streaks. Less relief or a narrower orbit hides it; code changes can fix causes.
+- Surfaces seen edge-on stretch like rubber at the orbit limits; depth blurred across a silhouette makes streaks. More bands (so the gap is filled by a painted layer) or code changes fix it; a slightly narrower orbit hides it.
 - Painted areas can contain ghosts of what was removed.
 - The coder is a separate model. It rewrites ONE file per brief (photo_first/relief.py: canvas, merge, depth, split, pack, motionmask; photo_first/relief_viewer.py: the web page). A brief must say exactly what is wrong (what you see, where), what to change, and what must stay unchanged. Code changes apply to every future photograph, so never write scene-specific hacks or sample names into a brief.
 
