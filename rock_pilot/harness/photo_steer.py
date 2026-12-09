@@ -111,7 +111,7 @@ def main():
         su, sv = plan.get("subject", [0.5, 0.6]); cr = plan["crop"]; px = int(x0 + (su - cr[0]) / (cr[2] - cr[0]) * (x1 - x0)); py = int(y0 + (sv - cr[1]) / (cr[3] - cr[1]) * (y1 - y0)); r = int(0.012 * dn.shape[1])
         win = dn[max(0, py - r):py + r, max(0, px - r):px + r]; win = win[win > max(sp.get("sky_threshold") or 0, 1e-4)]; subj = zof(np.median(win)) if win.size else zof(np.median(dn[land]))
         geometry = f"lens {fov:.0f} degrees across the comparison area; nearest land {near:.1f} m, subject {subj:.1f} m, farthest land {far:.1f} m; orbit pivot at the subject"
-        log.append(tool(run, f"pack_s{step}", "pack", W, "--fov", round(fov, 3), "--near", round(near, 3), "--far", round(far, 3), *(["--far-solid", "--flatten", 24, "--tear", 0.25] if st.get("style") == "cutouts" else [])))
+        log.append(tool(run, f"pack_s{step}", "pack", W, "--fov", round(fov, 3), "--near", round(near, 3), "--far", round(far, 3), *(["--far-solid", "--flatten", 24, "--tear", 0.25, "--pieces"] if st.get("style") == "cutouts" else [])))
         pj = json.loads((W / "pack" / "pack.json").read_text()); pj["pivot_z"] = subj; (W / "pack" / "pack.json").write_text(json.dumps(pj))
         page(step); tool_out = "\n".join(log)[-2500:]
 
