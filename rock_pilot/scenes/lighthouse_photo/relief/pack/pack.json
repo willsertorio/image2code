@@ -3,41 +3,33 @@
   "canvas_h": 1548,
   "photo_box": [
     459,
-    162,
+    131,
     2293,
-    1385
+    1418
   ],
   "f": 2908.352433767066,
   "fov_photo_deg": 35.0,
   "grid_w": 640,
   "grid_h": 360,
-  "inv_max": 0.0013902791680569457,
-  "near": 899.1,
-  "far": 1151.3,
+  "inv_max": 0.0014303696075065797,
+  "near": 873.9,
+  "far": 1189.2,
   "layers": [
     {
       "k": 0,
       "color": "layer_0.jpg",
       "alpha": "layer_0_alpha.png",
       "depth": "layer_0_depth.bin",
-      "z_median": 944.4397583007812,
-      "coverage": 0.09216717181960218
+      "z_median": 1036.270263671875,
+      "coverage": 0.22820964597980892
     },
     {
       "k": 1,
       "color": "layer_1.jpg",
       "alpha": "layer_1_alpha.png",
       "depth": "layer_1_depth.bin",
-      "z_median": 1010.8781127929688,
-      "coverage": 0.26227836180217534
-    },
-    {
-      "k": 2,
-      "color": "layer_2.jpg",
-      "alpha": "layer_2_alpha.png",
-      "depth": "layer_2_depth.bin",
-      "z_median": 1042.87451171875,
-      "coverage": 0.40912646099993993
+      "z_median": 1101.058349609375,
+      "coverage": 0.4699110067003185
     }
   ],
   "sky": {
@@ -45,10 +37,9 @@
     "tiles": 3
   },
   "background": [
-    225,
-    175,
-    135
+    231,
+    184,
+    141
   ],
-  "pivot_z": 1101.2025146484375,
-  "motion_mask": "motion_mask.png"
+  "pivot_z": 1170.5303955078125
 }

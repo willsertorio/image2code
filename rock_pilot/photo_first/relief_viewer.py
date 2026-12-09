@@ -252,16 +252,23 @@ def build_html(
       border-color: rgba(255, 255, 255, 0.55);
     }}
   </style>
+  <script type="importmap">
+  {{
+    "imports": {{
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }}
+  }}
+  </script>
 </head>
 <body>
   <canvas id="viewport"></canvas>
   <div id="status">Loading...</div>
-  <div id="controls">
+  <div id="controls" class="hidden">
     <button type="button" data-action="photo">Photo</button>
     <button type="button" data-action="left">Left</button>
     <button type="button" data-action="right">Right</button>
     <button type="button" data-action="high">High</button>
-    <button type="button" data-action="sway" id="btn-sway">Sway</button>
     <button type="button" data-action="motion" id="btn-motion">Motion</button>
   </div>
 
@@ -269,15 +276,15 @@ def build_html(
   <script id="viewer-config" type="application/json">{config_json}</script>
 
   <script type="module">
-    import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+    import * as THREE from "three";
+    import {{ OrbitControls }} from "three/addons/controls/OrbitControls.js";
 
     window.__ready = false;
 
-    const SKY_FOLLOW = 0.8;
+    const SKY_FOLLOW = 0.5;
 
     const statusEl = document.getElementById("status");
     const controlsEl = document.getElementById("controls");
-    const swayBtn = document.getElementById("btn-sway");
     const motionBtn = document.getElementById("btn-motion");
     const canvas = document.getElementById("viewport");
 
@@ -293,10 +300,6 @@ def build_html(
     const prefersReducedMotion = Boolean(
       window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches
     );
-
-    if (params.get("ui") === "0") {{
-      controlsEl.classList.add("hidden");
-    }}
 
     const hasAnyMotion =
       MOTION_CFG.sky_drift > 0 ||
@@ -887,14 +890,14 @@ def build_html(
       return mesh;
     }}
 
-    function computeContainFovDeg(winW, winH) {{
+    function computeCoverFovDeg(winW, winH) {{
       const [x0, y0, x1, y1] = PACK.photo_box;
       const cx = PACK.canvas_w * 0.5;
       const cy = PACK.canvas_h * 0.5;
-      const halfW = Math.max(cx - x0, x1 - cx);
-      const halfH = Math.max(cy - y0, y1 - cy);
+      const halfW = Math.max(1.0, Math.min(cx - x0, x1 - cx));
+      const halfH = Math.max(1.0, Math.min(cy - y0, y1 - cy));
       const aspect = Math.max(1e-6, winW / Math.max(1, winH));
-      const tanHalfFov = Math.max(halfH, halfW / aspect) / PACK.f;
+      const tanHalfFov = Math.min(halfH, halfW / aspect) / PACK.f;
       return 2.0 * Math.atan(tanHalfFov) * (180.0 / Math.PI);
     }}
 
@@ -936,16 +939,12 @@ def build_html(
       const farPlane = Math.max(PACK.far * 10.0, PACK.pivot_z * 10.0, skyCornerDist * 2.0);
       const camera = new THREE.PerspectiveCamera(45, 1, nearPlane, farPlane);
 
-      let baseFovDeg = 45;
-      let currFovFactor = 1.0;
-
       function updateProjection() {{
         const w = Math.max(1, window.innerWidth);
         const h = Math.max(1, window.innerHeight);
         renderer.setSize(w, h, false);
         camera.aspect = w / h;
-        baseFovDeg = computeContainFovDeg(w, h);
-        camera.fov = baseFovDeg * currFovFactor;
+        camera.fov = computeCoverFovDeg(w, h);
         camera.updateProjectionMatrix();
       }}
       updateProjection();
@@ -1021,55 +1020,62 @@ def build_html(
         scene.add(mesh);
       }}
 
-      // Orbit state around pivot (0, 0, -pivot_z).
+      // OrbitControls around pivot (0, 0, -pivot_z).
       const pivotZ = PACK.pivot_z;
       const pivot = new THREE.Vector3(0, 0, -pivotZ);
       const orbitRad = degToRad(CFG.orbitDeg);
       const upRad = degToRad(CFG.upDeg);
       const downRad = degToRad(CFG.downDeg);
-      const minR = pivotZ * 0.7;
-      const maxR = pivotZ * 1.25;
+      const photoPolar = Math.PI * 0.5;
 
-      let currAz = 0;
-      let currEl = 0;
-      let currR = pivotZ;
-      let targetAz = 0;
-      let targetEl = 0;
-      let targetR = pivotZ;
+      camera.position.set(0, 0, 0);
+      camera.up.set(0, 1, 0);
 
-      let swayEnabled = viewParam === null && frozenTime === null;
-      let swayActive = false;
-      let swayPhase = 0;
-      const swayAmp = orbitRad * 0.6;
-      const swayPeakSpeed = degToRad(3.5);
-      const swayOmega = swayAmp > 1e-4 ? swayPeakSpeed / swayAmp : 0;
+      const controls = new OrbitControls(camera, canvas);
+      controls.target.copy(pivot);
+      controls.enablePan = false;
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.rotateSpeed = 0.35;
+      controls.zoomSpeed = 0.3;
+      controls.minAzimuthAngle = -orbitRad;
+      controls.maxAzimuthAngle = orbitRad;
+      controls.minPolarAngle = Math.max(0.001, photoPolar - upRad);
+      controls.maxPolarAngle = Math.min(Math.PI - 0.001, photoPolar + downRad);
+      controls.minDistance = pivotZ * 0.85;
+      controls.maxDistance = pivotZ * 1.1;
 
-      let lastInputSec = performance.now() * 0.001;
-      let transition = null;
+      const _spherical = new THREE.Spherical();
+      const _offset = new THREE.Vector3();
 
-      function syncSwayButton() {{
-        swayBtn.classList.toggle("active", swayEnabled);
+      function setCameraSpherical(r, phi, theta) {{
+        _spherical.set(r, phi, theta);
+        _offset.setFromSpherical(_spherical);
+        camera.position.copy(controls.target).add(_offset);
       }}
-      function syncMotionButton() {{
-        motionBtn.classList.toggle("active", motionEnabled);
+
+      function updateSky() {{
+        if (!skyMesh) return;
+        const az = controls.getAzimuthalAngle();
+        const el = photoPolar - controls.getPolarAngle();
+        skyMesh.position.copy(camera.position);
+        skyMesh.rotation.set(-el * SKY_FOLLOW, az * SKY_FOLLOW, 0, "YXZ");
       }}
-      syncSwayButton();
-      syncMotionButton();
 
       function presetAngles(name) {{
         switch (name) {{
           case "photo":
-            return {{ az: 0, el: 0, r: pivotZ }};
+            return {{ theta: 0, phi: photoPolar, r: pivotZ }};
           case "left":
-            return {{ az: -orbitRad, el: 0, r: pivotZ }};
+            return {{ theta: -orbitRad, phi: photoPolar, r: pivotZ }};
           case "right":
-            return {{ az: orbitRad, el: 0, r: pivotZ }};
+            return {{ theta: orbitRad, phi: photoPolar, r: pivotZ }};
           case "halfleft":
-            return {{ az: -orbitRad * 0.5, el: 0, r: pivotZ }};
+            return {{ theta: -orbitRad * 0.5, phi: photoPolar, r: pivotZ }};
           case "halfright":
-            return {{ az: orbitRad * 0.5, el: 0, r: pivotZ }};
+            return {{ theta: orbitRad * 0.5, phi: photoPolar, r: pivotZ }};
           case "high":
-            return {{ az: 0, el: upRad, r: pivotZ }};
+            return {{ theta: 0, phi: Math.max(0.001, photoPolar - upRad), r: pivotZ }};
           default:
             return null;
         }}
@@ -1078,55 +1084,39 @@ def build_html(
       if (viewParam !== null) {{
         const p = presetAngles(viewParam);
         if (p) {{
-          currAz = targetAz = p.az;
-          currEl = targetEl = p.el;
-          currR = targetR = p.r;
+          setCameraSpherical(p.r, p.phi, p.theta);
         }}
       }}
 
-      function applyCamera() {{
-        const rHoriz = currR * Math.cos(currEl);
-        camera.position.set(
-          rHoriz * Math.sin(currAz),
-          currR * Math.sin(currEl),
-          -pivotZ + rHoriz * Math.cos(currAz)
-        );
-        camera.up.set(0, 1, 0);
-        camera.lookAt(pivot);
-        if (skyMesh) {{
-          skyMesh.position.copy(camera.position);
-          skyMesh.rotation.set(-currEl * SKY_FOLLOW, currAz * SKY_FOLLOW, 0, "YXZ");
-        }}
-        const azFrac = orbitRad > 1e-6 ? Math.abs(currAz) / orbitRad : 0;
-        const elFrac = upRad > 1e-6 ? currEl / upRad : 0;
-        const t = clamp(Math.max(azFrac, elFrac, 0), 0, 1);
-        currFovFactor = 1.0 - 0.22 * t;
-        const nextFov = baseFovDeg * currFovFactor;
-        if (Math.abs(camera.fov - nextFov) > 1e-4) {{
-          camera.fov = nextFov;
-          camera.updateProjectionMatrix();
-        }}
-      }}
-      applyCamera();
+      controls.enableDamping = false;
+      controls.update();
+      controls.enableDamping = true;
+      updateSky();
 
-      function markInput() {{
-        lastInputSec = performance.now() * 0.001;
-        swayActive = false;
+      let transition = null;
+      controls.addEventListener("start", () => {{
+        transition = null;
+      }});
+
+      function syncMotionButton() {{
+        motionBtn.classList.toggle("active", motionEnabled);
       }}
+      syncMotionButton();
 
       function startPresetMove(name) {{
         const dest = presetAngles(name);
         if (!dest) return;
-        markInput();
+        _offset.copy(camera.position).sub(controls.target);
+        _spherical.setFromVector3(_offset);
         transition = {{
           startSec: performance.now() * 0.001,
           duration: 0.8,
-          fromAz: currAz,
-          fromEl: currEl,
-          fromR: currR,
-          toAz: dest.az,
-          toEl: dest.el,
+          fromR: _spherical.radius,
+          fromPhi: _spherical.phi,
+          fromTheta: _spherical.theta,
           toR: dest.r,
+          toPhi: dest.phi,
+          toTheta: dest.theta,
         }};
       }}
 
@@ -1134,21 +1124,7 @@ def build_html(
         const btn = e.target.closest("button[data-action]");
         if (!btn) return;
         const action = btn.dataset.action;
-        if (action === "sway") {{
-          swayEnabled = !swayEnabled;
-          syncSwayButton();
-          transition = null;
-          if (swayEnabled) {{
-            swayActive = true;
-            if (swayAmp > 1e-4) {{
-              swayPhase = Math.asin(clamp(currAz / swayAmp, -1, 1));
-            }}
-            lastInputSec = -999;
-          }} else {{
-            swayActive = false;
-            targetAz = currAz;
-          }}
-        }} else if (action === "motion") {{
+        if (action === "motion") {{
           motionEnabled = !motionEnabled;
           syncMotionButton();
         }} else {{
@@ -1156,68 +1132,12 @@ def build_html(
         }}
       }});
 
-      // Pointer drag (mouse + one-finger touch) and two-finger pinch zoom.
-      const pointers = new Map();
-      let prevPinchDist = null;
-
-      function getPinchDist() {{
-        const pts = Array.from(pointers.values());
-        if (pts.length < 2) return null;
-        const dx = pts[0].x - pts[1].x;
-        const dy = pts[0].y - pts[1].y;
-        return Math.hypot(dx, dy);
-      }}
-
-      canvas.addEventListener("pointerdown", (e) => {{
-        canvas.setPointerCapture(e.pointerId);
-        pointers.set(e.pointerId, {{ x: e.clientX, y: e.clientY }});
-        transition = null;
-        markInput();
-        if (pointers.size === 2) {{
-          prevPinchDist = getPinchDist();
+      window.addEventListener("keydown", (e) => {{
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === "h" || e.key === "H") {{
+          controlsEl.classList.toggle("hidden");
         }}
       }});
-
-      canvas.addEventListener("pointermove", (e) => {{
-        const prev = pointers.get(e.pointerId);
-        if (!prev) return;
-        const dx = e.clientX - prev.x;
-        const dy = e.clientY - prev.y;
-        prev.x = e.clientX;
-        prev.y = e.clientY;
-        transition = null;
-        markInput();
-
-        if (pointers.size === 1) {{
-          const scale = Math.min(window.innerWidth, window.innerHeight) || 800;
-          const sens = 1.6 / scale;
-          targetAz = clamp(targetAz - dx * sens, -orbitRad, orbitRad);
-          targetEl = clamp(targetEl + dy * sens, -downRad, upRad);
-        }} else if (pointers.size === 2) {{
-          const dist = getPinchDist();
-          if (prevPinchDist && dist && dist > 1) {{
-            targetR = clamp(targetR * (prevPinchDist / dist), minR, maxR);
-          }}
-          prevPinchDist = dist;
-        }}
-      }});
-
-      function releasePointer(e) {{
-        pointers.delete(e.pointerId);
-        if (pointers.size < 2) {{
-          prevPinchDist = null;
-        }}
-      }}
-      canvas.addEventListener("pointerup", releasePointer);
-      canvas.addEventListener("pointercancel", releasePointer);
-
-      canvas.addEventListener("wheel", (e) => {{
-        e.preventDefault();
-        transition = null;
-        markInput();
-        const factor = Math.exp(e.deltaY * 0.001);
-        targetR = clamp(targetR * factor, minR, maxR);
-      }}, {{ passive: false }});
 
       // Render loop.
       let lastFrameSec = performance.now() * 0.001;
@@ -1248,35 +1168,21 @@ def build_html(
         if (transition) {{
           const t = clamp((nowSec - transition.startSec) / transition.duration, 0, 1);
           const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-          currAz = transition.fromAz + (transition.toAz - transition.fromAz) * ease;
-          currEl = transition.fromEl + (transition.toEl - transition.fromEl) * ease;
-          currR = transition.fromR + (transition.toR - transition.fromR) * ease;
-          targetAz = currAz;
-          targetEl = currEl;
-          targetR = currR;
+          const r = transition.fromR + (transition.toR - transition.fromR) * ease;
+          const phi = transition.fromPhi + (transition.toPhi - transition.fromPhi) * ease;
+          const theta = transition.fromTheta + (transition.toTheta - transition.fromTheta) * ease;
+          setCameraSpherical(r, phi, theta);
+          controls.enableDamping = false;
+          controls.update();
+          controls.enableDamping = true;
           if (t >= 1) {{
             transition = null;
-            lastInputSec = nowSec;
           }}
         }} else {{
-          if (swayEnabled && pointers.size === 0 && (nowSec - lastInputSec) >= 4.0) {{
-            if (!swayActive) {{
-              swayActive = true;
-              if (swayAmp > 1e-4) {{
-                swayPhase = Math.asin(clamp(currAz / swayAmp, -1, 1));
-              }}
-            }}
-            swayPhase += swayOmega * dt;
-            targetAz = swayAmp * Math.sin(swayPhase);
-          }}
-
-          const damp = 1.0 - Math.exp(-10.0 * dt);
-          currAz += (targetAz - currAz) * damp;
-          currEl += (targetEl - currEl) * damp;
-          currR += (targetR - currR) * damp;
+          controls.update();
         }}
 
-        applyCamera();
+        updateSky();
         renderer.render(scene, camera);
 
         if (!window.__ready) {{

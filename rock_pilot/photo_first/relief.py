@@ -684,22 +684,142 @@ def cmd_pack(args: argparse.Namespace) -> None:
     )
     has_near_sky = bool(np.any(near_sky)) and (not far_solid)
 
-    def _fill_plate_color(plate_rgb: np.ndarray, vis_mask: np.ndarray) -> np.ndarray:
+    # Clean sky estimate & thin-part reassignment to land bands
+    sky_eroded12 = np.zeros((h, w), dtype=bool)
+    thin_masks = [np.zeros((h, w), dtype=bool) for _ in range(n)]
+    thin_groups_by_band: list[list[tuple[np.ndarray, np.ndarray, int, int]]] = [
+        [] for _ in range(n)
+    ]
+    thin_all = np.zeros((h, w), dtype=bool)
+
+    if has_sky:
+        k_sky_erode12 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 25))
+        sky_eroded12 = cv2.erode(sky_mask.astype(np.uint8), k_sky_erode12) > 0
+        if not np.any(sky_eroded12):
+            sky_eroded12 = sky_mask.copy()
+
+        sky_init = _outward_fill(wide, sky_eroded12)
+        k_med = max(31, int(round(0.015 * w)) | 1)
+        sky_med = cv2.medianBlur(sky_init, k_med).astype(np.float32)
+
+        sky_e12_f = sky_eroded12.astype(np.float32)
+        sigma_clean = max(12.0, k_med / 2.5)
+        num = cv2.GaussianBlur(
+            sky_med * sky_e12_f[:, :, None],
+            (0, 0),
+            sigmaX=sigma_clean,
+            sigmaY=sigma_clean,
+        )
+        den = cv2.GaussianBlur(
+            sky_e12_f, (0, 0), sigmaX=sigma_clean, sigmaY=sigma_clean
+        )
+        clean_sky = np.where(
+            den[:, :, None] > 1e-4,
+            num / np.maximum(den[:, :, None], 1e-4),
+            sky_med,
+        ).astype(np.float32)
+
+        band_owner = np.full((h, w), -1, dtype=np.int32)
+        for k in range(n):
+            band_owner[band_masks[k]] = k
+        any_band = band_owner >= 0
+
+        if np.any(any_band):
+            dist_to_land, nearest_land_idx = distance_transform_edt(
+                ~any_band, return_distances=True, return_indices=True
+            )
+            nearest_land_y, nearest_land_x = nearest_land_idx
+
+            wide_f = wide.astype(np.float32)
+            color_diff = np.max(np.abs(wide_f - clean_sky), axis=2)
+            cand = sky_mask & (color_diff > 22.0) & (dist_to_land <= 0.06 * w)
+
+            grad_mag = np.zeros((h, w), dtype=np.float32)
+            for c in range(3):
+                gx = cv2.Sobel(wide_f[:, :, c], cv2.CV_32F, 1, 0, ksize=3) * 0.125
+                gy = cv2.Sobel(wide_f[:, :, c], cv2.CV_32F, 0, 1, ksize=3) * 0.125
+                grad_mag = np.maximum(grad_mag, np.hypot(gx, gy))
+
+            n_cc, cc_labels, cc_stats, _ = cv2.connectedComponentsWithStats(
+                cand.astype(np.uint8), connectivity=8
+            )
+            max_group_area = 0.005 * h * w
+            near_thresh = 0.025 * w
+
+            for lbl in range(1, n_cc):
+                area = int(cc_stats[lbl, cv2.CC_STAT_AREA])
+                if area > max_group_area:
+                    continue
+                left = int(cc_stats[lbl, cv2.CC_STAT_LEFT])
+                top = int(cc_stats[lbl, cv2.CC_STAT_TOP])
+                bw = int(cc_stats[lbl, cv2.CC_STAT_WIDTH])
+                bh = int(cc_stats[lbl, cv2.CC_STAT_HEIGHT])
+
+                comp_tight = cc_labels[top : top + bh, left : left + bw] == lbl
+                dists = dist_to_land[top : top + bh, left : left + bw][comp_tight]
+                min_dist = float(dists.min())
+                max_dist = float(dists.max())
+                if not (min_dist <= 5.0 or max_dist <= near_thresh):
+                    continue
+
+                y0_b = max(0, top - 1)
+                y1_b = min(h, top + bh + 1)
+                x0_b = max(0, left - 1)
+                x1_b = min(w, left + bw + 1)
+                comp_box = (cc_labels[y0_b:y1_b, x0_b:x1_b] == lbl).astype(np.uint8)
+                boundary = (
+                    cv2.dilate(comp_box, k_dil3) ^ cv2.erode(comp_box, k_dil3)
+                ) > 0
+                mean_grad = (
+                    float(grad_mag[y0_b:y1_b, x0_b:x1_b][boundary].mean())
+                    if np.any(boundary)
+                    else 0.0
+                )
+                if mean_grad < 10.0:
+                    continue
+
+                rel_ys, rel_xs = np.nonzero(comp_tight)
+                ys = rel_ys + top
+                xs = rel_xs + left
+                best_i = int(np.argmin(dists))
+                py = int(ys[best_i])
+                px = int(xs[best_i])
+                ly = int(nearest_land_y[py, px])
+                lx = int(nearest_land_x[py, px])
+                owner_k = int(band_owner[ly, lx])
+                if 0 <= owner_k < n:
+                    thin_masks[owner_k][ys, xs] = True
+                    thin_all[ys, xs] = True
+                    thin_groups_by_band[owner_k].append((ys, xs, ly, lx))
+
+        for k in range(n):
+            print(
+                f"[pack] thin parts band {k}: groups={len(thin_groups_by_band[k])} "
+                f"frac={float(np.mean(thin_masks[k])):.6f}"
+            )
+
+    def _fill_plate_color(
+        plate_rgb: np.ndarray, vis_mask: np.ndarray, thin_mask: np.ndarray
+    ) -> np.ndarray:
         if has_near_sky:
             visible_in3 = cv2.erode(vis_mask.astype(np.uint8), k_color_erode3) > 0
-            color_src = np.where(near_sky, visible_in3, vis_mask) & (~sky_mask)
+            color_src = (
+                np.where(near_sky, visible_in3, vis_mask) & (~sky_mask)
+            ) | thin_mask
             if not np.any(color_src):
-                color_src = vis_mask & (~sky_mask)
+                color_src = (vis_mask & (~sky_mask)) | thin_mask
             if not np.any(color_src):
                 color_src = vis_mask
         else:
-            color_src = vis_mask
+            color_src = vis_mask | thin_mask
         return _outward_fill(plate_rgb, color_src)
 
     layers_meta: list[dict] = []
 
     for k in range(n):
         is_farthest = k == n - 1
+        thin_k = thin_masks[k]
+        has_thin_k = bool(np.any(thin_k))
 
         # 1. Fit disparity
         if k == 0:
@@ -723,6 +843,10 @@ def cmd_pack(args: argparse.Namespace) -> None:
             )
             d_fitted = (p * d_raw + q).astype(np.float32)
 
+        if k > 0 and has_thin_k:
+            plate = plate.copy()
+            plate[thin_k] = wide[thin_k]
+
         # 2. Metric depth (clamp farthest band <= far under --far-solid)
         z_map = _disp_to_z(d_fitted)
         if far_solid and is_farthest:
@@ -730,6 +854,9 @@ def cmd_pack(args: argparse.Namespace) -> None:
             inv_z_min_layer = 1.0 / far
         else:
             inv_z_min_layer = inv_z_min
+
+        for ys, xs, ly, lx in thin_groups_by_band[k]:
+            z_map[ys, xs] = z_map[ly, lx]
 
         # 3. Alpha mask (with --far-solid rule)
         if far_solid and is_farthest:
@@ -761,6 +888,10 @@ def cmd_pack(args: argparse.Namespace) -> None:
             eroded_raw = cv2.erode(raw_bool.astype(np.uint8), k_alpha_erode2) > 0
             raw_alpha = np.where(near_sky, eroded_raw, raw_bool).astype(np.float32)
 
+        # Add thin parts after sky-border erosion and before edge feather
+        if has_thin_k:
+            raw_alpha[thin_k] = 1.0
+
         if far_solid and is_farthest:
             alpha_f = raw_alpha
         elif edge_feather > 0.0:
@@ -774,8 +905,10 @@ def cmd_pack(args: argparse.Namespace) -> None:
 
         # 4. Outward fill (edge-trust erosion + EDT fill of depth and colour)
         valid = _erode_valid_mask(visible, k_erode)
+        if has_thin_k:
+            valid |= thin_k
         z_filled = _outward_fill(z_map, valid)
-        plate_filled = _fill_plate_color(plate, visible)
+        plate_filled = _fill_plate_color(plate, visible, thin_k)
 
         # 5. Flatten (guided filter on inverse depth + median of PX / 2)
         if flatten_px > 0.0:
@@ -787,9 +920,9 @@ def cmd_pack(args: argparse.Namespace) -> None:
             r_flat = max(1, int(round(flatten_px)))
             inv_z = _guided_filter(guide, inv_z, radius=r_flat, eps=0.0025)
             inv_z = np.clip(inv_z, inv_z_min_layer, inv_z_max).astype(np.float32)
-            k_med = int(round(flatten_px / 2.0))
-            if k_med >= 3:
-                inv_z = _median_filter_f32(inv_z, k_med)
+            k_med_flat = int(round(flatten_px / 2.0))
+            if k_med_flat >= 3:
+                inv_z = _median_filter_f32(inv_z, k_med_flat)
             z_filled = (1.0 / inv_z).astype(np.float32)
 
         # 6. Tear (cut far side of depth jumps, drop < 60 px islands, refill)
@@ -839,9 +972,11 @@ def cmd_pack(args: argparse.Namespace) -> None:
             )
 
             valid = _erode_valid_mask(visible, k_erode)
+            if has_thin_k:
+                valid |= thin_k
             inv_z = _outward_fill(inv_z, valid)
             z_filled = (1.0 / inv_z).astype(np.float32)
-            plate_filled = _fill_plate_color(plate, visible)
+            plate_filled = _fill_plate_color(plate, visible, thin_k)
 
         # 7. Median, grid downsample, clamp
         z_med = cv2.medianBlur(z_filled.astype(np.float32), 5)
@@ -890,10 +1025,17 @@ def cmd_pack(args: argparse.Namespace) -> None:
             f"clamped={clamped_count}"
         )
 
-    # g. Sky plate & background colour (synthesized from wide.png and masks/sky.png)
+    # g. Sky plate & background colour (synthesized from cleaned sky and 12 px eroded mask)
     if has_sky:
-        k_sky_erode4 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
-        kept_sky = cv2.erode(sky_mask.astype(np.uint8), k_sky_erode4) > 0
+        k_ring3 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+        thin_ring = (
+            (cv2.dilate(thin_all.astype(np.uint8), k_ring3) > 0)
+            if np.any(thin_all)
+            else np.zeros((h, w), dtype=bool)
+        )
+        kept_sky = sky_eroded12 & (~thin_ring)
+        if not np.any(kept_sky):
+            kept_sky = sky_mask & (~thin_ring)
         if not np.any(kept_sky):
             kept_sky = sky_mask.copy()
 

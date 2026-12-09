@@ -55,10 +55,14 @@ def paint(run, step, prompt, src, mask, out):
 
 
 def steer(run, step, text, images):
-    t0 = time.time()
-    reply, _, cost, n = llm.call(llm.STEER, text, images, system=(P / "steer_system.md").read_text(), max_tokens=8000, stage="photo_steer", piece=step, role="steer")
-    run.add(step, "steer", time.time() - t0, cost, n, usage=usage_of(n))
-    return jblock(reply)
+    for attempt in (1, 2):
+        t0 = time.time()
+        reply, _, cost, n = llm.call(llm.STEER, text, images, system=(P / "steer_system.md").read_text(), max_tokens=32000, stage="photo_steer", piece=step, role="steer")
+        run.add(step, "steer", time.time() - t0, cost, n, usage=usage_of(n))
+        try: return jblock(reply)
+        except Exception as e:
+            if attempt == 2: raise
+            text += "\n\nYour previous reply was not one complete JSON block (" + str(e)[:80] + "). Reply again, shorter, valid JSON only."
 
 
 def shots(html, out, views=None, extra="", suffix=""):
@@ -83,7 +87,9 @@ def main():
     if not (W / "disp_wide.npy").exists(): depth("depth_wide", W / "wide.png", W / "disp_wide.npy")
     crop = W / "photo_crop.png"
 
-    journal = []; best = None; built = None; tool_out = ""; extra = []; last_code = None; html = out / "viewer_work.html"
+    journal = []; best = None; built = None
+    if (W / "state.json").exists(): _s = json.loads((W / "state.json").read_text()); journal = _s.get("journal", []); best = _s.get("best")
+    built = None; tool_out = ""; extra = []; last_code = None; html = out / "viewer_work.html"
 
     def build(step):
         nonlocal built, tool_out

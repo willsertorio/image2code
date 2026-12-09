@@ -1,0 +1,43 @@
+{
+ "n": 302,
+ "role": "steer",
+ "stage": "photo_steer",
+ "piece": "plan",
+ "started_at": "2026-12-09T19:04:18Z",
+ "ended_at": "2026-12-09T19:04:36Z",
+ "seconds": 18.1,
+ "model": "anthropic/claude-fable-5.2",
+ "prompt": "Here is the photograph. Plan the scene.\n\n- crop: the comparison area as fractions [x0, y0, x1, y1] of the photograph (origin top-left). Keep the main subject and a good composition, and keep in the crop what gives the scene life (some of the water, clouds, vegetation), since the motion step can only animate what the client sees, same aspect ratio as the photograph where possible, and leave real picture outside it: at least 12% of the photograph's width on the left and right and about 10% of its height above and below, more on the sides if the subject allows. A subject close to a border of the photograph limits the margin there; that is acceptable.\n- the settings (see the system text), a note per band for the image model (what the band contains and what should be painted BEHIND it), and the motion strengths that fit what the photograph contains.\n\n```json\n{\"crop\": [0.12, 0.1, 0.88, 0.9], \"fov_deg\": 0, \"relief\": 0.5, \"bands\": 0, \"style\": \"solid\", \"sky\": true, \"orbit_deg\": 25, \"up_deg\": 8, \"note\": [\"band 0 ...\", \"band 1 ...\"], \"motion\": {\"sky_drift\": 0, \"fog_drift\": 0, \"sway\": 0, \"water\": 0}, \"reason\": \"two sentences\"}\n```\n",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the photograph",
+   "file": "/home/user/image2code/rock_pilot/scenes/lighthouse_photo/photo.png"
+  }
+ ],
+ "model_reply": "```json\n{\"crop\": [0.12, 0.09, 0.88, 0.89], \"fov_deg\": 35, \"relief\": 0.5, \"bands\": 2, \"style\": \"solid\", \"sky\": true, \"orbit_deg\": 25, \"up_deg\": 8, \"note\": [\"band 0: the large near boulders along the bottom and left (the rounded orange boulders, the upright block at bottom centre, the dark wet rocks by the water at bottom right). Nothing needs to be painted in front of it.\", \"band 1: the cracked granite slabs of the middle ground rising to the knoll on the right, with the white lighthouse and its red lantern, the small shed, the two people and the far ridge with dry grass on the left. BEHIND the near boulders paint more of the same cracked, warm-lit granite slabs and crevices continuing downward. No lighthouse, no people, no sky in the painted area.\"], \"motion\": {\"sky_drift\": 0.2, \"fog_drift\": 0, \"sway\": 0.15, \"water\": 0.3}, \"reason\": \"The only clear occlusion is the near boulders in front of the continuous granite slope that carries the lighthouse, so two solid bands with moderate relief keep the tower's straight edges on one unbroken surface against the separate sky layer. The crop keeps the lighthouse and the rock sweep with real picture on all sides; the sky has no clouds and the water lies below the crop, so motion stays minimal.\"}\n```",
+ "usage": {
+  "prompt_tokens": 3758,
+  "completion_tokens": 1559,
+  "total_tokens": 5317,
+  "cost": 0.092424,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.092424,
+   "upstream_inference_prompt_cost": 0.030064,
+   "upstream_inference_completions_cost": 0.06236
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 1082,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.092424
+}
