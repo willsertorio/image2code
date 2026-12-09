@@ -686,5 +686,13 @@
   "cost": 0.0757,
   "turn": 136,
   "note": "score 4 pass False"
+ },
+ {
+  "step": "scene_composition_review",
+  "who": "director",
+  "seconds": 26.1,
+  "cost": 0.0792,
+  "turn": 137,
+  "note": "composition score 4"
  }
 ]
