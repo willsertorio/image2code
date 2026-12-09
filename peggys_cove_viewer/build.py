@@ -113,7 +113,22 @@ sample9 = auto_sample("forest-assets", "Pine forest", "Pine forest: every tree i
       dict(_none, step="Blender builds and review renders (no paid calls)", cost=0, time="30 min 12 s"),
       {"step": "Not used: one extra layout round for composition, discarded because it scored lower", "turns": 4, "tokens_in": 102787, "tokens_out": 117256, "tokens": 220043, "cost": 0.72, "time": "15 min 04 s"}],
      "total": {"step": "Total", "turns": 55, "tokens_in": 615448, "tokens_out": 513441, "tokens": 1128889, "cost": 9.85, "time": "1 h 47 min"}}, model="samples/model_forest.html")
-_TECH = [(sample, "Photo-first", "Lighthouse"), (sample5, "Assets-first", "Lighthouse"), (sample9, "Assets-first", "Pine forest"),
+sample10 = auto_sample("mountain-assets", "Mountains", "Mountains: the same assets-first process as the pine forest, with every peak, ridge and building modelled from code in Blender. The run stopped at the Blender check: the rock shapes stayed crude and the scene scored 3 out of 10, so it was not exported to an interactive viewer",
+    "mountain_assets.html", "Blender renders of the best layout round and of the six assets; no interactive scene was exported",
+    [{"name": "Reference photo", "source": "", "licence": "Provided with the task"},
+     {"name": "Peak, ridge and building models: built from code for this sample", "source": "", "licence": "Generated for this sample"},
+     {"name": "Reference drawings: drawn by an image model from the photo", "source": "", "licence": "Generated for this sample"}],
+    {"rows": [
+      {"step": "Director: asset list and briefs from the photo", "turns": 1, "tokens_in": 2765, "tokens_out": 5707, "tokens": 8472, "cost": 0.13, "time": "1 min 00 s"},
+      {"step": "Image model: six reference drawings", "turns": 6, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 0.83, "time": "1 min 43 s"},
+      {"step": "Coder: six asset scripts, four rounds each", "turns": 24, "tokens_in": 270997, "tokens_out": 327659, "tokens": 598656, "cost": 5.73, "time": "47 min 08 s"},
+      {"step": "Director: twenty-four reviews of the asset renders", "turns": 24, "tokens_in": 195152, "tokens_out": 29540, "tokens": 224692, "cost": 1.37, "time": "6 min 15 s"},
+      {"step": "Director: layout brief and three reviews of the scene (the third reply was unusable)", "turns": 4, "tokens_in": 48123, "tokens_out": 9797, "tokens": 57920, "cost": 0.39, "time": "about 4 min"},
+      {"step": "Coder: scene layout script, three rounds", "turns": 3, "tokens_in": 44554, "tokens_out": 78176, "tokens": 122730, "cost": 1.30, "time": "11 min 26 s"},
+      dict(_none, step="Blender builds and review renders (no paid calls)", cost=0, time="7 min 25 s")],
+     "total": {"step": "Total", "turns": 62, "tokens_in": 561591, "tokens_out": 450879, "tokens": 1012470, "cost": 9.75, "time": "1 h 19 min"}}, model="samples/model_mountains.html")
+sample10["render_label"] = "Blender render"
+_TECH = [(sample, "Photo-first", "Lighthouse"), (sample5, "Assets-first", "Lighthouse"), (sample9, "Assets-first", "Pine forest"), (sample10, "Assets-first", "Mountains"),
          (sample6, "Generated pieces", "Lighthouse"), (sample7, "Generated pieces", "Mountains"), (sample8, "Generated pieces", "Pine forest")]
 for _s, _t, _l in _TECH: _s["tech"] = _t; _s["label"] = _l
 _ALL = [x[0] for x in _TECH]
