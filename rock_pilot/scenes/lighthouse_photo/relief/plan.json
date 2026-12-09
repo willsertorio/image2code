@@ -1,0 +1,27 @@
+{
+ "crop": [
+  0.14,
+  0.08,
+  0.86,
+  0.8
+ ],
+ "fov_deg": 35,
+ "relief": 0.5,
+ "bands": 3,
+ "style": "solid",
+ "sky": true,
+ "orbit_deg": 22,
+ "up_deg": 7,
+ "note": [
+  "band 0: the large rounded boulders nearest the camera, meaning the big sunlit boulder at lower centre, the boulder stack on the left edge and the dark rocks at the bottom. Behind them, paint the continuation of the cracked granite slabs and the rock crevices that lead back toward the lighthouse hill, in the same warm sunset light. Do not paint any extra boulders.",
+  "band 1: the middle granite slabs and the large domed rock that carries the white lighthouse with its red lantern, the small annex and the two people. Keep the lighthouse straight and unbroken. Behind this band, paint the low flat rock shelf with dry grass at the horizon and the clear sunset sky. Paint no second lighthouse or building where the tower stood.",
+  "band 2: the far low rocks and the strip of dry grass along the horizon on the left. Behind them, paint only the soft gradient sky, peach near the horizon and lavender higher up, with no clouds and no structures."
+ ],
+ "motion": {
+  "sky_drift": 0.2,
+  "fog_drift": 0,
+  "sway": 0.1,
+  "water": 0.35
+ },
+ "reason": "The rocks occlude each other in three clear depth groups (foreground boulders, the midground dome with the lighthouse, the horizon shelf), all continuous surfaces, so 3 solid bands with moderate relief and a medium lens give real parallax without stretching the tall tower. The sky is cloudless and the only water is the small patch at the bottom right, so motion stays very subtle: a faint sky drift, a gentle ripple and a barely perceptible sway of the dry grass."
+}

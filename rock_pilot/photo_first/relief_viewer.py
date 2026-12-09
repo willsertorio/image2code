@@ -19,6 +19,30 @@ MIME_BY_EXT = {
     ".webp": "image/webp",
 }
 
+MOTION_KEYS = ("sky_drift", "fog_drift", "sway", "water")
+
+
+def parse_motion_arg(raw: str | None) -> dict[str, float]:
+    motion = {k: 0.0 for k in MOTION_KEYS}
+    if raw is None:
+        return motion
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Invalid --motion JSON: {exc}") from exc
+    if not isinstance(parsed, dict):
+        raise ValueError("--motion must be a JSON object")
+    unknown = set(parsed.keys()) - set(MOTION_KEYS)
+    if unknown:
+        raise ValueError(f"Unknown --motion keys: {', '.join(sorted(unknown))}")
+    for key in MOTION_KEYS:
+        if key in parsed and parsed[key] is not None:
+            val = float(parsed[key])
+            if not (0.0 <= val <= 1.0):
+                raise ValueError(f"--motion {key} must be in [0, 1], got {val}")
+            motion[key] = val
+    return motion
+
 
 def file_to_data_uri(path: Path) -> str:
     if not path.is_file():
@@ -96,6 +120,13 @@ def load_pack_payload(pack_dir: Path) -> dict[str, Any]:
             "tiles": int(sky_info.get("tiles", 3)),
         }
 
+    embedded_motion_mask = None
+    mm_entry = pack.get("motion_mask")
+    if mm_entry is not None:
+        mm_rel = mm_entry.get("file") if isinstance(mm_entry, dict) else mm_entry
+        if mm_rel:
+            embedded_motion_mask = file_to_data_uri(pack_dir / mm_rel)
+
     return {
         "canvas_w": float(pack["canvas_w"]),
         "canvas_h": float(pack["canvas_h"]),
@@ -111,6 +142,7 @@ def load_pack_payload(pack_dir: Path) -> dict[str, Any]:
         "pivot_z": float(pack["pivot_z"]),
         "layers": embedded_layers,
         "sky": embedded_sky,
+        "motion_mask": embedded_motion_mask,
     }
 
 
@@ -120,11 +152,14 @@ def build_html(
     up_deg: float,
     down_deg: float,
     title: str,
+    motion: dict[str, float] | None = None,
 ) -> str:
+    motion_cfg = {k: float((motion or {}).get(k, 0.0)) for k in MOTION_KEYS}
     config = {
         "orbitDeg": float(orbit_deg),
         "upDeg": float(up_deg),
         "downDeg": float(down_deg),
+        "motion": motion_cfg,
     }
 
     bg = payload["background"]
@@ -227,6 +262,7 @@ def build_html(
     <button type="button" data-action="right">Right</button>
     <button type="button" data-action="high">High</button>
     <button type="button" data-action="sway" id="btn-sway">Sway</button>
+    <button type="button" data-action="motion" id="btn-motion">Motion</button>
   </div>
 
   <script id="pack-data" type="application/json">{pack_json}</script>
@@ -242,15 +278,34 @@ def build_html(
     const statusEl = document.getElementById("status");
     const controlsEl = document.getElementById("controls");
     const swayBtn = document.getElementById("btn-sway");
+    const motionBtn = document.getElementById("btn-motion");
     const canvas = document.getElementById("viewport");
 
     const PACK = JSON.parse(document.getElementById("pack-data").textContent);
     const CFG = JSON.parse(document.getElementById("viewer-config").textContent);
+    const MOTION_CFG = CFG.motion || {{ sky_drift: 0, fog_drift: 0, sway: 0, water: 0 }};
 
     const params = new URLSearchParams(window.location.search);
     const viewParam = params.has("view") ? params.get("view").trim().toLowerCase() : null;
+    const motionParam = params.has("motion") ? params.get("motion").trim().toLowerCase() : null;
+    const tRaw = params.has("t") ? Number(params.get("t")) : NaN;
+    const frozenTime = Number.isFinite(tRaw) ? tRaw : null;
+    const prefersReducedMotion = Boolean(
+      window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+
     if (params.get("ui") === "0") {{
       controlsEl.classList.add("hidden");
+    }}
+
+    const hasAnyMotion =
+      MOTION_CFG.sky_drift > 0 ||
+      MOTION_CFG.fog_drift > 0 ||
+      MOTION_CFG.sway > 0 ||
+      MOTION_CFG.water > 0;
+
+    if (!hasAnyMotion) {{
+      motionBtn.style.display = "none";
     }}
 
     function showError(msg) {{
@@ -304,7 +359,19 @@ def build_html(
       return tex;
     }}
 
-    function buildNearBoundaryMask(alphaImg, gridW, gridH) {{
+    function makeMaskTexture(img) {{
+      const tex = new THREE.Texture(img);
+      tex.colorSpace = THREE.NoColorSpace;
+      tex.generateMipmaps = false;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.needsUpdate = true;
+      return tex;
+    }}
+
+    function buildAlphaGridInfo(alphaImg, gridW, gridH) {{
       const off = document.createElement("canvas");
       off.width = gridW;
       off.height = gridH;
@@ -337,10 +404,249 @@ def build_html(
           nearBoundary[j * gridW + i] = hasNonOpaque;
         }}
       }}
-      return nearBoundary;
+      return {{ opaque, nearBoundary }};
     }}
 
-    function buildLayerMesh(layer, colorImg, alphaImg, maxAniso, renderOrder) {{
+    function computeAlphaInterior(opaque, gridW, gridH, canvasW, canvasH) {{
+      const n = gridW * gridH;
+      const dx = 1.0 / Math.max(1, gridW - 1);
+      const dy = (canvasH / Math.max(1, canvasW)) / Math.max(1, gridH - 1);
+      const dd = Math.hypot(dx, dy);
+      const dist = new Float32Array(n);
+      for (let idx = 0; idx < n; idx++) {{
+        dist[idx] = opaque[idx] ? 1e6 : 0.0;
+      }}
+      for (let j = 0; j < gridH; j++) {{
+        const row = j * gridW;
+        const prevRow = (j - 1) * gridW;
+        for (let i = 0; i < gridW; i++) {{
+          let d = dist[row + i];
+          if (d === 0.0) continue;
+          if (i > 0) d = Math.min(d, dist[row + i - 1] + dx);
+          if (j > 0) {{
+            d = Math.min(d, dist[prevRow + i] + dy);
+            if (i > 0) d = Math.min(d, dist[prevRow + i - 1] + dd);
+            if (i + 1 < gridW) d = Math.min(d, dist[prevRow + i + 1] + dd);
+          }}
+          dist[row + i] = d;
+        }}
+      }}
+      for (let j = gridH - 1; j >= 0; j--) {{
+        const row = j * gridW;
+        const nextRow = (j + 1) * gridW;
+        for (let i = gridW - 1; i >= 0; i--) {{
+          let d = dist[row + i];
+          if (d === 0.0) continue;
+          if (i + 1 < gridW) d = Math.min(d, dist[row + i + 1] + dx);
+          if (j + 1 < gridH) {{
+            d = Math.min(d, dist[nextRow + i] + dy);
+            if (i > 0) d = Math.min(d, dist[nextRow + i - 1] + dd);
+            if (i + 1 < gridW) d = Math.min(d, dist[nextRow + i + 1] + dd);
+          }}
+          dist[row + i] = d;
+        }}
+      }}
+      const interior = new Float32Array(n);
+      for (let idx = 0; idx < n; idx++) {{
+        interior[idx] = clamp(dist[idx] / 0.03, 0.0, 1.0);
+      }}
+      return interior;
+    }}
+
+    function computeSwayHeight(motionMaskImg, opaque, gridW, gridH) {{
+      const n = gridW * gridH;
+      const swayHeight = new Float32Array(n);
+      if (!motionMaskImg) return swayHeight;
+
+      const off = document.createElement("canvas");
+      off.width = gridW;
+      off.height = gridH;
+      const ctx = off.getContext("2d", {{ willReadFrequently: true }});
+      ctx.drawImage(motionMaskImg, 0, 0, gridW, gridH);
+      const rgba = ctx.getImageData(0, 0, gridW, gridH).data;
+
+      const denom = Math.max(1, gridH - 1);
+      for (let i = 0; i < gridW; i++) {{
+        let lowestVegJ = -1;
+        for (let j = gridH - 1; j >= 0; j--) {{
+          const idx = j * gridW + i;
+          if (opaque[idx] && rgba[idx * 4 + 1] >= 26) {{
+            lowestVegJ = j;
+            break;
+          }}
+        }}
+        if (lowestVegJ < 0) {{
+          for (let j = gridH - 1; j >= 0; j--) {{
+            const idx = j * gridW + i;
+            if (rgba[idx * 4 + 1] >= 26) {{
+              lowestVegJ = j;
+              break;
+            }}
+          }}
+        }}
+        if (lowestVegJ < 0) continue;
+        const lowestVNorm = lowestVegJ / denom;
+        for (let j = 0; j < gridH; j++) {{
+          const vNorm = j / denom;
+          const hFrac = Math.max(0.0, lowestVNorm - vNorm);
+          const t = clamp(hFrac / 0.15, 0.0, 1.0);
+          swayHeight[j * gridW + i] = t * t * (3.0 - 2.0 * t);
+        }}
+      }}
+      return swayHeight;
+    }}
+
+    const LAYER_VERTEX_SHADER = `
+      attribute float aAlphaInterior;
+      attribute float aSwayHeight;
+
+      uniform sampler2D uMotionMask;
+      uniform float uTime;
+      uniform float uMotionGain;
+      uniform float uSway;
+      uniform float uHasMotionMask;
+      uniform float uCanvasW;
+      uniform float uFocal;
+      uniform float uPivotZ;
+
+      varying vec2 vUv;
+      varying float vAlphaInterior;
+
+      void main() {{
+        vUv = uv;
+        vAlphaInterior = aAlphaInterior;
+        vec3 pos = position;
+
+        if (uSway > 0.0 && uMotionGain > 0.0 && uHasMotionMask > 0.5 && aSwayHeight > 0.0) {{
+          float vegG = texture2D(uMotionMask, uv).g;
+          if (vegG > 0.001) {{
+            float depth = max(-pos.z, 0.001);
+            float normScale = max(uPivotZ, 0.001);
+            float phase = (pos.x / normScale) * 2.5 + (depth / normScale) * 1.7;
+            const float TWO_PI = 6.28318530718;
+            float w1 = TWO_PI / 3.1;
+            float w2 = TWO_PI / 5.3;
+            float waveX = 0.62 * sin(uTime * w1 + phase)
+                        + 0.38 * sin(uTime * w2 + phase * 1.37 + 1.1);
+            float waveZ = 0.62 * sin(uTime * w1 + phase + 0.9)
+                        + 0.38 * sin(uTime * w2 + phase * 1.37 + 2.3);
+            float amp = uSway * uMotionGain * 0.0035 * (uCanvasW / max(uFocal, 1.0)) * depth * vegG * aSwayHeight;
+            pos.x += amp * waveX;
+            pos.z += amp * 0.35 * waveZ;
+          }}
+        }}
+
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+      }}
+    `;
+
+    const LAYER_FRAGMENT_SHADER = `
+      uniform sampler2D uMap;
+      uniform sampler2D uAlphaMap;
+      uniform sampler2D uMotionMask;
+      uniform float uTime;
+      uniform float uMotionGain;
+      uniform float uFogDrift;
+      uniform float uWater;
+      uniform float uHasMotionMask;
+      uniform float uCanvasW;
+      uniform float uCanvasH;
+
+      varying vec2 vUv;
+      varying float vAlphaInterior;
+
+      float hash21(vec2 p) {{
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }}
+
+      float smoothNoise(vec2 p) {{
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        float a = hash21(i);
+        float b = hash21(i + vec2(1.0, 0.0));
+        float c = hash21(i + vec2(0.0, 1.0));
+        float d = hash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+      }}
+
+      void main() {{
+        float alpha = texture2D(uAlphaMap, vUv).g;
+        if (alpha < 0.5) discard;
+
+        vec2 sampleUv = vUv;
+        float hOverW = uCanvasH / max(uCanvasW, 1.0);
+        float wOverH = uCanvasW / max(uCanvasH, 1.0);
+
+        if (uFogDrift > 0.0 && uMotionGain > 0.0) {{
+          float edgeFade = smoothstep(0.0, 1.0, vAlphaInterior) * smoothstep(0.5, 0.99, alpha);
+          if (edgeFade > 0.001) {{
+            vec2 fp = vec2(vUv.x * 4.0, vUv.y * 4.0 * hOverW);
+            float drift1 = uTime * (1.0 / 20.0);
+            float drift2 = uTime * (1.0 / 13.0);
+            float n1x = smoothNoise(fp + vec2(-drift1, 0.0)) * 2.0 - 1.0;
+            float n2x = smoothNoise(fp * 2.0 + vec2(-drift2, 3.7)) * 2.0 - 1.0;
+            float fx = 0.67 * n1x + 0.33 * n2x;
+            float n1y = smoothNoise(fp + vec2(-drift1 + 17.3, 9.2)) * 2.0 - 1.0;
+            float n2y = smoothNoise(fp * 2.0 + vec2(-drift2 + 5.1, 14.8)) * 2.0 - 1.0;
+            float fy = 0.67 * n1y + 0.33 * n2y;
+            vec2 fogOffset = vec2(fx * 0.003, fy * 0.0012 * wOverH);
+            sampleUv += fogOffset * uFogDrift * uMotionGain * edgeFade;
+          }}
+        }}
+
+        if (uWater > 0.0 && uMotionGain > 0.0 && uHasMotionMask > 0.5) {{
+          float waterR = texture2D(uMotionMask, vUv).r;
+          if (waterR > 0.001) {{
+            const float TWO_PI = 6.28318530718;
+            float freqX = 1.0 / 0.015;
+            float freqY = freqX * hOverW * 3.0;
+            vec2 wp = vec2(vUv.x * freqX, vUv.y * freqY);
+            float p1 = dot(wp, vec2(0.85, 0.52)) * TWO_PI - uTime * 2.1;
+            float p2 = dot(wp, vec2(-0.78, 0.62)) * TWO_PI - uTime * 1.65 + 1.7;
+            float wn1 = smoothNoise(wp * 0.7 + vec2(uTime * 0.25, -uTime * 0.18)) * 2.0 - 1.0;
+            float wn2 = smoothNoise(wp * 0.7 + vec2(-uTime * 0.21, uTime * 0.15) + 13.7) * 2.0 - 1.0;
+            float rx = 0.42 * sin(p1) + 0.38 * sin(p2) + 0.20 * wn1;
+            float ry = 0.42 * cos(p1) - 0.38 * cos(p2) + 0.20 * wn2;
+            vec2 waterOffset = vec2(rx * 0.0012, ry * 0.0008 * wOverH);
+            sampleUv += waterOffset * uWater * uMotionGain * waterR;
+          }}
+        }}
+
+        sampleUv = clamp(sampleUv, 0.0, 1.0);
+        vec4 texelColor = texture2D(uMap, sampleUv);
+        gl_FragColor = vec4(texelColor.rgb, alpha);
+        #include <colorspace_fragment>
+      }}
+    `;
+
+    const SKY_VERTEX_SHADER = `
+      varying vec2 vUv;
+      void main() {{
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }}
+    `;
+
+    const SKY_FRAGMENT_SHADER = `
+      uniform sampler2D uMap;
+      uniform float uTime;
+      uniform float uMotionGain;
+      uniform float uSkyDrift;
+      uniform float uTiles;
+      varying vec2 vUv;
+      void main() {{
+        vec2 uv = vUv;
+        uv.x -= uTime * uSkyDrift * uMotionGain * (0.001 / max(uTiles, 1.0));
+        vec4 texelColor = texture2D(uMap, uv);
+        gl_FragColor = vec4(texelColor.rgb, 1.0);
+        #include <colorspace_fragment>
+      }}
+    `;
+
+    function buildLayerMesh(layer, colorImg, alphaImg, maxAniso, renderOrder, isFarthest, motionCtx) {{
       const gridW = PACK.grid_w;
       const gridH = PACK.grid_h;
       const canvasW = PACK.canvas_w;
@@ -385,7 +691,7 @@ def build_html(
         }}
       }}
 
-      const nearBoundary = buildNearBoundaryMask(alphaImg, gridW, gridH);
+      const {{ opaque, nearBoundary }} = buildAlphaGridInfo(alphaImg, gridW, gridH);
       const maxTris = (gridW - 1) * (gridH - 1) * 2;
       const tempIndices = new Uint32Array(maxTris * 3);
       let outCount = 0;
@@ -428,14 +734,49 @@ def build_html(
       const colorTex = makeTexture(colorImg, true, maxAniso);
       const alphaTex = makeTexture(alphaImg, false, maxAniso);
 
-      const mat = new THREE.MeshBasicMaterial({{
-        map: colorTex,
-        alphaMap: alphaTex,
-        alphaTest: 0.5,
-        side: THREE.DoubleSide,
-        depthTest: true,
-        depthWrite: true,
-      }});
+      let mat;
+      if (motionCtx && motionCtx.enabled) {{
+        const alphaInterior = isFarthest && MOTION_CFG.fog_drift > 0
+          ? computeAlphaInterior(opaque, gridW, gridH, canvasW, canvasH)
+          : new Float32Array(nVerts);
+        const swayHeight = MOTION_CFG.sway > 0 && motionCtx.motionMaskImg
+          ? computeSwayHeight(motionCtx.motionMaskImg, opaque, gridW, gridH)
+          : new Float32Array(nVerts);
+        geom.setAttribute("aAlphaInterior", new THREE.BufferAttribute(alphaInterior, 1));
+        geom.setAttribute("aSwayHeight", new THREE.BufferAttribute(swayHeight, 1));
+
+        mat = new THREE.ShaderMaterial({{
+          uniforms: {{
+            uMap: {{ value: colorTex }},
+            uAlphaMap: {{ value: alphaTex }},
+            uMotionMask: {{ value: motionCtx.motionMaskTex }},
+            uTime: motionCtx.timeUniform,
+            uMotionGain: motionCtx.gainUniform,
+            uFogDrift: {{ value: isFarthest ? MOTION_CFG.fog_drift : 0.0 }},
+            uSway: {{ value: motionCtx.hasMask ? MOTION_CFG.sway : 0.0 }},
+            uWater: {{ value: motionCtx.hasMask ? MOTION_CFG.water : 0.0 }},
+            uHasMotionMask: {{ value: motionCtx.hasMask ? 1.0 : 0.0 }},
+            uCanvasW: {{ value: canvasW }},
+            uCanvasH: {{ value: canvasH }},
+            uFocal: {{ value: f }},
+            uPivotZ: {{ value: PACK.pivot_z }},
+          }},
+          vertexShader: LAYER_VERTEX_SHADER,
+          fragmentShader: LAYER_FRAGMENT_SHADER,
+          side: THREE.DoubleSide,
+          depthTest: true,
+          depthWrite: true,
+        }});
+      }} else {{
+        mat = new THREE.MeshBasicMaterial({{
+          map: colorTex,
+          alphaMap: alphaTex,
+          alphaTest: 0.5,
+          side: THREE.DoubleSide,
+          depthTest: true,
+          depthWrite: true,
+        }});
+      }}
 
       const mesh = new THREE.Mesh(geom, mat);
       mesh.renderOrder = renderOrder;
@@ -443,7 +784,7 @@ def build_html(
       return mesh;
     }}
 
-    function buildSkyMesh(skyImg, tiles, maxAniso) {{
+    function buildSkyMesh(skyImg, tiles, maxAniso, motionCtx) {{
       const radius = PACK.far * 3.0;
       const canvasW = PACK.canvas_w;
       const canvasH = PACK.canvas_h;
@@ -510,14 +851,35 @@ def build_html(
       const skyTex = makeTexture(skyImg, true, maxAniso);
       skyTex.wrapS = THREE.MirroredRepeatWrapping;
       skyTex.wrapT = THREE.MirroredRepeatWrapping;
-      const mat = new THREE.MeshBasicMaterial({{
-        map: skyTex,
-        side: THREE.DoubleSide,
-        depthTest: false,
-        depthWrite: false,
-        fog: false,
-        toneMapped: false,
-      }});
+
+      let mat;
+      if (motionCtx && motionCtx.enabled && MOTION_CFG.sky_drift > 0) {{
+        mat = new THREE.ShaderMaterial({{
+          uniforms: {{
+            uMap: {{ value: skyTex }},
+            uTime: motionCtx.timeUniform,
+            uMotionGain: motionCtx.gainUniform,
+            uSkyDrift: {{ value: MOTION_CFG.sky_drift }},
+            uTiles: {{ value: tiles }},
+          }},
+          vertexShader: SKY_VERTEX_SHADER,
+          fragmentShader: SKY_FRAGMENT_SHADER,
+          side: THREE.DoubleSide,
+          depthTest: false,
+          depthWrite: false,
+          fog: false,
+          toneMapped: false,
+        }});
+      }} else {{
+        mat = new THREE.MeshBasicMaterial({{
+          map: skyTex,
+          side: THREE.DoubleSide,
+          depthTest: false,
+          depthWrite: false,
+          fog: false,
+          toneMapped: false,
+        }});
+      }}
 
       const mesh = new THREE.Mesh(geom, mat);
       mesh.renderOrder = 0;
@@ -591,6 +953,7 @@ def build_html(
 
       // Load all embedded images in parallel.
       const skyPromise = PACK.sky ? loadImage(PACK.sky.image) : Promise.resolve(null);
+      const motionMaskPromise = PACK.motion_mask ? loadImage(PACK.motion_mask) : Promise.resolve(null);
       const layerPromises = PACK.layers.map(async (layer) => {{
         const [colorImg, alphaImg] = await Promise.all([
           loadImage(layer.color),
@@ -599,14 +962,45 @@ def build_html(
         return {{ layer, colorImg, alphaImg }};
       }});
 
-      const [skyImg, loadedLayers] = await Promise.all([
+      const [skyImg, motionMaskImg, loadedLayers] = await Promise.all([
         skyPromise,
+        motionMaskPromise,
         Promise.all(layerPromises),
       ]);
 
+      let motionEnabled = false;
+      if (hasAnyMotion) {{
+        if (motionParam === "0" || motionParam === "false") {{
+          motionEnabled = false;
+        }} else if (motionParam === "1" || motionParam === "true") {{
+          motionEnabled = true;
+        }} else if (frozenTime !== null) {{
+          motionEnabled = true;
+        }} else {{
+          motionEnabled = !prefersReducedMotion;
+        }}
+      }}
+
+      const sharedTimeUniform = {{ value: frozenTime !== null ? frozenTime : 0.0 }};
+      const sharedMotionGainUniform = {{ value: motionEnabled ? 1.0 : 0.0 }};
+      let motionClockSec = sharedTimeUniform.value;
+
+      const dummyMaskTex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+      dummyMaskTex.needsUpdate = true;
+      const motionMaskTex = motionMaskImg ? makeMaskTexture(motionMaskImg) : dummyMaskTex;
+
+      const motionCtx = {{
+        enabled: hasAnyMotion,
+        hasMask: Boolean(motionMaskImg),
+        motionMaskImg,
+        motionMaskTex,
+        timeUniform: sharedTimeUniform,
+        gainUniform: sharedMotionGainUniform,
+      }};
+
       let skyMesh = null;
       if (skyImg && PACK.sky) {{
-        skyMesh = buildSkyMesh(skyImg, PACK.sky.tiles, maxAniso);
+        skyMesh = buildSkyMesh(skyImg, PACK.sky.tiles, maxAniso, motionCtx);
         scene.add(skyMesh);
       }}
 
@@ -614,7 +1008,16 @@ def build_html(
       loadedLayers.sort((a, b) => b.layer.k - a.layer.k);
       for (let i = 0; i < loadedLayers.length; i++) {{
         const item = loadedLayers[i];
-        const mesh = buildLayerMesh(item.layer, item.colorImg, item.alphaImg, maxAniso, i + 1);
+        const isFarthest = i === 0;
+        const mesh = buildLayerMesh(
+          item.layer,
+          item.colorImg,
+          item.alphaImg,
+          maxAniso,
+          i + 1,
+          isFarthest,
+          motionCtx
+        );
         scene.add(mesh);
       }}
 
@@ -634,7 +1037,7 @@ def build_html(
       let targetEl = 0;
       let targetR = pivotZ;
 
-      let swayEnabled = viewParam === null;
+      let swayEnabled = viewParam === null && frozenTime === null;
       let swayActive = false;
       let swayPhase = 0;
       const swayAmp = orbitRad * 0.6;
@@ -647,7 +1050,11 @@ def build_html(
       function syncSwayButton() {{
         swayBtn.classList.toggle("active", swayEnabled);
       }}
+      function syncMotionButton() {{
+        motionBtn.classList.toggle("active", motionEnabled);
+      }}
       syncSwayButton();
+      syncMotionButton();
 
       function presetAngles(name) {{
         switch (name) {{
@@ -741,6 +1148,9 @@ def build_html(
             swayActive = false;
             targetAz = currAz;
           }}
+        }} else if (action === "motion") {{
+          motionEnabled = !motionEnabled;
+          syncMotionButton();
         }} else {{
           startPresetMove(action);
         }}
@@ -818,6 +1228,22 @@ def build_html(
         const nowSec = nowMs * 0.001;
         const dt = clamp(nowSec - lastFrameSec, 0.0, 0.1);
         lastFrameSec = nowSec;
+
+        if (hasAnyMotion) {{
+          if (frozenTime !== null) {{
+            sharedTimeUniform.value = frozenTime;
+            sharedMotionGainUniform.value = motionEnabled ? 1.0 : 0.0;
+          }} else {{
+            const targetGain = motionEnabled ? 1.0 : 0.0;
+            const gainDamp = 1.0 - Math.exp(-8.0 * dt);
+            sharedMotionGainUniform.value +=
+              (targetGain - sharedMotionGainUniform.value) * gainDamp;
+            if (motionEnabled || sharedMotionGainUniform.value > 1e-4) {{
+              motionClockSec += dt;
+              sharedTimeUniform.value = motionClockSec;
+            }}
+          }}
+        }}
 
         if (transition) {{
           const t = clamp((nowSec - transition.startSec) / transition.duration, 0, 1);
@@ -905,6 +1331,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default="Relief Viewer",
         help="HTML page title (default: 'Relief Viewer')",
     )
+    parser.add_argument(
+        "--motion",
+        type=str,
+        default=None,
+        help=(
+            'JSON object of motion strengths in 0..1: '
+            '{"sky_drift":0..1,"fog_drift":0..1,"sway":0..1,"water":0..1}'
+        ),
+    )
     return parser.parse_args(argv)
 
 
@@ -912,15 +1347,21 @@ def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
     pack_dir: Path = args.pack_dir
     out_html: Path = args.out_html
+    motion = parse_motion_arg(args.motion)
 
     print(f"Loading pack from {pack_dir} ...")
     payload = load_pack_payload(pack_dir)
     n_layers = len(payload["layers"])
     has_sky = payload["sky"] is not None
+    has_motion_mask = payload["motion_mask"] is not None
     print(
         f"Embedded {n_layers} layer(s), sky={'yes' if has_sky else 'no'}, "
+        f"motion_mask={'yes' if has_motion_mask else 'no'}, "
         f"grid={payload['grid_w']}x{payload['grid_h']}"
     )
+    if any(v > 0.0 for v in motion.values()):
+        motion_desc = ", ".join(f"{k}={motion[k]:.2f}" for k in MOTION_KEYS)
+        print(f"Motion enabled: {motion_desc}")
 
     page_html = build_html(
         payload=payload,
@@ -928,6 +1369,7 @@ def main(argv: list[str] | None = None) -> None:
         up_deg=args.up_deg,
         down_deg=args.down_deg,
         title=args.title,
+        motion=motion,
     )
 
     out_html.parent.mkdir(parents=True, exist_ok=True)

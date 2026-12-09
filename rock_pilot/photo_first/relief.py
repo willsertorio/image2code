@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Relief-layers pipeline CLI: canvas, merge, depth, split, pack."""
+"""Relief-layers pipeline CLI: canvas, merge, depth, split, pack, motionmask."""
 
 from __future__ import annotations
 
@@ -127,44 +127,124 @@ def cmd_canvas(args: argparse.Namespace) -> None:
     canvas_w = _even(args.canvas_width)
     canvas_h = _even(canvas_w / aspect)
 
-    with Image.open(photo_path) as im:
-        im = ImageOps.exif_transpose(im).convert("RGB")
-        orig_w, orig_h = im.size
-        scale = (canvas_w / args.width_scale) / orig_w
-        if orig_h * scale > canvas_h:
-            scale = canvas_h / orig_h
-        photo_w = min(canvas_w, _even(orig_w * scale))
-        photo_h = min(canvas_h, _even(orig_h * scale))
-        resized = im.resize((photo_w, photo_h), Image.Resampling.LANCZOS)
-        photo_arr = np.asarray(resized, dtype=np.uint8)
-
-    x0 = (canvas_w - photo_w) // 2
-    y0 = (canvas_h - photo_h) // 2
-    x1 = x0 + photo_w
-    y1 = y0 + photo_h
+    width_scale = (
+        float(args.width_scale)
+        if args.width_scale is not None
+        else (1.5 if args.crop is not None else 1.7)
+    )
+    if width_scale <= 0:
+        raise ValueError(f"Invalid width-scale: {width_scale}")
 
     canvas = np.empty((canvas_h, canvas_w, 3), dtype=np.uint8)
     canvas[:, :] = (255, 0, 255)
-    canvas[y0:y1, x0:x1] = photo_arr
-
     mask = np.full((canvas_h, canvas_w), 255, dtype=np.uint8)
-    mask[y0:y1, x0:x1] = 0
 
-    _save_rgb(work / "canvas_in.png", canvas)
-    _save_gray(work / "canvas_mask.png", mask)
+    if args.crop is None:
+        with Image.open(photo_path) as im:
+            im = ImageOps.exif_transpose(im).convert("RGB")
+            orig_w, orig_h = im.size
+            scale = (canvas_w / width_scale) / orig_w
+            if orig_h * scale > canvas_h:
+                scale = canvas_h / orig_h
+            photo_w = min(canvas_w, _even(orig_w * scale))
+            photo_h = min(canvas_h, _even(orig_h * scale))
+            resized = im.resize((photo_w, photo_h), Image.Resampling.LANCZOS)
+            photo_arr = np.asarray(resized, dtype=np.uint8)
 
-    meta = {
-        "canvas_w": canvas_w,
-        "canvas_h": canvas_h,
-        "photo_box": [x0, y0, x1, y1],
-        "photo_w": photo_w,
-        "photo_h": photo_h,
-    }
-    (work / "canvas.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
-    print(
-        f"[canvas] {canvas_w}x{canvas_h}, photo {photo_w}x{photo_h} "
-        f"at box [{x0}, {y0}, {x1}, {y1}]"
-    )
+        x0 = (canvas_w - photo_w) // 2
+        y0 = (canvas_h - photo_h) // 2
+        x1 = x0 + photo_w
+        y1 = y0 + photo_h
+
+        canvas[y0:y1, x0:x1] = photo_arr
+        mask[y0:y1, x0:x1] = 0
+
+        _save_rgb(work / "canvas_in.png", canvas)
+        _save_gray(work / "canvas_mask.png", mask)
+        _save_rgb(work / "photo_crop.png", canvas[y0:y1, x0:x1])
+
+        meta = {
+            "canvas_w": canvas_w,
+            "canvas_h": canvas_h,
+            "photo_box": [x0, y0, x1, y1],
+            "photo_w": photo_w,
+            "photo_h": photo_h,
+        }
+        (work / "canvas.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+        print(
+            f"[canvas] {canvas_w}x{canvas_h}, photo {photo_w}x{photo_h} "
+            f"at box [{x0}, {y0}, {x1}, {y1}]"
+        )
+    else:
+        cx0, cy0, cx1, cy1 = [float(v) for v in args.crop]
+        if not (0.0 <= cx0 < cx1 <= 1.0 and 0.0 <= cy0 < cy1 <= 1.0):
+            raise ValueError(
+                f"Invalid --crop {args.crop}: require 0 <= X0 < X1 <= 1 and 0 <= Y0 < Y1 <= 1"
+            )
+
+        with Image.open(photo_path) as im:
+            im = ImageOps.exif_transpose(im).convert("RGB")
+            orig_w, orig_h = im.size
+            crop_orig_w = (cx1 - cx0) * orig_w
+            crop_orig_h = (cy1 - cy0) * orig_h
+            scale = (canvas_w / width_scale) / crop_orig_w
+            if crop_orig_h * scale > canvas_h:
+                scale = canvas_h / crop_orig_h
+            scaled_w = max(2, int(round(orig_w * scale)))
+            scaled_h = max(2, int(round(orig_h * scale)))
+            resized = im.resize((scaled_w, scaled_h), Image.Resampling.LANCZOS)
+            photo_arr = np.asarray(resized, dtype=np.uint8)
+
+        sx0 = int(round(canvas_w / 2.0 - 0.5 * (cx0 + cx1) * scaled_w))
+        sy0 = int(round(canvas_h / 2.0 - 0.5 * (cy0 + cy1) * scaled_h))
+        sx1 = sx0 + scaled_w
+        sy1 = sy0 + scaled_h
+
+        dst_x0 = max(0, sx0)
+        dst_y0 = max(0, sy0)
+        dst_x1 = min(canvas_w, sx1)
+        dst_y1 = min(canvas_h, sy1)
+        if dst_x1 > dst_x0 and dst_y1 > dst_y0:
+            src_x0 = dst_x0 - sx0
+            src_y0 = dst_y0 - sy0
+            src_x1 = src_x0 + (dst_x1 - dst_x0)
+            src_y1 = src_y0 + (dst_y1 - dst_y0)
+            canvas[dst_y0:dst_y1, dst_x0:dst_x1] = photo_arr[src_y0:src_y1, src_x0:src_x1]
+            mask[dst_y0:dst_y1, dst_x0:dst_x1] = 0
+
+        px0 = max(0, max(sx0, int(round(sx0 + cx0 * scaled_w))))
+        px1 = min(canvas_w, min(sx1, int(round(sx0 + cx1 * scaled_w))))
+        py0 = max(0, max(sy0, int(round(sy0 + cy0 * scaled_h))))
+        py1 = min(canvas_h, min(sy1, int(round(sy0 + cy1 * scaled_h))))
+        photo_w = px1 - px0
+        photo_h = py1 - py0
+
+        magenta_frac = float(np.mean(mask > 0))
+
+        _save_rgb(work / "canvas_in.png", canvas)
+        _save_gray(work / "canvas_mask.png", mask)
+        _save_rgb(work / "photo_crop.png", canvas[py0:py1, px0:px1])
+
+        meta = {
+            "canvas_w": canvas_w,
+            "canvas_h": canvas_h,
+            "photo_box": [px0, py0, px1, py1],
+            "photo_w": photo_w,
+            "photo_h": photo_h,
+            "source_box": [sx0, sy0, sx1, sy1],
+            "magenta_frac": magenta_frac,
+        }
+        (work / "canvas.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+        print(
+            f"[canvas] {canvas_w}x{canvas_h}, crop {photo_w}x{photo_h} "
+            f"at box [{px0}, {py0}, {px1}, {py1}], source [{sx0}, {sy0}, {sx1}, {sy1}]"
+        )
+        if magenta_frac < 0.001:
+            wide = _outward_fill(canvas, mask == 0) if magenta_frac > 0.0 else canvas
+            _save_rgb(work / "wide.png", wide)
+            print(f"[canvas] no outpaint needed (magenta_frac={magenta_frac:.6f})")
+        else:
+            print(f"[canvas] outpaint needed (magenta_frac={magenta_frac:.4f})")
 
 
 def cmd_merge(args: argparse.Namespace) -> None:
@@ -892,11 +972,77 @@ def cmd_pack(args: argparse.Namespace) -> None:
         "background": bg_rgb,
         "pivot_z": pivot_z,
     }
+    if (pack_dir / "motion_mask.png").is_file():
+        pack_meta["motion_mask"] = "motion_mask.png"
+
     (pack_dir / "pack.json").write_text(
         json.dumps(pack_meta, indent=2) + "\n", encoding="utf-8"
     )
     print(
         f"[pack] f={f_px:.2f}px grid={grid_w}x{grid_h} pivot_z={pivot_z:.2f}m bg={bg_rgb}"
+    )
+
+
+def cmd_motionmask(args: argparse.Namespace) -> None:
+    gen_path = Path(args.generated)
+    work = Path(args.work)
+
+    canvas_meta = json.loads((work / "canvas.json").read_text(encoding="utf-8"))
+    w = int(canvas_meta["canvas_w"])
+    h = int(canvas_meta["canvas_h"])
+
+    with Image.open(gen_path) as im:
+        im = ImageOps.exif_transpose(im).convert("RGB")
+        if im.size != (w, h):
+            im = im.resize((w, h), Image.Resampling.LANCZOS)
+        gen = np.asarray(im, dtype=np.int16)
+
+    r = gen[:, :, 0]
+    g = gen[:, :, 1]
+    b = gen[:, :, 2]
+
+    water_raw = (b > 140) & ((b - r) > 60) & ((b - g) > 60)
+    veg_raw = (g > 140) & ((g - r) > 60) & ((g - b) > 60)
+
+    water_u8 = cv2.medianBlur(water_raw.astype(np.uint8) * 255, 9)
+    veg_u8 = cv2.medianBlur(veg_raw.astype(np.uint8) * 255, 9)
+
+    sky_path = work / "masks" / "sky.png"
+    if sky_path.is_file():
+        with Image.open(sky_path) as im:
+            im = im.convert("L")
+            if im.size != (w, h):
+                im = im.resize((w, h), Image.Resampling.NEAREST)
+            sky_u8 = (np.asarray(im, dtype=np.uint8) > 127).astype(np.uint8) * 255
+    else:
+        sky_u8 = np.zeros((h, w), dtype=np.uint8)
+
+    water_frac = float(np.mean(water_u8 > 127))
+    veg_frac = float(np.mean(veg_u8 > 127))
+    sky_frac = float(np.mean(sky_u8 > 127))
+
+    water_f = cv2.GaussianBlur(water_u8.astype(np.float32), (0, 0), sigmaX=6.0, sigmaY=6.0)
+    veg_f = cv2.GaussianBlur(veg_u8.astype(np.float32), (0, 0), sigmaX=6.0, sigmaY=6.0)
+    sky_f = cv2.GaussianBlur(sky_u8.astype(np.float32), (0, 0), sigmaX=6.0, sigmaY=6.0)
+
+    motion_rgb = np.clip(
+        np.round(np.stack([water_f, veg_f, sky_f], axis=-1)), 0, 255
+    ).astype(np.uint8)
+
+    pack_dir = work / "pack"
+    pack_dir.mkdir(parents=True, exist_ok=True)
+    _save_rgb(pack_dir / "motion_mask.png", motion_rgb)
+
+    pack_json_path = pack_dir / "pack.json"
+    if pack_json_path.is_file():
+        pack_meta = json.loads(pack_json_path.read_text(encoding="utf-8"))
+        pack_meta["motion_mask"] = "motion_mask.png"
+        pack_json_path.write_text(
+            json.dumps(pack_meta, indent=2) + "\n", encoding="utf-8"
+        )
+
+    print(
+        f"[motionmask] water={water_frac:.4f} veg={veg_frac:.4f} sky={sky_frac:.4f}"
     )
 
 
@@ -910,9 +1056,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_canvas = sub.add_parser("canvas", help="Place photo on a magenta canvas for outpainting.")
     p_canvas.add_argument("photo", help="Path to input photograph.")
     p_canvas.add_argument("work", help="Working directory.")
-    p_canvas.add_argument("--width-scale", type=float, default=1.7)
+    p_canvas.add_argument("--width-scale", type=float, default=None)
     p_canvas.add_argument("--aspect", default="16:9")
     p_canvas.add_argument("--canvas-width", type=int, default=2752)
+    p_canvas.add_argument(
+        "--crop",
+        nargs=4,
+        type=float,
+        default=None,
+        metavar=("X0", "Y0", "X1", "Y1"),
+        help="Comparison crop box as fractions 0..1 of the photo.",
+    )
     p_canvas.set_defaults(func=cmd_canvas)
 
     p_merge = sub.add_parser("merge", help="Colour-match and blend generated image into base.")
@@ -963,6 +1117,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="Open band alpha where local inverse-depth jump exceeds this fraction of band range (0 = off).",
     )
     p_pack.set_defaults(func=cmd_pack)
+
+    p_motion = sub.add_parser(
+        "motionmask",
+        help="Build RGB motion mask (water, vegetation, sky) from flat-colour segmentation.",
+    )
+    p_motion.add_argument("generated", help="Flat-colour generated image (blue=water, green=veg, black=other).")
+    p_motion.add_argument("work", help="Working directory.")
+    p_motion.set_defaults(func=cmd_motionmask)
 
     return parser
 

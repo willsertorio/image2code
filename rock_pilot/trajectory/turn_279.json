@@ -1,0 +1,43 @@
+{
+ "n": 279,
+ "role": "image",
+ "stage": "photo_steer",
+ "piece": "outpaint",
+ "started_at": "2026-12-09T18:23:13Z",
+ "ended_at": "2026-12-09T18:23:37Z",
+ "seconds": 24.0,
+ "model": "google/gemini-3-pro-image",
+ "prompt": "This picture is a photograph placed in the middle of a larger canvas. The magenta area is empty. Fill ALL of the magenta area by continuing the photograph outward naturally: the same landscape, light, weather, colours, focus and level of detail, as if the camera had a wider lens. Keep the existing photograph in the middle exactly as it is, at the same position and size. Do not add people, text, borders, frames or new landmarks that would draw the eye. No magenta may remain.\n",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "picture to complete",
+   "file": "/home/user/image2code/rock_pilot/scenes/lighthouse_photo/relief/canvas_in.png"
+  }
+ ],
+ "model_reply": "",
+ "usage": {
+  "prompt_tokens": 666,
+  "completion_tokens": 1389,
+  "total_tokens": 2055,
+  "cost": 0.13896,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.13896,
+   "upstream_inference_prompt_cost": 0.001332,
+   "upstream_inference_completions_cost": 0.137628
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 269,
+   "image_tokens": 1120,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.13896
+}

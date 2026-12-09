@@ -1,0 +1,43 @@
+{
+ "n": 278,
+ "role": "steer",
+ "stage": "photo_steer",
+ "piece": "plan",
+ "started_at": "2026-12-09T18:22:57Z",
+ "ended_at": "2026-12-09T18:23:11Z",
+ "seconds": 14.0,
+ "model": "anthropic/claude-opus-5.5",
+ "prompt": "Here is the photograph. Plan the scene.\n\n- crop: the comparison area as fractions [x0, y0, x1, y1] of the photograph (origin top-left). Keep the main subject and a good composition, same aspect ratio as the photograph where possible, and leave real picture outside it: at least 12% of the photograph's width on the left and right and about 10% of its height above and below, more on the sides if the subject allows. A subject close to a border of the photograph limits the margin there; that is acceptable.\n- the settings (see the system text), a note per band for the image model (what the band contains and what should be painted BEHIND it), and the motion strengths that fit what the photograph contains.\n\n```json\n{\"crop\": [0.12, 0.1, 0.88, 0.9], \"fov_deg\": 0, \"relief\": 0.5, \"bands\": 0, \"style\": \"solid\", \"sky\": true, \"orbit_deg\": 25, \"up_deg\": 8, \"note\": [\"band 0 ...\", \"band 1 ...\"], \"motion\": {\"sky_drift\": 0, \"fog_drift\": 0, \"sway\": 0, \"water\": 0}, \"reason\": \"two sentences\"}\n```\n",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the photograph",
+   "file": "/home/user/image2code/rock_pilot/scenes/lighthouse_photo/photo.png"
+  }
+ ],
+ "model_reply": "```json\n{\"crop\": [0.14, 0.08, 0.86, 0.8], \"fov_deg\": 35, \"relief\": 0.5, \"bands\": 3, \"style\": \"solid\", \"sky\": true, \"orbit_deg\": 22, \"up_deg\": 7, \"note\": [\"band 0: the large rounded boulders nearest the camera, meaning the big sunlit boulder at lower centre, the boulder stack on the left edge and the dark rocks at the bottom. Behind them, paint the continuation of the cracked granite slabs and the rock crevices that lead back toward the lighthouse hill, in the same warm sunset light. Do not paint any extra boulders.\", \"band 1: the middle granite slabs and the large domed rock that carries the white lighthouse with its red lantern, the small annex and the two people. Keep the lighthouse straight and unbroken. Behind this band, paint the low flat rock shelf with dry grass at the horizon and the clear sunset sky. Paint no second lighthouse or building where the tower stood.\", \"band 2: the far low rocks and the strip of dry grass along the horizon on the left. Behind them, paint only the soft gradient sky, peach near the horizon and lavender higher up, with no clouds and no structures.\"], \"motion\": {\"sky_drift\": 0.2, \"fog_drift\": 0, \"sway\": 0.1, \"water\": 0.35}, \"reason\": \"The rocks occlude each other in three clear depth groups (foreground boulders, the midground dome with the lighthouse, the horizon shelf), all continuous surfaces, so 3 solid bands with moderate relief and a medium lens give real parallax without stretching the tall tower. The sky is cloudless and the only water is the small patch at the bottom right, so motion stays very subtle: a faint sky drift, a gentle ripple and a barely perceptible sway of the dry grass.\"}\n```",
+ "usage": {
+  "prompt_tokens": 3520,
+  "completion_tokens": 1133,
+  "total_tokens": 4653,
+  "cost": 0.03674,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.03674,
+   "upstream_inference_prompt_cost": 0.01408,
+   "upstream_inference_completions_cost": 0.02266
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 511,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.03674
+}

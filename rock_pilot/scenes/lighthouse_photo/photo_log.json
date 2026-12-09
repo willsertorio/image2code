@@ -1,0 +1,68 @@
+[
+ {
+  "step": "plan",
+  "who": "steer",
+  "seconds": 14.0,
+  "cost": 0.0367,
+  "turn": 278,
+  "note": "",
+  "tokens_in": 3520,
+  "tokens_out": 1133
+ },
+ {
+  "step": "canvas",
+  "who": "tool",
+  "seconds": 1.7,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "outpaint",
+  "who": "image",
+  "seconds": 24.0,
+  "cost": 0.139,
+  "turn": 279,
+  "note": ""
+ },
+ {
+  "step": "outpaint_merge",
+  "who": "tool",
+  "seconds": 2.4,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "depth_wide",
+  "who": "tool",
+  "seconds": 46.2,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "split_s1",
+  "who": "tool",
+  "seconds": 3.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "behind_band1_s1",
+  "who": "image",
+  "seconds": 24.2,
+  "cost": 0.1396,
+  "turn": 280,
+  "note": ""
+ },
+ {
+  "step": "behind_band2_s1",
+  "who": "image",
+  "seconds": 26.0,
+  "cost": 0.139,
+  "turn": 281,
+  "note": ""
+ }
+]
