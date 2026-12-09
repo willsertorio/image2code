@@ -451,12 +451,14 @@ def build_html(
       const f = PACK.f;
 
       const thetaHalf = Math.atan(cx / f);
-      const thetaSpanHalf = thetaHalf * tiles;
-      const yTop = (cy / f) * radius;
-      const yBot = -(cy / f) * radius;
+      const thetaImgHalf = thetaHalf * tiles;
+      const thetaSpanHalf = Math.min(Math.PI, Math.max(thetaImgHalf, degToRad(100)));
+      const yHalf = (cy / f) * radius;
+      const yTop = yHalf * 3.0;
+      const yBot = -yHalf * 3.0;
 
-      const segU = Math.max(48, tiles * 48);
-      const segV = 8;
+      const segU = Math.max(64, Math.ceil((2.0 * thetaSpanHalf) / degToRad(3)));
+      const segV = 24;
       const nVerts = (segU + 1) * (segV + 1);
       const positions = new Float32Array(nVerts * 3);
       const uvs = new Float32Array(nVerts * 2);
@@ -464,17 +466,18 @@ def build_html(
       for (let j = 0; j <= segV; j++) {{
         const vNorm = j / segV;
         const y = yTop + (yBot - yTop) * vNorm;
-        const uvY = 1.0 - vNorm;
+        const uvY = 2.0 - 3.0 * vNorm;
         for (let i = 0; i <= segU; i++) {{
           const uNorm = i / segU;
           const theta = -thetaSpanHalf + (2.0 * thetaSpanHalf) * uNorm;
+          const uvX = 0.5 + theta / (2.0 * thetaImgHalf);
           const idx = j * (segU + 1) + i;
           const p3 = idx * 3;
           positions[p3] = radius * Math.sin(theta);
           positions[p3 + 1] = y;
           positions[p3 + 2] = -radius * Math.cos(theta);
           const p2 = idx * 2;
-          uvs[p2] = uNorm;
+          uvs[p2] = uvX;
           uvs[p2 + 1] = uvY;
         }}
       }}
@@ -504,6 +507,8 @@ def build_html(
       geom.setIndex(new THREE.BufferAttribute(indices, 1));
 
       const skyTex = makeTexture(skyImg, true, maxAniso);
+      skyTex.wrapS = THREE.MirroredRepeatWrapping;
+      skyTex.wrapT = THREE.MirroredRepeatWrapping;
       const mat = new THREE.MeshBasicMaterial({{
         map: skyTex,
         side: THREE.DoubleSide,
@@ -559,16 +564,25 @@ def build_html(
         THREE.SRGBColorSpace
       );
 
+      const skyRadius = PACK.far * 3.0;
+      const skyCornerDist = Math.hypot(
+        skyRadius,
+        3.0 * ((PACK.canvas_h * 0.5) / PACK.f) * skyRadius
+      );
       const nearPlane = Math.max(0.01, PACK.near * 0.1);
-      const farPlane = Math.max(PACK.far * 10.0, PACK.pivot_z * 10.0);
+      const farPlane = Math.max(PACK.far * 10.0, PACK.pivot_z * 10.0, skyCornerDist * 2.0);
       const camera = new THREE.PerspectiveCamera(45, 1, nearPlane, farPlane);
+
+      let baseFovDeg = 45;
+      let currFovFactor = 1.0;
 
       function updateProjection() {{
         const w = Math.max(1, window.innerWidth);
         const h = Math.max(1, window.innerHeight);
         renderer.setSize(w, h, false);
         camera.aspect = w / h;
-        camera.fov = computeContainFovDeg(w, h);
+        baseFovDeg = computeContainFovDeg(w, h);
+        camera.fov = baseFovDeg * currFovFactor;
         camera.updateProjectionMatrix();
       }}
       updateProjection();
@@ -589,8 +603,10 @@ def build_html(
         Promise.all(layerPromises),
       ]);
 
+      let skyMesh = null;
       if (skyImg && PACK.sky) {{
-        scene.add(buildSkyMesh(skyImg, PACK.sky.tiles, maxAniso));
+        skyMesh = buildSkyMesh(skyImg, PACK.sky.tiles, maxAniso);
+        scene.add(skyMesh);
       }}
 
       // Draw far layers first (higher k = farther).
@@ -669,6 +685,18 @@ def build_html(
         );
         camera.up.set(0, 1, 0);
         camera.lookAt(pivot);
+        if (skyMesh) {{
+          skyMesh.position.copy(camera.position);
+        }}
+        const azFrac = orbitRad > 1e-6 ? Math.abs(currAz) / orbitRad : 0;
+        const elFrac = upRad > 1e-6 ? currEl / upRad : 0;
+        const t = clamp(Math.max(azFrac, elFrac, 0), 0, 1);
+        currFovFactor = 1.0 - 0.22 * t;
+        const nextFov = baseFovDeg * currFovFactor;
+        if (Math.abs(camera.fov - nextFov) > 1e-4) {{
+          camera.fov = nextFov;
+          camera.updateProjectionMatrix();
+        }}
       }}
       applyCamera();
 

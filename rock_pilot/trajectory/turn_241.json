@@ -1,0 +1,53 @@
+{
+ "n": 241,
+ "role": "director",
+ "stage": "photo_first",
+ "piece": "plan",
+ "started_at": "2026-12-09T15:31:59Z",
+ "ended_at": "2026-12-09T15:32:08Z",
+ "seconds": 8.9,
+ "model": "anthropic/claude-opus-5.5",
+ "prompt": "You direct an automated pipeline that turns one photograph into a 3D \"relief layers\" scene: the land is split into depth bands (near to far), each band becomes a relief mesh textured with the photograph, and an image model paints what is hidden behind nearer bands. The viewer orbits about 35 degrees to each side around the main subject.\n\nYou see the photograph, the wider canvas (the photograph extended outward by an image model), and the depth model's map of the canvas (white = near).\n\nDecide, for this photograph:\n- fov_deg: the horizontal field of view of the ORIGINAL photograph (judge the lens from perspective and subject size).\n- relief: how deep the scene is built, as a multiple of the photograph's width at the subject (0.3 to 1.5). The scene has no absolute scale; all the land is fitted into this depth range, nearest to farthest. True distances of a telephoto landscape (kilometres of depth across a narrow view) cannot survive an orbit: everything shears into streaks. A value around 0.6 gives a solid, sculpted look with clear parallax; larger values give more parallax and more stretching.\n- bands: how many depth bands the land needs (1 to 4). Use one band per group of things that clearly occlude what is behind them (a foreground ridge in front of a peak; near trees in front of a far tree wall). More bands than needed cost time and add seams.\n- sky: true if sky is visible.\n- note: one sentence per band, nearest first, saying what the band contains and what should be painted BEHIND it (this text is given to the image model).\n- orbit_deg: the orbit limit you expect to hold up (15 to 35).\n\nReply with one fenced JSON block and nothing after it:\n```json\n{\"fov_deg\": 0, \"relief\": 0.6, \"bands\": 0, \"sky\": true, \"orbit_deg\": 35, \"note\": [\"band 0 ...\", \"band 1 ...\"], \"reason\": \"two sentences\"}\n```\n",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the photograph",
+   "file": "/home/user/image2code/rock_pilot/scenes/mountain_photo/photo.png"
+  },
+  {
+   "type": "image",
+   "label": "the wider canvas",
+   "file": "/home/user/image2code/rock_pilot/scenes/mountain_photo/relief/wide.png"
+  },
+  {
+   "type": "image",
+   "label": "depth map of the canvas, white = near",
+   "file": "/home/user/image2code/rock_pilot/scenes/mountain_photo/relief/disp_wide.png"
+  }
+ ],
+ "model_reply": "```json\n{\"fov_deg\": 12, \"relief\": 0.6, \"bands\": 3, \"sky\": true, \"orbit_deg\": 30, \"note\": [\"band 0: the nearest snowy slopes and rocky ridges in the lower right and bottom foreground; behind them paint continuous snow-covered valley slopes and rock outcrops that lead up to the middle ridges.\", \"band 1: the middle snowy ridges and rocky knolls in front of the main peak, including the saddles on the left and right; behind them paint the snow-filled cirque and the lower snowy flanks at the base of the main peak.\", \"band 2: the main pyramidal snow peak with its rocky faces and the far side ridges; behind it paint overcast grey-blue cloudy sky and faint distant hazy snow mountains.\"], \"reason\": \"The narrow framing, the compressed stacked ridges and the large distant peak point to a telephoto lens around 12 degrees, so true depth must be compressed to a sculpted relief of about 0.6. Three occluding layers are visible: the near slopes, the middle ridges and the main peak against the sky.\"}\n```",
+ "usage": {
+  "prompt_tokens": 12076,
+  "completion_tokens": 371,
+  "total_tokens": 12447,
+  "cost": 0.055724,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.055724,
+   "upstream_inference_prompt_cost": 0.048304,
+   "upstream_inference_completions_cost": 0.00742
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 0,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.055724
+}

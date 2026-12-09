@@ -64,7 +64,7 @@ def main():
             print(tool(run, f"split_r{r}", "split", W, "--bands", st["bands"], "--sky", "auto" if plan.get("sky", True) else "none"))
             sp = json.loads((W / "split.json").read_text()); nb = sp["bands"]; notes = plan.get("note", [])
             jobs = [(f"behind_band{k}_r{r}", (P / "image_behind.md").read_text().replace("{note}", " ".join(notes[:k + 1])), W / "inpaint" / f"band_{k}_in.png", W / "inpaint" / f"band_{k}_mask.png", W / "plates" / f"band_{k}.png") for k in range(1, nb)]
-            if sp.get("sky_frac", 0) > 0: jobs.append((f"sky_r{r}", (P / "image_sky.md").read_text(), W / "inpaint" / "sky_in.png", W / "inpaint" / "sky_mask.png", W / "plates" / "sky.png"))
+            # the sky needs no painting: pack builds it from the real sky pixels
             with cf.ThreadPoolExecutor(6) as ex:
                 for o in ex.map(lambda j: paint(run, j[0], j[1], j[2], j[3], j[4], W), jobs): print(o.strip()[-300:])
             for k in range(1, nb): depth(f"depth_band{k}_r{r}", W / "plates" / f"band_{k}.png", W / f"disp_band_{k}.npy")

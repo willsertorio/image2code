@@ -1,22 +1,46 @@
 [
  {
-  "step": "canvas",
+  "step": "plan",
+  "who": "director",
+  "seconds": 8.9,
+  "cost": 0.0557,
+  "turn": 241,
+  "note": ""
+ },
+ {
+  "step": "split_r1",
   "who": "tool",
-  "seconds": 0.8,
+  "seconds": 3.9,
   "cost": 0,
   "turn": null,
   "note": ""
  },
  {
-  "step": "outpaint",
+  "step": "behind_band2_r1",
   "who": "image",
-  "seconds": 29.7,
-  "cost": 0.1392,
-  "turn": 232,
+  "seconds": 24.6,
+  "cost": 0.1394,
+  "turn": 242,
   "note": ""
  },
  {
-  "step": "outpaint_merge",
+  "step": "behind_band1_r1",
+  "who": "image",
+  "seconds": 25.7,
+  "cost": 0.1394,
+  "turn": 243,
+  "note": ""
+ },
+ {
+  "step": "sky_r1",
+  "who": "image",
+  "seconds": 26.6,
+  "cost": 0.1388,
+  "turn": 244,
+  "note": ""
+ },
+ {
+  "step": "behind_band2_r1_merge",
   "who": "tool",
   "seconds": 2.6,
   "cost": 0,
@@ -24,65 +48,9 @@
   "note": ""
  },
  {
-  "step": "depth_wide",
-  "who": "tool",
-  "seconds": 15.1,
-  "cost": 0,
-  "turn": null,
-  "note": ""
- },
- {
-  "step": "plan",
-  "who": "director",
-  "seconds": 13.4,
-  "cost": 0.0623,
-  "turn": 233,
-  "note": ""
- },
- {
-  "step": "split_r1",
-  "who": "tool",
-  "seconds": 4.1,
-  "cost": 0,
-  "turn": null,
-  "note": ""
- },
- {
-  "step": "behind_band1_r1",
-  "who": "image",
-  "seconds": 24.8,
-  "cost": 0.1398,
-  "turn": 234,
-  "note": ""
- },
- {
-  "step": "behind_band2_r1",
-  "who": "image",
-  "seconds": 25.7,
-  "cost": 0.1393,
-  "turn": 235,
-  "note": ""
- },
- {
-  "step": "sky_r1",
-  "who": "image",
-  "seconds": 26.4,
-  "cost": 0.1388,
-  "turn": 236,
-  "note": ""
- },
- {
   "step": "behind_band1_r1_merge",
   "who": "tool",
-  "seconds": 2.8,
-  "cost": 0,
-  "turn": null,
-  "note": ""
- },
- {
-  "step": "behind_band2_r1_merge",
-  "who": "tool",
-  "seconds": 2.5,
+  "seconds": 2.6,
   "cost": 0,
   "turn": null,
   "note": ""
@@ -90,7 +58,7 @@
  {
   "step": "sky_r1_merge",
   "who": "tool",
-  "seconds": 2.8,
+  "seconds": 2.9,
   "cost": 0,
   "turn": null,
   "note": ""
@@ -98,7 +66,7 @@
  {
   "step": "depth_band1_r1",
   "who": "tool",
-  "seconds": 12.9,
+  "seconds": 12.0,
   "cost": 0,
   "turn": null,
   "note": ""
@@ -106,7 +74,7 @@
  {
   "step": "depth_band2_r1",
   "who": "tool",
-  "seconds": 12.5,
+  "seconds": 12.4,
   "cost": 0,
   "turn": null,
   "note": ""
@@ -114,7 +82,7 @@
  {
   "step": "pack_r1",
   "who": "tool",
-  "seconds": 2.3,
+  "seconds": 2.8,
   "cost": 0,
   "turn": null,
   "note": ""
@@ -122,7 +90,7 @@
  {
   "step": "viewer_shots_r1",
   "who": "tool",
-  "seconds": 48.0,
+  "seconds": 37.3,
   "cost": 0,
   "turn": null,
   "note": ""
@@ -130,15 +98,15 @@
  {
   "step": "review1",
   "who": "director",
-  "seconds": 12.4,
-  "cost": 0.0583,
-  "turn": 237,
-  "note": "score 2 pass False"
+  "seconds": 13.6,
+  "cost": 0.0597,
+  "turn": 245,
+  "note": "score 4 pass False"
  },
  {
   "step": "split_r2",
   "who": "tool",
-  "seconds": 2.8,
+  "seconds": 3.1,
   "cost": 0,
   "turn": null,
   "note": ""
@@ -146,25 +114,25 @@
  {
   "step": "sky_r2",
   "who": "image",
-  "seconds": 22.2,
-  "cost": 0.138,
-  "turn": 238,
-  "note": ""
- },
- {
-  "step": "sky_r2_merge",
-  "who": "tool",
-  "seconds": 2.7,
-  "cost": 0,
-  "turn": null,
+  "seconds": 25.3,
+  "cost": 0.1391,
+  "turn": 246,
   "note": ""
  },
  {
   "step": "behind_band1_r2",
   "who": "image",
-  "seconds": 25.8,
-  "cost": 0.1395,
-  "turn": 239,
+  "seconds": 27.3,
+  "cost": 0.1394,
+  "turn": 247,
+  "note": ""
+ },
+ {
+  "step": "sky_r2_merge",
+  "who": "tool",
+  "seconds": 2.8,
+  "cost": 0,
+  "turn": null,
   "note": ""
  },
  {
@@ -178,7 +146,7 @@
  {
   "step": "depth_band1_r2",
   "who": "tool",
-  "seconds": 13.1,
+  "seconds": 12.2,
   "cost": 0,
   "turn": null,
   "note": ""
@@ -186,7 +154,7 @@
  {
   "step": "pack_r2",
   "who": "tool",
-  "seconds": 1.8,
+  "seconds": 2.3,
   "cost": 0,
   "turn": null,
   "note": ""
@@ -194,7 +162,7 @@
  {
   "step": "viewer_shots_r2",
   "who": "tool",
-  "seconds": 51.5,
+  "seconds": 26.3,
   "cost": 0,
   "turn": null,
   "note": ""
@@ -202,9 +170,33 @@
  {
   "step": "review2",
   "who": "director",
-  "seconds": 11.6,
-  "cost": 0.0572,
-  "turn": 240,
-  "note": "score 3 pass False"
+  "seconds": 12.6,
+  "cost": 0.0589,
+  "turn": 248,
+  "note": "score 5 pass False"
+ },
+ {
+  "step": "pack_r3",
+  "who": "tool",
+  "seconds": 2.4,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "viewer_shots_r3",
+  "who": "tool",
+  "seconds": 27.0,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "review3",
+  "who": "director",
+  "seconds": 12.0,
+  "cost": 0.0571,
+  "turn": 249,
+  "note": "score 5 pass False"
  }
 ]

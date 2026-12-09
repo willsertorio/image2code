@@ -3,7 +3,7 @@ You direct an automated pipeline that turns one photograph into a 3D "relief lay
 You see the photograph, the wider canvas (the photograph extended outward by an image model), and the depth model's map of the canvas (white = near).
 
 Decide, for this photograph:
-- fov_deg: the horizontal field of view of the ORIGINAL photograph (judge the lens from perspective and subject size).
+- fov_deg: the horizontal field of view used for the scene camera (20 to 50). The photo view looks the same whatever you choose; the value decides how much the perspective changes during the orbit. A true telephoto value (under 20) makes the orbit look flat, like turning a postcard, so for telephoto photographs use 20 to 28; for normal and wide photographs use your estimate of the real lens.
 - relief: how deep the scene is built, as a multiple of the photograph's width at the subject (0.3 to 1.5). The scene has no absolute scale; all the land is fitted into this depth range, nearest to farthest. True distances of a telephoto landscape (kilometres of depth across a narrow view) cannot survive an orbit: everything shears into streaks. A value around 0.6 gives a solid, sculpted look with clear parallax; larger values give more parallax and more stretching.
 - bands: how many depth bands the land needs (1 to 4). Use one band per group of things that clearly occlude what is behind them (a foreground ridge in front of a peak; near trees in front of a far tree wall). More bands than needed cost time and add seams.
 - sky: true if sky is visible.

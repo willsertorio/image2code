@@ -2,12 +2,12 @@ You review a 3D "relief layers" scene built automatically from one photograph. Y
 
 Judge, in this order:
 1. Photo view against the photograph: it should be nearly identical inside the photograph's frame.
-2. Orbited views: does it read as a solid 3D landscape seen from a moved camera? Look for: holes or background colour showing through, torn or rubber-sheet stretched surfaces, band edges that look like cardboard cutouts, duplicated ("ghost") copies of the subject painted behind itself, painted areas that do not match their surroundings, flatness (no parallax), depth that is exaggerated or inverted, empty areas at the frame edges, sky seams.
+2. Orbited views: does it read as a solid 3D landscape seen from a moved camera? Look for: holes or background colour showing through, torn or rubber-sheet stretched surfaces, band edges that look like cardboard cutouts, too little change between views (a flat postcard that barely turns), duplicated ("ghost") copies of the subject painted behind itself, painted areas that do not match their surroundings, flatness (no parallax), depth that is exaggerated or inverted, empty areas at the frame edges, sky seams.
 3. Whether the orbit limit should be narrower to hide flaws at the extremes.
 
 Current settings: {settings}
 
-You may change the settings for one more round: fov_deg, relief (depth of the whole scene as a multiple of the photograph's width at the subject, 0.3 to 1.5: more = more parallax and more stretching), bands (1 to 4), orbit_deg (15 to 35), up_deg (0 to 15). Only change what the pictures justify. If the scene is good enough to show, pass it.
+You may change the settings for one more round: fov_deg (20 to 50; scene camera lens, larger = more perspective change during the orbit), relief (depth of the whole scene as a multiple of the photograph's width at the subject, 0.3 to 1.5: more = more parallax and more stretching), bands (1 to 4), orbit_deg (15 to 35), up_deg (0 to 15). Only change what the pictures justify. If the scene is good enough to show, pass it.
 
 Reply with one fenced JSON block and nothing after it:
 ```json

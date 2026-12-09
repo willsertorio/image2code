@@ -137,21 +137,30 @@ def cmd_merge(args: argparse.Namespace) -> None:
     mask_bin = mask_u8 > 127
     base_magenta = _is_near_magenta(base_u8, tol=40)
     unmasked = (~mask_bin) & (~base_magenta)
+    effective_mask = mask_bin | base_magenta
+    dist_out = cv2.distanceTransform(
+        (~effective_mask).astype(np.uint8), cv2.DIST_L2, 5
+    )
 
     gains = [1.0, 1.0, 1.0]
     offsets = [0.0, 0.0, 0.0]
     gen_matched = gen.copy()
 
-    if int(unmasked.sum()) >= 10:
+    fit_mask = unmasked & (dist_out >= 20.0)
+    sel = fit_mask if int(fit_mask.sum()) >= 10 else unmasked
+
+    if int(sel.sum()) >= 10:
+        base_blur = cv2.GaussianBlur(base, (0, 0), sigmaX=6.0, sigmaY=6.0)
+        gen_blur = cv2.GaussianBlur(gen, (0, 0), sigmaX=6.0, sigmaY=6.0)
         for c in range(3):
-            gv = gen[unmasked, c].astype(np.float64)
-            bv = base[unmasked, c].astype(np.float64)
+            gv = gen_blur[sel, c].astype(np.float64)
+            bv = base_blur[sel, c].astype(np.float64)
             gm = float(gv.mean())
             bm = float(bv.mean())
-            var_g = float(np.mean((gv - gm) ** 2))
-            if var_g > 1e-6:
-                cov = float(np.mean((gv - gm) * (bv - bm)))
-                gain = float(np.clip(cov / var_g, 0.8, 1.25))
+            std_g = float(gv.std())
+            std_b = float(bv.std())
+            if std_g > 1e-6:
+                gain = float(np.clip(std_b / std_g, 0.92, 1.08))
             else:
                 gain = 1.0
             offset = float(bm - gain * gm)
@@ -164,11 +173,7 @@ def cmd_merge(args: argparse.Namespace) -> None:
 
     # Keep alpha=1 everywhere inside the mask or where base is magenta so base
     # magenta can never blend into the output; feather outward into non-magenta base.
-    effective_mask = mask_bin | base_magenta
     if feather > 0.0:
-        dist_out = cv2.distanceTransform(
-            (~effective_mask).astype(np.uint8), cv2.DIST_L2, 5
-        )
         alpha = np.clip(1.0 - dist_out / feather, 0.0, 1.0)
     else:
         alpha = effective_mask.astype(np.float32)
@@ -477,6 +482,7 @@ def cmd_pack(args: argparse.Namespace) -> None:
     grid_w = int(args.grid)
     grid_h = int(round(grid_w * h / w))
     edge_feather = float(args.edge_feather)
+    edge_trust = int(args.edge_trust)
 
     if near <= 0 or far <= near:
         raise ValueError(f"Invalid near/far depths: near={near}, far={far}")
@@ -513,6 +519,16 @@ def cmd_pack(args: argparse.Namespace) -> None:
     pack_dir = work / "pack"
     pack_dir.mkdir(parents=True, exist_ok=True)
 
+    k_near_dil = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 25))
+    k_dil3 = np.ones((3, 3), dtype=np.uint8)
+    k_erode = (
+        cv2.getStructuringElement(
+            cv2.MORPH_ELLIPSE, (2 * edge_trust + 1, 2 * edge_trust + 1)
+        )
+        if edge_trust > 0
+        else None
+    )
+
     layers_meta: list[dict] = []
 
     for k in range(n):
@@ -538,16 +554,24 @@ def cmd_pack(args: argparse.Namespace) -> None:
             )
             d_fitted = (p * d_raw + q).astype(np.float32)
 
-            # d. Alpha mask
+            # d. Alpha mask (solid underneath nearer bands dilated by 12 px, excluding sky)
+            if has_sky:
+                plate_sky = (d_fitted < sky_threshold) & (sky_mask | inpaint_mask)
+            else:
+                plate_sky = np.zeros((h, w), dtype=bool)
+
             if k < n - 1:
                 t_low = thresholds[n - 2 - k]
-                raw_alpha = (d_fitted >= t_low).astype(np.float32)
+                own_alpha = d_fitted >= t_low
             else:
-                if has_sky:
-                    plate_sky = (d_fitted < sky_threshold) & (sky_mask | inpaint_mask)
-                    raw_alpha = (~plate_sky).astype(np.float32)
-                else:
-                    raw_alpha = np.ones((h, w), dtype=np.float32)
+                own_alpha = ~plate_sky
+
+            nearer_union = np.zeros((h, w), dtype=np.uint8)
+            for j in range(k):
+                nearer_union |= band_masks[j].astype(np.uint8)
+            nearer_dilated = cv2.dilate(nearer_union, k_near_dil) > 0
+
+            raw_alpha = ((own_alpha | nearer_dilated) & (~plate_sky)).astype(np.float32)
 
         if edge_feather > 0.0:
             alpha_f = cv2.GaussianBlur(
@@ -558,14 +582,35 @@ def cmd_pack(args: argparse.Namespace) -> None:
         alpha_u8 = np.clip(np.round(alpha_f * 255.0), 0, 255).astype(np.uint8)
         visible = alpha_u8 > 127
 
-        # e. Metric depth, outward fill, 5px median, area-mean downsample of 1/z
+        # e. Shrink valid depth area by edge_trust px (keep components with no valid pixel)
+        if k_erode is not None:
+            valid = cv2.erode(visible.astype(np.uint8), k_erode) > 0
+            n_cc, cc_labels = cv2.connectedComponents(
+                visible.astype(np.uint8), connectivity=8
+            )
+            if n_cc > 1:
+                valid_labels = np.unique(cc_labels[valid])
+                has_valid = np.zeros(n_cc, dtype=bool)
+                has_valid[valid_labels] = True
+                has_valid[0] = True
+                missing = ~has_valid[cc_labels]
+                if np.any(missing):
+                    valid |= missing
+        else:
+            valid = visible.copy()
+
+        # Metric depth, outward fill, 5px median, area-mean downsample of 1/z
         z_map = _disp_to_z(d_fitted)
-        if not np.all(visible) and np.any(visible):
-            _, indices = distance_transform_edt(~visible, return_indices=True)
-            z_filled = z_map[indices[0], indices[1]]
-            plate_filled = plate[indices[0], indices[1]]
+        if not np.all(valid) and np.any(valid):
+            _, z_indices = distance_transform_edt(~valid, return_indices=True)
+            z_filled = z_map[z_indices[0], z_indices[1]]
         else:
             z_filled = z_map.copy()
+
+        if not np.all(visible) and np.any(visible):
+            _, c_indices = distance_transform_edt(~visible, return_indices=True)
+            plate_filled = plate[c_indices[0], c_indices[1]]
+        else:
             plate_filled = plate.copy()
 
         z_med = cv2.medianBlur(z_filled.astype(np.float32), 5)
@@ -573,6 +618,18 @@ def cmd_pack(args: argparse.Namespace) -> None:
         inv_z_grid = cv2.resize(
             inv_z_full, (grid_w, grid_h), interpolation=cv2.INTER_AREA
         )
+
+        alpha_grid = cv2.resize(
+            alpha_u8.astype(np.float32) / 255.0,
+            (grid_w, grid_h),
+            interpolation=cv2.INTER_AREA,
+        )
+        inv_z_dil = cv2.dilate(inv_z_grid, k_dil3)
+        clamp_floor = 0.97 * inv_z_dil
+        clamp_sel = (alpha_grid < 0.98) & (inv_z_grid < clamp_floor)
+        clamped_count = int(clamp_sel.sum())
+        inv_z_grid = np.where(clamp_sel, clamp_floor, inv_z_grid)
+
         depth_u16 = np.clip(
             np.round(65535.0 * inv_z_grid / inv_max), 0, 65535
         ).astype("<u2")
@@ -597,7 +654,10 @@ def cmd_pack(args: argparse.Namespace) -> None:
                 "coverage": coverage,
             }
         )
-        print(f"[pack] layer {k}: coverage={coverage:.4f} z_median={z_median:.2f}m")
+        print(
+            f"[pack] layer {k}: coverage={coverage:.4f} z_median={z_median:.2f}m "
+            f"clamped={clamped_count}"
+        )
 
     # g. Sky plate & background colour
     if has_sky:
@@ -709,6 +769,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_pack.add_argument("--far", type=float, required=True, help="Farthest land depth (m).")
     p_pack.add_argument("--grid", type=int, default=640)
     p_pack.add_argument("--edge-feather", type=float, default=3.0)
+    p_pack.add_argument("--edge-trust", type=int, default=9)
     p_pack.set_defaults(func=cmd_pack)
 
     return parser

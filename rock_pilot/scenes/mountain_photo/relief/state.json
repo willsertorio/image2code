@@ -2,61 +2,77 @@
  "history": [
   {
    "pass": false,
-   "score": 2,
-   "seen": "Photo view: close to the photograph in content and framing, but a thin dotted white seam runs across the middle slopes (from the central ridge to the right edge), and there is a small dark artifact on the right ridge near the hut. Half-left: the main peak is sheared into a rounded dome, with long horizontal smear streaks off its left flank and along the left ridges. The mid-slopes are rubber-sheet stretched, and a pale sky-coloured patch shows through at the bottom-left corner. Full-left: the pyramid peak is gone and the scene reads as a smeared, flattened plateau. Heavy horizontal streaking covers the left half, and a large sky-coloured hole fills the bottom-left. Half-right: the peak is shifted right with comb-like streaks trailing off its right side. A broad smeared band runs across the foreground slopes, the sky shows a mirrored or ghosted ring pattern, and there is a sky-coloured area at the bottom-right. Full-right: the summit is stretched into a long streaked shoulder. The foreground band is a flat cardboard-like sheet with dark smear stripes, and its edge looks cut out against the slope behind it. Higher up: the sky is replaced by flat beige background, the ridgeline sprouts dozens of vertical spike artifacts, and the faces are vertically smeared. It does not read as a landscape at all.",
-   "worst": "Extreme stretching and smearing in every orbit: horizontal streaks and torn ridges from the side, and vertical spikes plus exposed beige background from above. The depth range is far too large for a distant telephoto mountain.",
+   "score": 4,
+   "seen": "Photo view: the framing and main peak match, but there are differences. A dark serrated ridge strip runs along the right-hand horizon (x~840-1200, y~440-500) and is not in the photograph; the hut on the right ridge is lost. Thin bright seam lines trace the band boundaries across the mid-slopes (y~520-660) and outline the summit silhouette. Half-way left: a large invented dark rocky mountain fills the right background and a small dark peak appears at far left, neither matching the photo's palette. There is a faint vertical sky seam near x~520 at the top. White cutout seams are still visible. Fully left: an invented snowy peak appears behind the right saddle. The sky shows a mirrored, symmetric cloud pattern that reads as synthetic. The bands slide with cardboard edges. Half-way right: a large invented dark-blue mountain massif on the left and another snowy peak on the right. Parallax between the bands is visible but the mid-band seams are obvious. Fully right: dark invented mountains at both sides. The sky is mirrored and symmetric, with vertical seams near x~10 and x~1085. Higher up: the sky turns into a warm golden sunset haze that does not match the cool overcast photograph. A white halo outlines the summit and the lower band edges.",
+   "worst": "Invented background mountains and repainted or mirrored sky behind the main ridge, which appear as soon as the camera moves, plus bright seam lines at the band edges.",
    "settings": {
     "fov_deg": 12,
-    "near_m": 5000,
-    "far_m": 11000,
+    "relief": 0.5,
     "bands": 2,
-    "orbit_deg": 20,
-    "up_deg": 5
+    "orbit_deg": 18,
+    "up_deg": 4
    },
    "round": 1,
    "used": {
     "fov_deg": 12,
-    "near_m": 2500,
-    "far_m": 14000,
+    "relief": 0.6,
     "bands": 3,
-    "orbit_deg": 25,
-    "up_deg": 12
+    "orbit_deg": 30,
+    "up_deg": 8
    }
   },
   {
    "pass": false,
-   "score": 3,
-   "seen": "Photo view: essentially identical to the photograph in framing, colour and detail. Half-left: the peak and the left ridge have long horizontal smear streaks spilling into the sky along their left edge. There are dark stretched streaks at the right saddle near the hut, and rock texture in the mid-slope is rubber-sheeted. Full left: the smearing is much worse. The summit is reshaped into a blunt dome with a fringe of streaks, the left ridge dissolves into horizontal bands, and the lower slopes are visibly stretched. Half-right: a large comb of horizontal streaks trails off the right flank of the peak into the sky. The bottom-right foreground ridge is smeared. Full right: the streak comb off the peak's right side is huge. The foreground slope at the bottom is torn into long grey horizontal bands, and the peak silhouette no longer resembles the original. Higher up: the entire skyline is edged with vertical icicle-like spikes where the ridge is stretched upward into the sky, plus a dark spike artifact on the right ridge. Parallax is present but the depth jumps between mountain and sky, and between foreground and background, are far too large.",
-   "worst": "Massive stretched smears along the mountain silhouette against the sky: horizontal combs in the left/right orbits and a vertical spike fringe on the whole skyline in the higher view.",
+   "score": 5,
+   "seen": "Photo view: framing, peak position (~49% across, ~34% down) and rock detail match the photograph closely, and the sky is close to the original. Half-left: the mountain shifts plausibly with modest parallax. A thin bright fringe outlines the whole ridge silhouette against the sky, and a faint vertical seam runs through the sky at about x=255. Fully left: the same seam has moved to about x=130, the white halo along the peak edge is stronger, and the cloud pattern differs noticeably from the photo. Half-right: the sky is darker and smoother, with a different cloud texture, and the rim halo is visible again. Fully right: the clouds have changed again, with brighter areas at the upper left. The mountain body holds together and the right foreground ridge shows mild stretching. From higher up: the sky turns into a flat, uniform overcast with a warm horizon. A dark blob artifact sits at the top edge near x=1000, and the ridge outline fringe is clear. Across all views the mountain itself reads as solid with reasonable depth, and there are no holes or ghosting on the rock.",
+   "worst": "The sky band is inconsistent: its cloud pattern changes from view to view, there is a vertical seam in the left orbits, a dark blob at the top edge from above, and a bright cardboard-cutout halo along the ridge silhouette where the mountain band meets the sky.",
    "settings": {
     "fov_deg": 12,
-    "near_m": 6000,
-    "far_m": 8500,
+    "relief": 0.5,
     "bands": 2,
-    "orbit_deg": 20,
-    "up_deg": 2
+    "orbit_deg": 15,
+    "up_deg": 3
    },
    "round": 2,
    "used": {
     "fov_deg": 12,
-    "near_m": 5000,
-    "far_m": 11000,
+    "relief": 0.5,
     "bands": 2,
-    "orbit_deg": 20,
-    "up_deg": 5
+    "orbit_deg": 18,
+    "up_deg": 4
+   }
+  },
+  {
+   "pass": false,
+   "score": 5,
+   "seen": "Photo view: matches the photograph closely in framing, peak, ridges and clouds, but a thin bright halo outlines the mountain silhouette against the sky. Half-left: the mountain shifts plausibly with real parallax against the sky. A vertical seam runs through the sky near x\u2248420 where the cloud texture changes abruptly, and the halo edge is visible. Full-left: the sky has been re-painted with a different cloud pattern, including an odd swirled patch at the right behind the ridge. The silhouette edge reads like a cutout. Half-right: a small ghost peak appears behind the left ridge (x\u2248100), and the sky behind the right shoulder is smeared. Full-right: a clear duplicated snowy peak is painted behind the right ridge (x\u22481000). It is a ghost of the subject. Higher-up: an unnatural dark cloud blob sits top-right, and the sky's lower band is a flat grey wash. The mountain itself holds up well in all views, with no holes or torn surfaces, and the depth reads correctly.",
+   "worst": "Ghost mountain peak painted into the sky behind the right ridge in the full-right orbit, plus the cardboard-cutout halo on the silhouette",
+   "settings": {
+    "fov_deg": 12,
+    "relief": 0.35,
+    "bands": 2,
+    "orbit_deg": 15,
+    "up_deg": 2
+   },
+   "round": 3,
+   "used": {
+    "fov_deg": 12,
+    "relief": 0.5,
+    "bands": 2,
+    "orbit_deg": 15,
+    "up_deg": 3
    }
   }
  ],
  "best": {
-  "round": 2,
-  "score": 3,
+  "round": 3,
+  "score": 5,
   "settings": {
    "fov_deg": 12,
-   "near_m": 5000,
-   "far_m": 11000,
+   "relief": 0.5,
    "bands": 2,
-   "orbit_deg": 20,
-   "up_deg": 5
+   "orbit_deg": 15,
+   "up_deg": 3
   }
  }
 }

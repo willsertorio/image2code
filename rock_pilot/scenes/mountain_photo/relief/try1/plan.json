@@ -1,0 +1,14 @@
+{
+ "fov_deg": 12,
+ "near_m": 2500,
+ "far_m": 14000,
+ "bands": 3,
+ "sky": true,
+ "orbit_deg": 25,
+ "note": [
+  "Band 0 is the near snowy rocky ridge sweeping up from the lower right corner; behind it, paint continuous snow slopes and scattered dark rock outcrops of the middle valley and lower flanks of the main massif.",
+  "Band 1 is the main massif: the central pyramidal snow peak with its rocky faces, flanking ridges and the snowfield cirques below; behind it, paint the hazy, pale blue-grey distant snow ridges and overcast sky continuing smoothly.",
+  "Band 2 is the far hazy snow mountains on the left and right horizon; behind it, paint only soft overcast grey-blue cloudy sky with no new peaks."
+ ],
+ "reason": "The strong compression and small apparent subject size indicate a long telephoto lens, putting the main peak many kilometres away with a near ridge in front and fainter ranges behind. Telephoto flattening makes the depth differences small relative to distance, so a moderate orbit of about 25 degrees is safer than 35."
+}
