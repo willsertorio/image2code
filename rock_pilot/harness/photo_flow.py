@@ -57,6 +57,7 @@ def main():
         planp.write_text(json.dumps(jblock(reply), indent=1)); run.add("plan", "director", time.time() - t0, cost, n)
     plan = json.loads(planp.read_text()); st = {k: plan[k] for k in ("fov_deg", "relief", "bands", "orbit_deg")}; st["up_deg"] = plan.get("up_deg", 8)
     statep = W / "state.json"; state = json.loads(statep.read_text()) if statep.exists() else {"history": [], "best": None}
+    if state["best"]: st.update(state["best"]["settings"])
     built_bands = None
 
     for r in range(len(state["history"]) + 1, a.max_rounds + 1):

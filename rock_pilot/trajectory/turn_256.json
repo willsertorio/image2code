@@ -1,0 +1,43 @@
+{
+ "n": 256,
+ "role": "image",
+ "stage": "photo_first",
+ "piece": "behind_band2_r4",
+ "started_at": "2026-12-09T15:46:14Z",
+ "ended_at": "2026-12-09T15:46:39Z",
+ "seconds": 24.9,
+ "model": "google/gemini-3-pro-image",
+ "prompt": "In this photograph the magenta area covers things that were close to the camera and have been removed. Fill ALL of the magenta area with what lies BEHIND them: continue the more distant land that is visible around the magenta area (its slopes, ridges, texture, snow, vegetation, haze and light), ending against the sky where that is natural. Do not repaint the removed near objects, and do not put anything new in front. Keep every non-magenta pixel exactly as it is, at the same position and size. No magenta may remain. Scene note: band 0: the near snowy ridge sweeping up from the lower right with dark rock outcrops; behind it paint the continuing snow-covered lower slopes and rocky bowls of the middle range, matching the existing snow and rock texture. band 1: the middle snowy foothills and rock knolls across the center and left of the frame; behind them paint the snow-filled cirque and lower flanks at the base of the main peak and the side ridges, with soft snow and scattered dark rock. band 2: the main pyramidal snow peak with its flanking ridgelines and the distant left-hand peaks; behind it paint only the overcast grey-blue cloudy sky with soft layered clouds, no additional mountains.\n",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "picture to complete",
+   "file": "/home/user/image2code/rock_pilot/scenes/mountain_photo/relief/inpaint/band_2_in.png"
+  }
+ ],
+ "model_reply": "",
+ "usage": {
+  "prompt_tokens": 819,
+  "completion_tokens": 1392,
+  "total_tokens": 2211,
+  "cost": 0.139302,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.139302,
+   "upstream_inference_prompt_cost": 0.001638,
+   "upstream_inference_completions_cost": 0.137664
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 272,
+   "image_tokens": 1120,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.139302
+}

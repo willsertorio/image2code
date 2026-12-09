@@ -237,6 +237,8 @@ def build_html(
 
     window.__ready = false;
 
+    const SKY_FOLLOW = 0.8;
+
     const statusEl = document.getElementById("status");
     const controlsEl = document.getElementById("controls");
     const swayBtn = document.getElementById("btn-sway");
@@ -430,7 +432,6 @@ def build_html(
         map: colorTex,
         alphaMap: alphaTex,
         alphaTest: 0.5,
-        alphaToCoverage: true,
         side: THREE.DoubleSide,
         depthTest: true,
         depthWrite: true,
@@ -687,6 +688,7 @@ def build_html(
         camera.lookAt(pivot);
         if (skyMesh) {{
           skyMesh.position.copy(camera.position);
+          skyMesh.rotation.set(-currEl * SKY_FOLLOW, currAz * SKY_FOLLOW, 0, "YXZ");
         }}
         const azFrac = orbitRad > 1e-6 ? Math.abs(currAz) / orbitRad : 0;
         const elFrac = upRad > 1e-6 ? currEl / upRad : 0;

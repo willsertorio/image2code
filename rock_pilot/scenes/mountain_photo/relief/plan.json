@@ -1,13 +1,13 @@
 {
- "fov_deg": 12,
+ "fov_deg": 24,
  "relief": 0.6,
  "bands": 3,
  "sky": true,
  "orbit_deg": 30,
  "note": [
-  "band 0: the nearest snowy slopes and rocky ridges in the lower right and bottom foreground; behind them paint continuous snow-covered valley slopes and rock outcrops that lead up to the middle ridges.",
-  "band 1: the middle snowy ridges and rocky knolls in front of the main peak, including the saddles on the left and right; behind them paint the snow-filled cirque and the lower snowy flanks at the base of the main peak.",
-  "band 2: the main pyramidal snow peak with its rocky faces and the far side ridges; behind it paint overcast grey-blue cloudy sky and faint distant hazy snow mountains."
+  "band 0: the near snowy ridge sweeping up from the lower right with dark rock outcrops; behind it paint the continuing snow-covered lower slopes and rocky bowls of the middle range, matching the existing snow and rock texture.",
+  "band 1: the middle snowy foothills and rock knolls across the center and left of the frame; behind them paint the snow-filled cirque and lower flanks at the base of the main peak and the side ridges, with soft snow and scattered dark rock.",
+  "band 2: the main pyramidal snow peak with its flanking ridgelines and the distant left-hand peaks; behind it paint only the overcast grey-blue cloudy sky with soft layered clouds, no additional mountains."
  ],
- "reason": "The narrow framing, the compressed stacked ridges and the large distant peak point to a telephoto lens around 12 degrees, so true depth must be compressed to a sculpted relief of about 0.6. Three occluding layers are visible: the near slopes, the middle ridges and the main peak against the sky."
+ "reason": "This is a compressed telephoto alpine view, so a 24 degree field of view with moderate relief keeps the parallax sculpted instead of letting the layers shear into streaks. Three clear occlusion layers are visible (the near right ridge, the middle foothills, and the main peak against the sky), and the soft snow textures should hold up to about 30 degrees of orbit."
 }

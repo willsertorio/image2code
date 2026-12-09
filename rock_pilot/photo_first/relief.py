@@ -494,7 +494,7 @@ def cmd_pack(args: argparse.Namespace) -> None:
     sky_mask = _load_gray(work / "masks" / "sky.png") > 127
     band_masks = [_load_gray(work / "masks" / f"band_{k}.png") > 127 for k in range(n)]
     land_mask = ~sky_mask
-    has_sky = sky_frac > 0.0 and (work / "plates" / "sky.png").exists()
+    has_sky = sky_frac > 0.0 and bool(np.any(sky_mask))
 
     # a. Focal length in canvas pixels
     photo_w = photo_box[2] - photo_box[0]
@@ -528,6 +528,15 @@ def cmd_pack(args: argparse.Namespace) -> None:
         if edge_trust > 0
         else None
     )
+    k_sky_near = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13))
+    k_alpha_erode2 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+    k_color_erode3 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+    near_sky = (
+        (cv2.dilate(sky_mask.astype(np.uint8), k_sky_near) > 0)
+        if np.any(sky_mask)
+        else np.zeros((h, w), dtype=bool)
+    )
+    has_near_sky = bool(np.any(near_sky))
 
     layers_meta: list[dict] = []
 
@@ -573,6 +582,12 @@ def cmd_pack(args: argparse.Namespace) -> None:
 
             raw_alpha = ((own_alpha | nearer_dilated) & (~plate_sky)).astype(np.float32)
 
+        # Erode alpha by 2 px where it borders the sky (within 6 px of masks/sky.png)
+        if has_near_sky:
+            raw_bool = raw_alpha > 0.5
+            eroded_raw = cv2.erode(raw_bool.astype(np.uint8), k_alpha_erode2) > 0
+            raw_alpha = np.where(near_sky, eroded_raw, raw_bool).astype(np.float32)
+
         if edge_feather > 0.0:
             alpha_f = cv2.GaussianBlur(
                 raw_alpha, (0, 0), sigmaX=edge_feather, sigmaY=edge_feather
@@ -607,8 +622,19 @@ def cmd_pack(args: argparse.Namespace) -> None:
         else:
             z_filled = z_map.copy()
 
-        if not np.all(visible) and np.any(visible):
-            _, c_indices = distance_transform_edt(~visible, return_indices=True)
+        # f. Colour fill: at the skyline rim, source only from land pixels >= 3 px inside band
+        if has_near_sky:
+            visible_in3 = cv2.erode(visible.astype(np.uint8), k_color_erode3) > 0
+            color_src = np.where(near_sky, visible_in3, visible) & (~sky_mask)
+            if not np.any(color_src):
+                color_src = visible & (~sky_mask)
+            if not np.any(color_src):
+                color_src = visible
+        else:
+            color_src = visible
+
+        if not np.all(color_src) and np.any(color_src):
+            _, c_indices = distance_transform_edt(~color_src, return_indices=True)
             plate_filled = plate[c_indices[0], c_indices[1]]
         else:
             plate_filled = plate.copy()
@@ -659,12 +685,36 @@ def cmd_pack(args: argparse.Namespace) -> None:
             f"clamped={clamped_count}"
         )
 
-    # g. Sky plate & background colour
+    # g. Sky plate & background colour (synthesized from wide.png and masks/sky.png)
     if has_sky:
-        sky_plate = _load_rgb(work / "plates" / "sky.png")
-        sh = sky_plate.shape[0]
-        low_rows = max(1, int(round(sh * 0.10)))
-        bg_rgb = [int(round(v)) for v in sky_plate[-low_rows:, :, :].mean(axis=(0, 1))]
+        k_sky_erode4 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
+        kept_sky = cv2.erode(sky_mask.astype(np.uint8), k_sky_erode4) > 0
+        if not np.any(kept_sky):
+            kept_sky = sky_mask.copy()
+
+        _, sky_indices = distance_transform_edt(~kept_sky, return_indices=True)
+        sky_ext = wide[sky_indices[0], sky_indices[1]].astype(np.float32)
+
+        haze_sigma = max(1.0, 0.025 * w)
+        sky_blurred = cv2.GaussianBlur(
+            sky_ext, (0, 0), sigmaX=haze_sigma, sigmaY=haze_sigma
+        )
+
+        dist_out_sky = cv2.distanceTransform(
+            (~kept_sky).astype(np.uint8), cv2.DIST_L2, 5
+        )
+        haze_alpha = np.clip(dist_out_sky / 24.0, 0.0, 1.0)
+        sky_f = (
+            (1.0 - haze_alpha[:, :, None]) * sky_ext
+            + haze_alpha[:, :, None] * sky_blurred
+        )
+        sky_plate = np.clip(np.round(sky_f), 0, 255).astype(np.uint8)
+
+        filled_mask = ~kept_sky
+        if np.any(filled_mask):
+            bg_rgb = [int(round(v)) for v in sky_f[filled_mask].mean(axis=0)]
+        else:
+            bg_rgb = [int(round(v)) for v in sky_f.mean(axis=(0, 1))]
 
         flip = np.fliplr(sky_plate)
         tiled = np.concatenate([flip, sky_plate, flip], axis=1)

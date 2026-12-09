@@ -1,0 +1,202 @@
+[
+ {
+  "step": "plan",
+  "who": "director",
+  "seconds": 8.9,
+  "cost": 0.0557,
+  "turn": 241,
+  "note": ""
+ },
+ {
+  "step": "split_r1",
+  "who": "tool",
+  "seconds": 3.9,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "behind_band2_r1",
+  "who": "image",
+  "seconds": 24.6,
+  "cost": 0.1394,
+  "turn": 242,
+  "note": ""
+ },
+ {
+  "step": "behind_band1_r1",
+  "who": "image",
+  "seconds": 25.7,
+  "cost": 0.1394,
+  "turn": 243,
+  "note": ""
+ },
+ {
+  "step": "sky_r1",
+  "who": "image",
+  "seconds": 26.6,
+  "cost": 0.1388,
+  "turn": 244,
+  "note": ""
+ },
+ {
+  "step": "behind_band2_r1_merge",
+  "who": "tool",
+  "seconds": 2.6,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "behind_band1_r1_merge",
+  "who": "tool",
+  "seconds": 2.6,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "sky_r1_merge",
+  "who": "tool",
+  "seconds": 2.9,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "depth_band1_r1",
+  "who": "tool",
+  "seconds": 12.0,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "depth_band2_r1",
+  "who": "tool",
+  "seconds": 12.4,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "pack_r1",
+  "who": "tool",
+  "seconds": 2.8,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "viewer_shots_r1",
+  "who": "tool",
+  "seconds": 37.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "review1",
+  "who": "director",
+  "seconds": 13.6,
+  "cost": 0.0597,
+  "turn": 245,
+  "note": "score 4 pass False"
+ },
+ {
+  "step": "split_r2",
+  "who": "tool",
+  "seconds": 3.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "sky_r2",
+  "who": "image",
+  "seconds": 25.3,
+  "cost": 0.1391,
+  "turn": 246,
+  "note": ""
+ },
+ {
+  "step": "behind_band1_r2",
+  "who": "image",
+  "seconds": 27.3,
+  "cost": 0.1394,
+  "turn": 247,
+  "note": ""
+ },
+ {
+  "step": "sky_r2_merge",
+  "who": "tool",
+  "seconds": 2.8,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "behind_band1_r2_merge",
+  "who": "tool",
+  "seconds": 2.6,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "depth_band1_r2",
+  "who": "tool",
+  "seconds": 12.2,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "pack_r2",
+  "who": "tool",
+  "seconds": 2.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "viewer_shots_r2",
+  "who": "tool",
+  "seconds": 26.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "review2",
+  "who": "director",
+  "seconds": 12.6,
+  "cost": 0.0589,
+  "turn": 248,
+  "note": "score 5 pass False"
+ },
+ {
+  "step": "pack_r3",
+  "who": "tool",
+  "seconds": 2.4,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "viewer_shots_r3",
+  "who": "tool",
+  "seconds": 27.0,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "review3",
+  "who": "director",
+  "seconds": 12.0,
+  "cost": 0.0571,
+  "turn": 249,
+  "note": "score 5 pass False"
+ }
+]

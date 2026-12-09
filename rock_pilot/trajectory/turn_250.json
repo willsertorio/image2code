@@ -1,0 +1,53 @@
+{
+ "n": 250,
+ "role": "director",
+ "stage": "photo_first",
+ "piece": "plan",
+ "started_at": "2026-12-09T15:39:31Z",
+ "ended_at": "2026-12-09T15:39:40Z",
+ "seconds": 9.0,
+ "model": "anthropic/claude-opus-5.5",
+ "prompt": "You direct an automated pipeline that turns one photograph into a 3D \"relief layers\" scene: the land is split into depth bands (near to far), each band becomes a relief mesh textured with the photograph, and an image model paints what is hidden behind nearer bands. The viewer orbits about 35 degrees to each side around the main subject.\n\nYou see the photograph, the wider canvas (the photograph extended outward by an image model), and the depth model's map of the canvas (white = near).\n\nDecide, for this photograph:\n- fov_deg: the horizontal field of view used for the scene camera (20 to 50). The photo view looks the same whatever you choose; the value decides how much the perspective changes during the orbit. A true telephoto value (under 20) makes the orbit look flat, like turning a postcard, so for telephoto photographs use 20 to 28; for normal and wide photographs use your estimate of the real lens.\n- relief: how deep the scene is built, as a multiple of the photograph's width at the subject (0.3 to 1.5). The scene has no absolute scale; all the land is fitted into this depth range, nearest to farthest. True distances of a telephoto landscape (kilometres of depth across a narrow view) cannot survive an orbit: everything shears into streaks. A value around 0.6 gives a solid, sculpted look with clear parallax; larger values give more parallax and more stretching.\n- bands: how many depth bands the land needs (1 to 4). Use one band per group of things that clearly occlude what is behind them (a foreground ridge in front of a peak; near trees in front of a far tree wall). More bands than needed cost time and add seams.\n- sky: true if sky is visible.\n- note: one sentence per band, nearest first, saying what the band contains and what should be painted BEHIND it (this text is given to the image model).\n- orbit_deg: the orbit limit you expect to hold up (15 to 35).\n\nReply with one fenced JSON block and nothing after it:\n```json\n{\"fov_deg\": 0, \"relief\": 0.6, \"bands\": 0, \"sky\": true, \"orbit_deg\": 35, \"note\": [\"band 0 ...\", \"band 1 ...\"], \"reason\": \"two sentences\"}\n```\n",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the photograph",
+   "file": "/home/user/image2code/rock_pilot/scenes/mountain_photo/photo.png"
+  },
+  {
+   "type": "image",
+   "label": "the wider canvas",
+   "file": "/home/user/image2code/rock_pilot/scenes/mountain_photo/relief/wide.png"
+  },
+  {
+   "type": "image",
+   "label": "depth map of the canvas, white = near",
+   "file": "/home/user/image2code/rock_pilot/scenes/mountain_photo/relief/disp_wide.png"
+  }
+ ],
+ "model_reply": "```json\n{\"fov_deg\": 24, \"relief\": 0.6, \"bands\": 3, \"sky\": true, \"orbit_deg\": 30, \"note\": [\"band 0: the near snowy ridge sweeping up from the lower right with dark rock outcrops; behind it paint the continuing snow-covered lower slopes and rocky bowls of the middle range, matching the existing snow and rock texture.\", \"band 1: the middle snowy foothills and rock knolls across the center and left of the frame; behind them paint the snow-filled cirque and lower flanks at the base of the main peak and the side ridges, with soft snow and scattered dark rock.\", \"band 2: the main pyramidal snow peak with its flanking ridgelines and the distant left-hand peaks; behind it paint only the overcast grey-blue cloudy sky with soft layered clouds, no additional mountains.\"], \"reason\": \"This is a compressed telephoto alpine view, so a 24 degree field of view with moderate relief keeps the parallax sculpted instead of letting the layers shear into streaks. Three clear occlusion layers are visible (the near right ridge, the middle foothills, and the main peak against the sky), and the soft snow textures should hold up to about 30 degrees of orbit.\"}\n```",
+ "usage": {
+  "prompt_tokens": 12163,
+  "completion_tokens": 416,
+  "total_tokens": 12579,
+  "cost": 0.056972,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.056972,
+   "upstream_inference_prompt_cost": 0.048652,
+   "upstream_inference_completions_cost": 0.00832
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 0,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.056972
+}

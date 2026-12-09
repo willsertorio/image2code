@@ -1,0 +1,13 @@
+{
+ "fov_deg": 12,
+ "relief": 0.6,
+ "bands": 3,
+ "sky": true,
+ "orbit_deg": 30,
+ "note": [
+  "band 0: the nearest snowy slopes and rocky ridges in the lower right and bottom foreground; behind them paint continuous snow-covered valley slopes and rock outcrops that lead up to the middle ridges.",
+  "band 1: the middle snowy ridges and rocky knolls in front of the main peak, including the saddles on the left and right; behind them paint the snow-filled cirque and the lower snowy flanks at the base of the main peak.",
+  "band 2: the main pyramidal snow peak with its rocky faces and the far side ridges; behind it paint overcast grey-blue cloudy sky and faint distant hazy snow mountains."
+ ],
+ "reason": "The narrow framing, the compressed stacked ridges and the large distant peak point to a telephoto lens around 12 degrees, so true depth must be compressed to a sculpted relief of about 0.6. Three occluding layers are visible: the near slopes, the middle ridges and the main peak against the sky."
+}

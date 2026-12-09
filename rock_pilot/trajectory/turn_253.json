@@ -1,0 +1,73 @@
+{
+ "n": 253,
+ "role": "director",
+ "stage": "photo_first",
+ "piece": "review1",
+ "started_at": "2026-12-09T15:41:23Z",
+ "ended_at": "2026-12-09T15:41:34Z",
+ "seconds": 10.8,
+ "model": "anthropic/claude-opus-5.5",
+ "prompt": "You review a 3D \"relief layers\" scene built automatically from one photograph. You see: the photograph; the scene from the photograph's camera (\"photo view\"); and the scene orbited half-way and fully to the left and right, and from higher up. The scene is meant to hold up within this orbit only.\n\nJudge, in this order:\n1. Photo view against the photograph: it should be nearly identical inside the photograph's frame.\n2. Orbited views: does it read as a solid 3D landscape seen from a moved camera? Look for: holes or background colour showing through, torn or rubber-sheet stretched surfaces, band edges that look like cardboard cutouts, too little change between views (a flat postcard that barely turns), duplicated (\"ghost\") copies of the subject painted behind itself, painted areas that do not match their surroundings, flatness (no parallax), depth that is exaggerated or inverted, empty areas at the frame edges, sky seams.\n3. Whether the orbit limit should be narrower to hide flaws at the extremes.\n\nCurrent settings: {\"fov_deg\": 24, \"relief\": 0.6, \"bands\": 3, \"orbit_deg\": 30, \"up_deg\": 8}\n\nYou may change the settings for one more round: fov_deg (20 to 50; scene camera lens, larger = more perspective change during the orbit), relief (depth of the whole scene as a multiple of the photograph's width at the subject, 0.3 to 1.5: more = more parallax and more stretching), bands (1 to 4), orbit_deg (15 to 35), up_deg (0 to 15). Only change what the pictures justify. If the scene is good enough to show, pass it.\n\nReply with one fenced JSON block and nothing after it:\n```json\n{\"pass\": false, \"score\": 0, \"seen\": \"what you see, concretely, per view\", \"worst\": \"the single worst flaw\", \"settings\": {\"fov_deg\": 0, \"relief\": 0, \"bands\": 0, \"orbit_deg\": 0, \"up_deg\": 0}}\n```\nscore is 0 to 10 for how convincing the scene is within its orbit (7 = showable).\n",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the photograph",
+   "file": "/home/user/image2code/rock_pilot/scenes/mountain_photo/photo.png"
+  },
+  {
+   "type": "image",
+   "label": "scene, photo view",
+   "file": "/home/user/image2code/rock_pilot/scenes/mountain_photo/relief/shots/r1/photo.jpg"
+  },
+  {
+   "type": "image",
+   "label": "scene, orbited half-way left",
+   "file": "/home/user/image2code/rock_pilot/scenes/mountain_photo/relief/shots/r1/halfleft.jpg"
+  },
+  {
+   "type": "image",
+   "label": "scene, orbited fully left",
+   "file": "/home/user/image2code/rock_pilot/scenes/mountain_photo/relief/shots/r1/left.jpg"
+  },
+  {
+   "type": "image",
+   "label": "scene, orbited half-way right",
+   "file": "/home/user/image2code/rock_pilot/scenes/mountain_photo/relief/shots/r1/halfright.jpg"
+  },
+  {
+   "type": "image",
+   "label": "scene, orbited fully right",
+   "file": "/home/user/image2code/rock_pilot/scenes/mountain_photo/relief/shots/r1/right.jpg"
+  },
+  {
+   "type": "image",
+   "label": "scene, from higher up",
+   "file": "/home/user/image2code/rock_pilot/scenes/mountain_photo/relief/shots/r1/high.jpg"
+  }
+ ],
+ "model_reply": "```json\n{\"pass\": false, \"score\": 5, \"seen\": \"Photo view: matches the photograph closely (slightly tighter crop). The peak, ridges and clouds are in place. A faint thin white seam already runs along the lower ridge band edge (y≈620–640). Half-left: believable parallax, with the peak shifting against the sky. Smeared and stretched cloud fill appears left of the peak, and the white band-edge seam is visible across the middle ridges. Full left: stronger parallax. A hard vertical seam cuts the sky at x≈950, left of the peak's shoulder is smeared, and the ridge band seam is more obvious. Half-right: good mountain parallax, but a swirl of rubber-sheet stretched cloud appears right of the peak where the sky was inpainted behind the ridge. Full right: that stretched, blurred sky patch grows on the right, and the band seams along the lower snowfields look like cutout edges. From higher up: the mountain reads well, but comb-like streak artifacts tear the sky just above the left and right ridgelines (y≈300–400). The ridge seams remain.\", \"worst\": \"Sky behind the ridgelines tears into streaks and smears when disoccluded (comb artifacts in the higher view, stretched cloud swirl at right, vertical sky seam at full left), plus visible white seams along band edges.\", \"settings\": {\"fov_deg\": 24, \"relief\": 0.5, \"bands\": 3, \"orbit_deg\": 22, \"up_deg\": 5}}\n```",
+ "usage": {
+  "prompt_tokens": 10104,
+  "completion_tokens": 767,
+  "total_tokens": 10871,
+  "cost": 0.055756,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.055756,
+   "upstream_inference_prompt_cost": 0.040416,
+   "upstream_inference_completions_cost": 0.01534
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 263,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.055756
+}
