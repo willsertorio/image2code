@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Shared OpenRouter call for the director (Claude Opus) and the image model, logged like Neon's turns.
 Harness plumbing only: no scene or asset code lives here."""
-import base64, datetime, json, mimetypes, os, pathlib, time, urllib.request, urllib.error
+import base64, datetime, json, mimetypes, os, pathlib, threading, time, urllib.request, urllib.error
+_LOCK = threading.Lock()
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 API = "https://openrouter.ai/api/v1/chat/completions"
@@ -25,7 +26,7 @@ def next_turn():
     return (max(nums) + 1) if nums else 1
 
 
-def call(model, text, images=(), system=None, max_tokens=8000, stage="", piece="", role="director", want_image=False, retries=3):
+def call(model, text, images=(), system=None, max_tokens=8000, stage="", piece="", role="director", want_image=False, retries=3, extra=None):
     """Returns (reply_text, image_bytes_or_None, cost, turn_number)."""
     content = []
     for label, path in images:
@@ -37,6 +38,8 @@ def call(model, text, images=(), system=None, max_tokens=8000, stage="", piece="
     if want_image:
         body["modalities"] = ["image", "text"]
         body.pop("max_tokens")
+    if extra:
+        body.update(extra)
     key = os.environ.get("OPENROUTER_API_KEY") or "sk-or-v1-proxy"
     started = now(); t0 = time.time(); err = None
     for attempt in range(retries):
@@ -66,9 +69,10 @@ def call(model, text, images=(), system=None, max_tokens=8000, stage="", piece="
     cost = usage.get("cost")
     if want_image and not cost:
         cost = IMAGE_LIST_PRICE
-    n = next_turn()
-    log = {"n": n, "role": role, "stage": stage, "piece": piece, "started_at": started, "ended_at": now(), "seconds": round(time.time() - t0, 1),
-           "model": model, "prompt": text, "attachments": [{"type": "image", "label": l, "file": str(p)} for l, p in images],
-           "model_reply": reply, "usage": usage, "cost": cost}
-    (ROOT / "trajectory" / f"turn_{n:03d}.json").write_text(json.dumps(log, indent=1, ensure_ascii=False))
+    with _LOCK:
+        n = next_turn()
+        log = {"n": n, "role": role, "stage": stage, "piece": piece, "started_at": started, "ended_at": now(), "seconds": round(time.time() - t0, 1),
+               "model": model, "prompt": text, "attachments": [{"type": "image", "label": l, "file": str(p)} for l, p in images],
+               "model_reply": reply, "usage": usage, "cost": cost}
+        (ROOT / "trajectory" / f"turn_{n:03d}.json").write_text(json.dumps(log, indent=1, ensure_ascii=False))
     return reply, img, cost or 0.0, n

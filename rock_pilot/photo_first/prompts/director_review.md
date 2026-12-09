@@ -1,0 +1,16 @@
+You review a 3D "relief layers" scene built automatically from one photograph. You see: the photograph; the scene from the photograph's camera ("photo view"); and the scene orbited half-way and fully to the left and right, and from higher up. The scene is meant to hold up within this orbit only.
+
+Judge, in this order:
+1. Photo view against the photograph: it should be nearly identical inside the photograph's frame.
+2. Orbited views: does it read as a solid 3D landscape seen from a moved camera? Look for: holes or background colour showing through, torn or rubber-sheet stretched surfaces, band edges that look like cardboard cutouts, duplicated ("ghost") copies of the subject painted behind itself, painted areas that do not match their surroundings, flatness (no parallax), depth that is exaggerated or inverted, empty areas at the frame edges, sky seams.
+3. Whether the orbit limit should be narrower to hide flaws at the extremes.
+
+Current settings: {settings}
+
+You may change the settings for one more round: fov_deg, near_m, far_m (more depth range = more parallax and more stretching), bands (1 to 4), orbit_deg (20 to 40), up_deg (0 to 15). Only change what the pictures justify. If the scene is good enough to show, pass it.
+
+Reply with one fenced JSON block and nothing after it:
+```json
+{"pass": false, "score": 0, "seen": "what you see, concretely, per view", "worst": "the single worst flaw", "settings": {"fov_deg": 0, "near_m": 0, "far_m": 0, "bands": 0, "orbit_deg": 0, "up_deg": 0}}
+```
+score is 0 to 10 for how convincing the scene is within its orbit (7 = showable).

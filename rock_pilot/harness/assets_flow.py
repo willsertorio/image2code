@@ -17,7 +17,10 @@ NEON = "google/gemini-4-neon"
 
 def jblock(reply):
     m = re.search(r"```(?:json)?\s*\n(.*?)\n```", reply, re.S)
-    return json.loads(m.group(1) if m else reply)
+    if m:
+        return json.loads(m.group(1))
+    i = reply.index("{")
+    return json.JSONDecoder().raw_decode(reply[i:])[0]
 
 
 class Run:
