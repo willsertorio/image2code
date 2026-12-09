@@ -1,0 +1,43 @@
+{
+ "n": 373,
+ "role": "image",
+ "stage": "photo_steer",
+ "piece": "motion_mask",
+ "started_at": "2026-12-09T20:27:59Z",
+ "ended_at": "2026-12-09T20:28:22Z",
+ "seconds": 22.6,
+ "model": "google/gemini-3-pro-image",
+ "prompt": "Repaint this photograph as a flat colour map with exactly three colours and no shading, same size and same shapes in the same positions: pure blue (0, 0, 255) for open water (sea, lake, river); pure green (0, 255, 0) for vegetation that moves in wind (tree crowns, bushes, grass); pure black (0, 0, 0) for everything else, including sky, rock, snow, ground, buildings and people. Follow the outlines precisely. No text, no outlines, no gradients.\n",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "picture to complete",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_photo/relief/wide.png"
+  }
+ ],
+ "model_reply": "",
+ "usage": {
+  "prompt_tokens": 684,
+  "completion_tokens": 1404,
+  "total_tokens": 2088,
+  "cost": 0.139176,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.139176,
+   "upstream_inference_prompt_cost": 0.001368,
+   "upstream_inference_completions_cost": 0.137808
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 284,
+   "image_tokens": 1120,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.139176
+}

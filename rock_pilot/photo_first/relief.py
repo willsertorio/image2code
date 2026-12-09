@@ -15,6 +15,8 @@ from PIL import Image, ImageOps
 from scipy.ndimage import distance_transform_edt, gaussian_filter1d
 
 _MERGE_FEATHER_DEFAULT = 12.0
+_UPRIGHT_DOWN_FRAC = 0.12
+_UPRIGHT_HORIZ_FRAC = 0.003
 
 
 def _even(val: float) -> int:
@@ -1027,6 +1029,104 @@ def _fit_disparity_affine(
     return p, q, med_res
 
 
+def _norm_conv_rgb(
+    plate_f: np.ndarray, weight_f: np.ndarray, sigma: float
+) -> tuple[np.ndarray, np.ndarray]:
+    h, w = weight_f.shape
+    scale = min(1.0, 12.0 / max(sigma, 1e-6))
+    weighted = plate_f * weight_f[:, :, None]
+    if scale < 0.95:
+        dw = max(8, int(round(w * scale)))
+        dh = max(8, int(round(h * scale)))
+        num_ds = cv2.resize(weighted, (dw, dh), interpolation=cv2.INTER_AREA)
+        den_ds = cv2.resize(weight_f, (dw, dh), interpolation=cv2.INTER_AREA)
+        sx = sigma * (dw / float(w))
+        sy = sigma * (dh / float(h))
+        num_ds = cv2.GaussianBlur(
+            num_ds, (0, 0), sigmaX=sx, sigmaY=sy, borderType=cv2.BORDER_REPLICATE
+        )
+        den_ds = cv2.GaussianBlur(
+            den_ds, (0, 0), sigmaX=sx, sigmaY=sy, borderType=cv2.BORDER_REPLICATE
+        )
+        num = cv2.resize(num_ds, (w, h), interpolation=cv2.INTER_LINEAR)
+        den = cv2.resize(den_ds, (w, h), interpolation=cv2.INTER_LINEAR)
+    else:
+        num = cv2.GaussianBlur(
+            weighted, (0, 0), sigmaX=sigma, sigmaY=sigma, borderType=cv2.BORDER_REPLICATE
+        )
+        den = cv2.GaussianBlur(
+            weight_f, (0, 0), sigmaX=sigma, sigmaY=sigma, borderType=cv2.BORDER_REPLICATE
+        )
+    return num.astype(np.float32), den.astype(np.float32)
+
+
+def _haze_fill_far_plate(
+    plate: np.ndarray,
+    inpaint_mask: np.ndarray,
+    nearer_masks: list[np.ndarray],
+) -> tuple[np.ndarray, float, float]:
+    h, w = inpaint_mask.shape
+    nearer_union = np.zeros((h, w), dtype=bool)
+    for m in nearer_masks:
+        nearer_union |= m
+
+    src_raw = (~inpaint_mask) & (~nearer_union)
+    r_erode = max(3, int(round(0.004 * w)))
+    k_erode_s = cv2.getStructuringElement(
+        cv2.MORPH_ELLIPSE, (2 * r_erode + 1, 2 * r_erode + 1)
+    )
+    src_mask = cv2.erode(src_raw.astype(np.uint8), k_erode_s) > 0
+    src_count = int(src_mask.sum())
+    src_frac = float(src_count) / float(h * w)
+    if src_count < 500:
+        return plate, 0.0, src_frac
+
+    plate_f = plate.astype(np.float32)
+    s_f = src_mask.astype(np.float32)
+    mean_col = plate_f[src_mask].mean(axis=0).astype(np.float32)
+
+    sigma1 = max(2.0, 0.025 * w)
+    num1, den1 = _norm_conv_rgb(plate_f, s_f, sigma1)
+
+    if float(den1.min()) < 1e-2:
+        num2, den2 = _norm_conv_rgb(plate_f, s_f, 4.0 * sigma1)
+        a2 = np.clip((den2 - 1e-3) / 9e-3, 0.0, 1.0)
+        s2 = np.where(
+            den2[:, :, None] > 1e-6,
+            num2 / np.maximum(den2[:, :, None], 1e-6),
+            mean_col[None, None, :],
+        )
+        fallback = a2[:, :, None] * s2 + (1.0 - a2[:, :, None]) * mean_col[None, None, :]
+    else:
+        fallback = np.broadcast_to(mean_col[None, None, :], (h, w, 3))
+
+    a1 = np.clip((den1 - 1e-3) / 9e-3, 0.0, 1.0)
+    s1 = np.where(
+        den1[:, :, None] > 1e-6,
+        num1 / np.maximum(den1[:, :, None], 1e-6),
+        fallback,
+    )
+    smooth = a1[:, :, None] * s1 + (1.0 - a1[:, :, None]) * fallback
+
+    r_dil = max(3, int(round(0.004 * w)))
+    k_dil_r = cv2.getStructuringElement(
+        cv2.MORPH_ELLIPSE, (2 * r_dil + 1, 2 * r_dil + 1)
+    )
+    replace_mask = cv2.dilate(inpaint_mask.astype(np.uint8), k_dil_r) > 0
+
+    sigma_w = max(2.0, 0.003 * w)
+    weight = cv2.GaussianBlur(
+        replace_mask.astype(np.float32), (0, 0), sigmaX=sigma_w, sigmaY=sigma_w
+    )
+    weight = np.clip(weight, 0.0, 1.0)
+    weight[inpaint_mask] = 1.0
+
+    blended = plate_f * (1.0 - weight[:, :, None]) + smooth * weight[:, :, None]
+    new_plate = np.clip(np.round(blended), 0.0, 255.0).astype(np.uint8)
+    replaced_frac = float(np.mean(replace_mask))
+    return new_plate, replaced_frac, src_frac
+
+
 def cmd_pack(args: argparse.Namespace) -> None:
     work = Path(args.work)
     canvas_meta = json.loads((work / "canvas.json").read_text(encoding="utf-8"))
@@ -1269,9 +1369,29 @@ def cmd_pack(args: argparse.Namespace) -> None:
             )
             d_fitted = (p * d_raw + q).astype(np.float32)
 
+        plate_guide: np.ndarray | None = None
+        if (
+            far_solid
+            and is_farthest
+            and k > 0
+            and inpaint_mask is not None
+            and bool(np.any(inpaint_mask))
+        ):
+            plate_guide = plate
+            plate, replaced_frac, src_frac = _haze_fill_far_plate(
+                plate, inpaint_mask, band_masks[:k]
+            )
+            print(
+                f"[pack] band {k} haze fill: replaced_frac={replaced_frac:.4f} "
+                f"src_frac={src_frac:.4f}"
+            )
+
         if k > 0 and has_thin_k:
             plate = plate.copy()
             plate[thin_k] = wide[thin_k]
+            if plate_guide is not None:
+                plate_guide = plate_guide.copy()
+                plate_guide[thin_k] = wide[thin_k]
 
         # 2. Metric depth (clamp farthest band <= far under --far-solid)
         z_map = _disp_to_z(d_fitted)
@@ -1339,8 +1459,9 @@ def cmd_pack(args: argparse.Namespace) -> None:
         # 5. Flatten (guided filter on inverse depth + median of PX / 2)
         if flatten_px > 0.0:
             inv_z = (1.0 / z_filled).astype(np.float32)
+            guide_src = plate_guide if plate_guide is not None else plate_filled
             guide = (
-                cv2.cvtColor(plate_filled, cv2.COLOR_RGB2GRAY).astype(np.float32)
+                cv2.cvtColor(guide_src, cv2.COLOR_RGB2GRAY).astype(np.float32)
                 / 255.0
             )
             r_flat = max(1, int(round(flatten_px)))
@@ -1350,6 +1471,73 @@ def cmd_pack(args: argparse.Namespace) -> None:
             if k_med_flat >= 3:
                 inv_z = _median_filter_f32(inv_z, k_med_flat)
             z_filled = (1.0 / inv_z).astype(np.float32)
+
+        # 5b. Upright (propagate nearer inverse depth upward and across silhouettes)
+        if flatten_px > 0.0 and not is_farthest:
+            old_inv = (1.0 / z_filled).astype(np.float32)
+            vis_count = int(visible.sum())
+            if vis_count > 0:
+                m = np.where(visible, old_inv, np.float32(0.0))
+                up_h_rows = max(1, int(round(_UPRIGHT_DOWN_FRAC * h)))
+                k_up = np.ones((up_h_rows + 1, 1), dtype=np.uint8)
+                up = cv2.dilate(
+                    m,
+                    k_up,
+                    anchor=(0, 0),
+                    borderType=cv2.BORDER_CONSTANT,
+                    borderValue=0.0,
+                )
+
+                r_up = max(1, int(round(_UPRIGHT_HORIZ_FRAC * w)))
+                up_vis = np.where(visible, up, np.float32(0.0))
+                k_horiz = np.ones((1, 2 * r_up + 1), dtype=np.uint8)
+                up_h = cv2.dilate(
+                    up_vis,
+                    k_horiz,
+                    borderType=cv2.BORDER_CONSTANT,
+                    borderValue=0.0,
+                )
+
+                vis_f = visible.astype(np.float32)
+                sigma_up = float(r_up)
+                num_up = cv2.GaussianBlur(
+                    up_h * vis_f, (0, 0), sigmaX=sigma_up, sigmaY=sigma_up
+                )
+                den_up = cv2.GaussianBlur(
+                    vis_f, (0, 0), sigmaX=sigma_up, sigmaY=sigma_up
+                )
+                up_smooth = np.where(
+                    den_up > 1e-6,
+                    num_up / np.maximum(den_up, 1e-6),
+                    old_inv,
+                ).astype(np.float32)
+
+                new_inv = np.where(visible, np.maximum(old_inv, up_smooth), old_inv)
+                new_inv = np.clip(new_inv, inv_z_min_layer, inv_z_max).astype(
+                    np.float32
+                )
+
+                z_upright = np.where(
+                    visible, (1.0 / new_inv).astype(np.float32), z_filled
+                )
+                z_filled = _outward_fill(z_upright, visible)
+
+                increased = visible & (new_inv > old_inv * np.float32(1.01))
+                inc_count = int(increased.sum())
+                changed_frac = float(inc_count) / vis_count
+                median_ratio = (
+                    float(np.median(new_inv[increased] / old_inv[increased]))
+                    if inc_count > 0
+                    else 1.0
+                )
+            else:
+                changed_frac = 0.0
+                median_ratio = 1.0
+
+            print(
+                f"[pack] band {k} upright: changed_frac={changed_frac:.4f} "
+                f"median_ratio={median_ratio:.4f}"
+            )
 
         # 6. Tear (cut far side of depth jumps, drop < 60 px islands, refill)
         if tear_frac > 0.0 and not is_farthest:

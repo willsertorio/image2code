@@ -132,7 +132,7 @@ _src_layers = [{"name": "Reference photo", "source": "", "licence": "Provided wi
      {"name": "Wider canvas and hidden areas behind each layer: painted by an image model from the photo", "source": "", "licence": "Generated for this sample"},
      {"name": "Depth map: Depth Anything V2 Large, run locally", "source": "https://github.com/DepthAnything/Depth-Anything-V2", "licence": "CC BY-NC 4.0 (non-commercial)"},
      {"name": "three.js r170 (loaded from jsDelivr)", "source": "https://threejs.org", "licence": "MIT"}]
-sample11 = auto_sample("mountain-layers", "Mountains", "Mountains: the photo itself becomes the scene. It is widened by an image model, a depth map splits the land into layers, the image model paints what is hidden behind each layer, and each layer becomes a relief textured with the photo. Limited orbit of 16 degrees to each side; the automatic director scored it 6 out of 10",
+sample11 = auto_sample("mountain-layers", "Mountains", "Mountains: the photo itself becomes the scene. It is widened by an image model, a depth map splits the land into layers, the image model paints what is hidden behind each layer, and each layer becomes a relief textured with the photo. Limited orbit of 12 degrees to each side, slow cloud drift added as a last step; the automatic director scored it 6 out of 10. Press H in the scene for the view buttons",
     "mountain_layers.html", "The whole scene in one file: player code, three land layers (picture, depth grid and mask each) and the sky",
     _src_layers,
     {"rows": [
@@ -141,21 +141,40 @@ sample11 = auto_sample("mountain-layers", "Mountains", "Mountains: the photo its
       dict(_none, step="Review director: plans and reviews, 12 calls over all attempts", turns=12, cost=0.70, time="2 min 25 s"),
       {"step": "Lead director: the session steering the run (briefs to the coder, diagnosis of the failed attempts, checks). Estimate from its token log at list price, most of it cached context re-read on each step", "turns": 52, "tokens_in": 8335108, "tokens_out": 49273, "tokens": 8384381, "cost": 10.05, "time": "included above"},
       dict(_none, step="Depth, layer building, page and screenshots (no paid calls)", cost=0, time="9 min 39 s"),
-      dict(_none, step="Of which: one full run of the finished pipeline, three review rounds", cost=None, time="7 min, $0.85")],
-     "total": {"step": "Total", "turns": 86, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 14.83, "time": "36 min"}}, model="samples/model_mountains.html")
-sample12 = auto_sample("forest-layers", "Pine forest", "Pine forest: the same pipeline as the mountains, with a second mode for thin objects in fog: each tree is flattened to a card and the fog is the farthest layer. Limited orbit of 15 degrees to each side; some trees still bend at the limits. The automatic director scored it 6 out of 10",
+      dict(_none, step="Of which: one full run of the finished pipeline, three review rounds", cost=None, time="7 min, $0.85"),
+      {"step": "Motion step, added later: the steering model picks what moves (cloud drift) and checks two frames (2 calls)", "turns": 2, "tokens_in": 8727, "tokens_out": 484, "tokens": 9211, "cost": 0.09, "time": "1 min"},
+      dict(_none, step="Lead director: the session running the motion step and fixing a pale outline it caused. Estimate from its token log at list price", cost=2.40, time="included above")],
+     "total": {"step": "Total", "turns": 88, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 17.32, "time": "37 min"}}, model="samples/model_mountains.html")
+_src_real = [{"name": "Reference photo", "source": "", "licence": "Provided with the task"},
+     {"name": "Outer margin and hidden areas behind each layer: painted by an image model from the photo", "source": "", "licence": "Generated for this sample"},
+     {"name": "Geometry (distances and lens): MoGe-2, run locally", "source": "https://github.com/microsoft/MoGe", "licence": "MIT"},
+     {"name": "three.js r170 (loaded from jsDelivr)", "source": "https://threejs.org", "licence": "MIT"}]
+sample12 = auto_sample("forest-layers", "Pine forest", "Pine forest, rebuilt: the client sees a crop of the photo and the rest of the photo is the real margin for the orbit, so the scene no longer ends in a pale rectangle at the sides. Real distances from a geometry model, trees as flat cards, fog as the farthest layer, soft fog drift and tree sway. Orbit of 5 degrees to each side; trees in the haze still lean a little at the limits. The steering model scored it 7 out of 10. Press H in the scene for the view buttons",
     "forest_layers.html", "The whole scene in one file: player code and three layers (picture, depth grid and mask each)",
-    _src_layers,
+    _src_real,
     {"rows": [
-      {"step": "Coder: second mode added to the layer builder (1 turn)", "turns": 1, "tokens_in": 12639, "tokens_out": 25125, "tokens": 37764, "cost": 0.41, "time": "3 min 24 s"},
-      dict(_none, step="Image model: widened canvas and hidden areas, 11 pictures over both runs", turns=11, cost=1.54, time="4 min 44 s"),
-      dict(_none, step="Review director: plans and reviews, 8 calls over both runs", turns=8, cost=0.46, time="1 min 32 s"),
-      {"step": "Lead director: the session steering the run (brief for the second mode, diagnosis, checks). Estimate from its token log at list price, most of it cached context re-read on each step", "turns": 18, "tokens_in": 4012012, "tokens_out": 9311, "tokens": 4021323, "cost": 3.98, "time": "included above"},
-      dict(_none, step="Depth, layer building, page and screenshots (no paid calls)", cost=0, time="6 min 53 s"),
-      dict(_none, step="Of which: the final run alone, three review rounds", cost=None, time="7 min, $1.21")],
-     "total": {"step": "Total", "turns": 38, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 6.40, "time": "17 min"}}, model="samples/model_forest.html")
+      dict(_none, step="First version (painted margins, squeezed depth), all costs as listed before", turns=38, cost=6.40, time="17 min"),
+      {"step": "Rebuild, steering model: plan, 5 reviews, motion check (7 calls)", "turns": 7, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 1.60, "time": "4 min 24 s"},
+      dict(_none, step="Rebuild, image model: margin, hidden areas and motion mask, 8 pictures", turns=8, cost=1.12, time="3 min 52 s"),
+      dict(_none, step="Rebuild, coder: two fixes to the layer builder asked for by the steering model (tree cards kept rigid, ghost trees removed from the fog)", turns=2, cost=1.21, time="10 min 11 s"),
+      dict(_none, step="Rebuild: geometry, layer building, page and screenshots (no paid calls)", cost=0, time="5 min 51 s"),
+      dict(_none, step="Coder: a first fix for the side edges that did not address the cause, not used", turns=1, cost=0.35, time="4 min"),
+      dict(_none, step="Lead director: the session finding the cause of the side edges and running the rebuild. Estimate from its token log at list price", cost=4.20, time="included above")],
+     "total": {"step": "Total", "turns": 56, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 14.88, "time": "45 min"}}, model="samples/model_forest.html")
+sample13 = auto_sample("lighthouse-layers", "Lighthouse", "Lighthouse: the same photo as the first sample, built in minutes instead of hours. The client sees a crop of the photo; the rest of the photo is the real margin for the orbit. Distances and lens come from a geometry model, so the near boulders slide past the tower as the camera turns. Orbit of 6 degrees to each side; the nearest rock smears a little at the right limit, and the tower is part of the rock layer, not a separate object. The steering model scored it 7 out of 10. Press H in the scene for the view buttons",
+    "lighthouse_layers.html", "The whole scene in one file: player code, three land layers (picture, depth grid and mask each) and the sky",
+    _src_real,
+    {"rows": [
+      {"step": "Final run, steering model: plan with crop, 7 reviews, motion check (9 calls)", "turns": 9, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 1.82, "time": "4 min 30 s"},
+      dict(_none, step="Final run, image model: margin, hidden areas and motion mask, 9 pictures", turns=9, cost=1.26, time="3 min 44 s"),
+      dict(_none, step="Final run, coder: one fix to the player asked for by the steering model (layers continue past the canvas border)", turns=1, cost=0.43, time="3 min 41 s"),
+      dict(_none, step="Final run: geometry, layer building, page and screenshots (no paid calls)", cost=0, time="7 min 36 s"),
+      {"step": "Coder: crop, motion, natural orbit with hidden controls and real geometry added to the pipeline (5 turns, reused for every photo)", "turns": 5, "tokens_in": 82875, "tokens_out": 137022, "tokens": 219897, "cost": 2.31, "time": "about 20 min"},
+      dict(_none, step="Two earlier attempts with squeezed depth, rejected: all steering, image and coder calls", turns=41, cost=8.36, time="55 min"),
+      dict(_none, step="Lead director: the session designing the changes, diagnosing the rejected attempts and running the three runs. Estimate from its token log at list price, most of it cached context re-read on each step", cost=19.82, time="included above")],
+     "total": {"step": "Total", "turns": 65, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 34.00, "time": "1 h 35 min"}})
 _TECH = [(sample, "Photo-first", "Lighthouse"), (sample5, "Assets-first", "Lighthouse"), (sample9, "Assets-first", "Pine forest"), (sample10, "Assets-first", "Mountains"),
-         (sample11, "Photo layers", "Mountains"), (sample12, "Photo layers", "Pine forest"),
+         (sample13, "Photo layers", "Lighthouse"), (sample11, "Photo layers", "Mountains"), (sample12, "Photo layers", "Pine forest"),
          (sample6, "Generated pieces", "Lighthouse"), (sample7, "Generated pieces", "Mountains"), (sample8, "Generated pieces", "Pine forest")]
 for _s, _t, _l in _TECH: _s["tech"] = _t; _s["label"] = _l
 _ALL = [x[0] for x in _TECH]
