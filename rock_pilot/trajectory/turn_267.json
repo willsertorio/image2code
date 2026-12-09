@@ -1,0 +1,53 @@
+{
+ "n": 267,
+ "role": "director",
+ "stage": "photo_first",
+ "piece": "plan",
+ "started_at": "2026-12-09T16:15:04Z",
+ "ended_at": "2026-12-09T16:15:15Z",
+ "seconds": 11.7,
+ "model": "anthropic/claude-opus-5.5",
+ "prompt": "You direct an automated pipeline that turns one photograph into a 3D \"relief layers\" scene: the land is split into depth bands (near to far), each band becomes a relief mesh textured with the photograph, and an image model paints what is hidden behind nearer bands. The viewer orbits about 35 degrees to each side around the main subject.\n\nYou see the photograph, the wider canvas (the photograph extended outward by an image model), and the depth model's map of the canvas (white = near).\n\nDecide, for this photograph:\n- fov_deg: the horizontal field of view used for the scene camera (20 to 50). The photo view looks the same whatever you choose; the value decides how much the perspective changes during the orbit. A true telephoto value (under 20) makes the orbit look flat, like turning a postcard, so for telephoto photographs use 20 to 28; for normal and wide photographs use your estimate of the real lens.\n- relief: how deep the scene is built, as a multiple of the photograph's width at the subject (0.3 to 1.5). The scene has no absolute scale; all the land is fitted into this depth range, nearest to farthest. True distances of a telephoto landscape (kilometres of depth across a narrow view) cannot survive an orbit: everything shears into streaks. A value around 0.6 gives a solid, sculpted look with clear parallax; larger values give more parallax and more stretching.\n- bands: how many depth bands the land needs (1 to 4). Use one band per group of things that clearly occlude what is behind them (a foreground ridge in front of a peak; near trees in front of a far tree wall). More bands than needed cost time and add seams.\n- style: \"solid\" for continuous surfaces (mountains, rock, hills, buildings, open ground): each band is one unbroken relief. \"cutouts\" for thin separate objects in front of haze or sky (trees in fog, masts, reeds): each object is flattened to a card, the bands are cut open at depth edges and the band behind shows through; fog counts as the farthest surface, not as sky. With \"cutouts\" use at least 2 bands.\n- sky: true if sky is visible.\n- note: one sentence per band, nearest first, saying what the band contains and what should be painted BEHIND it (this text is given to the image model).\n- orbit_deg: the orbit limit you expect to hold up (15 to 35).\n\nReply with one fenced JSON block and nothing after it:\n```json\n{\"fov_deg\": 0, \"relief\": 0.6, \"bands\": 0, \"style\": \"solid\", \"sky\": true, \"orbit_deg\": 35, \"note\": [\"band 0 ...\", \"band 1 ...\"], \"reason\": \"two sentences\"}\n```\n",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the photograph",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_photo/photo.png"
+  },
+  {
+   "type": "image",
+   "label": "the wider canvas",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_photo/relief/wide.png"
+  },
+  {
+   "type": "image",
+   "label": "depth map of the canvas, white = near",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_photo/relief/disp_wide.png"
+  }
+ ],
+ "model_reply": "```json\n{\"fov_deg\": 30, \"relief\": 0.6, \"bands\": 3, \"style\": \"cutouts\", \"sky\": false, \"orbit_deg\": 25, \"note\": [\"band 0: the nearest dark green conifer crowns along the bottom of the frame, including the small yellow larch; behind them paint more dense mid-distance conifer trunks and branches fading slightly into mist.\", \"band 1: the middle rows of tall pines and firs climbing the slope with clear spiky silhouettes; behind them paint paler, fog-softened conifers on the upper hillside dissolving into white mist.\", \"band 2: the farthest faint tree silhouettes and the thick white fog bank on the upper slope; behind them paint continuous soft white-green fog with barely visible ghostly tree shapes and no hard edges.\"], \"reason\": \"The scene is layered spiky conifers standing in front of progressively denser fog, so cutout cards in three depth bands give convincing parallax without smearing the thin tree outlines. A moderate field of view and relief keep the orbit sculpted, while fog as the far backdrop hides the gaps that open at larger angles.\"}\n```",
+ "usage": {
+  "prompt_tokens": 12315,
+  "completion_tokens": 676,
+  "total_tokens": 12991,
+  "cost": 0.06278,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.06278,
+   "upstream_inference_prompt_cost": 0.04926,
+   "upstream_inference_completions_cost": 0.01352
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 295,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.06278
+}

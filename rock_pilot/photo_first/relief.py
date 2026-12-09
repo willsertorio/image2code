@@ -53,6 +53,64 @@ def _is_near_magenta(rgb_u8: np.ndarray, tol: int = 40) -> np.ndarray:
     )
 
 
+def _guided_filter(
+    guide: np.ndarray, src: np.ndarray, radius: int, eps: float
+) -> np.ndarray:
+    ksize = (2 * radius + 1, 2 * radius + 1)
+    mean_i = cv2.boxFilter(guide, cv2.CV_32F, ksize)
+    mean_p = cv2.boxFilter(src, cv2.CV_32F, ksize)
+    corr_i = cv2.boxFilter(guide * guide, cv2.CV_32F, ksize)
+    corr_ip = cv2.boxFilter(guide * src, cv2.CV_32F, ksize)
+    var_i = np.maximum(corr_i - mean_i * mean_i, 0.0)
+    cov_ip = corr_ip - mean_i * mean_p
+    a_gf = cov_ip / (var_i + eps)
+    b_gf = mean_p - a_gf * mean_i
+    mean_a = cv2.boxFilter(a_gf, cv2.CV_32F, ksize)
+    mean_b = cv2.boxFilter(b_gf, cv2.CV_32F, ksize)
+    return (mean_a * guide + mean_b).astype(np.float32)
+
+
+def _median_filter_f32(arr: np.ndarray, ksize: int) -> np.ndarray:
+    if ksize < 3:
+        return arr
+    if ksize % 2 == 0:
+        ksize += 1
+    if ksize in (3, 5):
+        return cv2.medianBlur(arr.astype(np.float32), ksize)
+    lo = float(arr.min())
+    hi = float(arr.max())
+    if hi <= lo + 1e-12:
+        return arr.copy()
+    u8 = np.clip(np.round((arr - lo) / (hi - lo) * 255.0), 0, 255).astype(np.uint8)
+    med_u8 = cv2.medianBlur(u8, ksize)
+    return (lo + (med_u8.astype(np.float32) / 255.0) * (hi - lo)).astype(np.float32)
+
+
+def _erode_valid_mask(
+    visible: np.ndarray, k_erode: np.ndarray | None
+) -> np.ndarray:
+    if k_erode is None:
+        return visible.copy()
+    valid = cv2.erode(visible.astype(np.uint8), k_erode) > 0
+    n_cc, cc_labels = cv2.connectedComponents(visible.astype(np.uint8), connectivity=8)
+    if n_cc > 1:
+        valid_labels = np.unique(cc_labels[valid])
+        has_valid = np.zeros(n_cc, dtype=bool)
+        has_valid[valid_labels] = True
+        has_valid[0] = True
+        missing = ~has_valid[cc_labels]
+        if np.any(missing):
+            valid |= missing
+    return valid
+
+
+def _outward_fill(arr: np.ndarray, valid: np.ndarray) -> np.ndarray:
+    if not np.all(valid) and np.any(valid):
+        _, indices = distance_transform_edt(~valid, return_indices=True)
+        return arr[indices[0], indices[1]]
+    return arr.copy()
+
+
 def cmd_canvas(args: argparse.Namespace) -> None:
     photo_path = Path(args.photo)
     work = Path(args.work)
@@ -483,11 +541,18 @@ def cmd_pack(args: argparse.Namespace) -> None:
     grid_h = int(round(grid_w * h / w))
     edge_feather = float(args.edge_feather)
     edge_trust = int(args.edge_trust)
+    far_solid = bool(args.far_solid)
+    flatten_px = float(args.flatten)
+    tear_frac = float(args.tear)
 
     if near <= 0 or far <= near:
         raise ValueError(f"Invalid near/far depths: near={near}, far={far}")
     if fov <= 0 or fov >= 180:
         raise ValueError(f"Invalid fov: {fov}")
+    if flatten_px < 0:
+        raise ValueError(f"Invalid flatten radius: {flatten_px}")
+    if tear_frac < 0:
+        raise ValueError(f"Invalid tear fraction: {tear_frac}")
 
     wide = _load_rgb(work / "wide.png")
     disp_norm = np.load(work / "disp_norm.npy").astype(np.float32)
@@ -521,6 +586,7 @@ def cmd_pack(args: argparse.Namespace) -> None:
 
     k_near_dil = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 25))
     k_dil3 = np.ones((3, 3), dtype=np.uint8)
+    k_tear = np.ones((5, 5), dtype=np.uint8)
     k_erode = (
         cv2.getStructuringElement(
             cv2.MORPH_ELLIPSE, (2 * edge_trust + 1, 2 * edge_trust + 1)
@@ -536,21 +602,35 @@ def cmd_pack(args: argparse.Namespace) -> None:
         if np.any(sky_mask)
         else np.zeros((h, w), dtype=bool)
     )
-    has_near_sky = bool(np.any(near_sky))
+    has_near_sky = bool(np.any(near_sky)) and (not far_solid)
+
+    def _fill_plate_color(plate_rgb: np.ndarray, vis_mask: np.ndarray) -> np.ndarray:
+        if has_near_sky:
+            visible_in3 = cv2.erode(vis_mask.astype(np.uint8), k_color_erode3) > 0
+            color_src = np.where(near_sky, visible_in3, vis_mask) & (~sky_mask)
+            if not np.any(color_src):
+                color_src = vis_mask & (~sky_mask)
+            if not np.any(color_src):
+                color_src = vis_mask
+        else:
+            color_src = vis_mask
+        return _outward_fill(plate_rgb, color_src)
 
     layers_meta: list[dict] = []
 
     for k in range(n):
+        is_farthest = k == n - 1
+
+        # 1. Fit disparity
         if k == 0:
             plate = wide
             d_fitted = disp_norm
-            raw_alpha = band_masks[0].astype(np.float32)
+            inpaint_mask = None
         else:
             plate = _load_rgb(work / "plates" / f"band_{k}.png")
             d_raw = np.load(work / f"disp_band_{k}.npy").astype(np.float32)
             inpaint_mask = _load_gray(work / "inpaint" / f"band_{k}_mask.png") > 127
 
-            # b. Fit d_norm = p * d_k + q over bands >= k (preferring unchanged pixels)
             ge_mask = np.zeros((h, w), dtype=bool)
             for j in range(k, n):
                 ge_mask |= band_masks[j]
@@ -563,13 +643,26 @@ def cmd_pack(args: argparse.Namespace) -> None:
             )
             d_fitted = (p * d_raw + q).astype(np.float32)
 
-            # d. Alpha mask (solid underneath nearer bands dilated by 12 px, excluding sky)
-            if has_sky:
+        # 2. Metric depth (clamp farthest band <= far under --far-solid)
+        z_map = _disp_to_z(d_fitted)
+        if far_solid and is_farthest:
+            z_map = np.minimum(z_map, np.float32(far))
+            inv_z_min_layer = 1.0 / far
+        else:
+            inv_z_min_layer = inv_z_min
+
+        # 3. Alpha mask (with --far-solid rule)
+        if far_solid and is_farthest:
+            raw_alpha = np.ones((h, w), dtype=np.float32)
+        elif k == 0:
+            raw_alpha = band_masks[0].astype(np.float32)
+        else:
+            if has_sky and not far_solid:
                 plate_sky = (d_fitted < sky_threshold) & (sky_mask | inpaint_mask)
             else:
                 plate_sky = np.zeros((h, w), dtype=bool)
 
-            if k < n - 1:
+            if not is_farthest:
                 t_low = thresholds[n - 2 - k]
                 own_alpha = d_fitted >= t_low
             else:
@@ -588,7 +681,9 @@ def cmd_pack(args: argparse.Namespace) -> None:
             eroded_raw = cv2.erode(raw_bool.astype(np.uint8), k_alpha_erode2) > 0
             raw_alpha = np.where(near_sky, eroded_raw, raw_bool).astype(np.float32)
 
-        if edge_feather > 0.0:
+        if far_solid and is_farthest:
+            alpha_f = raw_alpha
+        elif edge_feather > 0.0:
             alpha_f = cv2.GaussianBlur(
                 raw_alpha, (0, 0), sigmaX=edge_feather, sigmaY=edge_feather
             )
@@ -597,48 +692,78 @@ def cmd_pack(args: argparse.Namespace) -> None:
         alpha_u8 = np.clip(np.round(alpha_f * 255.0), 0, 255).astype(np.uint8)
         visible = alpha_u8 > 127
 
-        # e. Shrink valid depth area by edge_trust px (keep components with no valid pixel)
-        if k_erode is not None:
-            valid = cv2.erode(visible.astype(np.uint8), k_erode) > 0
-            n_cc, cc_labels = cv2.connectedComponents(
-                visible.astype(np.uint8), connectivity=8
+        # 4. Outward fill (edge-trust erosion + EDT fill of depth and colour)
+        valid = _erode_valid_mask(visible, k_erode)
+        z_filled = _outward_fill(z_map, valid)
+        plate_filled = _fill_plate_color(plate, visible)
+
+        # 5. Flatten (guided filter on inverse depth + median of PX / 2)
+        if flatten_px > 0.0:
+            inv_z = (1.0 / z_filled).astype(np.float32)
+            guide = (
+                cv2.cvtColor(plate_filled, cv2.COLOR_RGB2GRAY).astype(np.float32)
+                / 255.0
             )
-            if n_cc > 1:
-                valid_labels = np.unique(cc_labels[valid])
-                has_valid = np.zeros(n_cc, dtype=bool)
-                has_valid[valid_labels] = True
-                has_valid[0] = True
-                missing = ~has_valid[cc_labels]
-                if np.any(missing):
-                    valid |= missing
-        else:
-            valid = visible.copy()
+            r_flat = max(1, int(round(flatten_px)))
+            inv_z = _guided_filter(guide, inv_z, radius=r_flat, eps=0.0025)
+            inv_z = np.clip(inv_z, inv_z_min_layer, inv_z_max).astype(np.float32)
+            k_med = int(round(flatten_px / 2.0))
+            if k_med >= 3:
+                inv_z = _median_filter_f32(inv_z, k_med)
+            z_filled = (1.0 / inv_z).astype(np.float32)
 
-        # Metric depth, outward fill, 5px median, area-mean downsample of 1/z
-        z_map = _disp_to_z(d_fitted)
-        if not np.all(valid) and np.any(valid):
-            _, z_indices = distance_transform_edt(~valid, return_indices=True)
-            z_filled = z_map[z_indices[0], z_indices[1]]
-        else:
-            z_filled = z_map.copy()
+        # 6. Tear (cut far side of depth jumps, drop < 60 px islands, refill)
+        if tear_frac > 0.0 and not is_farthest:
+            inv_z = (1.0 / z_filled).astype(np.float32)
+            before_count = int(visible.sum())
+            if before_count > 0:
+                p2, p98 = np.percentile(inv_z[visible], [2.0, 98.0])
+                inv_range = float(p98 - p2)
+            else:
+                inv_range = 0.0
 
-        # f. Colour fill: at the skyline rim, source only from land pixels >= 3 px inside band
-        if has_near_sky:
-            visible_in3 = cv2.erode(visible.astype(np.uint8), k_color_erode3) > 0
-            color_src = np.where(near_sky, visible_in3, visible) & (~sky_mask)
-            if not np.any(color_src):
-                color_src = visible & (~sky_mask)
-            if not np.any(color_src):
-                color_src = visible
-        else:
-            color_src = visible
+            if inv_range > 1e-8:
+                inv_dil = cv2.dilate(inv_z, k_tear)
+                inv_ero = cv2.erode(inv_z, k_tear)
+                jump = inv_dil - inv_ero
+                edge_zone = (jump / inv_range) > tear_frac
+                local_mid = 0.5 * (inv_dil + inv_ero)
+                cut = edge_zone & (inv_z < local_mid)
+                alpha_u8[cut] = 0
 
-        if not np.all(color_src) and np.any(color_src):
-            _, c_indices = distance_transform_edt(~color_src, return_indices=True)
-            plate_filled = plate[c_indices[0], c_indices[1]]
-        else:
-            plate_filled = plate.copy()
+                # Remove alpha islands smaller than 60 px
+                n_cc, cc_labels = cv2.connectedComponents(
+                    (alpha_u8 > 0).astype(np.uint8), connectivity=8
+                )
+                if n_cc > 1:
+                    vis_counts = np.bincount(
+                        cc_labels.ravel(),
+                        weights=(alpha_u8 > 127).astype(np.int32).ravel(),
+                        minlength=n_cc,
+                    )
+                    small = vis_counts < 60
+                    small[0] = False
+                    if np.any(small):
+                        alpha_u8[small[cc_labels]] = 0
 
+            visible = alpha_u8 > 127
+            after_count = int(visible.sum())
+            removed_frac = (
+                float(before_count - after_count) / before_count
+                if before_count > 0
+                else 0.0
+            )
+            print(
+                f"[pack] band {k} tear: removed_frac={removed_frac:.4f} "
+                f"({before_count - after_count}/{before_count} px)"
+            )
+
+            valid = _erode_valid_mask(visible, k_erode)
+            inv_z = _outward_fill(inv_z, valid)
+            z_filled = (1.0 / inv_z).astype(np.float32)
+            plate_filled = _fill_plate_color(plate, visible)
+
+        # 7. Median, grid downsample, clamp
         z_med = cv2.medianBlur(z_filled.astype(np.float32), 5)
         inv_z_full = (1.0 / z_med).astype(np.float32)
         inv_z_grid = cv2.resize(
@@ -820,6 +945,23 @@ def build_parser() -> argparse.ArgumentParser:
     p_pack.add_argument("--grid", type=int, default=640)
     p_pack.add_argument("--edge-feather", type=float, default=3.0)
     p_pack.add_argument("--edge-trust", type=int, default=9)
+    p_pack.add_argument(
+        "--far-solid",
+        action="store_true",
+        help="Keep all pixels in the farthest band (alpha 255, depth <= far) and do not exclude sky in other bands.",
+    )
+    p_pack.add_argument(
+        "--flatten",
+        type=float,
+        default=0.0,
+        help="Edge-preserving depth flattening radius in px (0 = off).",
+    )
+    p_pack.add_argument(
+        "--tear",
+        type=float,
+        default=0.0,
+        help="Open band alpha where local inverse-depth jump exceeds this fraction of band range (0 = off).",
+    )
     p_pack.set_defaults(func=cmd_pack)
 
     return parser

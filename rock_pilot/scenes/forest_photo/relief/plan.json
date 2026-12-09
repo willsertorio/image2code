@@ -1,13 +1,14 @@
 {
- "fov_deg": 26,
+ "fov_deg": 30,
  "relief": 0.6,
  "bands": 3,
- "sky": true,
- "orbit_deg": 30,
+ "style": "cutouts",
+ "sky": false,
+ "orbit_deg": 25,
  "note": [
-  "band 0: the nearest dark green conifer crowns along the bottom of the frame; paint behind them more dense, slightly lighter conifer trunks and crowns continuing up the slope, softened by light mist.",
-  "band 1: the mid-slope wall of tall pines and firs reaching into the fog; paint behind them paler, mist-veiled conifer silhouettes thinning upward into the white fog.",
-  "band 2: the farthest faint tree silhouettes and drifting fog banks near the ridgeline; paint behind them a soft, even pale white-grey fog and overcast sky with no hard detail."
+  "band 0: the nearest dark green conifer crowns along the bottom of the frame, including the small yellow larch; behind them paint more dense mid-distance conifer trunks and branches fading slightly into mist.",
+  "band 1: the middle rows of tall pines and firs climbing the slope with clear spiky silhouettes; behind them paint paler, fog-softened conifers on the upper hillside dissolving into white mist.",
+  "band 2: the farthest faint tree silhouettes and the thick white fog bank on the upper slope; behind them paint continuous soft white-green fog with barely visible ghostly tree shapes and no hard edges."
  ],
- "reason": "The photo is a moderately telephoto view across a fog-filled conifer slope, so a 26-degree field of view keeps some perspective change without the flattening of a true long lens, and a 0.6 relief gives a sculpted look without shearing the misty layers. The scene reads as three occluding layers: near crowns, the mid-slope tree wall, and the faint fog-shrouded trees against the white sky."
+ "reason": "The scene is layered spiky conifers standing in front of progressively denser fog, so cutout cards in three depth bands give convincing parallax without smearing the thin tree outlines. A moderate field of view and relief keep the orbit sculpted, while fog as the far backdrop hides the gaps that open at larger angles."
 }

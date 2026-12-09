@@ -1,48 +1,16 @@
 [
  {
-  "step": "canvas",
-  "who": "tool",
-  "seconds": 1.1,
-  "cost": 0,
-  "turn": null,
-  "note": ""
- },
- {
-  "step": "outpaint",
-  "who": "image",
-  "seconds": 25.8,
-  "cost": 0.139,
-  "turn": 259,
-  "note": ""
- },
- {
-  "step": "outpaint_merge",
-  "who": "tool",
-  "seconds": 2.2,
-  "cost": 0,
-  "turn": null,
-  "note": ""
- },
- {
-  "step": "depth_wide",
-  "who": "tool",
-  "seconds": 50.7,
-  "cost": 0,
-  "turn": null,
-  "note": ""
- },
- {
   "step": "plan",
   "who": "director",
-  "seconds": 10.2,
-  "cost": 0.0589,
-  "turn": 260,
+  "seconds": 11.7,
+  "cost": 0.0628,
+  "turn": 267,
   "note": ""
  },
  {
   "step": "split_r1",
   "who": "tool",
-  "seconds": 3.3,
+  "seconds": 3.0,
   "cost": 0,
   "turn": null,
   "note": ""
@@ -50,23 +18,23 @@
  {
   "step": "behind_band2_r1",
   "who": "image",
-  "seconds": 25.9,
-  "cost": 0.1395,
-  "turn": 261,
+  "seconds": 25.5,
+  "cost": 0.141,
+  "turn": 268,
   "note": ""
  },
  {
   "step": "behind_band1_r1",
   "who": "image",
-  "seconds": 26.3,
-  "cost": 0.139,
-  "turn": 262,
+  "seconds": 27.4,
+  "cost": 0.1392,
+  "turn": 269,
   "note": ""
  },
  {
   "step": "behind_band2_r1_merge",
   "who": "tool",
-  "seconds": 2.3,
+  "seconds": 2.2,
   "cost": 0,
   "turn": null,
   "note": ""
@@ -82,7 +50,7 @@
  {
   "step": "depth_band1_r1",
   "who": "tool",
-  "seconds": 12.6,
+  "seconds": 11.8,
   "cost": 0,
   "turn": null,
   "note": ""
@@ -98,113 +66,17 @@
  {
   "step": "pack_r1",
   "who": "tool",
-  "seconds": 4.6,
+  "seconds": 1.4,
   "cost": 0,
   "turn": null,
-  "note": ""
+  "note": "FAILED"
  },
  {
-  "step": "viewer_shots_r1",
+  "step": "split_r1",
   "who": "tool",
-  "seconds": 39.2,
+  "seconds": 2.8,
   "cost": 0,
   "turn": null,
   "note": ""
- },
- {
-  "step": "review1",
-  "who": "director",
-  "seconds": 11.7,
-  "cost": 0.0556,
-  "turn": 263,
-  "note": "score 2 pass False"
- },
- {
-  "step": "split_r2",
-  "who": "tool",
-  "seconds": 2.4,
-  "cost": 0,
-  "turn": null,
-  "note": ""
- },
- {
-  "step": "behind_band1_r2",
-  "who": "image",
-  "seconds": 25.2,
-  "cost": 0.139,
-  "turn": 264,
-  "note": ""
- },
- {
-  "step": "behind_band1_r2_merge",
-  "who": "tool",
-  "seconds": 2.4,
-  "cost": 0,
-  "turn": null,
-  "note": ""
- },
- {
-  "step": "depth_band1_r2",
-  "who": "tool",
-  "seconds": 13.1,
-  "cost": 0,
-  "turn": null,
-  "note": ""
- },
- {
-  "step": "pack_r2",
-  "who": "tool",
-  "seconds": 4.4,
-  "cost": 0,
-  "turn": null,
-  "note": ""
- },
- {
-  "step": "viewer_shots_r2",
-  "who": "tool",
-  "seconds": 25.7,
-  "cost": 0,
-  "turn": null,
-  "note": ""
- },
- {
-  "step": "review2",
-  "who": "director",
-  "seconds": 12.8,
-  "cost": 0.0596,
-  "turn": 265,
-  "note": "score 3 pass False"
- },
- {
-  "step": "split_r3",
-  "who": "tool",
-  "seconds": 1.5,
-  "cost": 0,
-  "turn": null,
-  "note": ""
- },
- {
-  "step": "pack_r3",
-  "who": "tool",
-  "seconds": 3.3,
-  "cost": 0,
-  "turn": null,
-  "note": ""
- },
- {
-  "step": "viewer_shots_r3",
-  "who": "tool",
-  "seconds": 17.0,
-  "cost": 0,
-  "turn": null,
-  "note": ""
- },
- {
-  "step": "review3",
-  "who": "director",
-  "seconds": 11.9,
-  "cost": 0.0571,
-  "turn": 266,
-  "note": "score 4 pass False"
  }
 ]
