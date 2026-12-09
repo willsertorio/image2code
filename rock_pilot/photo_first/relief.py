@@ -1203,6 +1203,10 @@ def cmd_pack(args: argparse.Namespace) -> None:
     k_sky_near = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13))
     k_alpha_erode2 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
     k_color_erode3 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+    r_rim = max(3, int(round(0.004 * w)))
+    k_rim = cv2.getStructuringElement(
+        cv2.MORPH_ELLIPSE, (2 * r_rim + 1, 2 * r_rim + 1)
+    )
     near_sky = (
         (cv2.dilate(sky_mask.astype(np.uint8), k_sky_near) > 0)
         if np.any(sky_mask)
@@ -1325,9 +1329,12 @@ def cmd_pack(args: argparse.Namespace) -> None:
             )
 
     def _fill_plate_color(
-        plate_rgb: np.ndarray, vis_mask: np.ndarray, thin_mask: np.ndarray
+        plate_rgb: np.ndarray,
+        vis_mask: np.ndarray,
+        thin_mask: np.ndarray,
+        use_near_sky: bool = has_near_sky,
     ) -> np.ndarray:
-        if has_near_sky:
+        if use_near_sky:
             visible_in3 = cv2.erode(vis_mask.astype(np.uint8), k_color_erode3) > 0
             color_src = (
                 np.where(near_sky, visible_in3, vis_mask) & (~sky_mask)
@@ -1404,9 +1411,17 @@ def cmd_pack(args: argparse.Namespace) -> None:
         for ys, xs, ly, lx in thin_groups_by_band[k]:
             z_map[ys, xs] = z_map[ly, lx]
 
-        # 3. Alpha mask (with --far-solid rule)
-        if far_solid and is_farthest:
+        # 3. Alpha mask (under --far-solid, keep full canvas only when no sky exists)
+        far_solid_full = far_solid and is_farthest and (not has_sky)
+        layer_near_sky = has_near_sky or (far_solid and is_farthest and has_sky)
+
+        if far_solid_full:
             raw_alpha = np.ones((h, w), dtype=np.float32)
+        elif far_solid and is_farthest:
+            all_land = np.zeros((h, w), dtype=bool)
+            for bm in band_masks:
+                all_land |= bm
+            raw_alpha = (all_land & (~sky_mask)).astype(np.float32)
         elif k == 0:
             raw_alpha = band_masks[0].astype(np.float32)
         else:
@@ -1429,7 +1444,7 @@ def cmd_pack(args: argparse.Namespace) -> None:
             raw_alpha = ((own_alpha | nearer_dilated) & (~plate_sky)).astype(np.float32)
 
         # Erode alpha by 2 px where it borders the sky (within 6 px of masks/sky.png)
-        if has_near_sky:
+        if layer_near_sky:
             raw_bool = raw_alpha > 0.5
             eroded_raw = cv2.erode(raw_bool.astype(np.uint8), k_alpha_erode2) > 0
             raw_alpha = np.where(near_sky, eroded_raw, raw_bool).astype(np.float32)
@@ -1438,7 +1453,7 @@ def cmd_pack(args: argparse.Namespace) -> None:
         if has_thin_k:
             raw_alpha[thin_k] = 1.0
 
-        if far_solid and is_farthest:
+        if far_solid_full:
             alpha_f = raw_alpha
         elif edge_feather > 0.0:
             alpha_f = cv2.GaussianBlur(
@@ -1454,7 +1469,9 @@ def cmd_pack(args: argparse.Namespace) -> None:
         if has_thin_k:
             valid |= thin_k
         z_filled = _outward_fill(z_map, valid)
-        plate_filled = _fill_plate_color(plate, visible, thin_k)
+        plate_filled = _fill_plate_color(
+            plate, visible, thin_k, use_near_sky=layer_near_sky
+        )
 
         # 5. Flatten (guided filter on inverse depth + median of PX / 2)
         if flatten_px > 0.0:
@@ -1590,25 +1607,63 @@ def cmd_pack(args: argparse.Namespace) -> None:
                 valid |= thin_k
             inv_z = _outward_fill(inv_z, valid)
             z_filled = (1.0 / inv_z).astype(np.float32)
-            plate_filled = _fill_plate_color(plate, visible, thin_k)
+            plate_filled = _fill_plate_color(
+                plate, visible, thin_k, use_near_sky=layer_near_sky
+            )
 
-        # 7. Median, grid downsample, clamp
+        # Final sky clip for farthest layer so sky plate is never occluded
+        if has_sky and is_farthest:
+            land_all = np.zeros((h, w), dtype=bool)
+            for bm in band_masks:
+                land_all |= bm
+            land_all |= thin_all
+
+            far_raw = land_all.copy()
+            eroded_far = cv2.erode(far_raw.astype(np.uint8), k_alpha_erode2) > 0
+            far_raw = np.where(near_sky, eroded_far, far_raw)
+            if has_thin_k:
+                far_raw |= thin_k
+
+            far_alpha_f = far_raw.astype(np.float32)
+            if edge_feather > 0.0:
+                far_alpha_f = cv2.GaussianBlur(
+                    far_alpha_f, (0, 0), sigmaX=edge_feather, sigmaY=edge_feather
+                )
+            far_alpha_u8 = np.clip(np.round(far_alpha_f * 255.0), 0, 255).astype(
+                np.uint8
+            )
+            far_alpha_u8[~land_all] = 0
+
+            alpha_u8 = np.minimum(alpha_u8, far_alpha_u8)
+            alpha_u8[~land_all] = 0
+            visible = visible & land_all & (alpha_u8 > 127)
+
+        # 7. Median, rim depth fill, grid downsample
         z_med = cv2.medianBlur(z_filled.astype(np.float32), 5)
         inv_z_full = (1.0 / z_med).astype(np.float32)
+
+        final_mask = alpha_u8 > 127
+        core = cv2.erode(final_mask.astype(np.uint8), k_rim) > 0
+        if np.all(core):
+            rim_valid = core
+        elif np.any(core):
+            dist_from_core = distance_transform_edt(~core)
+            far_from_core = dist_from_core > (2 * r_rim + 1)
+            rim_valid = core | (final_mask & far_from_core)
+        else:
+            rim_valid = final_mask.copy()
+
+        if np.any(rim_valid):
+            rim_filled_px = int((final_mask & (~rim_valid)).sum())
+            inv_z_full = _outward_fill(inv_z_full, rim_valid)
+        else:
+            rim_filled_px = 0
+        print(f"[pack] layer {k}: rim depth filled px={rim_filled_px} r={r_rim}")
+
         inv_z_grid = cv2.resize(
             inv_z_full, (grid_w, grid_h), interpolation=cv2.INTER_AREA
         )
-
-        alpha_grid = cv2.resize(
-            alpha_u8.astype(np.float32) / 255.0,
-            (grid_w, grid_h),
-            interpolation=cv2.INTER_AREA,
-        )
-        inv_z_dil = cv2.dilate(inv_z_grid, k_dil3)
-        clamp_floor = 0.97 * inv_z_dil
-        clamp_sel = (alpha_grid < 0.98) & (inv_z_grid < clamp_floor)
-        clamped_count = int(clamp_sel.sum())
-        inv_z_grid = np.where(clamp_sel, clamp_floor, inv_z_grid)
+        clamped_count = 0
 
         depth_u16 = np.clip(
             np.round(65535.0 * inv_z_grid / inv_max), 0, 65535
@@ -1892,7 +1947,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_pack.add_argument(
         "--far-solid",
         action="store_true",
-        help="Keep all pixels in the farthest band (alpha 255, depth <= far) and do not exclude sky in other bands.",
+        help="Keep all land pixels in the farthest band (full canvas only when no sky exists, depth <= far) and do not exclude sky in other bands.",
     )
     p_pack.add_argument(
         "--flatten",

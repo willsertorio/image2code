@@ -132,9 +132,13 @@ _src_layers = [{"name": "Reference photo", "source": "", "licence": "Provided wi
      {"name": "Wider canvas and hidden areas behind each layer: painted by an image model from the photo", "source": "", "licence": "Generated for this sample"},
      {"name": "Depth map: Depth Anything V2 Large, run locally", "source": "https://github.com/DepthAnything/Depth-Anything-V2", "licence": "CC BY-NC 4.0 (non-commercial)"},
      {"name": "three.js r170 (loaded from jsDelivr)", "source": "https://threejs.org", "licence": "MIT"}]
-sample11 = auto_sample("mountain-layers", "Mountains", "Mountains: the photo itself becomes the scene. It is widened by an image model, a depth map splits the land into layers, the image model paints what is hidden behind each layer, and each layer becomes a relief textured with the photo. Limited orbit of 12 degrees to each side, slow cloud drift added as a last step; the automatic director scored it 6 out of 10. Press H in the scene for the view buttons",
+_src_real_m = [{"name": "Reference photo", "source": "", "licence": "Provided with the task"},
+     {"name": "Outer margin and hidden areas behind each layer: painted by an image model from the photo", "source": "", "licence": "Generated for this sample"},
+     {"name": "Geometry (distances and lens): MoGe-2, run locally", "source": "https://github.com/microsoft/MoGe", "licence": "MIT"},
+     {"name": "three.js r170 (loaded from jsDelivr)", "source": "https://threejs.org", "licence": "MIT"}]
+sample11 = auto_sample("mountain-layers", "Mountains", "Mountains, rebuilt like the lighthouse: the client sees a crop of the photo and the rest of the photo is the real margin for the orbit. Distances and lens come from a geometry model, so the near ridges move against the peak as the camera turns. Orbit of 6 degrees to each side; beyond that the near snow slope at the lower left stretches into streaks, and a little of it is still visible at the limit. Slow cloud drift. The steering model scored it 6 out of 10. Press H in the scene for the view buttons",
     "mountain_layers.html", "The whole scene in one file: player code, three land layers (picture, depth grid and mask each) and the sky",
-    _src_layers,
+    _src_real_m,
     {"rows": [
       {"step": "Coder: the layer builder and the player, written once and reused for every photo (7 turns, including fixes after the failed attempts)", "turns": 7, "tokens_in": 59132, "tokens_out": 121239, "tokens": 180371, "cost": 2.00, "time": "17 min 27 s"},
       dict(_none, step="Image model: widened canvas and hidden areas, 15 pictures over all attempts", turns=15, cost=2.09, time="6 min 32 s"),
@@ -143,8 +147,13 @@ sample11 = auto_sample("mountain-layers", "Mountains", "Mountains: the photo its
       dict(_none, step="Depth, layer building, page and screenshots (no paid calls)", cost=0, time="9 min 39 s"),
       dict(_none, step="Of which: one full run of the finished pipeline, three review rounds", cost=None, time="7 min, $0.85"),
       {"step": "Motion step, added later: the steering model picks what moves (cloud drift) and checks two frames (2 calls)", "turns": 2, "tokens_in": 8727, "tokens_out": 484, "tokens": 9211, "cost": 0.09, "time": "1 min"},
-      dict(_none, step="Lead director: the session running the motion step and fixing a pale outline it caused. Estimate from its token log at list price", cost=2.40, time="included above")],
-     "total": {"step": "Total", "turns": 88, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 17.32, "time": "37 min"}}, model="samples/model_mountains.html")
+      dict(_none, step="Lead director: the session running the motion step and fixing a pale outline it caused. Estimate from its token log at list price", cost=2.40, time="included above"),
+      {"step": "Rebuild with real depth, steering model: plan with crop, 7 reviews (8 calls)", "turns": 8, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 2.09, "time": "4 min 53 s"},
+      dict(_none, step="Rebuild, image model: margin, hidden areas, 9 pictures", turns=9, cost=1.26, time="3 min 42 s"),
+      dict(_none, step="Rebuild, coder: three fixes to the layer builder asked for by the steering model (far land layer was covering the sky; ragged silhouette)", turns=3, cost=2.11, time="15 min 09 s"),
+      dict(_none, step="Rebuild: geometry, layer building, page and screenshots (no paid calls)", cost=0, time="6 min 50 s"),
+      dict(_none, step="Lead director: the session running the rebuild and checking it. Estimate from its token log at list price", cost=2.60, time="included above")],
+     "total": {"step": "Total", "turns": 108, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 25.38, "time": "1 h 8 min"}}, model="samples/model_mountains.html")
 _src_real = [{"name": "Reference photo", "source": "", "licence": "Provided with the task"},
      {"name": "Outer margin and hidden areas behind each layer: painted by an image model from the photo", "source": "", "licence": "Generated for this sample"},
      {"name": "Geometry (distances and lens): MoGe-2, run locally", "source": "https://github.com/microsoft/MoGe", "licence": "MIT"},
