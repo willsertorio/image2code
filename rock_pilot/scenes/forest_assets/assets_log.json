@@ -638,5 +638,53 @@
   "cost": 0.07,
   "turn": 132,
   "note": "score 4 pass False"
+ },
+ {
+  "step": "scene_r4",
+  "who": "neon",
+  "seconds": 273.7,
+  "cost": 0.5467,
+  "turn": 133,
+  "note": ""
+ },
+ {
+  "step": "scene_r4_render",
+  "who": "blender",
+  "seconds": 232.4,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "scene_review4",
+  "who": "director",
+  "seconds": 19.1,
+  "cost": 0.0777,
+  "turn": 134,
+  "note": "score 5 pass False"
+ },
+ {
+  "step": "scene_r5",
+  "who": "neon",
+  "seconds": 306.2,
+  "cost": 0.62,
+  "turn": 135,
+  "note": ""
+ },
+ {
+  "step": "scene_r5_render",
+  "who": "blender",
+  "seconds": 583.6,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "scene_review5",
+  "who": "director",
+  "seconds": 16.4,
+  "cost": 0.0757,
+  "turn": 136,
+  "note": "score 4 pass False"
  }
 ]

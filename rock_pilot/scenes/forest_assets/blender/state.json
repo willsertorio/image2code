@@ -1,5 +1,5 @@
 {
- "round": 3,
+ "round": 5,
  "history": [
   {
    "pass": false,
@@ -42,11 +42,39 @@
     "Lower the sun strength to 0.6 at 40\u00b0 elevation with a 20\u00b0 angle. Add a 10% vignette and lift the mids slightly, so the sky reads #f6f1ea and the near canopy reaches about #13261d in the darkest shadows."
    ],
    "round": 3
+  },
+  {
+   "pass": false,
+   "score": 5,
+   "seen": "The photo view now shows a hillside of dark conifers climbing to the right with the yellow oak near centre, a clear improvement, but the canopy line sits too high (about 33% down at left, 8% at right) and the sky is a flat grey rather than bright warm cream. The mid and far forest is a uniform grey haze with no depth gradient: near crowns are dark green, but everything from Y\u2248150 onward goes to the same grey, the yellow oak is an oversized saturated lemon ball, and round oak blobs dominate the foreground where the photo shows conifer spires. The orbits show forest in every direction with no terrain edge, but white sparkles remain on the foliage, the fog is still heavy and grey, and the drone view is almost entirely fog with crowns barely legible.",
+   "corrections": [
+    "Retune the distance fog to match the photo's depth curve: fog colour #e9eadf, start distance 15 m, 50% coverage at 140 m and 90% coverage at 380 m. Make the height term add up to +25% coverage above z=+20, rising to +40% at z=+60, so the upper-right slope dissolves while the lower-left stays readable. Acceptance: crowns at Y\u2248150 read #4f6b5a to #7f9585 (sage green, G > R+10), not neutral grey.",
+    "Fix the photo framing: pitch the camera up from -10\u00b0 to -4\u00b0 (or lower the far ridge to z\u2248+15) so the canopy line sits 45% down at the left edge and 25% down at the right, with the top 30% of the frame pure fog and sky.",
+    "Brighten and warm the sky and fog: world background #f6f1ea at strength 1.5, and raise exposure +0.4 so the sky samples about #f3eee5, not #dcdcd8. Keep AgX Medium Low Contrast with saturation 0.95.",
+    "Make the drone view legible: exclude the height term from the drone camera, or measure fog distance from the canopy top, so crowns at about 40 m read at over 60% contrast. The drone render should show distinct crowns, the meadow at (-40,-190) and the gully at X=-210.",
+    "Fix the yellow accent and the foreground mix. Replace the round v2 oak at (8,78) with a narrow conical young_fir-shaped tree, about 10 m tall and 4 m wide, in desaturated yellow-green #9a9a3a. In Y 60\u2013110, cut oaks to 20% and young_fir/tall_pine to 80%, so the bottom of the frame is pointed conifer tops, not round blobs.",
+    "Remove the white sparkles: Clamp Direct 2.0, Clamp Indirect 0.5, Filter Glossy 1.0, leaf specular 0.1, samples 64 with OpenImageDenoise."
+   ],
+   "round": 4
+  },
+  {
+   "pass": false,
+   "score": 4,
+   "seen": "The photo-view render shows a believable misty conifer forest with the top third in fog, but everything is flat neutral grey-sage with no deep blue-green foreground, the canopy line is nearly level instead of climbing to the right, the yellow accent is missing, and foliage fronds intrude at the top-right and bottom-right corners. The orbits show forest in every direction with layered ghost silhouettes and no empty quarter, but white sparkle speckles persist on all foliage and orbit1 has a dark ragged strip floating in the upper-right sky. The drone view is so fogged that crowns read at roughly 20-30% contrast, and the meadow at (-40,-190), the gully at X=-210 and the emergent band cannot be identified.",
+   "corrections": [
+    "Retune the distance fog. Fog colour #e9eadf, start distance 30 m, 50% coverage at 220 m, 90% coverage at 500 m. Cap the height term at +15% coverage above z=+40. Disable the height term entirely for the drone camera, and measure the drone's fog distance from the canopy top. Acceptance: crowns at Y 70-110 sample #1e3a2e to #2c4a3a with G > R+15, and drone crowns read at over 60% contrast.",
+    "Restore colour. Set saturation to 1.0 (no reduction). Set conifer leaf base colour to #1a3a28 to #264636 with no grey texture multiplied in. Add a teal shadow lift so the darkest foreground pixels reach #13261d. The sky must sample about #f3eee5, not #d8d8d6.",
+    "Remove the foliage intruding at the frame corners. Delete every plant within 40 m of the photo camera inside the \u00b135\u00b0 forward cone and within 12 m of every camera position, including the frond tips at the top-right and bottom-right. Also delete the dark floating strip in the orbit1 sky; it is stray geometry or a terrain edge at about z>+80, so remove it or hide it from camera rays.",
+    "Fix the photo framing so the canopy climbs. Raise the cross gradient to +0.4 m per m of X on the opposite slope, and keep pitch at -4\u00b0. Target: the canopy line sits about 45% down at the left edge and 25% down at the right. The bottom 20% of the frame should be pointed dark conifer crown tops cut by the frame edge.",
+    "Make the yellow accent visible. Place the narrow 10 m young_fir-shaped tree in #9a9a3a at (8, 78) and confirm it appears in the photo view about 15% up from the bottom, near centre. Exclude it from the fog by keeping its distance under 80 m.",
+    "Kill the sparkles. Set Clamp Direct to 1.0, Clamp Indirect to 0.3, Filter Glossy to 1.0, leaf specular to 0.0, and roughness to 0.8. Use Alpha Clip at 0.5 and 64 samples with OpenImageDenoise."
+   ],
+   "round": 5
   }
  ],
  "passed": false,
  "best": {
-  "round": 3,
-  "score": 4
+  "round": 4,
+  "score": 5
  }
 }
