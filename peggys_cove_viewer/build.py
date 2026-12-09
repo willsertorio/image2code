@@ -136,7 +136,7 @@ _src_real_m = [{"name": "Reference photo", "source": "", "licence": "Provided wi
      {"name": "Outer margin and hidden areas behind each layer: painted by an image model from the photo", "source": "", "licence": "Generated for this sample"},
      {"name": "Geometry (distances and lens): MoGe-2, run locally", "source": "https://github.com/microsoft/MoGe", "licence": "MIT"},
      {"name": "three.js r170 (loaded from jsDelivr)", "source": "https://threejs.org", "licence": "MIT"}]
-sample11 = auto_sample("mountain-layers", "Mountains", "Mountains, rebuilt like the lighthouse: the client sees a crop of the photo and the rest of the photo is the real margin for the orbit. Distances and lens come from a geometry model, so the near ridges move against the peak as the camera turns. Orbit of 6 degrees to each side; beyond that the near snow slope at the lower left stretches into streaks, and a little of it is still visible at the limit. Slow cloud drift. The steering model scored it 6 out of 10. Press H in the scene for the view buttons",
+sample11 = auto_sample("mountain-layers", "Mountains", "Mountains, rebuilt like the lighthouse: the client sees a crop of the photo and the rest of the photo is the real margin for the orbit. Distances and lens come from a geometry model, so the near ridges move against the peak as the camera turns. Orbit of 6 degrees to each side; beyond that the near snow slope at the lower left stretches into streaks, and a little of it is still visible at the limit. Visible cloud drift. The steering model scored it 6 out of 10. Press H in the scene for the view buttons",
     "mountain_layers.html", "The whole scene in one file: player code, three land layers (picture, depth grid and mask each) and the sky",
     _src_real_m,
     {"rows": [
@@ -152,13 +152,13 @@ sample11 = auto_sample("mountain-layers", "Mountains", "Mountains, rebuilt like 
       dict(_none, step="Rebuild, image model: margin, hidden areas, 9 pictures", turns=9, cost=1.26, time="3 min 42 s"),
       dict(_none, step="Rebuild, coder: three fixes to the layer builder asked for by the steering model (far land layer was covering the sky; ragged silhouette)", turns=3, cost=2.11, time="15 min 09 s"),
       dict(_none, step="Rebuild: geometry, layer building, page and screenshots (no paid calls)", cost=0, time="6 min 50 s"),
-      dict(_none, step="Lead director: the session running the rebuild and checking it. Estimate from its token log at list price", cost=2.60, time="included above")],
-     "total": {"step": "Total", "turns": 108, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 25.38, "time": "1 h 8 min"}}, model="samples/model_mountains.html")
+      dict(_none, step="Lead director: the session running the rebuild and checking it. Estimate from its token log at list price", cost=3.10, time="included above")],
+     "total": {"step": "Total", "turns": 108, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 25.88, "time": "1 h 8 min"}}, model="samples/model_mountains.html")
 _src_real = [{"name": "Reference photo", "source": "", "licence": "Provided with the task"},
      {"name": "Outer margin and hidden areas behind each layer: painted by an image model from the photo", "source": "", "licence": "Generated for this sample"},
      {"name": "Geometry (distances and lens): MoGe-2, run locally", "source": "https://github.com/microsoft/MoGe", "licence": "MIT"},
      {"name": "three.js r170 (loaded from jsDelivr)", "source": "https://threejs.org", "licence": "MIT"}]
-sample12 = auto_sample("forest-layers", "Pine forest", "Pine forest, rebuilt: the client sees a crop of the photo and the rest of the photo is the real margin for the orbit, so the scene no longer ends in a pale rectangle at the sides. Real distances from a geometry model, trees as flat cards, fog as the farthest layer, soft fog drift and tree sway. Orbit of 5 degrees to each side; trees in the haze still lean a little at the limits. The steering model scored it 7 out of 10. Press H in the scene for the view buttons",
+sample12 = auto_sample("forest-layers", "Pine forest", "Pine forest, rebuilt: the client sees a crop of the photo and the rest of the photo is the real margin for the orbit, so the scene no longer ends in a pale rectangle at the sides. Real distances from a geometry model, fog as the farthest layer, soft fog drift and tree sway. Each tree or tight clump is its own rigid piece at one distance, so trees stay upright when the camera turns, and each farther piece continues behind its nearer neighbour. Orbit of 6 degrees to each side; at the limits a thin pale gap and a few specks open between pieces, and piece edges in the haze look blocky. The steering model scored the version before the pieces 7 out of 10; the pieces version was checked by the lead director only. Press H in the scene for the view buttons",
     "forest_layers.html", "The whole scene in one file: player code and three layers (picture, depth grid and mask each)",
     _src_real,
     {"rows": [
@@ -168,8 +168,10 @@ sample12 = auto_sample("forest-layers", "Pine forest", "Pine forest, rebuilt: th
       dict(_none, step="Rebuild, coder: two fixes to the layer builder asked for by the steering model (tree cards kept rigid, ghost trees removed from the fog)", turns=2, cost=1.21, time="10 min 11 s"),
       dict(_none, step="Rebuild: geometry, layer building, page and screenshots (no paid calls)", cost=0, time="5 min 51 s"),
       dict(_none, step="Coder: a first fix for the side edges that did not address the cause, not used", turns=1, cost=0.35, time="4 min"),
-      dict(_none, step="Lead director: the session finding the cause of the side edges and running the rebuild. Estimate from its token log at list price", cost=4.20, time="included above")],
-     "total": {"step": "Total", "turns": 56, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 14.88, "time": "45 min"}}, model="samples/model_forest.html")
+      dict(_none, step="Lead director: the session finding the cause of the side edges and running the rebuild. Estimate from its token log at list price", cost=4.20, time="included above"),
+      {"step": "Tree pieces, coder: split into pieces in the layer builder, then two changes to the player (no stretching at piece borders; farther pieces continue behind nearer ones)", "turns": 3, "tokens_in": 62932, "tokens_out": 118454, "tokens": 181386, "cost": 1.97, "time": "about 20 min"},
+      dict(_none, step="Tree pieces, lead director: briefs, tests and checks. Estimate from its token log at list price", cost=4.80, time="included above")],
+     "total": {"step": "Total", "turns": 59, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 21.65, "time": "1 h 5 min"}}, model="samples/model_forest.html")
 sample13 = auto_sample("lighthouse-layers", "Lighthouse", "Lighthouse: the same photo as the first sample, built in minutes instead of hours. The client sees a crop of the photo; the rest of the photo is the real margin for the orbit. Distances and lens come from a geometry model, so the near boulders slide past the tower as the camera turns. Orbit of 6 degrees to each side; the nearest rock smears a little at the right limit, and the tower is part of the rock layer, not a separate object. The steering model scored it 7 out of 10. Press H in the scene for the view buttons",
     "lighthouse_layers.html", "The whole scene in one file: player code, three land layers (picture, depth grid and mask each) and the sky",
     _src_real,

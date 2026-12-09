@@ -105,6 +105,7 @@ def load_pack_payload(pack_dir: Path) -> dict[str, Any]:
                 "k": int(layer["k"]),
                 "z_median": float(layer.get("z_median", 0.0)),
                 "coverage": float(layer.get("coverage", 0.0)),
+                "pieces": int(layer.get("pieces") or 0),
                 "color": file_to_data_uri(color_path),
                 "alpha": file_to_data_uri(alpha_path),
                 "depth": file_to_base64(depth_path, expected_bytes=expected_depth_bytes),
@@ -283,6 +284,7 @@ def build_html(
 
     const SKY_FOLLOW = 0.5;
     const SKIRT_FRAC = 0.35;
+    const PIECE_SKIRT_K = 40;
 
     const statusEl = document.getElementById("status");
     const controlsEl = document.getElementById("controls");
@@ -347,6 +349,197 @@ def build_html(
         }}
       }}
       return dst;
+    }}
+
+    function clusterCornerDepths(z0, z1, z2, z3) {{
+      const sorted = [z0, z1, z2, z3].sort((a, b) => a - b);
+      const levels = [];
+      let clusterMin = sorted[0];
+      let sum = sorted[0];
+      let count = 1;
+      for (let k = 1; k < 4; k++) {{
+        const d = sorted[k];
+        if (d <= clusterMin * 1.02) {{
+          sum += d;
+          count += 1;
+        }} else {{
+          levels.push(sum / count);
+          clusterMin = d;
+          sum = d;
+          count = 1;
+        }}
+      }}
+      levels.push(sum / count);
+      return levels;
+    }}
+
+    function mirrorCornerCoord(c, cellIdx, farCellIdx) {{
+      if (farCellIdx > cellIdx) {{
+        return 2 * farCellIdx - c;
+      }}
+      if (farCellIdx < cellIdx) {{
+        return 2 * (farCellIdx + 1) - c;
+      }}
+      return c;
+    }}
+
+    function computePieceSkirts(depths, opaqueExt, extW, extH, maxRadius) {{
+      const cellW = extW - 1;
+      const cellH = extH - 1;
+      const nCells = cellW * cellH;
+      const cellOpaque = new Uint8Array(nCells);
+      const cellSeam = new Uint8Array(nCells);
+      const cellDepth = new Float32Array(nCells);
+      const cellBucket = new Int32Array(nCells);
+      cellBucket.fill(-1);
+
+      const invLogStep = 1.0 / Math.log(1.01);
+
+      for (let j = 0; j < cellH; j++) {{
+        const row0 = j * extW;
+        const row1 = (j + 1) * extW;
+        const cRow = j * cellW;
+        for (let i = 0; i < cellW; i++) {{
+          const v00 = row0 + i;
+          const v10 = v00 + 1;
+          const v01 = row1 + i;
+          const v11 = v01 + 1;
+          const c = cRow + i;
+          if (!(opaqueExt[v00] || opaqueExt[v10] || opaqueExt[v01] || opaqueExt[v11])) {{
+            continue;
+          }}
+          cellOpaque[c] = 1;
+          const z00 = depths[v00];
+          const z10 = depths[v10];
+          const z01 = depths[v01];
+          const z11 = depths[v11];
+          const zMin = Math.min(z00, z10, z01, z11);
+          const zMax = Math.max(z00, z10, z01, z11);
+          if (zMax > zMin * 1.02) {{
+            cellSeam[c] = 1;
+            cellDepth[c] = zMin;
+          }} else {{
+            const zMean = 0.25 * (z00 + z10 + z01 + z11);
+            cellDepth[c] = zMean;
+            cellBucket[c] = Math.round(Math.log(Math.max(zMean, 1e-6)) * invLogStep);
+          }}
+        }}
+      }}
+
+      const DX = [-1, 1, 0, 0, -1, 1, -1, 1];
+      const DY = [0, 0, -1, 1, -1, -1, 1, 1];
+
+      const bucketSeeds = new Map();
+      for (let j = 0; j < cellH; j++) {{
+        const cRow = j * cellW;
+        for (let i = 0; i < cellW; i++) {{
+          const c = cRow + i;
+          const b = cellBucket[c];
+          if (b < 0) continue;
+          let isBoundary = false;
+          for (let d = 0; d < 8; d++) {{
+            const ni = i + DX[d];
+            const nj = j + DY[d];
+            if (ni < 0 || ni >= cellW || nj < 0 || nj >= cellH) continue;
+            const nb = cellBucket[nj * cellW + ni];
+            if (nb !== b) {{
+              isBoundary = true;
+              break;
+            }}
+          }}
+          if (isBoundary) {{
+            let arr = bucketSeeds.get(b);
+            if (!arr) {{
+              arr = [];
+              bucketSeeds.set(b, arr);
+            }}
+            arr.push(c);
+          }}
+        }}
+      }}
+
+      const maxDistSq = maxRadius * maxRadius;
+      const bestSrc = new Int32Array(nCells);
+      bestSrc.fill(-1);
+      const bestDistSq = new Int32Array(nCells);
+      bestDistSq.fill(maxDistSq + 1);
+      const bestZ = new Float32Array(nCells);
+
+      const visitedStamp = new Int32Array(nCells);
+      const qCell = new Int32Array(nCells);
+      const qSrc = new Int32Array(nCells);
+      const qStep = new Uint8Array(nCells);
+
+      const sortedBuckets = Array.from(bucketSeeds.keys()).sort((a, b) => b - a);
+      let stamp = 0;
+
+      for (let bi = 0; bi < sortedBuckets.length; bi++) {{
+        const b = sortedBuckets[bi];
+        const seeds = bucketSeeds.get(b);
+        stamp += 1;
+        let qHead = 0;
+        let qTail = 0;
+
+        for (let s = 0; s < seeds.length; s++) {{
+          const sc = seeds[s];
+          visitedStamp[sc] = stamp;
+          qCell[qTail] = sc;
+          qSrc[qTail] = sc;
+          qStep[qTail] = 0;
+          qTail += 1;
+        }}
+
+        while (qHead < qTail) {{
+          const u = qCell[qHead];
+          const src = qSrc[qHead];
+          const step = qStep[qHead];
+          qHead += 1;
+          if (step >= maxRadius) continue;
+
+          const ui = u % cellW;
+          const uj = (u - ui) / cellW;
+          const srcI = src % cellW;
+          const srcJ = (src - srcI) / cellW;
+          const srcZ = cellDepth[src];
+          const nextStep = step + 1;
+
+          for (let d = 0; d < 8; d++) {{
+            const vi = ui + DX[d];
+            const vj = uj + DY[d];
+            if (vi < 0 || vi >= cellW || vj < 0 || vj >= cellH) continue;
+            const v = vj * cellW + vi;
+            if (visitedStamp[v] === stamp) continue;
+            if (!cellOpaque[v]) continue;
+            if (cellBucket[v] === b) continue;
+
+            const dxi = vi - srcI;
+            const dyj = vj - srcJ;
+            const distSq = dxi * dxi + dyj * dyj;
+            if (distSq > maxDistSq) continue;
+
+            if (!cellSeam[v] && cellDepth[v] > srcZ * 1.02) continue;
+
+            visitedStamp[v] = stamp;
+
+            if (!cellSeam[v] && srcZ > cellDepth[v] * 1.02) {{
+              if (distSq < bestDistSq[v] || (distSq === bestDistSq[v] && srcZ < bestZ[v])) {{
+                bestDistSq[v] = distSq;
+                bestSrc[v] = src;
+                bestZ[v] = srcZ;
+              }}
+            }}
+
+            if (nextStep < maxRadius) {{
+              qCell[qTail] = v;
+              qSrc[qTail] = src;
+              qStep[qTail] = nextStep;
+              qTail += 1;
+            }}
+          }}
+        }}
+      }}
+
+      return {{ bestSrc, bestZ }};
     }}
 
     function decodeBase64ToBytes(b64) {{
@@ -669,7 +862,7 @@ def build_html(
       varying vec2 vUv;
       void main() {{
         vec2 uv = vUv;
-        uv.x -= uTime * uSkyDrift * uMotionGain * (0.001 / max(uTiles, 1.0));
+        uv.x -= uTime * uSkyDrift * uMotionGain * (0.003 / max(uTiles, 1.0));
         vec4 texelColor = texture2D(uMap, uv);
         gl_FragColor = vec4(texelColor.rgb, 1.0);
         #include <colorspace_fragment>
@@ -765,6 +958,11 @@ def build_html(
         tempIndices[outCount++] = c;
       }}
 
+      const isPiecewise = Number(layer.pieces) > 0;
+      const extraQuadPosCorners = [];
+      const extraQuadUvCorners = [];
+      const extraQuadDepths = [];
+
       for (let j = 0; j < extH - 1; j++) {{
         const row0 = j * extW;
         const row1 = (j + 1) * extW;
@@ -773,15 +971,123 @@ def build_html(
           const v10 = row0 + i + 1;
           const v01 = row1 + i;
           const v11 = row1 + i + 1;
+          if (isPiecewise) {{
+            const z00 = depths[v00];
+            const z10 = depths[v10];
+            const z01 = depths[v01];
+            const z11 = depths[v11];
+            const zMin = Math.min(z00, z10, z01, z11);
+            const zMax = Math.max(z00, z10, z01, z11);
+            if (zMax > zMin * 1.02) {{
+              const levels = clusterCornerDepths(z00, z10, z01, z11);
+              for (let l = 0; l < levels.length; l++) {{
+                extraQuadPosCorners.push(v00, v10, v01, v11);
+                extraQuadUvCorners.push(v00, v10, v01, v11);
+                extraQuadDepths.push(levels[l]);
+              }}
+              continue;
+            }}
+          }}
           tryPushTri(v00, v01, v10);
           tryPushTri(v10, v01, v11);
         }}
       }}
 
-      const indices = tempIndices.subarray(0, outCount);
+      if (isPiecewise) {{
+        const skirts = computePieceSkirts(depths, opaqueExt, extW, extH, PIECE_SKIRT_K);
+        const cellW = extW - 1;
+        const cellH = extH - 1;
+        const maxCanvasEi = padX + gridW - 1;
+        const maxCanvasEj = padY + gridH - 1;
+
+        for (let j = 0; j < cellH; j++) {{
+          const row0 = j * extW;
+          const row1 = (j + 1) * extW;
+          const cRow = j * cellW;
+          for (let i = 0; i < cellW; i++) {{
+            const c = cRow + i;
+            const src = skirts.bestSrc[c];
+            if (src < 0) continue;
+
+            const fi = src % cellW;
+            const fj = (src - fi) / cellW;
+            const farZ = skirts.bestZ[c];
+
+            const cEi0 = clamp(mirrorCornerCoord(i, i, fi), padX, maxCanvasEi);
+            const cEi1 = clamp(mirrorCornerCoord(i + 1, i, fi), padX, maxCanvasEi);
+            const cEj0 = clamp(mirrorCornerCoord(j, j, fj), padY, maxCanvasEj);
+            const cEj1 = clamp(mirrorCornerCoord(j + 1, j, fj), padY, maxCanvasEj);
+
+            const v00 = row0 + i;
+            const v10 = v00 + 1;
+            const v01 = row1 + i;
+            const v11 = v01 + 1;
+
+            const mv00 = cEj0 * extW + cEi0;
+            const mv10 = cEj0 * extW + cEi1;
+            const mv01 = cEj1 * extW + cEi0;
+            const mv11 = cEj1 * extW + cEi1;
+
+            extraQuadPosCorners.push(v00, v10, v01, v11);
+            extraQuadUvCorners.push(mv00, mv10, mv01, mv11);
+            extraQuadDepths.push(farZ);
+          }}
+        }}
+      }}
+
+      const nExtraQuads = extraQuadDepths.length;
+      const totalVerts = nVerts + nExtraQuads * 4;
+      let finalPositions = positions;
+      let finalUvs = uvs;
+      let indices;
+
+      if (nExtraQuads > 0) {{
+        finalPositions = new Float32Array(totalVerts * 3);
+        finalPositions.set(positions);
+        finalUvs = new Float32Array(totalVerts * 2);
+        finalUvs.set(uvs);
+
+        indices = new Uint32Array(outCount + nExtraQuads * 6);
+        indices.set(tempIndices.subarray(0, outCount));
+        let idxPtr = outCount;
+
+        for (let q = 0; q < nExtraQuads; q++) {{
+          const zLevel = extraQuadDepths[q];
+          const baseV = nVerts + q * 4;
+          const cOff = q * 4;
+          for (let c = 0; c < 4; c++) {{
+            const srcPosV = extraQuadPosCorners[cOff + c];
+            const srcUvV = extraQuadUvCorners[cOff + c];
+            const dstV = baseV + c;
+            const scale = zLevel / depths[srcPosV];
+            const sp3 = srcPosV * 3;
+            const dp3 = dstV * 3;
+            finalPositions[dp3] = positions[sp3] * scale;
+            finalPositions[dp3 + 1] = positions[sp3 + 1] * scale;
+            finalPositions[dp3 + 2] = -zLevel;
+            const sp2 = srcUvV * 2;
+            const dp2 = dstV * 2;
+            finalUvs[dp2] = uvs[sp2];
+            finalUvs[dp2 + 1] = uvs[sp2 + 1];
+          }}
+          const q00 = baseV;
+          const q10 = baseV + 1;
+          const q01 = baseV + 2;
+          const q11 = baseV + 3;
+          indices[idxPtr++] = q00;
+          indices[idxPtr++] = q01;
+          indices[idxPtr++] = q10;
+          indices[idxPtr++] = q10;
+          indices[idxPtr++] = q01;
+          indices[idxPtr++] = q11;
+        }}
+      }} else {{
+        indices = tempIndices.subarray(0, outCount);
+      }}
+
       const geom = new THREE.BufferGeometry();
-      geom.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-      geom.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+      geom.setAttribute("position", new THREE.BufferAttribute(finalPositions, 3));
+      geom.setAttribute("uv", new THREE.BufferAttribute(finalUvs, 2));
       geom.setIndex(new THREE.BufferAttribute(indices, 1));
 
       const colorTex = makeTexture(colorImg, true, maxAniso);
@@ -793,24 +1099,43 @@ def build_html(
 
       let mat;
       if (motionCtx && motionCtx.enabled) {{
+        function extendScalarAttr(baseArr) {{
+          if (nExtraQuads === 0) return baseArr;
+          const out = new Float32Array(totalVerts);
+          out.set(baseArr);
+          for (let q = 0; q < nExtraQuads; q++) {{
+            const baseV = nVerts + q * 4;
+            const cOff = q * 4;
+            out[baseV] = baseArr[extraQuadUvCorners[cOff]];
+            out[baseV + 1] = baseArr[extraQuadUvCorners[cOff + 1]];
+            out[baseV + 2] = baseArr[extraQuadUvCorners[cOff + 2]];
+            out[baseV + 3] = baseArr[extraQuadUvCorners[cOff + 3]];
+          }}
+          return out;
+        }}
+
         const alphaInterior = isFarthest && MOTION_CFG.fog_drift > 0
-          ? mirrorGridFloat(
-              computeAlphaInterior(opaqueOrig, gridW, gridH, canvasW, canvasH),
-              gridW,
-              gridH,
-              padX,
-              padY
+          ? extendScalarAttr(
+              mirrorGridFloat(
+                computeAlphaInterior(opaqueOrig, gridW, gridH, canvasW, canvasH),
+                gridW,
+                gridH,
+                padX,
+                padY
+              )
             )
-          : new Float32Array(nVerts);
+          : new Float32Array(totalVerts);
         const swayHeight = MOTION_CFG.sway > 0 && motionCtx.motionMaskImg
-          ? mirrorGridFloat(
-              computeSwayHeight(motionCtx.motionMaskImg, opaqueOrig, gridW, gridH),
-              gridW,
-              gridH,
-              padX,
-              padY
+          ? extendScalarAttr(
+              mirrorGridFloat(
+                computeSwayHeight(motionCtx.motionMaskImg, opaqueOrig, gridW, gridH),
+                gridW,
+                gridH,
+                padX,
+                padY
+              )
             )
-          : new Float32Array(nVerts);
+          : new Float32Array(totalVerts);
         geom.setAttribute("aAlphaInterior", new THREE.BufferAttribute(alphaInterior, 1));
         geom.setAttribute("aSwayHeight", new THREE.BufferAttribute(swayHeight, 1));
 
