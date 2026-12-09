@@ -1,0 +1,62 @@
+{
+ "round": 4,
+ "history": [
+  {
+   "pass": false,
+   "score": 3,
+   "seen": "The model reads as a cylindrical tree-stump plateau with a stretched, streaky vertical rock ring all round it, sitting on a smooth snow blob. A separate cone-shaped bump sits at the right end. The ridge between them sags into a low saddle rather than running level, and the larger rock patch sits on the +X side instead of the front. The front slope is featureless apart from tiny pit-like outcrops, and the top view shows straight shading seams across the snow.",
+   "corrections": [
+    "Replace the cylinder with a knoll whose crest is a rounded, slightly oval dome (about 300 m wide in X, 200 m deep in Z) at X=-300, height 560 m, with the 20x20 m flat spot on top. Put the 120 m cliff band only on the front (-Z) face, spanning about 250 m in X between heights 420 and 540 m. Let the sides and back of the knoll fall as 30-35 degree snow slopes with no rock ring. Cap the cliff angle at about 70 degrees so the vertex colours don't streak, and add 3-4 shallow vertical gullies 15 m deep, spaced about 50 m apart, on the cliff face.",
+    "Make the ridge from X=-150 to X=+900 run nearly level at 520-580 m as a gentle, wide crest, with no dip below 500 m. End it at X=+1000 in a low, rounded rocky bump of 600 m, only about 40 m above the ridge, with no cone or point.",
+    "Move the large rock buttress from the +X side to the front face at X=+700 to +1100, heights 250-400 m, dropping toward -Z. Break it with 3 horizontal snowy ledges 10-15 m deep. Use #6e6862 for lit rock and #4a4642 for shaded rock, and keep snow on the ledge tops.",
+    "Replace the tiny round pits on the front slope with 3 real outcrops, each 40-80 m across and standing 10-20 m proud as small steps, at about X=-900, -500 and +200, between heights 380 and 460 m. Scatter 8-12 rock specks of 5-10 m along the ridge crest from X=0 to X=+900.",
+    "Remove the straight shading seams visible in the top view. Give the front and back slopes subtle erosion: shallow gullies 3-5 m deep, spaced 60-80 m apart, running down the fall line. Make the back (+Z) fall smoothly to 200 m and let the col at X=-1200 sit at 350 m. Use #f3f5f9 for lit snow and #b8c2d6 for shaded snow."
+   ],
+   "round": 1
+  },
+  {
+   "pass": false,
+   "score": 3,
+   "seen": "The model reads as a rounded rectangular slab: a flat, nearly level top, steep wall-like edges dropping to the ground on every side, and a rectangular footprint in the top view. Rock is almost absent, with only a tiny dark notch for the cliff band and a few small dark stripes for the buttress. The back and top show regular vertical corrugation instead of erosion, and from the right the ridge looks like a tent with a sheer +X end face.",
+   "corrections": [
+    "Remove the box-like edge falloff that makes a wall at the base. Let every slope run continuously from the crest to ground level: the front (-Z) at 25-30 degrees, the back (+Z) at 15-20 degrees down to 200 m, and the +X end tapering over at least 400 m. Give the footprint an irregular, lobed outline. Its edges should vary by \u00b1150 m from the rectangle, and no straight edge or rounded-corner square should show from above.",
+    "Make the knoll at X=-300 clearly read from the front as a blunt, raised dome. The col at X=-1200 should sit at 350 m and rise from X=-600 to 560 m, so the knoll stands about 210 m above the col. Then drop slightly to 520-540 m at X=-100 before the level ridge continues. The current top is flat at one height from end to end, so the silhouette needs this hump.",
+    "Make the cliff band large and dark. It should be 250 m wide in X, from X=-425 to -175, between heights 420 and 540 m, at a 60-70 degree slope on the front face. Paint it solidly with #4a4642 in the shaded parts and #6e6862 in the lit parts, with thin snow (#f3f5f9) only on 2 narrow ledges. The existing 30 m notch must become this band.",
+    "Enlarge the right buttress to span X=+700 to +1100 at heights 250-400 m, with a 45-55 degree rock face dropping toward -Z. Paint it with the rock colours over at least 60% of its area, broken by 3 snowy ledges. Make the 3 front outcrops at X=-900, -500 and +200 at least 50 m across, with bare rock on their steep downhill faces.",
+    "Replace the uniform vertical corrugation on the back and top with irregular gullies. They should be 3-5 m deep, with spacing varied randomly between 50 and 110 m, and should meander and merge down the fall line. Add 30-50 m scale lumpiness so the snow surfaces are not perfectly smooth. Shade the snow in the slope-facing-away areas with #b8c2d6 so the form reads."
+   ],
+   "round": 2
+  },
+  {
+   "pass": false,
+   "score": 3,
+   "seen": "The model is still a boxy, flat-topped plateau. Its front is one level white top with only a small grey rectangle near the left, and steep wall-like flanks fall on the back and right. The top view shows a near-rectangular footprint with a straight cross-shaped seam, black holes at the front-left corner, a row of tiny dots for specks, and a V-grooved white trough where the right buttress should be, with no rock colour.",
+   "corrections": [
+    "Rebuild the height function as a sum of shaped features, not a clipped plateau. Start with a base ramp: 350 m at X=-1200, a dome at X=-300 peaking at 560 m (radius about 250 m in X, 180 m in Z), a saddle at 525 m at X=-100, a gently undulating ridge of 520-580 m to X=+900, and a 600 m rounded bump at X=+1000. Make every cross-section in Z fall continuously from the crest line, which sits at about Z=+100. The front (-Z) runs at 25-30\u00b0 to 0 m and the back (+Z) at 15-20\u00b0 to 200 m, with no plateau edge and no cliff-like flanks on the back or right.",
+    "Fix the mesh holes. The black patches at the front-left corner (X about -1000, Z about -800) must be filled, so the heightfield is clamped at a minimum of 0 m with no NaN or missing faces. Remove the straight horizontal and vertical seam lines visible from the top. The footprint outline should vary irregularly by \u00b1150 m.",
+    "Enlarge the cliff band on the front face under the dome. It should span X=-425 to -175, about 250 m wide, at heights 420-540 m and a 60-70\u00b0 slope. Paint it #4a4642 where shaded and #6e6862 where lit, with 2 thin snow ledges. It must read from the front as a dark band about a quarter of the visible height, not the current ~60 m grey box.",
+    "Replace the V-grooved trough on the right with a rock buttress on the front face. It spans X=+700 to +1100 at heights 250-400 m, with a 45-55\u00b0 face toward -Z. At least 60% of it is painted with the rock colours, broken by 3 snow ledges 10-15 m deep. Make the 3 outcrops at X=-900, -500 and +200, between heights 380 and 460 m, each 50-80 m across with bare rock on their downhill faces.",
+    "Make the ridge specks visible but irregular. Use 8-12 rock patches of 8-15 m at uneven spacing (60-150 m) from X=0 to +900, not a dotted row. Add irregular meandering gullies 3-5 m deep spaced 50-110 m apart, plus 30-50 m lumpiness on all snow slopes. Shade away-facing snow #b8c2d6."
+   ],
+   "round": 3
+  },
+  {
+   "pass": false,
+   "score": 3,
+   "seen": "The render shows a flat-topped, box-like snow plateau with steep wall-like flanks on the right and back. A black rectangular base or hole shows under it in every view, and the only rock is a tiny grey notch with a post near the left, plus a grooved trough on the right front. The dome-and-col silhouette, the dark cliff band, the rock buttress and the outcrops are all still missing, and the ridge specks form an evenly dotted row.",
+   "corrections": [
+    "Remove the black rectangle under the mesh. Either delete the flat base plane or give it snow colour #b8c2d6, and clamp heights to at least 0 m with no missing faces, so that no black shows from any view.",
+    "Replace the plateau with a summed height function. Use a base ramp from 350 m at X=-1200, a Gaussian dome peaking at 560 m at X=-300 (sigma 250 m in X, 180 m in Z), a 525 m saddle at X=-100, a 520-580 m undulating ridge to X=+900, and a 600 m rounded bump at X=+1000. The crest line runs at Z=+100. The front falls at 25-30\u00b0 to 0 m and the back at 15-20\u00b0 to 200 m, with no vertical flanks anywhere.",
+    "Cut a cliff band into the front of the dome at X=-425 to -175, heights 420-540 m, at a 60-70\u00b0 slope. Paint it #4a4642 shaded and #6e6862 lit, with 2 thin snow ledges, so it reads from the front as a dark band about a quarter of the silhouette height. Delete the grey post and the small notch.",
+    "Replace the grooved trough on the right with a front-facing rock buttress at X=+700 to +1100, heights 250-400 m, with a 45-55\u00b0 face. Make it at least 60% rock colour, broken by 3 snow ledges 10-15 m deep. Add 3 outcrops 50-80 m across at X=-900, -500 and +200, heights 380-460 m, with rock on their downhill faces.",
+    "Swap the dotted speck row for 8-12 irregular rock patches of 8-15 m, spaced unevenly at 60-150 m from X=0 to +900. Add meandering gullies 3-5 m deep spaced 50-110 m apart, plus 30-50 m lumpiness, on all slopes."
+   ],
+   "round": 4
+  }
+ ],
+ "passed": false,
+ "best": {
+  "round": 4,
+  "score": 3
+ }
+}

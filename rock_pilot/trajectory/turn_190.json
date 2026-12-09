@@ -1,0 +1,43 @@
+{
+ "n": 190,
+ "role": "image",
+ "stage": "assets_flow",
+ "piece": "generic_alpine_mountain_ref",
+ "started_at": "2026-12-09T13:44:45Z",
+ "ended_at": "2026-12-09T13:45:03Z",
+ "seconds": 17.7,
+ "model": "google/gemini-3-pro-image",
+ "prompt": "Draw three separate snow-covered limestone mountains side by side in the style, rock type, snow cover and soft light of the photograph, each whole and alone on a plain white background, as a clean reference for a 3D modeller: (A) a pointed pyramid with toothed ridges, (B) a long saw-tooth ridge with jagged towers, (C) a broad flat-topped massif ringed by cliff bands. Even, soft lighting, grey rock showing on the steep parts. No sky, no clouds, no buildings.",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the scene photograph",
+   "file": "/home/user/image2code/rock_pilot/scenes/mountain_assets/photo.png"
+  }
+ ],
+ "model_reply": "",
+ "usage": {
+  "prompt_tokens": 675,
+  "completion_tokens": 1402,
+  "total_tokens": 2077,
+  "cost": 0.139134,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.139134,
+   "upstream_inference_prompt_cost": 0.00135,
+   "upstream_inference_completions_cost": 0.137784
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 282,
+   "image_tokens": 1120,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.139134
+}

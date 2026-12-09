@@ -1,5 +1,5 @@
 {
- "round": 1,
+ "round": 4,
  "history": [
   {
    "pass": false,
@@ -13,11 +13,50 @@
     "Increase the heightfield resolution to about 3 m grid spacing (at least 1000x750 vertices), so that rock/snow boundaries and edges are not blocky. Replace the radial streak painting with a slope-based mask: rock above 45 deg, snow below 40 deg. Add stepped cliff bands 20-40 m tall at heights 400-600 m with flat, snow-covered ledges between them. Add 30 m snow couloirs at X 0 and X +450 m, and the forward rock rib at X -200 m, 350 m height, with a dark gully on its right side."
    ],
    "round": 1
+  },
+  {
+   "pass": false,
+   "score": 3,
+   "seen": "The massif is still a broad, rounded dome built from radial pie-wedge sectors: sharp seam creases run from the summit in every view, and the top view shows a pinwheel. A uniform grey rock ring wraps the mid-height and a black square plate shows under the model. The left teeth are four identical evenly spaced cones, and the right face has comb-like horizontal striations instead of vertical ribs, so from the front it does not read as the photo's clean pyramid with a dark right face.",
+   "corrections": [
+    "Remove the radial sector construction and the black base plate. Build the heightfield as the max of ridge-line profiles. Each ridge is a polyline crest with a V cross-section: elevation = crest height minus distance-to-crest times tan(slope), with slope 40 deg on the snow side and 55 deg on the rock side. There must be no seams or creases except along the ridge crests. Blend the outer 400 m smoothly down to 0-100 m with an irregular outline.",
+    "Make the summit pyramid dominate the front silhouette as a clean triangle from 1100 m down to about 600 m. The left skyline falls at 35 deg with slight concavity to the 800 m notch at X -500. The right skyline falls at 50 deg to 500 m at X +900. The summit must be a sharp point with no dome shoulders, so that at 300 m horizontal distance from the summit the ground is no higher than 850 m.",
+    "Paint by slope, not by height. Remove the grey mid-height ring. Use rock #6e6862 lit / #4a4642 shaded where slope is over 45 deg, snow #f3f5f9 where slope is under 40 deg, and blend over 40-45 deg, adding vertex noise at 20-50 m scale so the boundary is broken. Aim for 75% snow, with the front-left face fully bright snow and the right face mostly dark rock.",
+    "Replace the comb striations on the right face with 5 vertical ribs. Space them 90 m apart, 25-40 m wide, standing 15-25 m proud, running from the summit area down to 500 m. Fill the gullies between them with #3a3734 and thin snow streaks. Add the 30 m shoulder bump 40 m below the summit on the right ridge.",
+    "Make the left teeth irregular. Place them at X -700, -820, -940 and -1060 m, heights 860, 830, 870 and 820 m. Give each a different asymmetric shape, with 2-3 sub-points 10-20 m apart and a lean of up to 10 deg. Set the cols between them at 790-810 m. Continue the ridge down to 600 m and then add the 700 m spur at X -1550. Add stepped cliff bands 20-40 m tall at 400-600 m on the front, with snow-covered flat ledges between them."
+   ],
+   "round": 2
+  },
+  {
+   "pass": false,
+   "score": 3,
+   "seen": "The massif is still built from radial pie-slice sectors meeting at the summit, as the top view shows. It sits on a black base plate and has a grey vertical ring around the base, comb-like striation marks on the front, and four tiny rounded bumps for teeth at the far left. From the front it reads as a low, flat-topped mound with a small point at the right, not the clean triangular pyramid with a toothy left ridge and dark right face in the photo.",
+   "corrections": [
+    "Delete the sector/wedge code, the black base plate and the grey base ring completely, and rebuild the heightfield from scratch on a 3 m grid. Use h(x,z) = max over ridge segments of (crest_height_along_segment - d_perp * tan(side_slope)). Crest polylines: front-left ridge (250,200,1100) -> (-500,0,800) -> teeth -> (-1300,0,600) -> (-1550,-50,700) -> (-1600,0,300). Right ridge (250,200,1100) -> (900,100,500). Rear ridge (250,200,1100) -> (300,1200,400). Side slopes are 38 deg on the front-left (snow) side and 55 deg on the right and front-right (rock) side. Then multiply by an edge falloff that brings the last 400 m to 0-80 m, with 150 m irregular outline noise. Clamp at 0 so there is no wall or plate.",
+    "Make the summit a true pyramid. At 300 m horizontal distance from (250,200) the ground must be at or below 850 m, and at 600 m it must be at or below 650 m. From the front, the silhouette between X -500 and +900 must be a clean triangle with a slightly concave left edge (35 deg average) and a straight 50 deg right edge. The flat plateau currently spanning X -1200 to 0 at roughly 700 m must not exist: the ground between ridges must drop at least 300 m within 400 m of any crest.",
+    "Remove all comb or striation patterns. On the front face from X +150 to +700, below the summit down to 500 m, add exactly 5 vertical ribs as separate narrow ridge segments. Space them 90 m apart, make each 30 m wide and standing 20 m proud, and set 50 deg gullies between them painted #3a3734.",
+    "Rebuild the teeth as part of the left ridge crest at X -700, -820, -940 and -1060, crest heights 860, 830, 870 and 820 m, with cols at 795 m. Each tooth gets 2-3 sub-points 15 m apart, a 60 deg side slope and a lean of up to 10 deg. Paint them all rock #6e6862 lit / #4a4642 shaded. They must be clearly visible against the sky in the front view.",
+    "Paint purely from the surface normal. Use rock where slope is over 45 deg, snow #f3f5f9 where it is under 40 deg, and blend between them with 30 m vertex noise. Shade by light direction from the upper-left: rock faces turned away get #4a4642, snow faces turned away get #b8c2d6. Then add stepped terraces at 400-600 m on the front: quantize height into 30 m steps with 25 m flat ledges, which will receive snow from the slope rule automatically."
+   ],
+   "round": 3
+  },
+  {
+   "pass": false,
+   "score": 3,
+   "seen": "The render is still a faceted, tent-like construction made of flat wedge panels meeting at the summit. It sits on a black rectangular base plate with vertical edges, and the teeth are four tiny identical cones on a rounded snow dome. From the front the summit pyramid is short and squat, the left part is a broad blob rather than a ridge, the right face is grey streaks instead of dark ribbed rock, and the back and left views show large flat grey triangles and blotchy paint.",
+   "corrections": [
+    "Delete the black base plate and every vertical skirt or edge polygon. The mesh must be a single heightfield whose outer 400 m falls to 0-80 m with an irregular outline. In the top view no black area and no straight rectangular edge may remain, and the side views must show no vertical face at the base.",
+    "Replace the flat wedge panels with a ridge-distance heightfield, h = max over crest segments of (crest_h - d_perp*tan(slope)), using 38 deg on the left and front-left sides and 55 deg on the right side. Add ridged multifractal detail on top at 3 scales: 150 m wavelength with 40 m amplitude, 50 m with 15 m, and 15 m with 4 m. Scale this detail by slope so it is strongest on faces over 40 deg, so no large planar triangle surface remains on any side.",
+    "Rebuild the front silhouette. The summit must be at 1100 m at X +250. The left skyline falls in a slightly concave line to an 800 m notch at X -500, and the right skyline falls straight at 50 deg to 500 m at X +900. The teeth sit on a narrow crest that stays at 790-810 m between X -650 and -1100, and the ground 300 m in front of and behind that crest must be below 500 m. Remove the rounded dome under the teeth.",
+    "Make the teeth irregular rock pinnacles, 40-70 m above the cols, at X -700, -820, -940 and -1060. Give each a different width (25-60 m), 2-3 sub-points, and a lean of up to 10 deg. Paint them #6e6862 lit and #4a4642 shaded, and remove the identical cone spikes.",
+    "Paint purely from the per-vertex normal of the final detailed mesh. Use rock where slope is over 45 deg and snow #f3f5f9 where it is under 40 deg, blended with 30 m noise. The front-right face from X +150 to +900 must be mostly #4a4642, with 5 ribs 90 m apart and #3a3734 gullies between them. Remove the large grey blotches on the gentle lower slopes, which should be snow."
+   ],
+   "round": 4
   }
  ],
  "passed": false,
  "best": {
-  "round": 1,
+  "round": 4,
   "score": 3
  }
 }

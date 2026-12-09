@@ -1,0 +1,43 @@
+{
+ "n": 199,
+ "role": "image",
+ "stage": "assets_flow",
+ "piece": "mountain_hut_ref",
+ "started_at": "2026-12-09T13:54:15Z",
+ "ended_at": "2026-12-09T13:54:33Z",
+ "seconds": 17.4,
+ "model": "google/gemini-3-pro-image",
+ "prompt": "Draw ONLY a small grey stone alpine mountain hut with a snow-covered dark gable roof, a chimney and a thin antenna mast, matching the tiny huts on the ridges in the photograph. Show it whole and alone on a plain white background, as a clean three-quarter front reference for a 3D modeller, evenly lit. No terrain, no sky.",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the scene photograph",
+   "file": "/home/user/image2code/rock_pilot/scenes/mountain_assets/photo.png"
+  }
+ ],
+ "model_reply": "",
+ "usage": {
+  "prompt_tokens": 637,
+  "completion_tokens": 1356,
+  "total_tokens": 1993,
+  "cost": 0.138506,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.138506,
+   "upstream_inference_prompt_cost": 0.001274,
+   "upstream_inference_completions_cost": 0.137232
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 236,
+   "image_tokens": 1120,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.138506
+}

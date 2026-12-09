@@ -1,0 +1,62 @@
+{
+ "round": 4,
+ "history": [
+  {
+   "pass": false,
+   "score": 5,
+   "seen": "A correctly proportioned gable hut (12.8 x 7.1 x 7.1 m) with a thick white roof slab, a stone chimney, four windows and a door on the front, wooden gable boards and a ladder-like antenna pole against the left end wall. The walls read as flat uniform grey plaster rather than stone, the roof snow is a hard-edged rectangular slab, and the drift at the right end is a flat-topped box that forms a visible step at the base.",
+   "corrections": [
+    "Make the walls read as rough stone masonry instead of flat plaster. Box-model staggered stone courses on all four walls. Courses are 0.25-0.35 m tall, blocks 0.4-0.9 m long, and mortar grooves are inset 0.03 m. Vary each block's colour between #7a756f and #9e9993 around the base #8a8580. Use larger quoin blocks, 0.6 x 0.35 m, alternating at all four corners.",
+    "Rebuild the snow drift at the right end wall as a sloping wedge. It should be 1 m tall against the wall and run out to 0 m at 2.5 m from the wall, with a rounded crest and a top bevelled about 0.3 m. Remove the current flat-topped box and its vertical outer face, which reads as a step at the base.",
+    "Soften the roof snow layer. Bevel all its edges by 0.15 m and give the eaves a rounded lip that overhangs the metal roof by 0.1 m. Vary the thickness between 0.2 and 0.35 m along the slope. Leave a thin 0.05 m strip of the dark #3e3f44 metal visible at the gable verges, so the snow does not read as one extruded rectangle.",
+    "Replace the two-rail ladder pole on the left end wall with the single antenna mast from the reference drawing. It is 0.1 m thick and 5 m tall, #707070, with one 0.6 m crossbar 1 m below the top. Fix it with 2 small brackets to the chimney or the gable end, rising clear of the roof.",
+    "Frame each window and the door. Give each a lighter stone lintel and sill (#a39d96, 0.15 m tall, protruding 0.05 m) and recess the dark #2a2a2e glass 0.1 m into the wall. Give the back wall the same stone treatment and add 2 more windows there, so the hut does not look blank when orbited."
+   ],
+   "round": 1
+  },
+  {
+   "pass": false,
+   "score": 6,
+   "seen": "The hut now reads as a stone refuge, with coursed grey masonry, framed windows on the front and back, a wooden door, brown gable boarding, rafter tails, a stone chimney and a single antenna mast with a crossbar. The roof snow is still a uniform, hard-edged slab with flat vertical ends. The drift at the right end wall still shows a vertical outer face and flat top in the right view, and the masonry is a regular brick-like grid with no relief.",
+   "corrections": [
+    "Rebuild the right end-wall snow drift as a true wedge with no vertical faces. Make it 1.0 m tall at the wall, falling to 0 m at 2.5 m out along the full 6 m wall width. Taper its two side ends to 0 m over 1 m. Round the crest with a 0.3 m bevel and blend the outer foot flush into the ground plane. In the right view there must be no box edge or step at the base.",
+    "Break up the roof snow slab. Split each slope into 4-5 strips along its length with thickness varying 0.2-0.35 m. Bevel all edges 0.15 m. Add a rounded eave lip that droops 0.1-0.15 m past the metal edge. At the gable ends, pull the snow back 0.05-0.1 m so a thin dark #3e3f44 verge strip shows, and give the snow ends a rounded profile instead of a flat vertical cut. Add a small snow mound, 0.3 m, around the chimney base.",
+    "Make the masonry rough rather than brick-like. Offset each block outward by a random 0-0.04 m and vary block lengths 0.3-1.0 m so the vertical joints don't line up into a grid. Widen the colour spread to #6f6a64-#a8a39c, with a few cool grey #7d8085 blocks. Add distinct alternating quoins of 0.6 x 0.35 m at all four corners, protruding 0.03 m.",
+    "Detail the gable ends like the reference drawing. Over the flat brown, add vertical boards 0.15-0.2 m wide in #4a3a2e and #5a463a with 0.02 m grooves. Add a horizontal tie beam (0.2 x 0.2 m, #3e3128) across the gable at wall-top height, protruding 0.1 m, plus a 0.15 m dark fascia board along both rake edges.",
+    "Seat the hut in the snow so the base doesn't read as a hard line. Add a low snow bank along the front, back and left walls, 0.2-0.3 m tall at the wall, running out to 0 m over 0.6 m, with a bevelled top. Leave a gap in front of the door with a 0.1 m threshold step in #a39d96."
+   ],
+   "round": 2
+  },
+  {
+   "pass": false,
+   "score": 6,
+   "seen": "The render shows a compact stone hut with a snow-laden gable roof, board-clad brown gables, four front windows, two back windows, a door, a chimney and a tall mast with a crossbar, which matches the reference drawing's layout well. The snow at the base still reads as hard-edged slabs: in the right view the end drift is a block with a vertical outer face. The roof snow is one uniform extruded slab, and the masonry reads as a regular tiled grid with patchy blue-grey checkerboard blocks.",
+   "corrections": [
+    "Rebuild the right end-wall drift and the perimeter snow banks so no face is steeper than 35 degrees. Model the drift as a sloped heightfield-style wedge: 1.0 m at the wall, falling linearly to 0 m at 2.5 m out. Taper both side ends to 0 m over 1 m, round the crest with a 0.3 m bevel, and sink the outer edge 0.05 m below the ground plane so it blends. Make the front, back and left banks 0.25 m at the wall, falling to 0 m over 0.6 m, also sunk 0.05 m at the foot. From the right and front views there must be no vertical white edge or visible step anywhere at the base.",
+    "Make the roof snow read as soft accumulated snow, not a flat slab. Split each slope into 5 strips with thickness randomly 0.2-0.35 m, and offset each strip's surface by 0-0.05 m. Add a rounded eave lip along both eaves, 0.25 m in diameter, drooping 0.12 m below and 0.1 m beyond the dark metal edge. Round the gable-end snow profile with a 0.15 m bevel, set back 0.08 m from the verge so the #3e3f44 metal edge shows. Add a 0.3 m mound with sloping sides around the chimney base on the uphill side.",
+    "Break the masonry grid. Make course heights vary 0.22-0.38 m per course, and use block lengths 0.3-1.0 m with no vertical joint aligned with the joint directly below it. Push each block outward by a random 0-0.04 m and bevel its edges 0.02 m. Narrow the colour range to #76716b-#9c978f, with at most 10% cool #7d8085 blocks, scattered singly rather than in clusters, so the walls stop looking like a blue/grey checkerboard. Use alternating quoins at all 4 corners, 0.6 x 0.35 m, protruding 0.03 m, in #9a948d.",
+    "Strengthen the window and door framing. Give each window and the door a #a39d96 lintel, 0.18 m tall and 0.2 m wider than the opening on each side, protruding 0.05 m, plus a matching sill. Recess the #2a2a2e glass 0.12 m, and add a 0.05 m dark wooden frame (#3e3128) around each pane. Add a 0.1 m threshold step in #a39d96 in front of the door, with the snow bank cleared 1.2 m wide there.",
+    "Ground the mast as an attached detail. Fix it to the left gable end, 0.4 m outside the chimney, with two #707070 brackets (0.05 m bars) at the roof ridge and at the gable tie beam. Keep the total height at 5 m above the wall top, with the crossbar 0.6 m long, 1 m below the top."
+   ],
+   "round": 3
+  },
+  {
+   "pass": false,
+   "score": 6,
+   "seen": "The hut reads as a believable stone refuge, with a snow-covered gable roof, a chimney, framed windows and door, wooden gables and a mast on the left end. The roof snow is still one flat extruded slab, and the back slope renders as translucent grey panels with visible strip seams. Snow banks and the right-end drift still show vertical white faces at the base, the masonry remains a regular brick grid, and the close view frames only the bare mast pole.",
+   "corrections": [
+    "Fix the back roof slope's snow material. It renders semi-transparent and grey in the back and top views. Make all roof snow strips opaque #f3f5f9 with roughness 0.8 and no alpha. Merge the 5 strips per slope into one mesh with shared vertices, so no seams or shading steps show between them.",
+    "Remove every vertical face from the base snow. Rebuild the right-end drift as one displaced plane, 6 m wide and 2.5 m deep: 1.0 m high at the wall, falling linearly to 0 m, with its outer and side edges sunk 0.05 m below the ground. Rebuild the perimeter banks the same way: 0.25 m at the wall, falling to 0 m over 0.6 m. No face may be steeper than 35 degrees, and from the front and right views there must be no white step at the base.",
+    "Round the roof snow. Add a 0.25 m diameter rounded lip along both eaves, drooping 0.12 m below the metal edge. Bevel the gable ends and the ridge 0.15 m. Vary the surface height by 0-0.05 m along the slope so the snow reads as soft and accumulated rather than as a flat box.",
+    "Break the brick-grid masonry. Vary course heights 0.22-0.38 m, stagger the vertical joints so none align with the joint below, and push blocks out by a random 0-0.04 m. Keep the colours within #76716b-#9c978f, with at most 10% #7d8085 blocks.",
+    "Attach the mast to the left gable, 0.4 m outside the chimney, with two #707070 brackets, one at the ridge and one at the tie beam. Re-aim the close view at the door and a window, about 4 m away, so it shows the wall detail."
+   ],
+   "round": 4
+  }
+ ],
+ "passed": false,
+ "best": {
+  "round": 4,
+  "score": 6
+ }
+}

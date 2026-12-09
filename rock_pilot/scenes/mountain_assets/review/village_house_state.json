@@ -1,0 +1,62 @@
+{
+ "round": 4,
+ "history": [
+  {
+   "pass": false,
+   "score": 5,
+   "seen": "A single alpine house is shown: a white plastered ground floor, a dark brown wooden upper floor, a front-gable balcony with green-shuttered windows, and a snow-covered 25-degree gable roof with a thin dark eave line and a chimney. The required church is missing entirely, the back wall and the upper side walls are blank flat colour, and the wood has no board structure.",
+   "corrections": [
+    "Build the missing church as separate parts placed beside the house. The nave is 12 m long, 8 m wide and 7 m to the eaves, plastered #ece8e0, with a gable roof in #7a3a2c under a 0.4 m snow cap #f3f5f9 that leaves a 0.15 m red-brown edge visible. Give it 3 arched windows per long side, 0.8 x 2 m, #2a2a2e, and an entrance door with a small snow-covered porch roof. Add a 4 x 4 m square bell tower: stone shaft #8a8580 to 16 m, an open belfry with 1 m arched openings, then a 6 m pointed four-sided spire #3e3f44 with a snow collar at its base, for 22 m total.",
+    "Fill the blank walls so the house reads from any rotation. Put 2 shuttered windows (1 x 1.2 m, #2a2a2e, shutters #3f5a3a) on the back ground floor and 2 on the back upper floor. Add 1 window to the upper floor of each side wall, plus a back door, 0.9 x 2 m, #4a3526. Add 2 small 0.5 x 0.6 m windows in the back gable.",
+    "Break up the flat wood colour on the upper floor. Model vertical boards 0.2 m wide and 0.02 m proud, alternating #5b4230, #4f3a2a and #66503b. Add a 0.15 m horizontal beam band at the floor line, #3e2c20. Give the balcony vertical balusters every 0.15 m and visible brackets under it.",
+    "Make the roof read thicker and more natural. Show a 0.25 m dark shingle fascia #3a3532 along all eaves and both gable verges. Round the snow edge with a 0.1 m bevel, overhanging the fascia by 0.1 m. Add 4 to 6 visible purlin ends and brackets under the front and back gable overhangs.",
+    "Recolour the chimney to stone #8a8580, with a 0.08 m darker #6e6a66 course line every 0.3 m. Add a small cap (0.9 x 0.9 m slab on 0.2 m posts) with a 0.1 m snow cap on top. Add a 0.3 m grey plinth #9a968f around the base of the ground floor."
+   ],
+   "round": 1
+  },
+  {
+   "pass": false,
+   "score": 6,
+   "seen": "The render shows a compact chalet with a white plastered ground floor, a dark wood upper floor with a balcony, green shutters, and a snowy gable roof with a chimney. Beside it stands a white church with a red-brown roof edge, side arched windows, a porch, and a grey square tower with a dark pointed spire. Both buildings read well from the front and sides, but the church's back gable and tower shaft are plain, flat-coloured masses.",
+   "corrections": [
+    "Fill the blank church back gable, which is the main view after rotation. Add a 1 m round oculus window #2a2a2e at 8.5 m height. Below it add 2 arched windows, 0.8 x 2 m, #2a2a2e, at 2.5 m sill height, 3 m apart. Add the same oculus above the front porch, replacing the two small square openings.",
+    "Give the bell tower shaft stone character instead of flat grey. Use base colour #8a8580 with 0.06 m darker #6e6a66 course lines every 0.4 m. Add 0.3 m wide corner quoin blocks, alternating #a19c95 and #8a8580 every 0.4 m. Add a 0.2 m cornice ledge #6e6a66 at 16 m under the spire, with a 0.1 m snow strip on top.",
+    "Open up the belfry. On each tower face, replace the single opening with 2 arched openings, 0.8 m wide by 1.6 m tall, spaced 0.4 m apart. Recess them 0.3 m deep, colour them #1e1e22, and hang a visible bronze bell #6b5a3a, 0.6 m across, inside.",
+    "Break up the flat church snow and spire. Give the nave roof snow cap a 0.1 m rounded bevel and a 0.15 m overhang past the red-brown edge, matching the house. On the spire, add 3 thin horizontal shingle bands in #34353a over #3e3f44. Add a 0.6 m gold-grey #9a8a5a cross finial at the tip.",
+    "Ground both buildings. Add a 0.4 m grey stone plinth #9a968f around the church base. Add 2 stone steps, 0.15 m each, #8a8580, in front of both church doors and the house doors. Pile a 0.3 m soft snow drift #f3f5f9 along the eave-side walls of both buildings, so they do not sit on the ground like boxes."
+   ],
+   "round": 2
+  },
+  {
+   "pass": false,
+   "score": 7,
+   "seen": "The house and church now read as a coherent alpine pair: a chalet with a plastered ground floor, board-clad upper floor, balcony, green shutters and snowy gable roof, beside a white nave with an oculus, porch and arched windows, and a stone bell tower with paired belfry openings, bells and a dark spire with a cross. From every side both buildings are filled in, but the large surfaces (roof snow, nave walls, spire) still read as flat single-colour planes, and the snow simply sits on the roofs without weight or variation.",
+   "corrections": [
+    "Give the roof snow volume and variation on both buildings. Make the snow cap 0.4 m thick at the ridge and swell it to 0.55 m at mid-slope. Add a rounded 0.2 m drooping lip that hangs 0.15 m past the fascia along all eaves. Tint the shaded underside of the lip and the gable-end snow faces #dde3ec instead of pure #f3f5f9, and add 2 or 3 shallow 0.1 m sliding ridges across each roof plane.",
+    "Break up the plain church nave walls. Add 0.3 m corner quoins up all 4 nave corners, alternating #d8d3ca and #ece8e0 every 0.4 m. Add a 0.25 m painted frieze band #c9c2b6 under the eaves on both long sides. Frame every arched window and the oculus with a 0.12 m stone surround #b8b2a8. Add 2 shallow buttresses, 0.5 x 0.4 m and 4 m tall, on each long side between the windows.",
+    "Make the spire read as shingled rather than as a smooth cone. Add 6 to 8 horizontal shingle courses, each 0.6 m, alternating #3e3f44 and #34353a, with each course stepped out 0.02 m. Add a 0.15 m flared eave kick at the spire base that rests on the snow collar, and thin 0.05 m snow lines on the windward lower two courses.",
+    "Vary the house plaster and wood. Paint the ground-floor plaster with a 0.5 m high damp band above the plinth, #d6d1c7, and use #e8e4dc above it. Add white window surrounds #f1eee8, 0.1 m wide, behind the shutters. Darken the lowest 0.5 m of the upper-floor boards and the balcony rail to #4a3526 for weathering.",
+    "Fix the close review camera so it frames the house balcony and the church porch at about 6 m distance, instead of only the spire tip. Add 3 or 4 short icicles, 0.2 to 0.4 m and #e6eef6, under the house's front eave and the church porch."
+   ],
+   "round": 3
+  },
+  {
+   "pass": true,
+   "score": 7,
+   "seen": "The sheet shows a two-storey chalet with a white plastered ground floor, dark board upper floor, balcony, green shutters and a snow-capped gable roof, beside a white church with an oculus, arched windows, a porch, a stone bell tower with bronze bells and a dark shingled spire with a cross. Both buildings read well and believably from every side, but the roof snow is still flat slab-like from above, and the close camera again frames only the spire tip, so the balcony and porch details cannot be checked.",
+   "corrections": [
+    "Reframe the close review camera on the house balcony and church porch, at about 6 m distance and 1.7 m eye height, aimed at 2.5 m height, instead of at the spire tip.",
+    "Remove the flat slab look of the roof snow seen from above. Swell the snow to 0.55 m at mid-slope, round the ridge with a 0.3 m radius, and add 2 or 3 shallow 0.1 m sliding ridges per roof plane. Tint the shaded planes #dde3ec.",
+    "Fix the left-side view, where the church roof snow reads as one oversized white box over the house. Keep the church snow cap within 0.15 m of the red-brown edge #7a3a2c, and leave a visible 0.15 m red-brown band along all verges.",
+    "Add a 0.3 m soft snow drift #f3f5f9 with a rounded top along the base of all walls of both buildings. Blend it into the ground so there is no hard step at the base.",
+    "Add 3 or 4 icicles, 0.2 to 0.4 m long, #e6eef6, under the house front eave and the church porch eave, and confirm the window surrounds #f1eee8 are visible behind the shutters."
+   ],
+   "round": 4
+  }
+ ],
+ "passed": true,
+ "best": {
+  "round": 4,
+  "score": 7
+ }
+}

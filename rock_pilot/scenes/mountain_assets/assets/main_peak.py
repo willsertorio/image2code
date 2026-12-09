@@ -92,53 +92,107 @@ def ridged_fbm_2d(x, y, perm, octaves=5, lacunarity=2.1, gain=0.5):
     return val / norm
 
 
-def smooth_max(a, b, k=40.0):
+def smooth_max(a, b, k=24.0):
     """Smooth maximum with transition radius k (metres)."""
     h = np.maximum(k - np.abs(a - b), 0.0) / k
     return np.maximum(a, b) + h * h * k * 0.25
 
 
 # ---------------------------------------------------------------------------
-# Ridge-Based Alpine Heightfield Builder
+# Ridge-Segment Heightfield Primitives
 # ---------------------------------------------------------------------------
 
-def ridge_segment_height(X, Y, p0, p1, slope_pos, slope_neg, concavity=0.35):
+def ridge_polyline_height(X, Y, pts, slope_left_deg, slope_right_deg, blend_w=24.0):
     """
-    Evaluate height contributed by a 3D ridge segment p0=(x0,y0,z0) -> p1=(x1,y1,z1).
-    slope_pos: tan(angle) on the +normal side of the segment (left of p0->p1).
-    slope_neg: tan(angle) on the -normal side of the segment (right of p0->p1).
-    concavity: >0 makes slopes steeper near the crest and gentler lower down.
+    h(x, y) = max over ridge segments of (crest_height_along_segment - d_perp * tan(side_slope)).
+    slope_left_deg: slope on the left normal (-dy, dx) side of each segment p[i] -> p[i+1].
+    slope_right_deg: slope on the right normal (dy, -dx) side.
     """
-    ax, ay, az = p0
-    bx, by, bz = p1
+    tan_l = math.tan(math.radians(slope_left_deg))
+    tan_r = math.tan(math.radians(slope_right_deg))
+
+    best_h = np.full_like(X, -3000.0)
+    for i in range(len(pts) - 1):
+        ax, ay, az = pts[i]
+        bx, by, bz = pts[i + 1]
+        dx = bx - ax
+        dy = by - ay
+        seg_len2 = dx * dx + dy * dy + 1e-9
+        seg_len = math.sqrt(seg_len2)
+
+        px = X - ax
+        py = Y - ay
+        t = np.clip((px * dx + py * dy) / seg_len2, 0.0, 1.0)
+
+        cx = ax + t * dx
+        cy = ay + t * dy
+        cz = az + t * (bz - az)
+
+        rx = X - cx
+        ry = Y - cy
+        d_perp = np.sqrt(rx * rx + ry * ry + 1e-6)
+
+        cross = (rx * (-dy) + ry * dx) / seg_len
+        side = smoothstep(-blend_w, blend_w, cross)
+        tan_s = tan_r + side * (tan_l - tan_r)
+
+        seg_h = cz - d_perp * tan_s
+        best_h = np.maximum(best_h, seg_h)
+    return best_h
+
+
+def narrow_rib_segment(X, Y, ax, ay, bx, by, width=30.0, height_proud=20.0):
+    """
+    Evaluate a narrow vertical rock rib segment standing `height_proud` m above the face.
+    Returns (rib_delta, dist_from_axis, along_mask).
+    """
     dx = bx - ax
     dy = by - ay
     seg_len2 = dx * dx + dy * dy + 1e-9
-    seg_len = math.sqrt(seg_len2)
-
     px = X - ax
     py = Y - ay
-    t = np.clip((px * dx + py * dy) / seg_len2, 0.0, 1.0)
+    t = (px * dx + py * dy) / seg_len2
+    t_clamped = np.clip(t, 0.0, 1.0)
 
-    cx = ax + t * dx
-    cy = ay + t * dy
-    cz = az + t * (bz - az)
+    cx = ax + t_clamped * dx
+    cy = ay + t_clamped * dy
+    dist = np.sqrt((X - cx) ** 2 + (Y - cy) ** 2 + 1e-6)
 
-    rx = X - cx
-    ry = Y - cy
-    dist = np.sqrt(rx * rx + ry * ry + 1e-6)
-
-    # Signed side relative to segment direction (-dy, dx) is left normal
-    cross = (rx * (-dy) + ry * dx) / seg_len
-    side_blend = smoothstep(-60.0, 60.0, cross)
-    slope = slope_neg + side_blend * (slope_pos - slope_neg)
-
-    # Slightly concave alpine profile
-    drop = slope * dist / (1.0 + concavity * (dist / 1000.0))
-    return cz - drop
+    # Smooth taper at both ends of the segment
+    end_taper = smoothstep(-0.08, 0.12, t) * smoothstep(1.08, 0.88, t)
+    half_w = width * 0.5
+    # Crisp triangular/ridged cross-section for a rocky rib
+    prof = np.clip(1.0 - dist / (half_w * 1.35), 0.0, 1.0) ** 1.35
+    return height_proud * prof * end_taper, dist, end_taper
 
 
-def build_heightfield(nx=300, ny=240, seed=42):
+def rocky_tooth_height(X, Y, cx, cy, cz, sub_offsets, side_slope_deg=60.0, lean_deg=8.0):
+    """
+    Build a jagged rocky tooth with 2-3 sub-points ~15 m apart, 60 deg side slope,
+    and an asymmetric lean up to 10 deg.
+    """
+    tan_s = math.tan(math.radians(side_slope_deg))
+    lean_shift = math.tan(math.radians(lean_deg))
+    h = np.full_like(X, -3000.0)
+    for ox, oy, oz in sub_offsets:
+        px = cx + ox
+        py = cy + oy
+        pz = cz + oz
+        dx = X - px
+        dy = Y - py
+        # Asymmetric lean tilts the tooth slightly along X
+        dx_tilted = dx - lean_shift * np.clip(120.0 - np.abs(dx), 0.0, 120.0) * 0.25
+        d = np.sqrt(dx_tilted * dx_tilted + (dy * 1.12) ** 2 + 1e-6)
+        sub_h = pz - d * tan_s
+        h = np.maximum(h, sub_h)
+    return h
+
+
+# ---------------------------------------------------------------------------
+# Main Heightfield Builder
+# ---------------------------------------------------------------------------
+
+def build_heightfield(nx=306, ny=244, seed=42):
     """
     Build the 3200 m (X) x 2400 m (Y) x 1100 m (Z) heightfield for main_peak.
     Front faces -Y; left is -X; +Z is up.
@@ -147,6 +201,7 @@ def build_heightfield(nx=300, ny=240, seed=42):
     depth = 2400.0
     max_relief = 1100.0
 
+    # Uniform grid (~10.5 m spacing) so summit, teeth, and spur all have crisp resolution
     x = np.linspace(-width * 0.5, width * 0.5, nx, dtype=np.float64)
     y = np.linspace(-depth * 0.5, depth * 0.5, ny, dtype=np.float64)
     X, Y = np.meshgrid(x, y, indexing="xy")
@@ -155,229 +210,214 @@ def build_heightfield(nx=300, ny=240, seed=42):
     perm2 = make_perm_table(seed + 101)
     perm3 = make_perm_table(seed + 211)
 
-    # Subtle domain warp for organic, non-geometric ridgelines
-    warp_x = (fbm_2d(X / 450.0 + 3.1, Y / 450.0 + 1.7, perm1, octaves=3) - 0.5) * 45.0
-    warp_y = (fbm_2d(X / 450.0 + 8.4, Y / 450.0 + 5.2, perm2, octaves=3) - 0.5) * 45.0
+    # Organic coordinate warp (zero near the summit so summit stays at exact (+250, +200))
+    dist_summit = np.sqrt((X - 250.0) ** 2 + (Y - 200.0) ** 2)
+    warp_mask = smoothstep(40.0, 260.0, dist_summit)
+    warp_x = (fbm_2d(X / 420.0 + 1.7, Y / 420.0 + 3.1, perm1, octaves=3) - 0.5) * 44.0 * warp_mask
+    warp_y = (fbm_2d(X / 420.0 + 6.3, Y / 420.0 + 2.4, perm2, octaves=3) - 0.5) * 44.0 * warp_mask
     Xw = X + warp_x
     Yw = Y + warp_y
 
-    H = np.full_like(X, -500.0)
-
     # ------------------------------------------------------------------
-    # 1. Primary Summit Pyramid & Ridges
-    #    Summit at X = +250, Y = +200 (behind centre), Z = 1100
+    # 1. Core Pyramid Ridges:
+    #    Summit at (250, 200, 1100).
+    #    At 300 m horizontal from (250,200), height <= 850 m.
+    #    At 600 m horizontal from (250,200), height <= 650 m.
+    #    Ground between ridges drops >= 300 m within 400 m of any crest.
     # ------------------------------------------------------------------
-    # Front-left ridge: summit -> notch at (-500, 20, 800)
-    # Left of segment (p0->p1 going -X) is -Y (front snow face, ~36 deg -> tan=0.73)
-    # Right of segment is +Y (back face, ~43 deg -> tan=0.93)
+    # Front-left ridge: concave drop from summit to notch, then to left teeth & spur
+    # Going -X: left normal is -Y (front snow face, 38 deg), right normal is +Y (back, 50 deg)
     fl_pts = [
         (250.0, 200.0, 1100.0),
-        (50.0, 130.0, 965.0),
-        (-220.0, 70.0, 855.0),
-        (-500.0, 20.0, 800.0),
+        (10.0, 130.0, 845.0),     # ~250 m from summit -> <= 850 m
+        (-280.0, 45.0, 650.0),    # ~552 m from summit -> <= 650 m
+        (-500.0, 0.0, 680.0),     # notch before teeth
+        (-640.0, 0.0, 795.0),     # col into teeth
+        (-1120.0, 0.0, 795.0),    # col out of teeth
+        (-1300.0, 0.0, 600.0),
+        (-1550.0, -50.0, 700.0),  # final rocky spur
+        (-1600.0, 0.0, 300.0),
     ]
-    for i in range(len(fl_pts) - 1):
-        seg = ridge_segment_height(Xw, Yw, fl_pts[i], fl_pts[i + 1],
-                                   slope_pos=0.72, slope_neg=0.92, concavity=0.45)
-        H = smooth_max(H, seg, k=35.0)
+    H_fl = ridge_polyline_height(Xw, Yw, fl_pts, slope_left_deg=38.0, slope_right_deg=50.0, blend_w=26.0)
 
-    # Toothy left ridge: 4 jagged sub-summits between X=-700 and -1100
-    # Heights: 860, 830, 870, 820, then drop to 600, then spur at -1480 (700m), edge 300m
-    left_chain = [
-        (-500.0, 20.0, 800.0),
-        (-610.0, 10.0, 775.0),
-        (-700.0, 0.0, 860.0),
-        (-760.0, -10.0, 765.0),
-        (-820.0, -20.0, 830.0),
-        (-890.0, -30.0, 755.0),
-        (-960.0, -40.0, 870.0),
-        (-1030.0, -50.0, 750.0),
-        (-1100.0, -60.0, 820.0),
-        (-1280.0, -90.0, 600.0),
-        (-1460.0, -130.0, 700.0),
-        (-1560.0, -150.0, 320.0),
-    ]
-    for i in range(len(left_chain) - 1):
-        seg = ridge_segment_height(Xw, Yw, left_chain[i], left_chain[i + 1],
-                                   slope_pos=0.82, slope_neg=1.05, concavity=0.40)
-        H = smooth_max(H, seg, k=22.0)
-
-    # Front-centre arete separating smooth snow left face from steep dark right face
-    # Goes from summit forward (-Y) and slightly left
-    front_arete = [
-        (250.0, 200.0, 1100.0),
-        (215.0, 40.0, 955.0),
-        (140.0, -140.0, 760.0),
-        (20.0, -340.0, 560.0),
-        (-140.0, -520.0, 430.0),
-    ]
-    for i in range(len(front_arete) - 1):
-        # Going -Y: left of segment is +X (steep dark right face, ~52 deg -> tan=1.28)
-        # Right of segment is -X (smooth snow face, ~36 deg -> tan=0.73)
-        seg = ridge_segment_height(Xw, Yw, front_arete[i], front_arete[i + 1],
-                                   slope_pos=1.25, slope_neg=0.72, concavity=0.35)
-        H = smooth_max(H, seg, k=28.0)
-
-    # Right ridge: falls steeply (~50 deg) from summit to (+900, 0, 500)
-    # Includes shoulder bump ~40 m below summit (30 m tall)
+    # Right ridge: straight 50 deg drop from summit to (900, 100, 500) and down to base
+    # Going +X: left normal is +Y (back, 55 deg), right normal is -Y (front-right rock face, 55 deg)
     right_pts = [
         (250.0, 200.0, 1100.0),
-        (335.0, 175.0, 1060.0),
-        (560.0, 100.0, 810.0),
-        (900.0, 0.0, 500.0),
-        (1220.0, -80.0, 240.0),
+        (575.0, 150.0, 780.0),
+        (900.0, 100.0, 500.0),
+        (1220.0, 40.0, 180.0),
+        (1450.0, 0.0, 0.0),
     ]
-    for i in range(len(right_pts) - 1):
-        # Going +X: left of segment is +Y (back), right is -Y (front-right dark face)
-        seg = ridge_segment_height(Xw, Yw, right_pts[i], right_pts[i + 1],
-                                   slope_pos=1.05, slope_neg=1.22, concavity=0.30)
-        H = smooth_max(H, seg, k=25.0)
+    H_right = ridge_polyline_height(Xw, Yw, right_pts, slope_left_deg=55.0, slope_right_deg=55.0, blend_w=24.0)
 
-    # Small shoulder bump 40 m below summit on right ridge, 30 m tall
-    shoulder_d2 = ((X - 335.0) / 55.0) ** 2 + ((Y - 175.0) / 50.0) ** 2
-    H += 32.0 * np.exp(-shoulder_d2)
-
-    # Rear ridge: runs backward (+Y) and fades to 400 m at back edge
+    # Rear ridge: runs backward (+Y) to (300, 1200, 400)
+    # Going +Y: left normal is -X (38 deg), right normal is +X (55 deg)
     rear_pts = [
         (250.0, 200.0, 1100.0),
-        (275.0, 550.0, 820.0),
-        (295.0, 900.0, 570.0),
-        (300.0, 1120.0, 400.0),
+        (268.0, 520.0, 820.0),
+        (285.0, 860.0, 580.0),
+        (300.0, 1200.0, 400.0),
     ]
-    for i in range(len(rear_pts) - 1):
-        seg = ridge_segment_height(Xw, Yw, rear_pts[i], rear_pts[i + 1],
-                                   slope_pos=0.95, slope_neg=1.05, concavity=0.35)
-        H = smooth_max(H, seg, k=35.0)
+    H_rear = ridge_polyline_height(Xw, Yw, rear_pts, slope_left_deg=44.0, slope_right_deg=55.0, blend_w=28.0)
 
-    # Lower rocky rib in front of main pyramid at X=-200, height 350 m
-    rib_pts = [
-        (-160.0, -340.0, 460.0),
-        (-200.0, -580.0, 350.0),
-        (-230.0, -820.0, 190.0),
+    # Subtle front-centre arete dividing the smooth snow left face (38 deg) from steep dark right face (55 deg)
+    # Going -Y: left normal is +X (55 deg rock), right normal is -X (38 deg snow)
+    arete_pts = [
+        (250.0, 200.0, 1100.0),
+        (180.0, -70.0, 835.0),
+        (80.0, -340.0, 570.0),
+        (-50.0, -640.0, 310.0),
     ]
-    for i in range(len(rib_pts) - 1):
-        seg = ridge_segment_height(Xw, Yw, rib_pts[i], rib_pts[i + 1],
-                                   slope_pos=1.10, slope_neg=0.80, concavity=0.30)
-        H = smooth_max(H, seg, k=25.0)
+    H_arete = ridge_polyline_height(Xw, Yw, arete_pts, slope_left_deg=55.0, slope_right_deg=38.0, blend_w=26.0)
 
-    # Broad lower snow apron so slopes below 300 m are smooth rolling snow
-    apron = 240.0 * np.exp(-((X + 200.0) / 1350.0) ** 2 - ((Y + 250.0) / 950.0) ** 2)
-    H = smooth_max(H, apron, k=80.0)
-    H = np.maximum(H, 0.0)
+    H = smooth_max(H_fl, H_right, k=36.0)
+    H = smooth_max(H, H_rear, k=36.0)
+    H = smooth_max(H, H_arete, k=32.0)
+
+    # Small shoulder bump 40 m below summit on right ridge, 30 m tall
+    sh_d2 = ((X - 305.0) / 34.0) ** 2 + ((Y - 190.0) / 32.0) ** 2
+    H += 30.0 * np.exp(-sh_d2)
 
     # ------------------------------------------------------------------
-    # 2. Medium Structure: Vertical Ribs, Couloirs, Gully, Cliff Bands
+    # 2. Four Jagged Rocky Teeth on the Left Ridge Crest
+    #    X = -700, -820, -940, -1060; heights = 860, 830, 870, 820 m
+    #    Cols at 795 m; 2-3 sub-points 15 m apart; 60 deg side slope; lean <= 10 deg
     # ------------------------------------------------------------------
+    teeth_specs = [
+        (-700.0, 0.0, 860.0, [(0.0, 0.0, 0.0), (-15.0, -4.0, -18.0), (15.0, 5.0, -24.0)], 8.0),
+        (-820.0, 0.0, 830.0, [(0.0, 0.0, 0.0), (15.0, -5.0, -15.0), (-15.0, 4.0, -22.0)], -9.0),
+        (-940.0, 0.0, 870.0, [(0.0, 0.0, 0.0), (-15.0, 3.0, -16.0), (16.0, -5.0, -25.0)], 9.5),
+        (-1060.0, 0.0, 820.0, [(0.0, 0.0, 0.0), (-15.0, -4.0, -18.0)], -7.5),
+    ]
+    tooth_rock_mask = np.zeros_like(H)
+    for cx, cy, cz, subs, lean_deg in teeth_specs:
+        th = rocky_tooth_height(X, Y, cx, cy, cz, subs, side_slope_deg=60.0, lean_deg=lean_deg)
+        tooth_rock_mask = np.maximum(tooth_rock_mask, smoothstep(-10.0, 20.0, th - (H - 35.0)))
+        H = smooth_max(H, th, k=8.0)
 
-    # 5 vertical rock ribs on front-centre to right face (X in [140, 820], Y in [-450, 180])
-    rib_xs = [190.0, 330.0, 470.0, 620.0, 770.0]
-    for idx, rx0 in enumerate(rib_xs):
-        # Slight fan outward as Y decreases
-        rx_line = rx0 + (150.0 - Y) * (0.12 + 0.05 * idx)
-        dist_rib = np.abs(X - rx_line)
-        rib_profile = np.exp(-(dist_rib / 26.0) ** 2)
-        y_mask = smoothstep(-520.0, -250.0, Y) * smoothstep(220.0, 80.0, Y)
-        h_mask = smoothstep(260.0, 420.0, H) * smoothstep(1060.0, 920.0, H)
-        H += 34.0 * rib_profile * y_mask * h_mask
+    # Lower forward rocky rib at X = -200 m, height 350 m
+    fwd_rib_pts = [
+        (-160.0, -420.0, 410.0),
+        (-200.0, -640.0, 350.0),
+        (-240.0, -860.0, 140.0),
+    ]
+    H_fwd_rib = ridge_polyline_height(Xw, Yw, fwd_rib_pts, slope_left_deg=54.0, slope_right_deg=38.0, blend_w=20.0)
+    H = smooth_max(H, H_fwd_rib, k=20.0)
+
+    # Dark gully on the right side of the lower rocky rib
+    gully_dist = np.abs(X - (-95.0 + (Y + 600.0) * 0.08))
+    gully_mask = np.exp(-(gully_dist / 24.0) ** 2) * smoothstep(-860.0, -680.0, Y) * smoothstep(-320.0, -460.0, Y)
+    H -= 28.0 * gully_mask
+
+    # ------------------------------------------------------------------
+    # 3. Five Vertical Rock Ribs on Front-Right Face (X = +150 to +700)
+    #    Spaced 90 m apart, 30 m wide, 20 m proud, 50 deg gullies between them
+    # ------------------------------------------------------------------
+    rib_gully_mask = np.zeros_like(H)
+    rib_starts_x = [200.0, 290.0, 380.0, 470.0, 560.0]
+    for idx, rx_top in enumerate(rib_starts_x):
+        ry_top = 150.0 - idx * 14.0
+        rx_bot = rx_top + 70.0 + idx * 10.0
+        ry_bot = -340.0 + idx * 18.0
+
+        rib_delta, _, end_taper = narrow_rib_segment(
+            Xw, Yw, rx_top, ry_top, rx_bot, ry_bot, width=30.0, height_proud=20.0
+        )
+        h_gate = smoothstep(480.0, 530.0, H) * smoothstep(1060.0, 960.0, H)
+        H += rib_delta * h_gate
+
+        # 50 deg gully between adjacent ribs
+        if idx < len(rib_starts_x) - 1:
+            gx_top = rx_top + 45.0
+            gy_top = ry_top - 7.0
+            gx_bot = rx_bot + 45.0
+            gy_bot = ry_bot + 9.0
+            g_delta, _, _ = narrow_rib_segment(
+                Xw, Yw, gx_top, gy_top, gx_bot, gy_bot, width=34.0, height_proud=18.0
+            )
+            g_val = (g_delta / 18.0) * h_gate
+            H -= 18.0 * g_val
+            rib_gully_mask = np.maximum(rib_gully_mask, g_val)
 
     # Two snow couloirs, 30 m wide, running down the front face at X = 0 and X = +450 m
     couloir_mask = np.zeros_like(H)
-    for cx0, c_depth in [(0.0, 32.0), (450.0, 36.0)]:
-        meander = (fbm_2d(Y / 300.0 + cx0 * 0.01, np.zeros_like(Y), perm3, octaves=2) - 0.5) * 28.0
-        cx_line = cx0 + meander + (Y * 0.06)
-        d_c = np.abs(X - cx_line)
-        c_prof = np.exp(-(d_c / 20.0) ** 2)
-        c_y = smoothstep(-750.0, -450.0, Y) * smoothstep(180.0, 40.0, Y)
-        c_h = smoothstep(200.0, 340.0, H) * smoothstep(1020.0, 850.0, H)
+    for cx0, c_depth in [(0.0, 20.0), (450.0, 22.0)]:
+        meander = (fbm_2d(Y / 260.0 + cx0 * 0.01, np.zeros_like(Y), perm3, octaves=2) - 0.5) * 16.0
+        d_c = np.abs(X - (cx0 + meander + Y * 0.03))
+        c_prof = np.exp(-(d_c / 15.0) ** 2)
+        c_y = smoothstep(-780.0, -520.0, Y) * smoothstep(140.0, 10.0, Y)
+        c_h = smoothstep(200.0, 320.0, H) * smoothstep(960.0, 820.0, H)
         c_val = c_prof * c_y * c_h
         H -= c_depth * c_val
         couloir_mask = np.maximum(couloir_mask, c_val)
 
-    # Dark gully on the right side of the lower rocky rib (X ~ -90, Y in [-800, -320])
-    gully_dist = np.abs(X - (-90.0 + (Y + 550.0) * 0.12))
-    gully_prof = np.exp(-(gully_dist / 32.0) ** 2)
-    gully_y = smoothstep(-850.0, -680.0, Y) * smoothstep(-260.0, -400.0, Y)
-    gully_mask = gully_prof * gully_y
-    H -= 38.0 * gully_mask
-
-    # Wide rocky buttress zone of stepped cliff bands (20 to 40 m tall) at H in [340, 620]
-    # Positioned below the main pyramid on the front side
-    buttress_x = smoothstep(-480.0, -250.0, X) * smoothstep(980.0, 720.0, X)
-    buttress_y = smoothstep(-860.0, -620.0, Y) * smoothstep(-60.0, -240.0, Y)
-    buttress_h = smoothstep(290.0, 380.0, H) * smoothstep(640.0, 550.0, H)
+    # ------------------------------------------------------------------
+    # 4. Stepped Terraces at 400-600 m on the Front Buttress
+    #    30 m vertical steps with ~25 m flat ledges (receive snow automatically)
+    # ------------------------------------------------------------------
+    buttress_x = smoothstep(-520.0, -260.0, X) * smoothstep(460.0, 220.0, X)
+    buttress_y = smoothstep(-820.0, -580.0, Y) * smoothstep(-140.0, -320.0, Y)
+    buttress_h = smoothstep(375.0, 415.0, H) * smoothstep(615.0, 575.0, H)
     buttress_mask = buttress_x * buttress_y * buttress_h
 
-    step_h = 36.0
-    ledge_warp = (fbm_2d(X / 260.0 + 1.3, Y / 260.0 + 4.7, perm2, octaves=3) - 0.5) * 24.0
+    step_h = 30.0
+    ledge_warp = (fbm_2d(X / 240.0 + 2.1, Y / 240.0 + 5.3, perm2, octaves=3) - 0.5) * 18.0
     phase = (H + ledge_warp) / step_h
     p_floor = np.floor(phase)
     p_frac = phase - p_floor
-    # Flat ledge for 0..0.38, steep cliff for 0.38..1.0
-    step_curve = smoothstep(0.32, 0.88, p_frac)
+    # Flat ledge for 0..0.45, steep cliff riser for 0.45..0.85
+    step_curve = smoothstep(0.45, 0.85, p_frac)
     H_terraced = (p_floor + step_curve) * step_h - ledge_warp
-    H = H * (1.0 - 0.85 * buttress_mask) + H_terraced * (0.85 * buttress_mask)
+    H = H * (1.0 - 0.90 * buttress_mask) + H_terraced * (0.90 * buttress_mask)
 
     # ------------------------------------------------------------------
-    # 3. Fine Relief: Ridged Multifractal Noise (strong on rock, weak on snow)
+    # 5. Fine Relief: Ridged Multifractal Noise (strong on steep rock, minimal on snow)
     # ------------------------------------------------------------------
-    # Compute preliminary slope to modulate fine relief
-    dy_g, dx_g = np.gradient(H, y[1] - y[0], x[1] - x[0])
-    prelim_slope = np.degrees(np.arctan(np.sqrt(dx_g * dx_g + dy_g * dy_g)))
+    dH_dy = np.gradient(H, y, axis=0)
+    dH_dx = np.gradient(H, x, axis=1)
+    prelim_slope = np.degrees(np.arctan(np.sqrt(dH_dx * dH_dx + dH_dy * dH_dy)))
 
-    # Smooth snowface mask (upper front-left face of pyramid)
-    snow_face_mask = (
-        smoothstep(-480.0, -220.0, X)
-        * smoothstep(180.0, -20.0, X)
-        * smoothstep(-450.0, -180.0, Y)
-        * smoothstep(220.0, 80.0, Y)
-    )
+    rock_roughness = np.clip(smoothstep(42.0, 54.0, prelim_slope) + 0.65 * tooth_rock_mask, 0.0, 1.1)
+    ridged_med = ridged_fbm_2d(X / 130.0 + 2.3, Y / 130.0 + 7.1, perm1, octaves=4)
+    ridged_fine = ridged_fbm_2d(X / 36.0 + 9.2, Y / 36.0 + 3.4, perm3, octaves=4)
+    gentle_roll = fbm_2d(X / 340.0 + 4.0, Y / 340.0 + 6.0, perm2, octaves=3) - 0.5
 
-    rock_roughness_weight = smoothstep(32.0, 50.0, prelim_slope) * (1.0 - 0.75 * snow_face_mask)
-    # Also add jaggedness along the toothy left ridge
-    tooth_zone = (
-        smoothstep(-1520.0, -1380.0, X)
-        * smoothstep(-520.0, -640.0, X)
-        * np.exp(-((Y + 30.0) / 160.0) ** 2)
-    )
-    rock_roughness_weight = np.clip(rock_roughness_weight + 0.85 * tooth_zone, 0.0, 1.2)
+    H += (ridged_med - 0.35) * 20.0 * rock_roughness
+    H += (ridged_fine - 0.35) * 7.5 * rock_roughness
+    H += gentle_roll * 14.0 * smoothstep(300.0, 80.0, H)
 
-    ridged_med = ridged_fbm_2d(X / 160.0 + 2.3, Y / 160.0 + 7.1, perm1, octaves=4)
-    ridged_fine = ridged_fbm_2d(X / 45.0 + 9.2, Y / 45.0 + 3.4, perm3, octaves=4)
-    gentle_roll = fbm_2d(X / 320.0 + 4.0, Y / 320.0 + 6.0, perm2, octaves=3) - 0.5
+    # ------------------------------------------------------------------
+    # 6. Edge Falloff (last 400 m -> 0, with 150 m irregular outline noise)
+    #    Clamp at 0 so there is no wall or plate; subtle 3% skirt on outermost ring.
+    # ------------------------------------------------------------------
+    dist_x_edge = (width * 0.5) - np.abs(X)
+    dist_y_edge = (depth * 0.5) - np.abs(Y)
+    dist_edge = np.minimum(dist_x_edge, dist_y_edge)
 
-    H += (ridged_med - 0.35) * 32.0 * rock_roughness_weight
-    H += (ridged_fine - 0.35) * 11.0 * rock_roughness_weight
-    H += gentle_roll * 18.0 * smoothstep(420.0, 180.0, H)
+    outline_noise = (fbm_2d(X / 500.0 + 3.7, Y / 500.0 + 1.4, perm2, octaves=3) - 0.5) * 150.0
+    eff_dist = dist_edge + outline_noise
+    edge_falloff = smoothstep(0.0, 400.0, eff_dist)
 
-    # Preserve exact summit peak height ~1100 m
-    H = np.maximum(H, 0.0)
+    H = np.maximum(H, 0.0) * edge_falloff
+
+    # Normalize peak height to 1100 m
     peak_val = np.max(H)
     if peak_val > 1e-3:
         H *= (max_relief / peak_val)
 
-    # ------------------------------------------------------------------
-    # 4. Outer Rim Attenuation & 3% Skirt Below Z = 0
-    # ------------------------------------------------------------------
-    nx_norm = np.abs(X) / (width * 0.5)
-    ny_norm = np.abs(Y) / (depth * 0.5)
-    # Rounded-rectangle radial distance
-    r = (nx_norm ** 4 + ny_norm ** 4) ** 0.25
-
-    # Smoothly bring height to 0 between r = 0.82 and r = 0.96
-    rim_fade = 1.0 - smoothstep(0.82, 0.96, r)
-    H = H * rim_fade
-
-    # Skirt dipping 3% of relief (-33 m) between r = 0.95 and r = 1.00
+    # Subtle 3% skirt dipping below z = 0 only on the outermost boundary ring
+    r_box = np.maximum(np.abs(X) / (width * 0.5), np.abs(Y) / (depth * 0.5))
     skirt_depth = 0.03 * max_relief
-    skirt = -skirt_depth * smoothstep(0.95, 1.00, r)
-    H = H + skirt
+    H = H - skirt_depth * smoothstep(0.985, 1.00, r_box)
 
     aux = {
+        "x": x,
+        "y": y,
         "couloir_mask": couloir_mask,
         "gully_mask": gully_mask,
-        "buttress_mask": buttress_mask,
-        "tooth_zone": tooth_zone,
-        "snow_face_mask": snow_face_mask,
+        "rib_gully_mask": rib_gully_mask,
+        "tooth_rock_mask": tooth_rock_mask,
         "perm1": perm1,
         "perm2": perm2,
         "perm3": perm3,
@@ -386,20 +426,22 @@ def build_heightfield(nx=300, ny=240, seed=42):
 
 
 # ---------------------------------------------------------------------------
-# Vertex Colour Baking (NumPy)
+# Vertex Colour Baking (Purely Surface-Normal & Light-Direction Driven)
 # ---------------------------------------------------------------------------
 
 def bake_vertex_colors(X, Y, H, aux):
     """
-    Compute per-vertex RGBA linear colours for `Col`.
-    Snow: #f3f5f9 lit, #b8c2d6 shaded (with blue tint away from upper-left light).
-    Rock: #6e6862 lit, #4a4642 shaded, #3a3734 in deep gullies.
+    Paint purely from the surface normal:
+      - Rock where slope > 45 deg (#6e6862 lit, #4a4642 shaded, #3a3734 in deep gullies)
+      - Snow where slope < 40 deg (#f3f5f9 lit, #b8c2d6 shaded with slight blue tint)
+      - Blend over 40-45 deg with 30 m vertex noise
+      - Teeth painted rock (#6e6862 lit / #4a4642 shaded)
     """
-    dx = X[0, 1] - X[0, 0]
-    dy = Y[1, 0] - Y[0, 0]
-    dH_dy, dH_dx = np.gradient(H, dy, dx)
+    x = aux["x"]
+    y = aux["y"]
+    dH_dy = np.gradient(H, y, axis=0)
+    dH_dx = np.gradient(H, x, axis=1)
 
-    # Surface normal
     inv_len = 1.0 / np.sqrt(dH_dx * dH_dx + dH_dy * dH_dy + 1.0)
     nx = -dH_dx * inv_len
     ny = -dH_dy * inv_len
@@ -407,90 +449,73 @@ def bake_vertex_colors(X, Y, H, aux):
 
     slope_deg = np.degrees(np.arccos(np.clip(nz, -1.0, 1.0)))
 
-    # Local concavity (Laplacian) for ambient occlusion & hollow shading
-    d2_dx2 = np.gradient(dH_dx, dx, axis=1)
-    d2_dy2 = np.gradient(dH_dy, dy, axis=0)
-    laplacian = d2_dx2 + d2_dy2
-    # Positive laplacian = concave hollow/gully; negative = convex ridge
-    concavity = np.clip(laplacian * 18.0, -1.0, 1.0)
+    # Local concavity (Laplacian) for subtle hollow shading
+    d2_dx2 = np.gradient(dH_dx, x, axis=1)
+    d2_dy2 = np.gradient(dH_dy, y, axis=0)
+    concavity = np.clip((d2_dx2 + d2_dy2) * 12.0, -1.0, 1.0)
     hollow = np.clip(concavity, 0.0, 1.0)
-    convex = np.clip(-concavity, 0.0, 1.0)
 
     # Upper-left-front light direction
     light_dir = np.array([-0.55, -0.45, 0.70], dtype=np.float64)
     light_dir /= np.linalg.norm(light_dir)
     ndotl = np.clip(nx * light_dir[0] + ny * light_dir[1] + nz * light_dir[2], 0.0, 1.0)
-    # Soft wrap lighting so relief reads clearly
-    lit_factor = smoothstep(0.05, 0.85, ndotl * 0.85 + 0.15 - 0.25 * hollow)
+    lit_factor = smoothstep(0.08, 0.82, ndotl * 0.88 + 0.12 - 0.18 * hollow)
 
-    # Noise for natural rock/snow breakup
-    n_med = fbm_2d(X / 90.0 + 1.2, Y / 90.0 + 3.7, aux["perm1"], octaves=4)
-    n_fine = fbm_2d(X / 28.0 + 5.5, Y / 28.0 + 2.1, aux["perm3"], octaves=3)
-    n_var = fbm_2d(X / 180.0 + 7.8, Y / 180.0 + 0.9, aux["perm2"], octaves=3)
+    # 30 m vertex noise to break up the 40-45 deg snow/rock boundary
+    n_30m = fbm_2d(X / 30.0 + 1.9, Y / 30.0 + 4.3, aux["perm1"], octaves=3)
+    n_var = fbm_2d(X / 150.0 + 6.2, Y / 150.0 + 1.1, aux["perm2"], octaves=3)
 
-    # Snow mask: ~75% cover
-    # Snow sits on < 40 deg, rock on > 45 deg, with noise, ledges, couloirs, and right-face bias
-    snow_thresh = 43.0 + (n_med - 0.5) * 9.0 + (n_fine - 0.5) * 4.0
-    # Lower slopes below 300 m are smooth rolling snow
-    snow_thresh += 10.0 * smoothstep(340.0, 180.0, H)
-    # Couloirs hold snow
-    snow_thresh += 16.0 * aux["couloir_mask"]
-    # Upper front-left face is broad smooth snow
-    snow_thresh += 12.0 * aux["snow_face_mask"]
-    # Wind-scoured convex ridges & toothy left ridge show more rock
-    snow_thresh -= 8.0 * convex
-    snow_thresh -= 10.0 * aux["tooth_zone"]
-    # Steep right face shows dark rock
-    right_face = smoothstep(140.0, 320.0, X) * smoothstep(-350.0, -50.0, Y) * smoothstep(320.0, 500.0, H)
-    snow_thresh -= 7.0 * right_face
-    # Dark gully next to lower rib
-    snow_thresh -= 14.0 * aux["gully_mask"]
+    noisy_slope = slope_deg + (n_30m - 0.5) * 7.0
+    # Teeth are all rock; couloirs hold snow; dark gully stays dark rock
+    noisy_slope += 18.0 * aux["tooth_rock_mask"]
+    noisy_slope -= 14.0 * aux["couloir_mask"]
+    noisy_slope += 14.0 * aux["gully_mask"]
 
-    snow_mask = 1.0 - smoothstep(snow_thresh - 4.0, snow_thresh + 4.0, slope_deg)
-    # Ensure snow sits on flat ledges in the cliff band zone
-    ledge_snow = smoothstep(36.0, 24.0, slope_deg) * aux["buttress_mask"]
-    snow_mask = np.clip(np.maximum(snow_mask, ledge_snow), 0.0, 1.0)
+    snow_mask = 1.0 - smoothstep(40.0, 45.0, noisy_slope)
+
+    # Keep the outermost skirt at z <= 1 m snow-coloured
+    snow_mask = np.where(H <= 1.0, 1.0, snow_mask)
 
     # Palette in linear RGB
     snow_lit = hex_to_linear_rgb("#f3f5f9")
     snow_shaded = hex_to_linear_rgb("#b8c2d6")
-    snow_hollow_tint = np.array([0.86, 0.91, 1.04], dtype=np.float32)
+    snow_cool_tint = np.array([0.88, 0.93, 1.05], dtype=np.float32)
 
     rock_lit = hex_to_linear_rgb("#6e6862")
     rock_shaded = hex_to_linear_rgb("#4a4642")
     rock_gully = hex_to_linear_rgb("#3a3734")
 
-    # Compute snow colour with blue tint facing away from upper-left light & in hollows
-    away_from_light = np.clip(1.0 - lit_factor, 0.0, 1.0)
+    # Snow shading with slight blue tint away from upper-left light
     s_t = lit_factor[..., None]
     snow_col = snow_shaded * (1.0 - s_t) + snow_lit * s_t
-    # Blue/cool tint in hollows and shaded snow
-    cool_strength = np.clip(0.35 * hollow + 0.20 * away_from_light, 0.0, 0.65)[..., None]
-    snow_col = snow_col * (1.0 - cool_strength + cool_strength * snow_hollow_tint)
-    # Subtle micro-variation
-    snow_col *= (0.96 + 0.06 * n_fine[..., None])
+    away = np.clip(1.0 - lit_factor, 0.0, 1.0)
+    cool_str = np.clip(0.28 * hollow + 0.24 * away, 0.0, 0.55)[..., None]
+    snow_col = snow_col * (1.0 - cool_str + cool_str * snow_cool_tint)
+    snow_col *= (0.97 + 0.05 * n_30m[..., None])
 
-    # Compute rock colour with gully darkening & warm/cool variation
+    # Rock shading with #3a3734 in deep gullies & between the 5 vertical ribs
     r_t = lit_factor[..., None]
     rock_col = rock_shaded * (1.0 - r_t) + rock_lit * r_t
-    gully_dark = np.clip(0.70 * hollow + 0.65 * aux["gully_mask"], 0.0, 1.0)[..., None]
+    gully_dark = np.clip(
+        0.45 * hollow + 0.85 * aux["gully_mask"] + 0.85 * aux["rib_gully_mask"],
+        0.0,
+        1.0,
+    )[..., None]
     rock_col = rock_col * (1.0 - gully_dark) + rock_gully * gully_dark
 
-    # Slight warm/cool mineral variation (avoiding green/brown)
-    cool_rock = np.array([0.94, 0.96, 1.04], dtype=np.float32)
+    # Subtle mineral variation
+    cool_rock = np.array([0.96, 0.98, 1.03], dtype=np.float32)
     warm_rock = np.array([1.03, 1.00, 0.96], dtype=np.float32)
     var_t = n_var[..., None]
     rock_col *= (cool_rock * (1.0 - var_t) + warm_rock * var_t)
-    rock_col *= (0.85 + 0.30 * n_fine[..., None])
+    rock_col *= (0.90 + 0.20 * n_30m[..., None])
 
-    # Blend rock and snow
     sm = snow_mask[..., None]
     rgb = rock_col * (1.0 - sm) + snow_col * sm
     rgb = np.clip(rgb, 0.0, 1.0).astype(np.float32)
 
     alpha = np.ones((rgb.shape[0], rgb.shape[1], 1), dtype=np.float32)
-    rgba = np.concatenate([rgb, alpha], axis=-1)
-    return rgba
+    return np.concatenate([rgb, alpha], axis=-1)
 
 
 # ---------------------------------------------------------------------------
@@ -524,7 +549,6 @@ def build_blender_mesh(name, X, Y, H, rgba, mat):
     ny, nx = H.shape
     verts = np.stack([X.ravel(), Y.ravel(), H.ravel()], axis=-1).astype(np.float32)
 
-    # Build quad indices as two triangles per cell (vectorized)
     j = np.arange(ny - 1, dtype=np.int32)
     i = np.arange(nx - 1, dtype=np.int32)
     jj, ii = np.meshgrid(j, i, indexing="ij")
@@ -533,7 +557,6 @@ def build_blender_mesh(name, X, Y, H, rgba, mat):
     v01 = v00 + nx
     v11 = v01 + 1
 
-    # Triangulate consistently
     tri1 = np.stack([v00, v10, v11], axis=-1)
     tri2 = np.stack([v00, v11, v01], axis=-1)
     tris = np.concatenate([tri1, tri2], axis=0)
@@ -553,7 +576,6 @@ def build_blender_mesh(name, X, Y, H, rgba, mat):
 
     mesh.update(calc_edges=True)
 
-    # Vertex colour attribute `Col` on POINT domain
     col_attr = mesh.color_attributes.new(name="Col", type="FLOAT_COLOR", domain="POINT")
     col_attr.data.foreach_set("color", rgba.reshape(-1, 4).ravel())
     mesh.color_attributes.active_color = col_attr
@@ -567,7 +589,6 @@ def build_blender_mesh(name, X, Y, H, rgba, mat):
     obj.rotation_euler = (0.0, 0.0, 0.0)
     obj.scale = (1.0, 1.0, 1.0)
 
-    # Apply transforms explicitly
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
@@ -584,7 +605,6 @@ def export_glb_with_vertex_colors(out_path):
         "export_yup": True,
         "export_apply": True,
     }
-    # Try Blender 4.x/5.x vertex colour export option names
     option_candidates = [
         {"export_vertex_color": "ACTIVE"},
         {"export_colors": True},
@@ -615,7 +635,6 @@ def parse_args():
     parser = argparse.ArgumentParser(description="Build main_peak GLB asset.")
     parser.add_argument("--tex", default="", help="Texture folder (unused for rock).")
     parser.add_argument("--out", required=True, help="Output GLB file path.")
-    # Handle Blender passing extra args or direct python execution
     argv = sys.argv[1:]
     if "--" in argv:
         argv = argv[argv.index("--") + 1:]
@@ -627,7 +646,7 @@ def main():
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
-    X, Y, H, aux = build_heightfield(nx=300, ny=240, seed=42)
+    X, Y, H, aux = build_heightfield(nx=306, ny=244, seed=42)
     rgba = bake_vertex_colors(X, Y, H, aux)
 
     mat = create_rock_material("rock")

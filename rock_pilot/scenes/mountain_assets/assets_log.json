@@ -46,5 +46,781 @@
   "cost": 0.0601,
   "turn": 165,
   "note": "score 3 pass False"
+ },
+ {
+  "step": "main_peak_r2",
+  "who": "neon",
+  "seconds": 123.6,
+  "cost": 0.254,
+  "turn": 166,
+  "note": ""
+ },
+ {
+  "step": "main_peak_r2_build",
+  "who": "blender",
+  "seconds": 1.2,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "main_peak_r2_turntable",
+  "who": "blender",
+  "seconds": 13.2,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "main_peak_review2",
+  "who": "director",
+  "seconds": 14.0,
+  "cost": 0.0568,
+  "turn": 167,
+  "note": "score 3 pass False"
+ },
+ {
+  "step": "main_peak_r3",
+  "who": "neon",
+  "seconds": 132.6,
+  "cost": 0.2835,
+  "turn": 168,
+  "note": ""
+ },
+ {
+  "step": "main_peak_r3_build",
+  "who": "blender",
+  "seconds": 1.5,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "main_peak_r3_turntable",
+  "who": "blender",
+  "seconds": 13.4,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "main_peak_review3",
+  "who": "director",
+  "seconds": 15.8,
+  "cost": 0.0609,
+  "turn": 169,
+  "note": "score 3 pass False"
+ },
+ {
+  "step": "main_peak_r4",
+  "who": "neon",
+  "seconds": 136.9,
+  "cost": 0.2877,
+  "turn": 170,
+  "note": ""
+ },
+ {
+  "step": "main_peak_r4_build",
+  "who": "blender",
+  "seconds": 1.9,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "main_peak_r4_turntable",
+  "who": "blender",
+  "seconds": 13.6,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "main_peak_review4",
+  "who": "director",
+  "seconds": 11.0,
+  "cost": 0.0574,
+  "turn": 171,
+  "note": "score 3 pass False"
+ },
+ {
+  "step": "right_col_ridge_ref",
+  "who": "image",
+  "seconds": 18.0,
+  "cost": 0.1387,
+  "turn": 172,
+  "note": ""
+ },
+ {
+  "step": "right_col_ridge_r1",
+  "who": "neon",
+  "seconds": 95.3,
+  "cost": 0.169,
+  "turn": 173,
+  "note": ""
+ },
+ {
+  "step": "right_col_ridge_r1_build",
+  "who": "blender",
+  "seconds": 1.4,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "right_col_ridge_r1_turntable",
+  "who": "blender",
+  "seconds": 12.2,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "right_col_ridge_review1",
+  "who": "director",
+  "seconds": 16.1,
+  "cost": 0.0523,
+  "turn": 174,
+  "note": "score 3 pass False"
+ },
+ {
+  "step": "right_col_ridge_r2",
+  "who": "neon",
+  "seconds": 112.1,
+  "cost": 0.2189,
+  "turn": 175,
+  "note": ""
+ },
+ {
+  "step": "right_col_ridge_r2_build",
+  "who": "blender",
+  "seconds": 1.5,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "right_col_ridge_r2_turntable",
+  "who": "blender",
+  "seconds": 12.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "right_col_ridge_review2",
+  "who": "director",
+  "seconds": 16.7,
+  "cost": 0.0561,
+  "turn": 176,
+  "note": "score 3 pass False"
+ },
+ {
+  "step": "right_col_ridge_r3",
+  "who": "neon",
+  "seconds": 99.4,
+  "cost": 0.2072,
+  "turn": 177,
+  "note": ""
+ },
+ {
+  "step": "right_col_ridge_r3_build",
+  "who": "blender",
+  "seconds": 1.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "right_col_ridge_r3_turntable",
+  "who": "blender",
+  "seconds": 12.9,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "right_col_ridge_review3",
+  "who": "director",
+  "seconds": 15.1,
+  "cost": 0.0559,
+  "turn": 178,
+  "note": "score 3 pass False"
+ },
+ {
+  "step": "right_col_ridge_r4",
+  "who": "neon",
+  "seconds": 115.3,
+  "cost": 0.2394,
+  "turn": 179,
+  "note": ""
+ },
+ {
+  "step": "right_col_ridge_r4_build",
+  "who": "blender",
+  "seconds": 1.6,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "right_col_ridge_r4_turntable",
+  "who": "blender",
+  "seconds": 13.4,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "right_col_ridge_review4",
+  "who": "director",
+  "seconds": 11.3,
+  "cost": 0.0553,
+  "turn": 180,
+  "note": "score 3 pass False"
+ },
+ {
+  "step": "foreground_snow_ridges_ref",
+  "who": "image",
+  "seconds": 17.1,
+  "cost": 0.1384,
+  "turn": 181,
+  "note": ""
+ },
+ {
+  "step": "foreground_snow_ridges_r1",
+  "who": "neon",
+  "seconds": 103.9,
+  "cost": 0.1812,
+  "turn": 182,
+  "note": ""
+ },
+ {
+  "step": "foreground_snow_ridges_r1_build",
+  "who": "blender",
+  "seconds": 1.9,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "foreground_snow_ridges_r1_turntable",
+  "who": "blender",
+  "seconds": 11.5,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "foreground_snow_ridges_review1",
+  "who": "director",
+  "seconds": 12.0,
+  "cost": 0.0449,
+  "turn": 183,
+  "note": "score 3 pass False"
+ },
+ {
+  "step": "foreground_snow_ridges_r2",
+  "who": "neon",
+  "seconds": 100.9,
+  "cost": 0.2047,
+  "turn": 184,
+  "note": ""
+ },
+ {
+  "step": "foreground_snow_ridges_r2_build",
+  "who": "blender",
+  "seconds": 1.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "foreground_snow_ridges_r2_turntable",
+  "who": "blender",
+  "seconds": 12.6,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "foreground_snow_ridges_review2",
+  "who": "director",
+  "seconds": 18.7,
+  "cost": 0.0594,
+  "turn": 185,
+  "note": "score 3 pass False"
+ },
+ {
+  "step": "foreground_snow_ridges_r3",
+  "who": "neon",
+  "seconds": 102.3,
+  "cost": 0.2137,
+  "turn": 186,
+  "note": ""
+ },
+ {
+  "step": "foreground_snow_ridges_r3_build",
+  "who": "blender",
+  "seconds": 1.8,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "foreground_snow_ridges_r3_turntable",
+  "who": "blender",
+  "seconds": 12.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "foreground_snow_ridges_review3",
+  "who": "director",
+  "seconds": 14.5,
+  "cost": 0.0581,
+  "turn": 187,
+  "note": "score 4 pass False"
+ },
+ {
+  "step": "foreground_snow_ridges_r4",
+  "who": "neon",
+  "seconds": 113.2,
+  "cost": 0.2264,
+  "turn": 188,
+  "note": ""
+ },
+ {
+  "step": "foreground_snow_ridges_r4_build",
+  "who": "blender",
+  "seconds": 1.7,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "foreground_snow_ridges_r4_turntable",
+  "who": "blender",
+  "seconds": 12.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "foreground_snow_ridges_review4",
+  "who": "director",
+  "seconds": 11.2,
+  "cost": 0.055,
+  "turn": 189,
+  "note": "score 3 pass False"
+ },
+ {
+  "step": "generic_alpine_mountain_ref",
+  "who": "image",
+  "seconds": 17.7,
+  "cost": 0.1391,
+  "turn": 190,
+  "note": ""
+ },
+ {
+  "step": "generic_alpine_mountain_r1",
+  "who": "neon",
+  "seconds": 104.4,
+  "cost": 0.2048,
+  "turn": 191,
+  "note": ""
+ },
+ {
+  "step": "generic_alpine_mountain_r1_build",
+  "who": "blender",
+  "seconds": 2.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "generic_alpine_mountain_r1_turntable",
+  "who": "blender",
+  "seconds": 12.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "generic_alpine_mountain_review1",
+  "who": "director",
+  "seconds": 13.3,
+  "cost": 0.0483,
+  "turn": 192,
+  "note": "score 3 pass False"
+ },
+ {
+  "step": "generic_alpine_mountain_r2",
+  "who": "neon",
+  "seconds": 107.1,
+  "cost": 0.2207,
+  "turn": 193,
+  "note": ""
+ },
+ {
+  "step": "generic_alpine_mountain_r2_build",
+  "who": "blender",
+  "seconds": 2.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "generic_alpine_mountain_r2_turntable",
+  "who": "blender",
+  "seconds": 13.0,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "generic_alpine_mountain_review2",
+  "who": "director",
+  "seconds": 15.9,
+  "cost": 0.0568,
+  "turn": 194,
+  "note": "score 3 pass False"
+ },
+ {
+  "step": "generic_alpine_mountain_r3",
+  "who": "neon",
+  "seconds": 112.3,
+  "cost": 0.2465,
+  "turn": 195,
+  "note": ""
+ },
+ {
+  "step": "generic_alpine_mountain_r3_build",
+  "who": "blender",
+  "seconds": 2.2,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "generic_alpine_mountain_r3_turntable",
+  "who": "blender",
+  "seconds": 13.6,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "generic_alpine_mountain_review3",
+  "who": "director",
+  "seconds": 20.9,
+  "cost": 0.0695,
+  "turn": 196,
+  "note": "score 3 pass False"
+ },
+ {
+  "step": "generic_alpine_mountain_r4",
+  "who": "neon",
+  "seconds": 105.4,
+  "cost": 0.2481,
+  "turn": 197,
+  "note": ""
+ },
+ {
+  "step": "generic_alpine_mountain_r4_build",
+  "who": "blender",
+  "seconds": 2.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "generic_alpine_mountain_r4_turntable",
+  "who": "blender",
+  "seconds": 11.9,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "generic_alpine_mountain_review4",
+  "who": "director",
+  "seconds": 13.7,
+  "cost": 0.0618,
+  "turn": 198,
+  "note": "score 4 pass False"
+ },
+ {
+  "step": "mountain_hut_ref",
+  "who": "image",
+  "seconds": 17.4,
+  "cost": 0.1385,
+  "turn": 199,
+  "note": ""
+ },
+ {
+  "step": "mountain_hut_r1",
+  "who": "neon",
+  "seconds": 62.1,
+  "cost": 0.1087,
+  "turn": 200,
+  "note": ""
+ },
+ {
+  "step": "mountain_hut_r1_build",
+  "who": "blender",
+  "seconds": 0.8,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "mountain_hut_r1_turntable",
+  "who": "blender",
+  "seconds": 12.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "mountain_hut_review1",
+  "who": "director",
+  "seconds": 18.4,
+  "cost": 0.0546,
+  "turn": 201,
+  "note": "score 5 pass False"
+ },
+ {
+  "step": "mountain_hut_r2",
+  "who": "neon",
+  "seconds": 97.2,
+  "cost": 0.2257,
+  "turn": 202,
+  "note": ""
+ },
+ {
+  "step": "mountain_hut_r2_build",
+  "who": "blender",
+  "seconds": 0.8,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "mountain_hut_r2_turntable",
+  "who": "blender",
+  "seconds": 12.0,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "mountain_hut_review2",
+  "who": "director",
+  "seconds": 19.2,
+  "cost": 0.0584,
+  "turn": 203,
+  "note": "score 6 pass False"
+ },
+ {
+  "step": "mountain_hut_r3",
+  "who": "neon",
+  "seconds": 132.3,
+  "cost": 0.2745,
+  "turn": 204,
+  "note": ""
+ },
+ {
+  "step": "mountain_hut_r3_build",
+  "who": "blender",
+  "seconds": 1.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "mountain_hut_r3_turntable",
+  "who": "blender",
+  "seconds": 12.2,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "mountain_hut_review3",
+  "who": "director",
+  "seconds": 21.3,
+  "cost": 0.0679,
+  "turn": 205,
+  "note": "score 6 pass False"
+ },
+ {
+  "step": "mountain_hut_r4",
+  "who": "neon",
+  "seconds": 165.4,
+  "cost": 0.3362,
+  "turn": 206,
+  "note": ""
+ },
+ {
+  "step": "mountain_hut_r4_build",
+  "who": "blender",
+  "seconds": 0.9,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "mountain_hut_r4_turntable",
+  "who": "blender",
+  "seconds": 13.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "mountain_hut_review4",
+  "who": "director",
+  "seconds": 12.6,
+  "cost": 0.0571,
+  "turn": 207,
+  "note": "score 6 pass False"
+ },
+ {
+  "step": "village_house_ref",
+  "who": "image",
+  "seconds": 15.9,
+  "cost": 0.1388,
+  "turn": 208,
+  "note": ""
+ },
+ {
+  "step": "village_house_r1",
+  "who": "neon",
+  "seconds": 84.1,
+  "cost": 0.1463,
+  "turn": 209,
+  "note": ""
+ },
+ {
+  "step": "village_house_r1_build",
+  "who": "blender",
+  "seconds": 0.7,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "village_house_r1_turntable",
+  "who": "blender",
+  "seconds": 12.7,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "village_house_review1",
+  "who": "director",
+  "seconds": 17.9,
+  "cost": 0.0558,
+  "turn": 210,
+  "note": "score 5 pass False"
+ },
+ {
+  "step": "village_house_r2",
+  "who": "neon",
+  "seconds": 137.5,
+  "cost": 0.2813,
+  "turn": 211,
+  "note": ""
+ },
+ {
+  "step": "village_house_r2_build",
+  "who": "blender",
+  "seconds": 1.4,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "village_house_r2_turntable",
+  "who": "blender",
+  "seconds": 11.7,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "village_house_review2",
+  "who": "director",
+  "seconds": 17.7,
+  "cost": 0.0569,
+  "turn": 212,
+  "note": "score 6 pass False"
+ },
+ {
+  "step": "village_house_r3",
+  "who": "neon",
+  "seconds": 150.7,
+  "cost": 0.3233,
+  "turn": 213,
+  "note": ""
+ },
+ {
+  "step": "village_house_r3_build",
+  "who": "blender",
+  "seconds": 1.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "village_house_r3_turntable",
+  "who": "blender",
+  "seconds": 12.2,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "village_house_review3",
+  "who": "director",
+  "seconds": 19.7,
+  "cost": 0.0618,
+  "turn": 214,
+  "note": "score 7 pass False"
+ },
+ {
+  "step": "village_house_r4",
+  "who": "neon",
+  "seconds": 189.2,
+  "cost": 0.396,
+  "turn": 215,
+  "note": ""
+ },
+ {
+  "step": "village_house_r4_build",
+  "who": "blender",
+  "seconds": 1.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "village_house_r4_turntable",
+  "who": "blender",
+  "seconds": 11.9,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "village_house_review4",
+  "who": "director",
+  "seconds": 10.0,
+  "cost": 0.0504,
+  "turn": 216,
+  "note": "score 7 pass True"
  }
 ]

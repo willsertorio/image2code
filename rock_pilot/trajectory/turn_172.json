@@ -1,0 +1,43 @@
+{
+ "n": 172,
+ "role": "image",
+ "stage": "assets_flow",
+ "piece": "right_col_ridge_ref",
+ "started_at": "2026-12-09T13:26:20Z",
+ "ended_at": "2026-12-09T13:26:38Z",
+ "seconds": 18.0,
+ "model": "google/gemini-3-pro-image",
+ "prompt": "Draw ONLY the right-hand landform from the photograph, whole and alone on a plain white background, as a clean reference for a 3D modeller: the broad snowy col rising to a rounded crest with a grey cliff band under its flat top, then a long, gentle snowy ridge to the right. Show it from the front exactly as in the photo, evenly lit. No hut, no sky, no clouds, no other mountains.",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the scene photograph",
+   "file": "/home/user/image2code/rock_pilot/scenes/mountain_assets/photo.png"
+  }
+ ],
+ "model_reply": "",
+ "usage": {
+  "prompt_tokens": 654,
+  "completion_tokens": 1371,
+  "total_tokens": 2025,
+  "cost": 0.13872,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.13872,
+   "upstream_inference_prompt_cost": 0.001308,
+   "upstream_inference_completions_cost": 0.137412
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 251,
+   "image_tokens": 1120,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.13872
+}
