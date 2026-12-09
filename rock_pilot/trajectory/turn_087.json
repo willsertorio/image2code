@@ -1,0 +1,43 @@
+{
+ "n": 87,
+ "role": "image",
+ "stage": "assets_flow",
+ "piece": "tall_pine_ref",
+ "started_at": "2026-12-09T10:06:58Z",
+ "ended_at": "2026-12-09T10:07:16Z",
+ "seconds": 17.9,
+ "model": "google/gemini-3-pro-image",
+ "prompt": "Using the attached photograph as the style and species reference, draw ONE single mature tall conifer like the tallest ragged pines and Douglas-firs in the photo. Show it alone and whole from the base of the trunk to the very tip, as a clean orthographic side elevation on a plain pure white background, with no ground, no fog and no other trees. Height-to-width ratio about 4:1. The lower half of the straight trunk is bare with a few short dead branch stubs. Above that is a narrow, irregular, clumpy crown with gaps where white shows through: upper branches angle upward, middle branches are horizontal, lower branches droop, and needle foliage sits in tufts at the branch ends. The top is a thin, slightly asymmetric spire. Foliage is deep desaturated blue-green (#24402f to #3a5a45); the bark is dark grey-brown with orange-brown plates near the base. Flat, even overcast lighting with no cast shadow. Botanical illustration accuracy and photographic realism.",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the scene photograph",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_assets/photo.png"
+  }
+ ],
+ "model_reply": "",
+ "usage": {
+  "prompt_tokens": 781,
+  "completion_tokens": 1446,
+  "total_tokens": 2227,
+  "cost": 0.139874,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.139874,
+   "upstream_inference_prompt_cost": 0.001562,
+   "upstream_inference_completions_cost": 0.138312
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 326,
+   "image_tokens": 1120,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.139874
+}

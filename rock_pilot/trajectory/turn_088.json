@@ -1,0 +1,43 @@
+{
+ "n": 88,
+ "role": "image",
+ "stage": "assets_flow",
+ "piece": "tall_pine_foliage",
+ "started_at": "2026-12-09T10:07:16Z",
+ "ended_at": "2026-12-09T10:07:39Z",
+ "seconds": 23.2,
+ "model": "google/gemini-3-pro-image",
+ "prompt": "Using the attached photograph for species and colour, draw 6 separate flat branch-tip sprays of a ponderosa pine / Douglas-fir style conifer, seen straight from above. Lay them out apart from each other on a pure white background with clear white space around each one and no overlap. Each spray is a woody twig with dense tufts of needles: some sprays have long pine-like needle bundles, others have short flat fir-like needles along a forked twig. Make them different sizes and shapes (2 long single sprays, 2 forked, 2 rounded clumps). Needle colour is deep desaturated blue-green #24402f, with slightly lighter tips #3a5a45 and dark brown twigs. Evenly lit, flat, with no shadows, no background texture and sharp edges, suitable for cutting out as alpha cards.",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the scene photograph",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_assets/photo.png"
+  }
+ ],
+ "model_reply": "Here is the result of your prompt.",
+ "usage": {
+  "prompt_tokens": 741,
+  "completion_tokens": 1406,
+  "total_tokens": 2147,
+  "cost": 0.139314,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.139314,
+   "upstream_inference_prompt_cost": 0.001482,
+   "upstream_inference_completions_cost": 0.137832
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 270,
+   "image_tokens": 1120,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.139314
+}

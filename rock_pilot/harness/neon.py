@@ -77,12 +77,13 @@ def main():
     ap.add_argument("--max-tokens", type=int, default=60000)
     ap.add_argument("--reasoning", default="", help="reasoning effort: low, medium or high (default: the model's own)")
     ap.add_argument("--turn", type=int, default=0, help="turn number (default: next free)")
+    ap.add_argument("--system", default="", help="system prompt file (default harness/neon_system.md)")
     ap.add_argument("--dry-run", action="store_true", help="build the request and print its size, send nothing")
     a = ap.parse_args()
 
     target = (ROOT / a.file) if not os.path.isabs(a.file) else pathlib.Path(a.file)
     instruction = pathlib.Path(a.instruction).read_text()
-    system = (ROOT / "harness" / "neon_system.md").read_text()
+    system = pathlib.Path(a.system).read_text() if a.system else (ROOT / "harness" / "neon_system.md").read_text()
     current = target.read_text() if target.exists() else ""
 
     parts = [f"FILE TO WRITE: {a.file}\n"]

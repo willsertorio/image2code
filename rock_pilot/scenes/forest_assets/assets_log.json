@@ -1,0 +1,58 @@
+[
+ {
+  "step": "plan",
+  "who": "director",
+  "seconds": 52.2,
+  "cost": 0.1043,
+  "turn": 86,
+  "note": ""
+ },
+ {
+  "step": "tall_pine_ref",
+  "who": "image",
+  "seconds": 17.9,
+  "cost": 0.1399,
+  "turn": 87,
+  "note": ""
+ },
+ {
+  "step": "tall_pine_foliage",
+  "who": "image",
+  "seconds": 23.2,
+  "cost": 0.1393,
+  "turn": 88,
+  "note": ""
+ },
+ {
+  "step": "tall_pine_bark",
+  "who": "image",
+  "seconds": 16.4,
+  "cost": 0.1382,
+  "turn": 89,
+  "note": ""
+ },
+ {
+  "step": "tall_pine_r1",
+  "who": "neon",
+  "seconds": 102.4,
+  "cost": 0.1892,
+  "turn": 90,
+  "note": ""
+ },
+ {
+  "step": "tall_pine_r1_build",
+  "who": "blender",
+  "seconds": 2.8,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "tall_pine_r1_turntable",
+  "who": "blender",
+  "seconds": 17.5,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ }
+]

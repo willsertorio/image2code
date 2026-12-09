@@ -1,0 +1,37 @@
+{
+ "n": 89,
+ "role": "image",
+ "stage": "assets_flow",
+ "piece": "tall_pine_bark",
+ "started_at": "2026-12-09T10:07:39Z",
+ "ended_at": "2026-12-09T10:07:56Z",
+ "seconds": 16.4,
+ "model": "google/gemini-3-pro-image",
+ "prompt": "Seamless tileable square texture of mature ponderosa pine / Douglas-fir bark, photographed straight on and evenly lit under flat overcast light with no directional shadows. Show deep vertical furrows between long irregular plates, with dark grey-brown (#3a332c) furrows and muted orange-brown (#6b4a36) plate faces, plus a few faint grey-green lichen specks. Damp, slightly desaturated look matching a foggy forest. Plates are roughly 10-30 cm scale. The texture must tile with no visible seams.",
+ "attachments": [],
+ "model_reply": "",
+ "usage": {
+  "prompt_tokens": 115,
+  "completion_tokens": 1416,
+  "total_tokens": 1531,
+  "cost": 0.138182,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.138182,
+   "upstream_inference_prompt_cost": 0.00023,
+   "upstream_inference_completions_cost": 0.137952
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 296,
+   "image_tokens": 1120,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.138182
+}
