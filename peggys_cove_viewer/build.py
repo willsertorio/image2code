@@ -66,6 +66,37 @@ sample6 = {"id": "generated-pieces", "name": "Peggy's Cove Lighthouse", "menu": 
            "ref": "img/ref.jpg", "thumb": "img/ref_thumb.jpg", "render": "img/render_generated.jpg", "render_label": "3D render",
            "files": files6, "sources": sources6, "rubric": [dict(r, m=None, r=None, mc="", rc="") for r in rubric], "costs": costs6}
 
+def auto_sample(sid, menu, sub, html_name, files_type, srcs, costs):
+    fl = [{"name": html_name, "bytes": size("samples/" + html_name), "type": files_type}]
+    for f in fl: f["size"] = mb(f["bytes"])
+    return {"id": sid, "name": "Automatic run from one photo", "menu": menu, "sub": sub, "model": "", "redesign": "samples/" + html_name,
+            "ref": f"img/ref_{sid}.jpg", "thumb": f"img/ref_{sid}.jpg", "render": f"img/render_{sid}.jpg", "render_label": "3D render",
+            "files": fl, "sources": srcs, "rubric": [], "costs": costs}
+_none = dict(turns=0, tokens_in=None, tokens_out=None, tokens=None)
+sample7 = auto_sample("mountains", "Mountains", "Mountains: one automatic run from the photo, started from nothing; the peaks come from the photo, and the surrounding ridges, village and terrain are invented so the scene holds up when orbiting",
+    "mountains.html", "The whole scene in one file: player code, ten generated meshes with lighter copies for distant pieces, sky panorama",
+    [{"name": "Reference photo", "source": "", "licence": "Provided with the task"},
+     {"name": "Peak, ridge, rock and building meshes and textures: generated from cutouts of the photo or from invented descriptions", "source": "", "licence": "Generated for this sample"},
+     {"name": "Sky panorama: snow_field_puresky", "source": "https://polyhaven.com", "licence": "CC0"},
+     {"name": "three.js r170 (loaded from jsDelivr)", "source": "https://threejs.org", "licence": "MIT"}],
+    {"rows": [
+      {"step": "Plan: camera, pieces, surroundings and sky decided from the photo", "turns": 1, "tokens_in": 10454, "tokens_out": 21201, "tokens": 31655, "cost": 0.35, "time": "2 min 57 s"},
+      dict(_none, step="Cutout images and ten generated meshes, four of them invented surroundings (list price, cutout retries included)", cost=16.80, time="20 min 08 s"),
+      dict(_none, step="Six scene builds with screenshots (no paid calls)", cost=0, time="11 min 28 s"),
+      {"step": "Four automatic correction rounds against the photo", "turns": 4, "tokens_in": 87882, "tokens_out": 88544, "tokens": 176426, "cost": 1.59, "time": "13 min 34 s"}],
+     "total": {"step": "Total", "turns": 5, "tokens_in": 98336, "tokens_out": 109745, "tokens": 208081, "cost": 18.74, "time": "48 min"}})
+sample8 = auto_sample("forest", "Pine forest", "Pine forest: one automatic run from the photo; about 4,000 trees from a free library, converted to light models and scattered in every direction, with fog matched to the photo",
+    "forest.html", "The whole scene in one file: player code and nine tree models (three species, near and far copies)",
+    [{"name": "Reference photo", "source": "", "licence": "Provided with the task"},
+     {"name": "Tree models: fir_tree_01, fir_sapling_medium, pine_sapling_medium", "source": "https://polyhaven.com", "licence": "CC0"},
+     {"name": "three.js r170 (loaded from jsDelivr)", "source": "https://threejs.org", "licence": "MIT"}],
+    {"rows": [
+      {"step": "Plan: camera, tree groups and fog decided from the photo", "turns": 1, "tokens_in": 11215, "tokens_out": 11086, "tokens": 22301, "cost": 0.20, "time": "1 min 34 s"},
+      dict(_none, step="Library trees downloaded and converted to light models (no paid calls)", cost=0, time="about 2 min"),
+      dict(_none, step="Scene builds with screenshots, including two attempts that were too heavy and were redone (no paid calls)", cost=0, time="about 1 h 30 min"),
+      {"step": "Four automatic correction rounds against the photo", "turns": 4, "tokens_in": 73704, "tokens_out": 50643, "tokens": 124347, "cost": 0.98, "time": "about 8 min"}],
+     "total": {"step": "Total", "turns": 5, "tokens_in": 84919, "tokens_out": 61729, "tokens": 146648, "cost": 1.18, "time": "about 1 h 45 min"}})
+
 overview = {"flows": [
   {"id": "photo-first", "name": "Photo-first", "lead": "The photo is turned into the scene: its depth gives the terrain, its pixels give the colour.", "steps": [
     {"t": "Photo", "d": "One reference photo."},
@@ -165,8 +196,8 @@ function renderSample(s) {
   const total = s.files.filter(f => !f.nocount).reduce((a, f) => a + f.bytes, 0);
   page.className = 'doc wide';
   page.innerHTML = `
-    <header class="title-row"><div><h1>${esc(s.menu)}</h1><p class="note">${esc(s.sub.replace(/^[^:]+:\s*/, '').replace(/^./, c => c.toUpperCase()))}</p><div class="label">${s.rubric.length} criteria</div></div></header>
-    <section id="compare"><div class="compare">${pane('Model version', s.model)}${pane('Redesign', s.redesign)}</div></section>
+    <header class="title-row"><div><h1>${esc(s.menu)}</h1><p class="note">${esc(s.sub.replace(/^[^:]+:\s*/, '').replace(/^./, c => c.toUpperCase()))}</p>${s.rubric.length ? `<div class="label">${s.rubric.length} criteria</div>` : ''}</div></header>
+    <section id="compare">${s.model ? `<div class="compare">${pane('Model version', s.model)}${pane('Redesign', s.redesign)}</div>` : pane('3D scene', s.redesign)}</section>
     <section>
       <h2>Reference vs render</h2>
       <div class="slider" id="cmp" style="--pos:50%">
@@ -182,7 +213,7 @@ function renderSample(s) {
       <div class="label sub-h">Sources and licences</div>
       ${sourcesTable(s.sources)}
     </details>
-    <details class="sec"><summary><h2>Rubrics</h2><span class="label">${s.rubric.some(r => r.m != null || r.r != null) ? `Model ${score(s.rubric, 'm')} &middot; Redesign ${score(s.rubric, 'r')} pass` : `${s.rubric.length} criteria &middot; not graded yet`}</span></summary>${rubricTable(s.rubric)}</details>`;
+    ${s.rubric.length ? `<details class="sec"><summary><h2>Rubrics</h2><span class="label">${s.rubric.some(r => r.m != null || r.r != null) ? `Model ${score(s.rubric, 'm')} &middot; Redesign ${score(s.rubric, 'r')} pass` : `${s.rubric.length} criteria &middot; not graded yet`}</span></summary>${rubricTable(s.rubric)}</details>` : ''}`;
   page.querySelectorAll('.frame iframe[data-src]').forEach(f => {
     let started = false;
     f.addEventListener('load', () => { if (!started) return; let href = ''; try { href = f.contentWindow.location.href; } catch (e) { href = 'cross-origin'; } if (href === 'about:blank') return; f.nextElementSibling?.classList.add('done'); });
@@ -238,9 +269,10 @@ addEventListener('hashchange', route); route();
 </html>
 '''
 import os
-for _s in (sample, sample5, sample6):   # version the scene files so browsers do not show a stale cached copy
+for _s in (sample, sample5, sample6, sample7, sample8):   # version the scene files so browsers do not show a stale cached copy
     for _k in ("model", "redesign"):
+        if not _s[_k]: continue
         _s[_k] = _s[_k].split("?")[0] + "?v=" + str(int(os.path.getmtime(HERE / _s[_k].split("?")[0])))
-html = html.replace("__OVERVIEW__", json.dumps(overview, ensure_ascii=False)).replace("__STYLE__", style).replace("__SAMPLE__", json.dumps([sample, sample5, sample6], ensure_ascii=False).replace("</", "<\\/"))
+html = html.replace("__OVERVIEW__", json.dumps(overview, ensure_ascii=False)).replace("__STYLE__", style).replace("__SAMPLE__", json.dumps([sample, sample5, sample6, sample7, sample8], ensure_ascii=False).replace("</", "<\\/"))
 (HERE / "index.html").write_text(html, encoding="utf-8")
 print("wrote index.html", len(html), "criteria", len(rubric))
