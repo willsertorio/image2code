@@ -1,0 +1,29 @@
+{
+ "crop": [
+  0.12,
+  0.1,
+  0.88,
+  0.9
+ ],
+ "subject": [
+  0.5,
+  0.67
+ ],
+ "bands": 3,
+ "style": "solid",
+ "sky": true,
+ "orbit_deg": 10,
+ "up_deg": 3,
+ "note": [
+  "band 0: the nearest snow slopes and dark rock outcrops across the bottom of the frame (lower-left cliffs, lower-right rocky knoll and the bottom-right corner ridge). Behind it paint a continuation of smooth shaded snowfields and scattered rock rising toward the mid ridges, with no sky and no duplicate outcrops.",
+  "band 1: the middle ridgeline: the left jagged ridge with rocky towers, the central rock spur, and the right ridge with the small summit station. Behind it paint the lower flanks of the main peak: snow-covered slopes with grey rock bands running down into a snowy basin, no sky and no buildings.",
+  "band 2: the main pyramidal snow peak in the centre and its shoulders. Behind it paint only soft overcast grey-blue cloud with a darker blue-grey bank low near the horizon, no mountain ghosts or outlines."
+ ],
+ "motion": {
+  "sky_drift": 0.4,
+  "fog_drift": 0,
+  "sway": 0,
+  "water": 0
+ },
+ "reason": "The scene is continuous snow and rock in three occlusion tiers (foreground slopes, mid ridges, main peak) against a layered cloudy sky, so I chose solid relief with three bands, with the crop keeping the peak centred and plenty of cloud above it. The only thing that really moves here is the cloud deck, so the sky gets a gentle drift and every other motion stays at zero."
+}
