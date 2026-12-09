@@ -128,7 +128,32 @@ sample10 = auto_sample("mountain-assets", "Mountains", "Mountains: the same asse
       dict(_none, step="Blender builds and review renders (no paid calls)", cost=0, time="7 min 25 s")],
      "total": {"step": "Total", "turns": 62, "tokens_in": 561591, "tokens_out": 450879, "tokens": 1012470, "cost": 9.75, "time": "1 h 19 min"}}, model="samples/model_mountains.html")
 sample10["render_label"] = "Blender render"
+_src_layers = [{"name": "Reference photo", "source": "", "licence": "Provided with the task"},
+     {"name": "Wider canvas and hidden areas behind each layer: painted by an image model from the photo", "source": "", "licence": "Generated for this sample"},
+     {"name": "Depth map: Depth Anything V2 Large, run locally", "source": "https://github.com/DepthAnything/Depth-Anything-V2", "licence": "CC BY-NC 4.0 (non-commercial)"},
+     {"name": "three.js r170 (loaded from jsDelivr)", "source": "https://threejs.org", "licence": "MIT"}]
+sample11 = auto_sample("mountain-layers", "Mountains", "Mountains: the photo itself becomes the scene. It is widened by an image model, a depth map splits the land into layers, the image model paints what is hidden behind each layer, and each layer becomes a relief textured with the photo. Limited orbit of 16 degrees to each side; the automatic director scored it 6 out of 10",
+    "mountain_layers.html", "The whole scene in one file: player code, three land layers (picture, depth grid and mask each) and the sky",
+    _src_layers,
+    {"rows": [
+      {"step": "Coder: the layer builder and the player, written once and reused for every photo (7 turns, including fixes after the failed attempts)", "turns": 7, "tokens_in": 59132, "tokens_out": 121239, "tokens": 180371, "cost": 2.00, "time": "17 min 27 s"},
+      dict(_none, step="Image model: widened canvas and hidden areas, 15 pictures over all attempts", turns=15, cost=2.09, time="6 min 32 s"),
+      dict(_none, step="Director: plans and reviews, 12 calls over all attempts", turns=12, cost=0.70, time="2 min 25 s"),
+      dict(_none, step="Depth, layer building, page and screenshots (no paid calls)", cost=0, time="9 min 39 s"),
+      dict(_none, step="Of which: one full run of the finished pipeline, three review rounds", cost=None, time="7 min, $0.85")],
+     "total": {"step": "Total", "turns": 34, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 4.78, "time": "36 min"}}, model="samples/model_mountains.html")
+sample12 = auto_sample("forest-layers", "Pine forest", "Pine forest: the same pipeline as the mountains, with a second mode for thin objects in fog: each tree is flattened to a card and the fog is the farthest layer. Limited orbit of 15 degrees to each side; some trees still bend at the limits. The automatic director scored it 6 out of 10",
+    "forest_layers.html", "The whole scene in one file: player code and three layers (picture, depth grid and mask each)",
+    _src_layers,
+    {"rows": [
+      {"step": "Coder: second mode added to the layer builder (1 turn)", "turns": 1, "tokens_in": 12639, "tokens_out": 25125, "tokens": 37764, "cost": 0.41, "time": "3 min 24 s"},
+      dict(_none, step="Image model: widened canvas and hidden areas, 11 pictures over both runs", turns=11, cost=1.54, time="4 min 44 s"),
+      dict(_none, step="Director: plans and reviews, 8 calls over both runs", turns=8, cost=0.46, time="1 min 32 s"),
+      dict(_none, step="Depth, layer building, page and screenshots (no paid calls)", cost=0, time="6 min 53 s"),
+      dict(_none, step="Of which: the final run alone, three review rounds", cost=None, time="7 min, $1.21")],
+     "total": {"step": "Total", "turns": 20, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 2.42, "time": "17 min"}}, model="samples/model_forest.html")
 _TECH = [(sample, "Photo-first", "Lighthouse"), (sample5, "Assets-first", "Lighthouse"), (sample9, "Assets-first", "Pine forest"), (sample10, "Assets-first", "Mountains"),
+         (sample11, "Photo layers", "Mountains"), (sample12, "Photo layers", "Pine forest"),
          (sample6, "Generated pieces", "Lighthouse"), (sample7, "Generated pieces", "Mountains"), (sample8, "Generated pieces", "Pine forest")]
 for _s, _t, _l in _TECH: _s["tech"] = _t; _s["label"] = _l
 _ALL = [x[0] for x in _TECH]
@@ -155,7 +180,8 @@ overview = {"flows": [
     {"t": "Build the three.js scene", "d": "Models placed and grounded; sky, water and light.", "row": 2},
     {"t": "Correct against the photo", "d": "Screenshots are compared with the photo and the layout corrected over several rounds.", "row": 3},
     {"t": "Fixes after review", "d": "Changes requested after looking at the result.", "row": 4}]}],
-  "notes": ["Photo-first is quicker and cheaper and matches the photo closely from the original viewpoint, but the rock is a relief: it falls apart when the camera moves far.",
+  "notes": ["Photo layers (Mountains and Pine forest only so far) is the cheapest and fastest of all: about 7 minutes and $1 per photo once the pipeline exists, with no modelling. It gives the closest match to the photo, at the price of a small orbit (about 15 degrees) and flaws at its limits.",
+            "Photo-first is quicker and cheaper and matches the photo closely from the original viewpoint, but the rock is a relief: it falls apart when the camera moves far.",
             "Assets-first costs about twice as much, most of it on the rock, and gives a full island that holds up from other angles; the lighthouse and people are cleaner.",
             "In the first two, the rock took most of the effort. The lighthouse and people needed far fewer turns.",
             "Generated pieces is by far the cheapest and fastest, and the only one that runs without a person steering each turn: the generator gives real cracked stone that code never reached. Its limits: the automatic placement matches the photo less closely than a hand-tuned one, the result is a small island when seen from above, and the generator fails on some subjects (conifer trees came out as bare trunks)."]}
