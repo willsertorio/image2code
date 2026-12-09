@@ -1,0 +1,53 @@
+{
+ "n": 233,
+ "role": "director",
+ "stage": "photo_first",
+ "piece": "plan",
+ "started_at": "2026-12-09T15:24:01Z",
+ "ended_at": "2026-12-09T15:24:15Z",
+ "seconds": 13.4,
+ "model": "anthropic/claude-opus-5.5",
+ "prompt": "You direct an automated pipeline that turns one photograph into a 3D \"relief layers\" scene: the land is split into depth bands (near to far), each band becomes a relief mesh textured with the photograph, and an image model paints what is hidden behind nearer bands. The viewer orbits about 35 degrees to each side around the main subject.\n\nYou see the photograph, the wider canvas (the photograph extended outward by an image model), and the depth model's map of the canvas (white = near).\n\nDecide, for this photograph:\n- fov_deg: the horizontal field of view of the ORIGINAL photograph (judge the lens from perspective and subject size).\n- near_m and far_m: metric distance from the camera to the nearest land and to the farthest land visible in the canvas.\n- bands: how many depth bands the land needs (1 to 4). Use one band per group of things that clearly occlude what is behind them (a foreground ridge in front of a peak; near trees in front of a far tree wall). More bands than needed cost time and add seams.\n- sky: true if sky is visible.\n- note: one sentence per band, nearest first, saying what the band contains and what should be painted BEHIND it (this text is given to the image model).\n- orbit_deg: the orbit limit you expect to hold up (20 to 40).\n\nReply with one fenced JSON block and nothing after it:\n```json\n{\"fov_deg\": 0, \"near_m\": 0, \"far_m\": 0, \"bands\": 0, \"sky\": true, \"orbit_deg\": 35, \"note\": [\"band 0 ...\", \"band 1 ...\"], \"reason\": \"two sentences\"}\n```\n",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the photograph",
+   "file": "/home/user/image2code/rock_pilot/scenes/mountain_photo/photo.png"
+  },
+  {
+   "type": "image",
+   "label": "the wider canvas",
+   "file": "/home/user/image2code/rock_pilot/scenes/mountain_photo/relief/wide.png"
+  },
+  {
+   "type": "image",
+   "label": "depth map of the canvas, white = near",
+   "file": "/home/user/image2code/rock_pilot/scenes/mountain_photo/relief/disp_wide.png"
+  }
+ ],
+ "model_reply": "```json\n{\"fov_deg\": 12, \"near_m\": 2500, \"far_m\": 14000, \"bands\": 3, \"sky\": true, \"orbit_deg\": 25, \"note\": [\"Band 0 is the near snowy rocky ridge sweeping up from the lower right corner; behind it, paint continuous snow slopes and scattered dark rock outcrops of the middle valley and lower flanks of the main massif.\", \"Band 1 is the main massif: the central pyramidal snow peak with its rocky faces, flanking ridges and the snowfield cirques below; behind it, paint the hazy, pale blue-grey distant snow ridges and overcast sky continuing smoothly.\", \"Band 2 is the far hazy snow mountains on the left and right horizon; behind it, paint only soft overcast grey-blue cloudy sky with no new peaks.\"], \"reason\": \"The strong compression and small apparent subject size indicate a long telephoto lens, putting the main peak many kilometres away with a near ridge in front and fainter ranges behind. Telephoto flattening makes the depth differences small relative to distance, so a moderate orbit of about 25 degrees is safer than 35.\"}\n```",
+ "usage": {
+  "prompt_tokens": 11963,
+  "completion_tokens": 722,
+  "total_tokens": 12685,
+  "cost": 0.062292,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.062292,
+   "upstream_inference_prompt_cost": 0.047852,
+   "upstream_inference_completions_cost": 0.01444
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 331,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.062292
+}

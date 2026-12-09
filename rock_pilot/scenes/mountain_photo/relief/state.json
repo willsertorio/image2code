@@ -1,0 +1,62 @@
+{
+ "history": [
+  {
+   "pass": false,
+   "score": 2,
+   "seen": "Photo view: close to the photograph in content and framing, but a thin dotted white seam runs across the middle slopes (from the central ridge to the right edge), and there is a small dark artifact on the right ridge near the hut. Half-left: the main peak is sheared into a rounded dome, with long horizontal smear streaks off its left flank and along the left ridges. The mid-slopes are rubber-sheet stretched, and a pale sky-coloured patch shows through at the bottom-left corner. Full-left: the pyramid peak is gone and the scene reads as a smeared, flattened plateau. Heavy horizontal streaking covers the left half, and a large sky-coloured hole fills the bottom-left. Half-right: the peak is shifted right with comb-like streaks trailing off its right side. A broad smeared band runs across the foreground slopes, the sky shows a mirrored or ghosted ring pattern, and there is a sky-coloured area at the bottom-right. Full-right: the summit is stretched into a long streaked shoulder. The foreground band is a flat cardboard-like sheet with dark smear stripes, and its edge looks cut out against the slope behind it. Higher up: the sky is replaced by flat beige background, the ridgeline sprouts dozens of vertical spike artifacts, and the faces are vertically smeared. It does not read as a landscape at all.",
+   "worst": "Extreme stretching and smearing in every orbit: horizontal streaks and torn ridges from the side, and vertical spikes plus exposed beige background from above. The depth range is far too large for a distant telephoto mountain.",
+   "settings": {
+    "fov_deg": 12,
+    "near_m": 5000,
+    "far_m": 11000,
+    "bands": 2,
+    "orbit_deg": 20,
+    "up_deg": 5
+   },
+   "round": 1,
+   "used": {
+    "fov_deg": 12,
+    "near_m": 2500,
+    "far_m": 14000,
+    "bands": 3,
+    "orbit_deg": 25,
+    "up_deg": 12
+   }
+  },
+  {
+   "pass": false,
+   "score": 3,
+   "seen": "Photo view: essentially identical to the photograph in framing, colour and detail. Half-left: the peak and the left ridge have long horizontal smear streaks spilling into the sky along their left edge. There are dark stretched streaks at the right saddle near the hut, and rock texture in the mid-slope is rubber-sheeted. Full left: the smearing is much worse. The summit is reshaped into a blunt dome with a fringe of streaks, the left ridge dissolves into horizontal bands, and the lower slopes are visibly stretched. Half-right: a large comb of horizontal streaks trails off the right flank of the peak into the sky. The bottom-right foreground ridge is smeared. Full right: the streak comb off the peak's right side is huge. The foreground slope at the bottom is torn into long grey horizontal bands, and the peak silhouette no longer resembles the original. Higher up: the entire skyline is edged with vertical icicle-like spikes where the ridge is stretched upward into the sky, plus a dark spike artifact on the right ridge. Parallax is present but the depth jumps between mountain and sky, and between foreground and background, are far too large.",
+   "worst": "Massive stretched smears along the mountain silhouette against the sky: horizontal combs in the left/right orbits and a vertical spike fringe on the whole skyline in the higher view.",
+   "settings": {
+    "fov_deg": 12,
+    "near_m": 6000,
+    "far_m": 8500,
+    "bands": 2,
+    "orbit_deg": 20,
+    "up_deg": 2
+   },
+   "round": 2,
+   "used": {
+    "fov_deg": 12,
+    "near_m": 5000,
+    "far_m": 11000,
+    "bands": 2,
+    "orbit_deg": 20,
+    "up_deg": 5
+   }
+  }
+ ],
+ "best": {
+  "round": 2,
+  "score": 3,
+  "settings": {
+   "fov_deg": 12,
+   "near_m": 5000,
+   "far_m": 11000,
+   "bands": 2,
+   "orbit_deg": 20,
+   "up_deg": 5
+  }
+ }
+}

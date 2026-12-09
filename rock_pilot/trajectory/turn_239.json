@@ -1,0 +1,43 @@
+{
+ "n": 239,
+ "role": "image",
+ "stage": "photo_first",
+ "piece": "behind_band1_r2",
+ "started_at": "2026-12-09T15:26:19Z",
+ "ended_at": "2026-12-09T15:26:45Z",
+ "seconds": 25.8,
+ "model": "google/gemini-3-pro-image",
+ "prompt": "In this photograph the magenta area covers things that were close to the camera and have been removed. Fill ALL of the magenta area with what lies BEHIND them: continue the more distant land that is visible around the magenta area (its slopes, ridges, texture, snow, vegetation, haze and light), ending against the sky where that is natural. Do not repaint the removed near objects, and do not put anything new in front. Keep every non-magenta pixel exactly as it is, at the same position and size. No magenta may remain. Scene note: Band 0 is the near snowy rocky ridge sweeping up from the lower right corner; behind it, paint continuous snow slopes and scattered dark rock outcrops of the middle valley and lower flanks of the main massif. Band 1 is the main massif: the central pyramidal snow peak with its rocky faces, flanking ridges and the snowfield cirques below; behind it, paint the hazy, pale blue-grey distant snow ridges and overcast sky continuing smoothly.\n",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "picture to complete",
+   "file": "/home/user/image2code/rock_pilot/scenes/mountain_photo/relief/inpaint/band_1_in.png"
+  }
+ ],
+ "model_reply": "",
+ "usage": {
+  "prompt_tokens": 767,
+  "completion_tokens": 1417,
+  "total_tokens": 2184,
+  "cost": 0.139498,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.139498,
+   "upstream_inference_prompt_cost": 0.001534,
+   "upstream_inference_completions_cost": 0.137964
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 297,
+   "image_tokens": 1120,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.139498
+}
