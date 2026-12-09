@@ -12,7 +12,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 from PIL import Image, ImageOps
-from scipy.ndimage import distance_transform_edt
+from scipy.ndimage import distance_transform_edt, gaussian_filter1d
+
+_MERGE_FEATHER_DEFAULT = 12.0
 
 
 def _even(val: float) -> int:
@@ -109,6 +111,283 @@ def _outward_fill(arr: np.ndarray, valid: np.ndarray) -> np.ndarray:
         _, indices = distance_transform_edt(~valid, return_indices=True)
         return arr[indices[0], indices[1]]
     return arr.copy()
+
+
+def _harmonise_sky_margins(
+    sky_f: np.ndarray,
+    kept_sky: np.ndarray,
+    sky_mask: np.ndarray,
+    photo_rect: tuple[int, int, int, int],
+    merge_feather: float = _MERGE_FEATHER_DEFAULT,
+) -> tuple[np.ndarray, int]:
+    h, w = sky_f.shape[:2]
+    rx0, ry0, rx1, ry1 = photo_rect
+    rx0 = max(0, min(w, rx0))
+    ry0 = max(0, min(h, ry0))
+    rx1 = max(rx0, min(w, rx1))
+    ry1 = max(ry0, min(h, ry1))
+
+    has_left = rx0 > 0
+    has_right = rx1 < w
+    has_top = ry0 > 0
+    has_bot = ry1 < h
+
+    if not (has_left or has_right or has_top or has_bot):
+        return sky_f, 0
+    if rx1 <= rx0 or ry1 <= ry0:
+        return sky_f, 0
+
+    pw = rx1 - rx0
+    ph = ry1 - ry0
+
+    # Grow untrusted zone inward past the merge feather band on every painted side.
+    inward_x = max(
+        int(math.ceil(2.0 * merge_feather)),
+        int(math.ceil(0.025 * pw)),
+    )
+    inward_y = max(
+        int(math.ceil(2.0 * merge_feather)),
+        int(math.ceil(0.025 * ph)),
+    )
+    max_inward_x = max(0, (pw - 8) // (4 if (has_left and has_right) else 2))
+    max_inward_y = max(0, (ph - 8) // (4 if (has_top and has_bot) else 2))
+    inward_x = min(inward_x, max_inward_x)
+    inward_y = min(inward_y, max_inward_y)
+
+    tx0 = rx0 + inward_x if has_left else 0
+    tx1 = rx1 - inward_x if has_right else w
+    ty0 = ry0 + inward_y if has_top else 0
+    ty1 = ry1 - inward_y if has_bot else h
+
+    if tx1 <= tx0 or ty1 <= ty0:
+        return sky_f, 0
+
+    real_sky = kept_sky
+    if not np.any(real_sky[ty0:ty1, tx0:tx1]):
+        real_sky = sky_mask
+    if not np.any(real_sky[ty0:ty1, tx0:tx1]):
+        return sky_f, 0
+
+    ramp_x = max(8, int(round(0.03 * pw)))
+    ramp_y = max(8, int(round(0.03 * ph)))
+    ramp_x = min(
+        ramp_x,
+        max(1, (tx1 - tx0) // (2 if (has_left and has_right) else 1)),
+    )
+    ramp_y = min(
+        ramp_y,
+        max(1, (ty1 - ty0) // (2 if (has_top and has_bot) else 1)),
+    )
+
+    strip_w = max(8, min(ramp_x, int(round(0.03 * pw))))
+    strip_h = max(8, min(ramp_y, int(round(0.03 * ph))))
+    sigma_y = max(1.0, 0.02 * h)
+    sigma_x = max(1.0, 0.02 * w)
+
+    def _vertical_edge_profile(x_start: int, x_end: int) -> np.ndarray:
+        ys_valid: list[int] = []
+        vals: list[np.ndarray] = []
+        for mask_cand in (real_sky, sky_mask):
+            for col_a, col_b in ((x_start, x_end), (tx0, tx1)):
+                ys_valid.clear()
+                vals.clear()
+                for y in range(ty0, ty1):
+                    sel = mask_cand[y, col_a:col_b]
+                    if np.any(sel):
+                        ys_valid.append(y)
+                        vals.append(np.median(sky_f[y, col_a:col_b][sel], axis=0))
+                if ys_valid:
+                    break
+            if ys_valid:
+                break
+        ys_arr = np.asarray(ys_valid, dtype=np.float64)
+        vals_arr = np.asarray(vals, dtype=np.float64)
+        all_y = np.arange(h, dtype=np.float64)
+        prof = np.empty((h, 3), dtype=np.float32)
+        for c in range(3):
+            prof[:, c] = np.interp(all_y, ys_arr, vals_arr[:, c]).astype(np.float32)
+        return gaussian_filter1d(prof, sigma=sigma_y, axis=0, mode="nearest").astype(
+            np.float32
+        )
+
+    def _horizontal_edge_profile(y_start: int, y_end: int) -> np.ndarray:
+        xs_valid: list[int] = []
+        vals: list[np.ndarray] = []
+        for mask_cand in (real_sky, sky_mask):
+            for row_a, row_b in ((y_start, y_end), (ty0, ty1)):
+                xs_valid.clear()
+                vals.clear()
+                for x in range(tx0, tx1):
+                    sel = mask_cand[row_a:row_b, x]
+                    if np.any(sel):
+                        xs_valid.append(x)
+                        vals.append(np.median(sky_f[row_a:row_b, x][sel], axis=0))
+                if xs_valid:
+                    break
+            if xs_valid:
+                break
+        xs_arr = np.asarray(xs_valid, dtype=np.float64)
+        vals_arr = np.asarray(vals, dtype=np.float64)
+        all_x = np.arange(w, dtype=np.float64)
+        prof = np.empty((w, 3), dtype=np.float32)
+        for c in range(3):
+            prof[:, c] = np.interp(all_x, xs_arr, vals_arr[:, c]).astype(np.float32)
+        return gaussian_filter1d(prof, sigma=sigma_x, axis=0, mode="nearest").astype(
+            np.float32
+        )
+
+    left_col = (
+        _vertical_edge_profile(tx0, min(tx1, tx0 + strip_w)) if has_left else None
+    )
+    right_col = (
+        _vertical_edge_profile(max(tx0, tx1 - strip_w), tx1) if has_right else None
+    )
+    top_row = (
+        _horizontal_edge_profile(ty0, min(ty1, ty0 + strip_h)) if has_top else None
+    )
+    if has_bot:
+        bot_src = sky_f[ty1 - 1, tx0:tx1].astype(np.float64)
+        all_x = np.arange(w, dtype=np.float64)
+        xs_in = np.arange(tx0, tx1, dtype=np.float64)
+        bot_row = np.empty((w, 3), dtype=np.float32)
+        for c in range(3):
+            bot_row[:, c] = np.interp(all_x, xs_in, bot_src[:, c]).astype(np.float32)
+        bot_row = gaussian_filter1d(
+            bot_row, sigma=sigma_x, axis=0, mode="nearest"
+        ).astype(np.float32)
+    else:
+        bot_row = None
+
+    ys_grid, xs_grid = np.indices((h, w), dtype=np.float32)
+
+    # Smooth cross-fade weights: 1.0 in untrusted zone, ramping to 0.0 inside trusted edge.
+    def _smooth_inv(t: np.ndarray) -> np.ndarray:
+        tc = np.clip(t, 0.0, 1.0)
+        return 1.0 - tc * tc * (3.0 - 2.0 * tc)
+
+    w_keep = np.ones((h, w), dtype=np.float32)
+    p_sum = np.zeros((h, w), dtype=np.float32)
+    ext_num = np.zeros((h, w, 3), dtype=np.float32)
+
+    if left_col is not None:
+        w_left = _smooth_inv((xs_grid - float(tx0)) / float(ramp_x))
+        w_keep *= 1.0 - w_left
+        p_left = w_left * (
+            1.0 + np.maximum(float(tx0) - xs_grid, 0.0) / float(ramp_x)
+        )
+        p_sum += p_left
+        ext_num += p_left[:, :, None] * left_col[:, None, :]
+
+    if right_col is not None:
+        w_right = _smooth_inv((float(tx1 - 1) - xs_grid) / float(ramp_x))
+        w_keep *= 1.0 - w_right
+        p_right = w_right * (
+            1.0 + np.maximum(xs_grid - float(tx1 - 1), 0.0) / float(ramp_x)
+        )
+        p_sum += p_right
+        ext_num += p_right[:, :, None] * right_col[:, None, :]
+
+    if top_row is not None:
+        w_top = _smooth_inv((ys_grid - float(ty0)) / float(ramp_y))
+        w_keep *= 1.0 - w_top
+        p_top = w_top * (
+            1.0 + np.maximum(float(ty0) - ys_grid, 0.0) / float(ramp_y)
+        )
+        p_sum += p_top
+        ext_num += p_top[:, :, None] * top_row[None, :, :]
+
+    if bot_row is not None:
+        w_bot = _smooth_inv((float(ty1 - 1) - ys_grid) / float(ramp_y))
+        w_keep *= 1.0 - w_bot
+        p_bot = w_bot * (
+            1.0 + np.maximum(ys_grid - float(ty1 - 1), 0.0) / float(ramp_y)
+        )
+        p_sum += p_bot
+        ext_num += p_bot[:, :, None] * bot_row[None, :, :]
+
+    w_rebuild = 1.0 - w_keep
+    ext_f = np.where(
+        p_sum[:, :, None] > 1e-6,
+        ext_num / np.maximum(p_sum[:, :, None], 1e-6),
+        sky_f,
+    ).astype(np.float32)
+
+    outside_photo = np.ones((h, w), dtype=bool)
+    outside_photo[ry0:ry1, rx0:rx1] = False
+
+    # Preserve subtle high-frequency cloud texture only far outside photo_rect.
+    hf_sigma = max(12.0, 0.03 * w)
+    out_f = outside_photo.astype(np.float32)
+    num = cv2.GaussianBlur(
+        sky_f * out_f[:, :, None], (0, 0), sigmaX=hf_sigma, sigmaY=hf_sigma
+    )
+    den = cv2.GaussianBlur(out_f, (0, 0), sigmaX=hf_sigma, sigmaY=hf_sigma)
+    sky_low_out = np.where(
+        den[:, :, None] > 1e-4, num / np.maximum(den[:, :, None], 1e-4), sky_f
+    )
+    sky_hf = sky_f - sky_low_out
+
+    dx_out = np.maximum(np.maximum(rx0 - xs_grid, 0.0), xs_grid - (rx1 - 1))
+    dy_out = np.maximum(np.maximum(ry0 - ys_grid, 0.0), ys_grid - (ry1 - 1))
+    d_out = np.hypot(dx_out, dy_out)
+    feather_w = max(8.0, 0.04 * w)
+    t_out = np.clip(d_out / feather_w, 0.0, 1.0)
+    hf_inward_taper = t_out * t_out * (3.0 - 2.0 * t_out)
+
+    taper_w = max(8.0, 0.04 * w)
+    d_outer_x = np.minimum(xs_grid, (w - 1) - xs_grid)
+    outer_taper = np.clip(d_outer_x / taper_w, 0.0, 1.0)
+    hf_mask = (
+        (outside_photo & sky_mask).astype(np.float32)
+        * outer_taper
+        * hf_inward_taper
+    )
+    rebuilt_out = np.clip(ext_f + 0.25 * hf_mask[:, :, None] * sky_hf, 0.0, 255.0)
+
+    out = sky_f.copy()
+    out[outside_photo] = rebuilt_out[outside_photo]
+
+    inside_sky = (~outside_photo) & sky_mask & (w_rebuild > 0.0)
+    if np.any(inside_sky):
+        blended_in = (
+            (1.0 - w_rebuild[:, :, None]) * sky_f + w_rebuild[:, :, None] * ext_f
+        )
+        out[inside_sky] = np.clip(blended_in[inside_sky], 0.0, 255.0)
+
+    # Check horizontal adjacent-column step across old border vs untouched real sky.
+    if has_left or has_right:
+        col_diff = np.abs(out[:, 1:, :] - out[:, :-1, :])
+        both_sky = sky_mask[:, 1:] & sky_mask[:, :-1]
+
+        def _max_col_step(cols: list[int]) -> float:
+            best = 0.0
+            for x in cols:
+                sel = both_sky[:, x - 1]
+                if int(sel.sum()) >= 4:
+                    step = float(np.max(np.median(col_diff[sel, x - 1, :], axis=0)))
+                    if step > best:
+                        best = step
+            return best
+
+        border_cols: list[int] = []
+        if has_left:
+            border_cols.extend(range(max(1, rx0 - 2), min(w, rx0 + 3)))
+        if has_right:
+            border_cols.extend(range(max(1, rx1 - 2), min(w, rx1 + 3)))
+
+        int_x0 = max(1, tx0 + (ramp_x if has_left else 0) + 1)
+        int_x1 = min(w, tx1 - (ramp_x if has_right else 0) - 1)
+        interior_cols = list(range(int_x0, int_x1)) if int_x1 > int_x0 else []
+
+        border_step = _max_col_step(border_cols)
+        interior_step = _max_col_step(interior_cols)
+        print(
+            f"[pack] sky border step: border_max={border_step:.3f} "
+            f"interior_max={interior_step:.3f}"
+        )
+
+    harmonised_px = int((outside_photo | inside_sky).sum())
+    return out.astype(np.float32), harmonised_px
 
 
 def cmd_canvas(args: argparse.Namespace) -> None:
@@ -1055,6 +1334,23 @@ def cmd_pack(args: argparse.Namespace) -> None:
             (1.0 - haze_alpha[:, :, None]) * sky_ext
             + haze_alpha[:, :, None] * sky_blurred
         )
+
+        if "source_box" in canvas_meta:
+            sx0, sy0, sx1, sy1 = [int(v) for v in canvas_meta["source_box"]]
+            photo_rect = (
+                max(0, min(w, sx0)),
+                max(0, min(h, sy0)),
+                max(0, min(w, sx1)),
+                max(0, min(h, sy1)),
+            )
+        else:
+            photo_rect = (photo_box[0], photo_box[1], photo_box[2], photo_box[3])
+
+        sky_f, harmonised_px = _harmonise_sky_margins(
+            sky_f, kept_sky, sky_mask, photo_rect
+        )
+        print(f"[pack] sky margins harmonised: px={harmonised_px}")
+
         sky_plate = np.clip(np.round(sky_f), 0, 255).astype(np.uint8)
 
         filled_mask = ~kept_sky
@@ -1063,8 +1359,17 @@ def cmd_pack(args: argparse.Namespace) -> None:
         else:
             bg_rgb = [int(round(v)) for v in sky_f.mean(axis=(0, 1))]
 
-        flip = np.fliplr(sky_plate)
-        tiled = np.concatenate([flip, sky_plate, flip], axis=1)
+        left_pad = (
+            np.repeat(sky_plate[:, :1, :], w, axis=1)
+            if photo_rect[0] > 0
+            else np.fliplr(sky_plate)
+        )
+        right_pad = (
+            np.repeat(sky_plate[:, -1:, :], w, axis=1)
+            if photo_rect[2] < w
+            else np.fliplr(sky_plate)
+        )
+        tiled = np.concatenate([left_pad, sky_plate, right_pad], axis=1)
         th, tw = tiled.shape[:2]
         if tw > 6144:
             new_w = 6144
@@ -1216,7 +1521,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_merge.add_argument("base", help="Base image with magenta regions.")
     p_merge.add_argument("mask", help="8-bit mask (white = painted region).")
     p_merge.add_argument("out", help="Output merged image path.")
-    p_merge.add_argument("--feather", type=float, default=12.0)
+    p_merge.add_argument("--feather", type=float, default=_MERGE_FEATHER_DEFAULT)
     p_merge.set_defaults(func=cmd_merge)
 
     p_depth = sub.add_parser("depth", help="Run Depth Anything V2 ONNX model.")

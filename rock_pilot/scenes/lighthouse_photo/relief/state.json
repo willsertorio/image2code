@@ -1,14 +1,41 @@
 {
- "best": null,
+ "best": {
+  "score": 7,
+  "step": 5,
+  "settings": {
+   "fov_deg": 35,
+   "relief": 0.3,
+   "bands": 2,
+   "style": "solid",
+   "orbit_deg": 15,
+   "up_deg": 8
+  },
+  "seen": "Photo view: matches the photograph; lighthouse, couple, rock cracks and sky gradient are intact, with only slight softening. Half-left and half-right: clean, the tower edges are straight, the rocks read as solid, and there are no sky seams. Fully left and fully right: the tower stays essentially straight, with only a slight waviness on the edge facing away from the orbit. The foreground boulder rim shows a little fuzzy fringe, and there are tiny faint specks above the far-left horizon. High view: solid, but a faint row of small ghost specks sits in the sky at left, about mid-height. No holes, no empty frame edges, and the earlier sky strips are gone.",
+  "worst": "Faint ghost specks in the left sky (most visible in the high view) and a slightly fuzzy rim on the nearest boulder at the orbit limits. Both are minor.",
+  "shots": "/home/user/image2code/rock_pilot/scenes/lighthouse_photo/relief/shots/s5"
+ },
  "journal": [
-  "step 1: settings {\"fov_deg\": 35, \"relief\": 0.5, \"bands\": 2, \"style\": \"solid\", \"orbit_deg\": 25, \"up_deg\": 8}; score 4; worst: The hard-edged rectangular strip of mismatched, banded sky that slides into frame on both sides during the orbit. It looks like a seam or margin of the sky layer whose colour does not match the photograph's sky. The ragged lighthouse edges at full orbit come second.; action: {\"do\": \"read\", \"file\": \"relief.py\", \"pattern\": \"(?i)outpaint|def merge|def canvas|feather|seam|def .*sky\"}"
+  "step 1: settings {\"fov_deg\": 35, \"relief\": 0.5, \"bands\": 2, \"style\": \"solid\", \"orbit_deg\": 25, \"up_deg\": 8}; score 4; worst: The hard-edged rectangular strip of mismatched, banded sky that slides into frame on both sides during the orbit. It looks like a seam or margin of the sky layer whose colour does not match the photograph's sky. The ragged lighthouse edges at full orbit come second.; action: {\"do\": \"read\", \"file\": \"relief.py\", \"pattern\": \"(?i)outpaint|def merge|def canvas|feather|seam|def .*sky\"}",
+  "step 1: settings {\"fov_deg\": 35, \"relief\": 0.5, \"bands\": 2, \"style\": \"solid\", \"orbit_deg\": 25, \"up_deg\": 8}; score 4; worst: The hard-edged rectangular strips of mismatched, banded sky on both sides during the orbit. They appear to be the painted sky just outside the photograph, which neither matches the photograph's smooth gradient nor the plain sky beyond it. The ragged lighthouse edges at full orbit come second.; action: {\"do\": \"code\", \"file\": \"relief.py\", \"brief\": \"PROBLEM (seen in orbited views of a scene with a smooth, cloudless gradient sky): the far sky layer shows a hard-edged vertical rectangular strip on each side, located just outside the original photograph's footprint on the wide canvas, i.e. in the area the image model painted beyond the photograph. Inside the strip the sky has different colours from the photograph's sky (horizontal bands of cyan, pink and yellow, like an invented sunset), with a sharp vertical seam where it meets the real photograph's sky and a second sharp vertical seam at its outer side, where the sky texture ends or is padded with a plain colour. The strip runs from the top of the canvas down to the horizon. When the camera orbits, this strip slides into view and looks like a pasted rectangle.\\n\\nWHAT TO CHANGE (general, for every photograph; only the sky layer's colour texture outside the photograph's footprint):\\n1. After the canvas is built/merged and the sky layer's texture is produced, treat every sky pixel that lies OUTSIDE the original photograph's rectangle on the canvas as untrusted. Rebuild its colour as a smooth continuation of the photograph's own sky: for each canvas row, take the robust mean (median) colour of the real sky pixels in that row nearest to the photograph's border on that side (e.g. the outermost ~3% of photograph width that is sky; if a row has no sky pixels near that border, interpolate vertically from the neighbouring rows that hav",
+  "step 2: settings {\"fov_deg\": 35, \"relief\": 0.5, \"bands\": 2, \"style\": \"solid\", \"orbit_deg\": 25, \"up_deg\": 8}; score 5; worst: The remaining narrow vertical strip of off-colour sky with a hard outer edge that slides into frame in every orbited view. It sits where the photograph's border meets the rebuilt sky, so it looks like the blend zone of the merge, just inside the photograph's footprint, which the last change did not cover. The ragged lighthouse edges at full orbit come second.; action: {\"do\": \"code\", \"file\": \"relief.py\", \"brief\": \"FOLLOW-UP to the previous change that rebuilds the sky layer's colour outside the original photograph's rectangle as a smooth per-row continuation of the photograph's own sky. That change works: far outside the photograph the sky is now smooth and matches. \\n\\nREMAINING PROBLEM (seen in orbited views of a smooth, cloudless gradient sky): a narrow vertical strip of wrong sky colour (about 2-4% of the photograph's width) is still visible on each side, exactly at the photograph's left and right borders on the wide canvas. It runs from the top of the canvas down to near the horizon. Inside the strip the colours are those the image model painted (horizontal bands of cyan / pink / yellow, or a blurred pinkish column). Its outer edge is a hard vertical line where the rebuilt smooth sky begins; its inner edge fades into the real photograph. Likely cause: the merge step feathers/blends painted content into the photograph over a band that lies INSIDE (or straddles) the photograph's rectangle, so those contaminated columns are treated as trusted sky, are left untouched, and may also be used as the reference colours for the rebuild.\\n\\nWHAT TO CHANGE (general, sky layer colour texture only):\\n1. Find the feather/blend width that merge uses where painted content meets the photograph (on all four sides). In the sky-rebuild step, grow the 'untrusted' zone inward into the photograph's rectangle by that feather width plus a safety margin (at least",
+  "step 3: settings {\"fov_deg\": 35, \"relief\": 0.5, \"bands\": 2, \"style\": \"solid\", \"orbit_deg\": 25, \"up_deg\": 8}; score 6; worst: The ragged, stair-stepped lighthouse silhouette at the orbit limits (left edge when orbited left, right edge when orbited right). It is a straight man-made edge that breaks as soon as the camera moves far.; action: {\"do\": \"settings\", \"settings\": {\"relief\": 0.35, \"orbit_deg\": 20, \"motion\": {\"sky_drift\": 0, \"fog_drift\": 0, \"sway\": 0.3, \"water\": 0}}}",
+  "step 4: settings {\"fov_deg\": 35, \"relief\": 0.35, \"bands\": 2, \"style\": \"solid\", \"orbit_deg\": 20, \"up_deg\": 8}; score 6.5; worst: The lighthouse's straight edges still go ragged at the orbit limits, mainly its left edge when orbited fully left. The half-way views are clean.; action: {\"do\": \"settings\", \"settings\": {\"relief\": 0.3, \"orbit_deg\": 15}}",
+  "step 5: settings {\"fov_deg\": 35, \"relief\": 0.3, \"bands\": 2, \"style\": \"solid\", \"orbit_deg\": 15, \"up_deg\": 8}; score 7; worst: Faint ghost specks in the left sky (most visible in the high view) and a slightly fuzzy rim on the nearest boulder at the orbit limits. Both are minor.; action: {\"do\": \"accept\"}",
+  "motion 1: {\"ok\": true, \"seen\": \"Sky shows only a faint, even shimmer across the clear gradient, and the lighthouse, the two people and all the rock are perfectly still (black in the difference). The grass along the left ridge line moves very slightly, which is right. A small patch in the rock crevices at lower right (about x 920-1050, y 540-630) also moves; the photograph has no water, so I take this to be the water mask landing on dark moss and rock, and I am setting water to 0 so the rock cannot ripple. Sky drift and sway are subtle and stay as they are.\", \"motion\": {\"sky_drift\": 0.2, \"fog_drift\": 0, "
  ],
  "settings": {
   "fov_deg": 35,
-  "relief": 0.5,
+  "relief": 0.3,
   "bands": 2,
   "style": "solid",
-  "orbit_deg": 25,
+  "orbit_deg": 15,
   "up_deg": 8
- }
+ },
+ "motion": {
+  "sky_drift": 0.2,
+  "sway": 0.15,
+  "water": 0.3
+ },
+ "spent": 4.3126,
+ "viewer": "/home/user/image2code/rock_pilot/scenes/lighthouse_photo/out/lighthouse_photo_20261209_1931.html"
 }
