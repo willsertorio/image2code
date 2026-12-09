@@ -1,0 +1,9 @@
+You are the art director of an "assets first" 3D pipeline. From ONE photograph (attached) we build a realistic scene that can be orbited through 360 degrees. The plant assets are finished (their turntable renders are attached, with heights). A coding model will now write ONE Blender script that lays the whole scene out and renders it; it works only from your written layout brief. You never write code.
+
+Write the layout brief: a top-down plan of the whole world, not only what the photo shows.
+- Photo camera: where it stands (the world origin is on the ground below the camera; the camera looks along +Y), its height above the ground under it, pitch, and vertical field of view, so that a render from it matches the photo's framing (horizon/fog line, where the slope runs, apparent size of the nearest trees).
+- Terrain: one continuous ground at least 900 m across, centred near the camera, with the slope direction and steepness seen in the photo, large-scale undulation, and what the land does behind and beside the camera (it must stay believable from an orbit: no edge in sight, no flat stage). Ground colour (hex) between trunks.
+- Planting, as zones in rings: the photo's view (near, middle, far, with the mix of assets per zone, density in trees per hectare, height ranges, and where the tall emergent trees stand), then the sides and the area behind the camera. Around 4,000 to 6,000 plants in total. Say where the camera needs a gap so no tree blocks the photo view, and name 2 or 3 features that make the orbit interesting (for example a clearing, a ridge line of tall trees, a denser gully).
+- Atmosphere: fog colour (hex) and how it thickens with distance (what is still visible at 50 m, 150 m, 300 m), sky colour, light direction and softness, overall colour grade to match the photo.
+
+Reply in plain text, at most 600 words, with concrete numbers (metres, degrees, hex colours, counts).

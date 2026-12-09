@@ -1,0 +1,75 @@
+{
+ "round": 5,
+ "history": [
+  {
+   "pass": false,
+   "score": 5,
+   "seen": "The lower two thirds read as a dense, dark, tiered fir cone with foliage reaching the ground. However, the top 2-3 m is a bare stick with tiny separated whorl discs and a spindle tuft (a skewer or lollipop leader), the crown is too wide (v0 W/H 0.50, v2 0.53), and the top and close views show many small cards floating detached outside the silhouette, some edge-on.",
+   "corrections": [
+    "Fix the top: the leader must be a single foliage-covered shoot 0.6-0.9 m long with no bare stem visible. Below it, the upper 3 m of whorls must overlap with no trunk showing between them: whorl spacing 0.4 m there, branch length growing smoothly from 0.3 m at the tip to 1.2 m at 3 m down, branch angle 30\u00b0 upward, at least 2 cards per branch.",
+    "Correct the proportions: build v0 at 14.0 m (currently 15.03 m), with maximum crown width 5.8 m (ratio 0.41). The variant 'taller and narrower' must be 16 m with width 5.1 m (ratio 0.32); v1 is currently 0.40. Bring v2 down to a ratio of at most 0.44 (it is 0.53). Narrow the cone steadily, with no bulge in the bottom 2 m.",
+    "Remove the floating cards: every card's base must sit within 0.15 m of its branch axis, and no card may lie more than 0.3 m outside the cone envelope. Delete the stray fragments seen around the crown edge in the top and close views. Rotate cards so their normals are no more than 60\u00b0 from the camera-facing or up direction, to stop edge-on slivers.",
+    "Shift the colour from teal-blue towards the brief: tint the texture toward base #1f3a2c, outer tips #2f4f3d and interior #12241b, at about 15% lower saturation in the blue channel. The top view currently reads cyan-grey (#4f7a7a); target a dark green-blue no lighter than #2f4f3d.",
+    "Keep the lower crown as it is (dense, drooping -20\u00b0 with upturned tips), but make the outer edge gently scalloped. Each whorl's outer ring should end in 5-7 shelf lobes about 0.3 m deep, so the tiers read from 30 m away in fog."
+   ],
+   "round": 1
+  },
+  {
+   "pass": false,
+   "score": 5,
+   "seen": "Proportions are now correct (v0 14.08 m / 5.75 m = 0.41, v1 0.31, v2 0.41) and the leader is a single small shoot. However, all variants read as a sparse, skeletal spire: the trunk shows between whorls along the whole height, the upper half is pinched into a concave silhouette, the close view shows long bare branch rods ending in flat tufts with loose fragments and edge-on slivers, and the top view is still a pale teal-grey disc with stray specks around its rim.",
+   "corrections": [
+    "Fill the crown to under 10% see-through, so the trunk is invisible above 1 m from 20 m away. On every branch, place overlapping cards every 0.25 m from 0.2 m off the trunk to the tip (not only at the tip). Add 2-3 side-shoot cards per branch angled \u00b135\u00b0. Add one ring of interior fill cards per whorl at 40-60% of branch length. Tint the interior cards #12241b so the core reads dark rather than empty.",
+    "Make the silhouette a straight-sided cone instead of the current pinched spire. Set branch length L = 0.3 m + 0.21 x (distance below the tip), capped at 2.9 m. That gives a crown radius of about 1.0 m at 3.5 m down, 1.7 m at 7 m down and 2.9 m at the base. Apply the same profile scaled to v1 (radius 2.55 m) and v2.",
+    "Remove the bare branch rods. Branch geometry must end inside the foliage, with no bare stem segment longer than 0.15 m visible from outside. Then shape the outer edge of each whorl into 5-7 shelf lobes about 0.3 m deep, keeping the tiers but making them soft and full rather than flat plates on sticks.",
+    "Delete every detached card: any card whose base is more than 0.15 m from its branch axis, or that lies more than 0.3 m outside the cone envelope. This includes the specks around the rim in the top view and the loose fragments in the close view. Clamp card normals to within 60\u00b0 of up or the camera-facing direction so no edge-on slivers remain.",
+    "Fix the top-view colour, which currently reads about #4f7470 teal-grey. Set upward-facing cards to #26402f, with lit tips no lighter than #2f4f3d. Lower specular to 0.2, set roughness to 0.8, and cut translucency by half so the sky sheen no longer turns the canopy cyan."
+   ],
+   "round": 2
+  },
+  {
+   "pass": false,
+   "score": 6,
+   "seen": "The crown is now a straight-sided, dense dark cone with a sharp leader, foliage reaching the ground and readable tiers, and the top view has shifted to a believable dark green. Problems remain. The close view shows smeared, stretched card texture, edge-on slivers and flat plate-like shelves with the trunk visible between them. The top view still has a speckled fringe of stray cards around the rim. The side views read near-black, and v0 and v1 are still too wide.",
+   "corrections": [
+    "Fix close-range card quality. In the close view the needle texture is smeared and streaky and many cards appear edge-on as dark lines. Keep each card's UV aspect within 1.2x of the texture sprig's aspect (no stretching). Use card sizes of 0.4-0.7 m. Enforce the normal clamp: every card normal within 60\u00b0 of up or of the outward horizontal direction. Delete any card whose normal is within 25\u00b0 of horizontal-tangent to the cone surface.",
+    "Thicken the shelves so they read soft and full rather than flat plates. Give each whorl 2 stacked card layers about 0.15-0.2 m apart vertically, so each shelf is about 0.35-0.45 m thick. Tilt the outer 30% of each branch's cards upward by 10-15\u00b0. In the upper and middle crown, add fill cards so that no trunk is visible between whorls from 3 m away (currently it shows clearly in the close view).",
+    "Correct the widths. v0 must be 5.8 m wide (ratio 0.41), not 6.30 m; cap branch length at 2.6 m and scale the profile to fit. v1 must be 5.1 m wide (ratio 0.32), not 5.60 m. Keep v2 at 0.44 or below, as now.",
+    "Remove the speckled halo of loose fragments around the rim in the top view, and the faint dithered fringe beyond the crown edge. Delete every card more than 0.3 m outside the cone envelope or more than 0.15 m from its branch axis. Recheck the top view and confirm the edge is a clean scalloped outline.",
+    "Lift the side-view colour slightly. Outer cards currently read near-black (about #17221d). Set outer cards to base #1f3a2c, with lit tips on the upper surfaces of the shelves at #2f4f3d. Add \u00b15% per-card value variation. Keep interior cards at #12241b. Do not lighten the top view beyond the current dark green."
+   ],
+   "round": 3
+  },
+  {
+   "pass": false,
+   "score": 6,
+   "seen": "All three variants now read as dense, dark, sharp-leadered conifers with the right height and no bare rods, and the far views would hold up in fog. However, the profile is still a concave spire with a flared skirt rather than a straight full cone, the silhouette bristles with spiky edge-on slivers, the top view is a lopsided blob with a speckled fringe, and the close view still shows smeared, streaky cards with trunk visible between whorls.",
+   "corrections": [
+    "Fix close-range card quality, which is the main remaining blocker. Map each card to one whole sprig from the texture atlas with its UV aspect within 1.2x of the sprig's aspect; the current cards look stretched about 3:1 into streaks. Use alpha clip at threshold 0.4 with no blur or mip smearing, and keep card size at 0.4-0.7 m. Delete every card whose normal is within 30\u00b0 of horizontal-tangent to the cone surface; these form the dark slivers and the spiky needles sticking out of the side silhouette.",
+    "Make the profile a straight-sided cone instead of a concave spire with a flared base. Crown radius should follow r = 0.15 + 0.205 x (distance below tip), giving 0.9 m at 3.5 m down, 1.6 m at 7 m down, 2.3 m at 10.5 m down and 2.9 m at 13.5 m down. The radius in the middle of the crown must increase by about 25% over the current build. Lower branches should droop to -20\u00b0 but must not extend beyond this line, so there is no skirt flare in the bottom 2 m.",
+    "Fill the trunk gaps in the upper and middle crown. In the close view the trunk shows continuously between whorls. Add one ring of 6-8 interior fill cards (#12241b, 0.5 m) per whorl, set 0.3-0.6 m from the trunk and offset half a whorl vertically, so the trunk is invisible from 3 m away everywhere above 1 m.",
+    "Clean up the top view and correct its shape. The outline is currently a lopsided blob with one side about 25% longer, plus a speckled fringe of loose fragments around it. Make the plan view round to within \u00b110% radius, with a 5-7 lobe scalloped edge. Delete every card more than 0.25 m outside the cone envelope or more than 0.15 m from its branch axis.",
+    "Correct the widths. v0 should be 5.8 m wide (currently 5.44 m, ratio 0.41). v1 should be 5.1 m wide (currently 4.77 m, ratio 0.32). Keep v2 at 4.97 m. In side light, lift the outer upper shelf surfaces to #2f4f3d at the tips over a #1f3a2c base, so the tiers read as layers rather than a near-black fuzz."
+   ],
+   "round": 4
+  },
+  {
+   "pass": false,
+   "score": 6,
+   "seen": "The side views show a dense, dark green-blue fir with a sharp leader and the right proportions (v0 0.42, v1 0.33, v2 0.40), and it reads well as a full cone from a distance. Several problems remain: the silhouette is still a slightly concave spire with a flared skirt; the top view is a lopsided, heart-shaped blob with a notch on one side and a speckled fringe; and the close view is full of streaky, edge-on card slivers and loose needle shards sticking out of the outline.",
+   "corrections": [
+    "Fix close-range card quality. Map each card to exactly one whole sprig from the atlas, with UV aspect within 1.2x of that sprig's aspect (no 3:1 stretching). Use alpha clip at 0.4. Then delete every card whose normal is within 30\u00b0 of tangent to the cone surface, and every card longer than 0.8 m. This should remove the dark slivers and the spiky shards in the close view and along the side silhouette.",
+    "Make the top view round. Seed branch azimuths evenly per whorl (360\u00b0/n, with \u00b18\u00b0 jitter and a golden-angle offset between whorls), and fill the notch so the plan radius stays within \u00b110% all round. Delete every card more than 0.25 m outside the cone envelope or more than 0.15 m from its branch axis, to remove the speckled fringe.",
+    "Straighten the profile to r = 0.15 + 0.205 x (distance below tip): 0.9 m at 3.5 m down, 1.6 m at 7 m and 2.3 m at 10.5 m. This means widening the mid-crown by about 20%. Clamp the bottom 2 m of branches so their tips stay inside this line, removing the skirt flare.",
+    "Hide the trunk in the upper and middle crown. Add a ring of 6-8 interior fill cards per whorl (#12241b, 0.5 m), placed 0.3-0.6 m from the trunk and offset half a whorl vertically. No trunk should be visible above 1 m from 3 m away.",
+    "Lift the upper shelf surfaces to #2f4f3d at the tips over a #1f3a2c base, with \u00b15% per-card value variation. This lets the 5-7 lobe tiers read as layers in fog rather than as uniform dark fuzz. Keep the top view no lighter than it is now."
+   ],
+   "round": 5
+  }
+ ],
+ "passed": false,
+ "best": {
+  "round": 5,
+  "score": 6
+ }
+}

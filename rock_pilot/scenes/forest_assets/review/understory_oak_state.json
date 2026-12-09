@@ -1,0 +1,74 @@
+{
+ "round": 5,
+ "history": [
+  {
+   "pass": false,
+   "score": 4,
+   "seen": "The tree has a good 9.3 m height and dark bark, and the autumn variant reads well. But the crown is only 2-3 separate leaf balls on long bare limbs: from the side it looks like twin lollipops with a deep notch in the middle, and from the top it is a three-armed Y with large empty gaps, not a broad lumpy dome. The close-up shows obvious radial leaf-card starbursts, and a few edge-on cards stick out as lines at the crown edges.",
+   "corrections": [
+    "Rebuild the crown as one continuous irregular dome 8-9 m wide and about 5.5 m deep. Use 8-10 overlapping foliage masses of 1.5-3 m diameter that overlap each other by 30-40% of their diameter. Add 2-3 fill masses at the centre top and over the limb fork so there is no notch in the silhouette. Flatten the top: the masses on the upper crown should sit within about 0.7 m of one height. The top view must read as a roughly round blob with at most 15% see-through, and only at the edges.",
+    "Move foliage down and inward so the crown base starts at about 3-3.5 m. Hang 2-3 smaller drooping masses (1-1.5 m) from the outer limb ends, with their lower edge at about 2.5-3 m. Grow secondary branches from the main limbs every 0.8-1.2 m, each carrying a mass, so no limb shows more than 1.5 m of bare length inside the crown.",
+    "Lean the trunk 8\u00b0 (random 5-15\u00b0 per variant). Fork it at 2-2.5 m into 3 main limbs rising 45-55\u00b0, each with 2-3 sub-forks, matching the reference's spreading branch structure. Keep the trunk diameter at 0.35 m.",
+    "Hide the card artefacts. Orient cards along the mass surface normal with \u00b135\u00b0 jitter, not radially from twig points. Delete or shrink to 50% any card on the outer silhouette that sits more than 60\u00b0 from the camera-facing direction. Scale the cards down about 25% so the radial starburst atlas centres are not visible at close range, and use the side-view atlas tiles (top-left two) for the outer edge.",
+    "Colour: shift the lit outer tops slightly warmer toward #4a6650 and keep the interior and undersides at #1a2e22 for depth between lobes. In the autumn variant, pull saturation down so the lit tops max out at #b0a548 and the shaded parts sit at #8a8a3a."
+   ],
+   "round": 1
+  },
+  {
+   "pass": false,
+   "score": 5,
+   "seen": "The crown is now a broad, mostly continuous dome about 9 m wide with a flattened top, the trunk forks at a believable height, and the autumn variant reads as yellow-green. However, 1-1.5 m foliage balls float 1.5-2 m outside the crown with no visible limb, a bare twig sticks out past the crown edge, and edge-on cards draw curved streaky lines around every mass silhouette.",
+   "corrections": [
+    "Fix the floating satellite masses. Move each drooping mass inward so its centre sits within 0.8 m of the main crown edge and it overlaps the crown by about 30% of its diameter, with its lower edge at 2.8-3.2 m. Run a visible limb at least 0.08 m thick into the centre of each one. If a mass cannot be connected this way, delete it. No foliage may be detached from the crown in any view, including the top view.",
+    "Remove the swirl and streak artefacts on the silhouettes. Delete any card that lies within 20\u00b0 of tangent to its mass surface. Tilt the outer-shell cards 20-40\u00b0 outward from the surface with random roll of \u00b1180\u00b0, so they are not arranged in concentric rings. Cut the outer card size to 0.4-0.6 m. Fill the remaining edge gaps with extra small cards rather than long tangential ones.",
+    "Trim bare branch ends. No twig or limb may extend more than 0.3 m beyond the foliage. Either shorten the long bare branch at about 6 m height that pokes out on the az0 and az180 views, or cap it with a 1.2 m mass that overlaps the crown.",
+    "Add cauliflower lumpiness to the dome. Push 7-9 surface masses outward by 0.4-0.6 m so the silhouette shows distinct rounded lobes (still keeping the top within 0.7 m of flat). Shade the crevices between lobes toward #1a2e22. Warm the lit lobe tops to #4a6650, since the current foliage reads slightly too cool and blue-dark.",
+    "Lean the trunk 8\u00b0 on variant 0 and 5-15\u00b0 randomly on the other variants; the current trunks look nearly vertical. Keep the fork at 2-2.5 m, and shift the crown centre 0.5-1 m in the lean direction so the tree stays balanced over its base."
+   ],
+   "round": 2
+  },
+  {
+   "pass": false,
+   "score": 6,
+   "seen": "The crown is now dense, connected and correctly sized (about 8.9 m tall and 7.9-8.3 m wide), with a convincing dark oak colour, a good yellow-green autumn variant, and acceptable leaf detail at close range. However, the silhouette reads as a mushroom: a wide, flat, uniform cap overhangs a pinched waist at about 5-5.5 m with lower lobes below. The cap fringe still shows combed, streaky card edges, the top view is an elongated, notched oval rather than a round blob, and the trunks remain close to vertical.",
+   "corrections": [
+    "Remove the mushroom waist. Fill the pinch at 4.8-5.8 m height with 3-4 masses of 2-2.5 m, placed 2.5-3.5 m from the trunk axis around the full 360\u00b0, overlapping the cap and lower lobes by 35%. Pull the upper cap's outer masses 0.5 m inward. The side silhouette should be widest at about 5 m and taper smoothly to the base at 3-3.5 m, with no step or overhang in any of the four azimuth views.",
+    "Break up the flat, uniform cap into cauliflower lobes. Pick 7-9 surface masses, 1.5-2.5 m each, spread around the dome, and push each outward 0.5-0.7 m. Leave clear dips 0.3-0.5 m deep between lobes, and darken the cards in those dips to #1a2e22. Keep the top lobe crowns within 0.7 m of one height, but let 3-4 lobes form visible bumps on the top edge.",
+    "Fix the streaky fringe on the cap edge and top. On the outer 0.6 m of every mass, replace any card whose long axis is within 30\u00b0 of horizontal-tangent with 2 smaller cards of 0.35-0.5 m. Give those cards random roll of \u00b1180\u00b0 and an outward tilt of 25-40\u00b0. No visible parallel hair-like strokes may remain on the silhouette at az0-270.",
+    "Make the top view round. Measure the crown footprint and add or move masses until its X and Y extents differ by no more than 10%. Fill the notch on the lower edge of the top view with 2 masses of 1.5-2 m. Keep gaps under 15% of the area, and only within 0.5 m of the rim.",
+    "Increase the trunk lean so it is clearly visible: 10\u00b0 on variant 0 and 6-15\u00b0 on the others. Apply the lean from the base, not only above the fork. Offset the crown centre 0.6-1 m in the lean direction. Keep the fork at 2-2.5 m and the trunk diameter at 0.35 m."
+   ],
+   "round": 3
+  },
+  {
+   "pass": false,
+   "score": 6,
+   "seen": "The crown is now one continuous, full dome with no floating masses or waist, a believable limb fork, a visible lean, and a convincing autumn variant, and it holds up at close range. The silhouette, though, reads as a boxy cube with near-vertical sides, square top corners and only faint lobing, and the top view is squarish; the brief needs a soft, lumpy cauliflower crown, and some curly hair-like fringe strokes remain on the side edges.",
+   "corrections": [
+    "Round off the box shape. Fit the mass centres to a flattened ellipsoid about 8 m wide and 5.5 m deep, not a cylinder. Pull the 4 upper-corner masses inward 0.8-1.0 m and down 0.4-0.6 m so each top shoulder has a 1.5-2 m radius curve. The sides should bulge outward at about 5-5.5 m height and taper in at both the top and the base. No straight vertical edge longer than 1.5 m may remain in any azimuth view.",
+    "Make the lobes readable at distance. Choose 6-8 surface masses of 1.8-2.5 m, 3-4 of them on the upper outline and 3-4 on the sides, and push each outward 0.6-0.8 m. Leave dips 0.4-0.6 m deep between them and colour the dip cards #1a2e22. Colour the lit lobe tops #4a6650 so each lobe shows a light cap and a dark crevice from every azimuth.",
+    "Make the top view round instead of square. Move or add 2-3 masses of 1.5-2 m at the 4 diagonal corners, inward 0.5-0.8 m, and fill the protrusion and notch at the lower-left so the footprint reads as a circle or soft polygon. Keep the X and Y extents within 10% of each other, and keep gaps only within 0.5 m of the rim.",
+    "Clean the remaining fringe strokes on the right edges of az0 and az90 and the upper edges of the cap. Delete any outer card where more than 50% of its visible area is a single curved leaf edge seen at a grazing angle under 25\u00b0. Replace each deleted card with 2 cards of 0.35-0.45 m, tilted 25-40\u00b0 outward with random roll.",
+    "Autumn variant: lower the brightness about 10% so the lit tops max out at #b0a548 and the shaded interior sits at #8a8a3a or darker (#6e6e2e in crevices), so it matches the muted yellow tree in the foggy photo. Keep the trunk, lean (10\u00b0 on v0), fork height and 0.35 m trunk diameter unchanged."
+   ],
+   "round": 4
+  },
+  {
+   "pass": true,
+   "score": 7,
+   "seen": "Variant 0 now reads as a broad, softly lobed oak dome about 8.75 m tall and 7.4 m wide, with a visibly leaning trunk forking at roughly 2.5-3 m, dark warm-green foliage with lighter lobe caps, and no floating masses or strong edge-on streaks from any azimuth. The top view is a mostly closed, slightly irregular blob with a protruding lobe at the lower left, the autumn variant reads as a muted yellow-green, and the close-up shows clean oak-leaf cards on furrowed grey bark.",
+   "corrections": [
+    "Optional polish: in the top view, pull the lower-left protruding lobe inward 0.5 m and fill the small gaps near the rim with 4-6 cards of 0.4 m, so the footprint stays within 10% X/Y and gaps stay under 10%.",
+    "Optional: darken the autumn variant's lit tops about 5% toward #a89f45 so it does not pop too much in fog. Keep the crevices at #6e6e2e.",
+    "Optional: on the az0 and az90 right edges, remove the 3-5 remaining sparse outward-sticking cards that extend more than 0.4 m beyond the lobe surface.",
+    "Keep the triangle count under 8k and leave the trunk, lean, fork height and colours otherwise unchanged."
+   ],
+   "round": 5
+  }
+ ],
+ "passed": true,
+ "best": {
+  "round": 5,
+  "score": 7
+ }
+}

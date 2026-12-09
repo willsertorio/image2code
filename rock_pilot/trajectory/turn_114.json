@@ -1,0 +1,43 @@
+{
+ "n": 114,
+ "role": "image",
+ "stage": "assets_flow",
+ "piece": "understory_oak_foliage",
+ "started_at": "2026-12-09T10:35:51Z",
+ "ended_at": "2026-12-09T10:36:09Z",
+ "seconds": 18.1,
+ "model": "google/gemini-3-pro-image",
+ "prompt": "Using the attached photograph for colour, draw 6 separate leafy twig clusters of a California black oak seen from above. Lay them out apart on a pure white background with no overlap and white space around each. Each cluster is a small twig carrying 8-20 lobed oak leaves fanning outward. The leaves are muted, desaturated dark green #2e4a36, some lighter #4a6650, on thin dark twigs. Add a 7th and 8th cluster in muted autumn yellow-green (#9a9640) as a variant. Evenly lit, flat, with no shadows and crisp edges for alpha cutout.",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the scene photograph",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_assets/photo.png"
+  }
+ ],
+ "model_reply": "",
+ "usage": {
+  "prompt_tokens": 702,
+  "completion_tokens": 1430,
+  "total_tokens": 2132,
+  "cost": 0.139524,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.139524,
+   "upstream_inference_prompt_cost": 0.001404,
+   "upstream_inference_completions_cost": 0.13812
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 310,
+   "image_tokens": 1120,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.139524
+}

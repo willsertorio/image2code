@@ -54,5 +54,509 @@
   "cost": 0,
   "turn": null,
   "note": ""
+ },
+ {
+  "step": "tall_pine_review1",
+  "who": "director",
+  "seconds": 20.2,
+  "cost": 0.0648,
+  "turn": 91,
+  "note": "score 5 pass False"
+ },
+ {
+  "step": "tall_pine_r2",
+  "who": "neon",
+  "seconds": 122.0,
+  "cost": 0.2414,
+  "turn": 92,
+  "note": ""
+ },
+ {
+  "step": "tall_pine_r2_build",
+  "who": "blender",
+  "seconds": 1.5,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "tall_pine_r2_turntable",
+  "who": "blender",
+  "seconds": 19.2,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "tall_pine_review2",
+  "who": "director",
+  "seconds": 18.6,
+  "cost": 0.0684,
+  "turn": 93,
+  "note": "score 6 pass False"
+ },
+ {
+  "step": "tall_pine_r3",
+  "who": "neon",
+  "seconds": 115.2,
+  "cost": 0.2552,
+  "turn": 94,
+  "note": ""
+ },
+ {
+  "step": "tall_pine_r3_build",
+  "who": "blender",
+  "seconds": 1.6,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "tall_pine_r3_turntable",
+  "who": "blender",
+  "seconds": 17.8,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "tall_pine_review3",
+  "who": "director",
+  "seconds": 18.8,
+  "cost": 0.0697,
+  "turn": 95,
+  "note": "score 5 pass False"
+ },
+ {
+  "step": "tall_pine_r4",
+  "who": "neon",
+  "seconds": 136.4,
+  "cost": 0.2766,
+  "turn": 96,
+  "note": ""
+ },
+ {
+  "step": "tall_pine_r4_build",
+  "who": "blender",
+  "seconds": 1.7,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "tall_pine_r4_turntable",
+  "who": "blender",
+  "seconds": 17.7,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "tall_pine_review4",
+  "who": "director",
+  "seconds": 18.3,
+  "cost": 0.0708,
+  "turn": 97,
+  "note": "score 6 pass False"
+ },
+ {
+  "step": "tall_pine_r5",
+  "who": "neon",
+  "seconds": 125.4,
+  "cost": 0.2732,
+  "turn": 98,
+  "note": ""
+ },
+ {
+  "step": "tall_pine_r5_build",
+  "who": "blender",
+  "seconds": 1.6,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "tall_pine_r5_turntable",
+  "who": "blender",
+  "seconds": 20.6,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "tall_pine_review5",
+  "who": "director",
+  "seconds": 13.8,
+  "cost": 0.0672,
+  "turn": 99,
+  "note": "score 7 pass True"
+ },
+ {
+  "step": "young_fir_ref",
+  "who": "image",
+  "seconds": 17.7,
+  "cost": 0.1399,
+  "turn": 100,
+  "note": ""
+ },
+ {
+  "step": "young_fir_foliage",
+  "who": "image",
+  "seconds": 16.8,
+  "cost": 0.1391,
+  "turn": 101,
+  "note": ""
+ },
+ {
+  "step": "young_fir_bark",
+  "who": "image",
+  "seconds": 15.6,
+  "cost": 0.1371,
+  "turn": 102,
+  "note": ""
+ },
+ {
+  "step": "young_fir_r1",
+  "who": "neon",
+  "seconds": 107.5,
+  "cost": 0.1978,
+  "turn": 103,
+  "note": ""
+ },
+ {
+  "step": "young_fir_r1_build",
+  "who": "blender",
+  "seconds": 1.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "young_fir_r1_turntable",
+  "who": "blender",
+  "seconds": 26.8,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "young_fir_review1",
+  "who": "director",
+  "seconds": 15.4,
+  "cost": 0.0581,
+  "turn": 104,
+  "note": "score 5 pass False"
+ },
+ {
+  "step": "young_fir_r2",
+  "who": "neon",
+  "seconds": 107.6,
+  "cost": 0.2305,
+  "turn": 105,
+  "note": ""
+ },
+ {
+  "step": "young_fir_r2_build",
+  "who": "blender",
+  "seconds": 1.2,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "young_fir_r2_turntable",
+  "who": "blender",
+  "seconds": 20.5,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "young_fir_review2",
+  "who": "director",
+  "seconds": 19.8,
+  "cost": 0.0679,
+  "turn": 106,
+  "note": "score 5 pass False"
+ },
+ {
+  "step": "young_fir_r3",
+  "who": "neon",
+  "seconds": 122.5,
+  "cost": 0.2543,
+  "turn": 107,
+  "note": ""
+ },
+ {
+  "step": "young_fir_r3_build",
+  "who": "blender",
+  "seconds": 1.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "young_fir_r3_turntable",
+  "who": "blender",
+  "seconds": 25.8,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "young_fir_review3",
+  "who": "director",
+  "seconds": 18.8,
+  "cost": 0.07,
+  "turn": 108,
+  "note": "score 6 pass False"
+ },
+ {
+  "step": "young_fir_r4",
+  "who": "neon",
+  "seconds": 126.5,
+  "cost": 0.2644,
+  "turn": 109,
+  "note": ""
+ },
+ {
+  "step": "young_fir_r4_build",
+  "who": "blender",
+  "seconds": 1.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "young_fir_r4_turntable",
+  "who": "blender",
+  "seconds": 21.8,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "young_fir_review4",
+  "who": "director",
+  "seconds": 18.1,
+  "cost": 0.0717,
+  "turn": 110,
+  "note": "score 6 pass False"
+ },
+ {
+  "step": "young_fir_r5",
+  "who": "neon",
+  "seconds": 132.1,
+  "cost": 0.2681,
+  "turn": 111,
+  "note": ""
+ },
+ {
+  "step": "young_fir_r5_build",
+  "who": "blender",
+  "seconds": 1.4,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "young_fir_r5_turntable",
+  "who": "blender",
+  "seconds": 21.8,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "young_fir_review5",
+  "who": "director",
+  "seconds": 13.6,
+  "cost": 0.0682,
+  "turn": 112,
+  "note": "score 6 pass False"
+ },
+ {
+  "step": "understory_oak_ref",
+  "who": "image",
+  "seconds": 16.3,
+  "cost": 0.1386,
+  "turn": 113,
+  "note": ""
+ },
+ {
+  "step": "understory_oak_foliage",
+  "who": "image",
+  "seconds": 18.1,
+  "cost": 0.1395,
+  "turn": 114,
+  "note": ""
+ },
+ {
+  "step": "understory_oak_bark",
+  "who": "image",
+  "seconds": 16.5,
+  "cost": 0.137,
+  "turn": 115,
+  "note": ""
+ },
+ {
+  "step": "understory_oak_r1",
+  "who": "neon",
+  "seconds": 89.9,
+  "cost": 0.1698,
+  "turn": 116,
+  "note": ""
+ },
+ {
+  "step": "understory_oak_r1_build",
+  "who": "blender",
+  "seconds": 2.0,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "understory_oak_r1_turntable",
+  "who": "blender",
+  "seconds": 25.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "understory_oak_review1",
+  "who": "director",
+  "seconds": 17.0,
+  "cost": 0.0589,
+  "turn": 117,
+  "note": "score 4 pass False"
+ },
+ {
+  "step": "understory_oak_r2",
+  "who": "neon",
+  "seconds": 110.0,
+  "cost": 0.2233,
+  "turn": 118,
+  "note": ""
+ },
+ {
+  "step": "understory_oak_r2_build",
+  "who": "blender",
+  "seconds": 2.2,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "understory_oak_r2_turntable",
+  "who": "blender",
+  "seconds": 27.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "understory_oak_review2",
+  "who": "director",
+  "seconds": 19.9,
+  "cost": 0.0684,
+  "turn": 119,
+  "note": "score 5 pass False"
+ },
+ {
+  "step": "understory_oak_r3",
+  "who": "neon",
+  "seconds": 96.8,
+  "cost": 0.2189,
+  "turn": 120,
+  "note": ""
+ },
+ {
+  "step": "understory_oak_r3_build",
+  "who": "blender",
+  "seconds": 1.7,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "understory_oak_r3_turntable",
+  "who": "blender",
+  "seconds": 32.4,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "understory_oak_review3",
+  "who": "director",
+  "seconds": 17.6,
+  "cost": 0.0656,
+  "turn": 121,
+  "note": "score 6 pass False"
+ },
+ {
+  "step": "understory_oak_r4",
+  "who": "neon",
+  "seconds": 101.1,
+  "cost": 0.2295,
+  "turn": 122,
+  "note": ""
+ },
+ {
+  "step": "understory_oak_r4_build",
+  "who": "blender",
+  "seconds": 2.0,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "understory_oak_r4_turntable",
+  "who": "blender",
+  "seconds": 30.6,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "understory_oak_review4",
+  "who": "director",
+  "seconds": 18.7,
+  "cost": 0.0713,
+  "turn": 123,
+  "note": "score 6 pass False"
+ },
+ {
+  "step": "understory_oak_r5",
+  "who": "neon",
+  "seconds": 109.1,
+  "cost": 0.2472,
+  "turn": 124,
+  "note": ""
+ },
+ {
+  "step": "understory_oak_r5_build",
+  "who": "blender",
+  "seconds": 2.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "understory_oak_r5_turntable",
+  "who": "blender",
+  "seconds": 27.8,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "understory_oak_review5",
+  "who": "director",
+  "seconds": 12.2,
+  "cost": 0.062,
+  "turn": 125,
+  "note": "score 7 pass True"
  }
 ]

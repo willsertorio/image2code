@@ -1,0 +1,43 @@
+{
+ "n": 101,
+ "role": "image",
+ "stage": "assets_flow",
+ "piece": "young_fir_foliage",
+ "started_at": "2026-12-09T10:21:38Z",
+ "ended_at": "2026-12-09T10:21:54Z",
+ "seconds": 16.8,
+ "model": "google/gemini-3-pro-image",
+ "prompt": "Using the attached photograph for colour, draw 6 separate flat branch sprays of a young white fir / Douglas-fir seen straight from above. Lay them out apart on a pure white background with no overlap and white space around each. The sprays are flat and feathery: a central twig with short flat needles arranged along both sides, and forked side shoots that make fan or triangle shapes. Include 2 large fans, 2 medium, and 2 small tip sprigs. Needle colour is dark desaturated blue-green #1f3a2c, with slightly lighter new growth at the tips #2f4f3d and thin brown twigs. Evenly lit, flat, with no shadows and crisp edges for alpha cutout.",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the scene photograph",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_assets/photo.png"
+  }
+ ],
+ "model_reply": "",
+ "usage": {
+  "prompt_tokens": 714,
+  "completion_tokens": 1396,
+  "total_tokens": 2110,
+  "cost": 0.13914,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.13914,
+   "upstream_inference_prompt_cost": 0.001428,
+   "upstream_inference_completions_cost": 0.137712
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 276,
+   "image_tokens": 1120,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.13914
+}

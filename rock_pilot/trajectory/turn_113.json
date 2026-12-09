@@ -1,0 +1,43 @@
+{
+ "n": 113,
+ "role": "image",
+ "stage": "assets_flow",
+ "piece": "understory_oak_ref",
+ "started_at": "2026-12-09T10:35:35Z",
+ "ended_at": "2026-12-09T10:35:51Z",
+ "seconds": 16.3,
+ "model": "google/gemini-3-pro-image",
+ "prompt": "Using the attached photograph as the style reference, draw ONE single small broadleaf oak tree (California black oak type) like the rounded crowns among the conifers in the photo. Show it alone and whole from the base to the top, as a clean orthographic side elevation on a plain pure white background, with no ground, no fog and no other trees. It is about as wide as it is tall. A slightly leaning trunk forks low into a few spreading limbs, holding a lumpy, rounded, cloud-like crown of clustered leaf masses. Muted, desaturated dark green foliage (#2e4a36 with lighter tops #4a6650) and dark grey bark. Flat, even overcast lighting with no cast shadow. Photorealistic botanical reference.",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the scene photograph",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_assets/photo.png"
+  }
+ ],
+ "model_reply": "",
+ "usage": {
+  "prompt_tokens": 720,
+  "completion_tokens": 1350,
+  "total_tokens": 2070,
+  "cost": 0.1386,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.1386,
+   "upstream_inference_prompt_cost": 0.00144,
+   "upstream_inference_completions_cost": 0.13716
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 230,
+   "image_tokens": 1120,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.1386
+}

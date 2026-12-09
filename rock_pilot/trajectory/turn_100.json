@@ -1,0 +1,43 @@
+{
+ "n": 100,
+ "role": "image",
+ "stage": "assets_flow",
+ "piece": "young_fir_ref",
+ "started_at": "2026-12-09T10:21:20Z",
+ "ended_at": "2026-12-09T10:21:38Z",
+ "seconds": 17.7,
+ "model": "google/gemini-3-pro-image",
+ "prompt": "Using the attached photograph as the style and species reference, draw ONE single young dense fir like the dark, full conical trees in the foreground of the photo. Show it alone and whole from the base of the trunk to the tip, as a clean orthographic side elevation on a plain pure white background, with no ground, no fog and no other trees. Height-to-width ratio about 2.4:1. It is a dense, full cone with branches almost to the ground in soft layered tiers. Upper branches angle up, middle branches are horizontal with upturned tips, and lower branches droop and then sweep up. There is a sharp, thin leader at the top. Very dark, desaturated blue-green needles (#1f3a2c with tips #2f4f3d). Flat, even overcast lighting with no cast shadow. Photorealistic botanical reference.",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the scene photograph",
+   "file": "/home/user/image2code/rock_pilot/scenes/forest_assets/photo.png"
+  }
+ ],
+ "model_reply": "",
+ "usage": {
+  "prompt_tokens": 744,
+  "completion_tokens": 1453,
+  "total_tokens": 2197,
+  "cost": 0.139884,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.139884,
+   "upstream_inference_prompt_cost": 0.001488,
+   "upstream_inference_completions_cost": 0.138396
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 333,
+   "image_tokens": 1120,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.139884
+}
