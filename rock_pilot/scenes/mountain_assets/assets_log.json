@@ -822,5 +822,77 @@
   "cost": 0.0504,
   "turn": 216,
   "note": "score 7 pass True"
+ },
+ {
+  "step": "map",
+  "who": "director",
+  "seconds": 162.1,
+  "cost": 0.154,
+  "turn": 217,
+  "note": ""
+ },
+ {
+  "step": "scene_r1",
+  "who": "neon",
+  "seconds": 222.1,
+  "cost": 0.3988,
+  "turn": 218,
+  "note": ""
+ },
+ {
+  "step": "scene_r1_render",
+  "who": "blender",
+  "seconds": 36.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "scene_review1",
+  "who": "director",
+  "seconds": 27.9,
+  "cost": 0.0801,
+  "turn": 219,
+  "note": "score 3 pass False"
+ },
+ {
+  "step": "scene_r2",
+  "who": "neon",
+  "seconds": 221.0,
+  "cost": 0.4252,
+  "turn": 220,
+  "note": ""
+ },
+ {
+  "step": "scene_r2_render",
+  "who": "blender",
+  "seconds": 34.9,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "scene_review2",
+  "who": "director",
+  "seconds": 25.9,
+  "cost": 0.0838,
+  "turn": 221,
+  "note": "score 3 pass False"
+ },
+ {
+  "step": "scene_r3",
+  "who": "neon",
+  "seconds": 242.4,
+  "cost": 0.4823,
+  "turn": 222,
+  "note": ""
+ },
+ {
+  "step": "scene_r3_render",
+  "who": "blender",
+  "seconds": 36.8,
+  "cost": 0,
+  "turn": null,
+  "note": ""
  }
 ]

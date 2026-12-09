@@ -1,0 +1,38 @@
+{
+ "round": 2,
+ "history": [
+  {
+   "pass": false,
+   "score": 3,
+   "seen": "The photo view puts the main summit in roughly the right place, about 47% width and 37% from the top, but it reads as a smooth striped cone. A separate rounded dome topped by three small spikes stands in for the rugged left ridge, the right side is a low blob with a boxy rock block, and the lower third is a flat white plain with a few pebbles, a black seam across the frame at about 88% height, and stepped tiled artifacts at the bottom right. The orbit and drone views show the assets as isolated piles on an almost flat plain, laid out in a grid of near-identical cones, mesas and sawtooth rows, with no visible village, green tiled patches, and a main_peak back side that renders as large dark planar faces.",
+   "corrections": [
+    "Apply the base terrain height function. The ground is currently near flat. Build the trough at y 3000\u20135000 (z \u2212260), the rise to 0 m at y 6500\u20138500 and to +200 m from y 9000, the side valleys at az 90\u00b0 and 250\u00b0 (z \u2212350), and the \u00b160 m noise. Extend the 45 km apron so the black seam at about 88% frame height (a terrain hole or edge) disappears.",
+    "Fix foreground_snow_ridges so they fill the lower 30% band. Bottom of frame at y 4500 is about z \u2212206 and the 30% line is about z +170. Set the base z to \u2212230 and scale to 1.6 so the crests reach z 150\u2013175 across x \u22121000 to +1000. Add a second copy (variant 1) at x 700, y 4000, yaw 20\u00b0, scale 1.3 so the band spans the full width. Remove the pebble-like rock pieces.",
+    "Replace the spiky dome on the left with a jagged ridge that continues main_peak's left arm. Place right_col_ridge variant 1 (or main_peak variant 1) at x \u22121500, y 7200, yaw 180\u00b0 so its front faces the camera, scale 0.8, with its crest at about z 560. That puts it at about 55% from the top where it exits the left frame edge at x \u2248 \u22121517. Also set main_peak yaw to 180\u00b0 or swap to a rugged variant so the camera sees rocky buttresses, not radial stripes and the dark planar back faces seen in orbit2.",
+    "Right ridge: keep the crest at about z 515 (57% from the top at y 7300). Remove the boxy rock-block feature by rotating right_col_ridge yaw to 15\u00b0, or swap the variant. Extend it with a second segment at x 2600, y 7600, scale 0.9, so the rounded crest runs off the right edge.",
+    "Backdrop ring: stop the grid of identical cones, mesas and sawtooth rows. Place 18\u201324 items on rings at d = 12, 18 and 26 km with az spaced about 15\u00b0 and \u00b15\u00b0 jitter. Randomise variant, yaw (0\u2013360\u00b0) and scale (0.8\u20131.6), with a minimum spacing of 3 km. Never put the same asset and variant adjacent. Sink every item 8% so the bases merge into the terrain, with no floating skirts or flat aprons.",
+    "Add the village in the basin at (\u22125500, \u22123500), z \u2212450: 25\u201340 houses and a church, raycast with 0.5 m sink and random yaw, on meadow colour, surrounded by forest-tone slopes so it is visible in orbit and drone views. Also fix the hut placements: raycast both huts onto their surfaces and confirm they are not floating."
+   ],
+   "round": 1
+  },
+  {
+   "pass": false,
+   "score": 3,
+   "seen": "In the photo view the main peak is a smooth, half-dark planar pyramid whose summit sits at about 31% width instead of 49%. The right ridge is a dark sawtooth comb instead of a rounded snowy crest with rock bands, a flat-faced snow cliff block fills the left edge, and the foreground ridges form only a thin band at 73\u201389% height above a flat white plane. The orbit and drone views show the base terrain is still essentially flat, with rectangular cut edges on the foreground ridge and peak tiles, no village anywhere, and a backdrop that is still a regular grid of identical cones, mesas and sawtooth rows.",
+   "corrections": [
+    "Base terrain is still flat (the trough, rise, side valleys and basin are not visible in any orbit view). Check that a flat z=0 plane or the apron disc is not covering the heightfield. Delete any flat ground object, then rebuild the 20\u00d720 km grid (400\u00d7400) with the height function: trough \u2212260 at y 3000\u20135000, 0 m at y 6500\u20138500, +200 m from y 9000, side valleys \u2212350 at az 90\u00b0/250\u00b0, basin \u2212450 at (\u22125500, \u22123500), \u00b160 m noise. Make the apron sample the same function. Verify by reading the terrain height at (0, 4000), which should be about \u2212260, before placing anything.",
+    "main_peak: move from x \u2212320 to x +170 (the summit currently lands at about x \u2212550, i.e. 31% width; it needs x \u2248 \u221260 for 49%). Keep y 7000 and the summit at z \u2248 970. The current smooth pyramid with one dark planar face is wrong: switch to variant 1 or yaw 180\u00b0, and if the asset still shows flat faces, scale x/y by 1.3 so its base spans 28%\u201372% of frame width with craggy shoulders, matching the photo.",
+    "Foreground snow ridges: they must fill the frame from about 62% height to the bottom with no visible flat plane. Once the trough exists, place variant 0 at x 0, y 3600, base z \u2212240, scale 1.8, and variant 1 at x 900, y 3200, yaw 20\u00b0, scale 1.5. Crests should reach z \u2248 150\u2013180. Hide the rectangular tile edges by sinking 10% and making sure they are clipped by the frame or merged into terrain. Remove the dark pebble rocks.",
+    "Right side: replace the dark sawtooth right_col_ridge with a rounded snowy ridge (main_peak variant 1 or a smoothed ridge variant at yaw 15\u00b0) at x 1600, y 7300, scale 0.95. Its crest should be at about z 515 (57% from the top) with only scattered rock bands, rising slightly to the right edge. Add a second segment at x 2600, y 7600, scale 0.9. Left: remove the vertical-faced snow cliff block and put a jagged ridge (yaw 180\u00b0, scale 0.8) at x \u22121500, y 7200, with its crest at z \u2248 560, sloping down from main_peak's left arm to exit the left edge at about 55% from the top.",
+    "Backdrop: the regular grid is still there. Delete all ring items and place 20 on rings at d = 12/18/26 km, az every ~15\u00b0 with \u00b15\u00b0 jitter, random yaw 0\u2013360\u00b0, scale 0.8\u20131.6, minimum spacing 3 km, no identical asset/variant adjacent, sink 8%. Do not use the flat-topped mesa or the sawtooth-row variant more than twice each.",
+    "Village is missing: add 30 houses and a church in the basin at (\u22125500, \u22123500), z \u2212450, scattered within a 1.2 km radius, raycast with 0.5 m sink, random yaw, on meadow colour with forest tone on the surrounding slopes. Re-raycast both huts (x 1000, y 7300 and x \u2212900, y 6500) onto the final surfaces."
+   ],
+   "round": 2
+  }
+ ],
+ "passed": false,
+ "best": {
+  "round": 2,
+  "score": 3
+ }
+}
