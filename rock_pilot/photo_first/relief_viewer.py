@@ -542,6 +542,97 @@ def build_html(
       return {{ bestSrc, bestZ }};
     }}
 
+    function boxBlurRGBAFloat1D(src, dst, width, height, radius, horizontal) {{
+      const len = horizontal ? width : height;
+      const count = horizontal ? height : width;
+      const step = horizontal ? 4 : width * 4;
+      const lineStep = horizontal ? width * 4 : 4;
+      const invWin = 1.0 / (2 * radius + 1);
+
+      for (let line = 0; line < count; line++) {{
+        const base = line * lineStep;
+        let sr = 0.0;
+        let sg = 0.0;
+        let sb = 0.0;
+        let sw = 0.0;
+        for (let k = -radius; k <= radius; k++) {{
+          const idx = base + clamp(k, 0, len - 1) * step;
+          sr += src[idx];
+          sg += src[idx + 1];
+          sb += src[idx + 2];
+          sw += src[idx + 3];
+        }}
+        for (let x = 0; x < len; x++) {{
+          const outIdx = base + x * step;
+          dst[outIdx] = sr * invWin;
+          dst[outIdx + 1] = sg * invWin;
+          dst[outIdx + 2] = sb * invWin;
+          dst[outIdx + 3] = sw * invWin;
+
+          const addIdx = base + clamp(x + radius + 1, 0, len - 1) * step;
+          const subIdx = base + clamp(x - radius, 0, len - 1) * step;
+          sr += src[addIdx] - src[subIdx];
+          sg += src[addIdx + 1] - src[subIdx + 1];
+          sb += src[addIdx + 2] - src[subIdx + 2];
+          sw += src[addIdx + 3] - src[subIdx + 3];
+        }}
+      }}
+    }}
+
+    function buildAlphaWeightedBlurCanvas(colorImg, alphaImg, radiusFrac) {{
+      const srcW = colorImg.naturalWidth || colorImg.width || Math.round(PACK.canvas_w);
+      const srcH = colorImg.naturalHeight || colorImg.height || Math.round(PACK.canvas_h);
+      const scale = Math.min(1.0, 512.0 / Math.max(srcW, srcH, 1));
+      const bw = Math.max(2, Math.round(srcW * scale));
+      const bh = Math.max(2, Math.round(srcH * scale));
+
+      const colCanvas = document.createElement("canvas");
+      colCanvas.width = bw;
+      colCanvas.height = bh;
+      const colCtx = colCanvas.getContext("2d", {{ willReadFrequently: true }});
+      colCtx.drawImage(colorImg, 0, 0, bw, bh);
+      const colImgData = colCtx.getImageData(0, 0, bw, bh);
+      const colData = colImgData.data;
+
+      const alpCanvas = document.createElement("canvas");
+      alpCanvas.width = bw;
+      alpCanvas.height = bh;
+      const alpCtx = alpCanvas.getContext("2d", {{ willReadFrequently: true }});
+      alpCtx.drawImage(alphaImg, 0, 0, bw, bh);
+      const alpData = alpCtx.getImageData(0, 0, bw, bh).data;
+
+      const nPix = bw * bh;
+      const bufA = new Float32Array(nPix * 4);
+      const bufB = new Float32Array(nPix * 4);
+      for (let i = 0; i < nPix; i++) {{
+        const p = i * 4;
+        const w = alpData[p] / 255.0;
+        bufA[p] = colData[p] * w;
+        bufA[p + 1] = colData[p + 1] * w;
+        bufA[p + 2] = colData[p + 2] * w;
+        bufA[p + 3] = w;
+      }}
+
+      const boxRadius = Math.max(1, Math.round(radiusFrac * bw * 0.6));
+      for (let pass = 0; pass < 3; pass++) {{
+        boxBlurRGBAFloat1D(bufA, bufB, bw, bh, boxRadius, true);
+        boxBlurRGBAFloat1D(bufB, bufA, bw, bh, boxRadius, false);
+      }}
+
+      for (let i = 0; i < nPix; i++) {{
+        const p = i * 4;
+        const w = bufA[p + 3];
+        if (w > 1e-4) {{
+          colData[p] = clamp(Math.round(bufA[p] / w), 0, 255);
+          colData[p + 1] = clamp(Math.round(bufA[p + 1] / w), 0, 255);
+          colData[p + 2] = clamp(Math.round(bufA[p + 2] / w), 0, 255);
+        }}
+        colData[p + 3] = 255;
+      }}
+      colCtx.putImageData(colImgData, 0, 0);
+      return colCanvas;
+    }}
+
     function decodeBase64ToBytes(b64) {{
       const bin = atob(b64);
       const len = bin.length;
@@ -631,52 +722,6 @@ def build_html(
       return nearBoundary;
     }}
 
-    function computeAlphaInterior(opaque, gridW, gridH, canvasW, canvasH) {{
-      const n = gridW * gridH;
-      const dx = 1.0 / Math.max(1, gridW - 1);
-      const dy = (canvasH / Math.max(1, canvasW)) / Math.max(1, gridH - 1);
-      const dd = Math.hypot(dx, dy);
-      const dist = new Float32Array(n);
-      for (let idx = 0; idx < n; idx++) {{
-        dist[idx] = opaque[idx] ? 1e6 : 0.0;
-      }}
-      for (let j = 0; j < gridH; j++) {{
-        const row = j * gridW;
-        const prevRow = (j - 1) * gridW;
-        for (let i = 0; i < gridW; i++) {{
-          let d = dist[row + i];
-          if (d === 0.0) continue;
-          if (i > 0) d = Math.min(d, dist[row + i - 1] + dx);
-          if (j > 0) {{
-            d = Math.min(d, dist[prevRow + i] + dy);
-            if (i > 0) d = Math.min(d, dist[prevRow + i - 1] + dd);
-            if (i + 1 < gridW) d = Math.min(d, dist[prevRow + i + 1] + dd);
-          }}
-          dist[row + i] = d;
-        }}
-      }}
-      for (let j = gridH - 1; j >= 0; j--) {{
-        const row = j * gridW;
-        const nextRow = (j + 1) * gridW;
-        for (let i = gridW - 1; i >= 0; i--) {{
-          let d = dist[row + i];
-          if (d === 0.0) continue;
-          if (i + 1 < gridW) d = Math.min(d, dist[row + i + 1] + dx);
-          if (j + 1 < gridH) {{
-            d = Math.min(d, dist[nextRow + i] + dy);
-            if (i > 0) d = Math.min(d, dist[nextRow + i - 1] + dd);
-            if (i + 1 < gridW) d = Math.min(d, dist[nextRow + i + 1] + dd);
-          }}
-          dist[row + i] = d;
-        }}
-      }}
-      const interior = new Float32Array(n);
-      for (let idx = 0; idx < n; idx++) {{
-        interior[idx] = clamp(dist[idx] / 0.03, 0.0, 1.0);
-      }}
-      return interior;
-    }}
-
     function computeSwayHeight(motionMaskImg, opaque, gridW, gridH) {{
       const n = gridW * gridH;
       const swayHeight = new Float32Array(n);
@@ -721,7 +766,6 @@ def build_html(
     }}
 
     const LAYER_VERTEX_SHADER = `
-      attribute float aAlphaInterior;
       attribute float aSwayHeight;
 
       uniform sampler2D uMotionMask;
@@ -734,11 +778,9 @@ def build_html(
       uniform float uPivotZ;
 
       varying vec2 vUv;
-      varying float vAlphaInterior;
 
       void main() {{
         vUv = uv;
-        vAlphaInterior = aAlphaInterior;
         vec3 pos = position;
 
         if (uSway > 0.0 && uMotionGain > 0.0 && uHasMotionMask > 0.5 && aSwayHeight > 0.0) {{
@@ -771,13 +813,14 @@ def build_html(
       uniform float uTime;
       uniform float uMotionGain;
       uniform float uFogDrift;
+      uniform float uIsFarthest;
+      uniform vec3 uFogColorSrgb;
       uniform float uWater;
       uniform float uHasMotionMask;
       uniform float uCanvasW;
       uniform float uCanvasH;
 
       varying vec2 vUv;
-      varying float vAlphaInterior;
 
       float hash21(vec2 p) {{
         p = fract(p * vec2(123.34, 456.21));
@@ -804,23 +847,6 @@ def build_html(
         float hOverW = uCanvasH / max(uCanvasW, 1.0);
         float wOverH = uCanvasW / max(uCanvasH, 1.0);
 
-        if (uFogDrift > 0.0 && uMotionGain > 0.0) {{
-          float edgeFade = smoothstep(0.0, 1.0, vAlphaInterior) * smoothstep(0.5, 0.99, alpha);
-          if (edgeFade > 0.001) {{
-            vec2 fp = vec2(vUv.x * 4.0, vUv.y * 4.0 * hOverW);
-            float drift1 = uTime * (1.0 / 20.0);
-            float drift2 = uTime * (1.0 / 13.0);
-            float n1x = smoothNoise(fp + vec2(-drift1, 0.0)) * 2.0 - 1.0;
-            float n2x = smoothNoise(fp * 2.0 + vec2(-drift2, 3.7)) * 2.0 - 1.0;
-            float fx = 0.67 * n1x + 0.33 * n2x;
-            float n1y = smoothNoise(fp + vec2(-drift1 + 17.3, 9.2)) * 2.0 - 1.0;
-            float n2y = smoothNoise(fp * 2.0 + vec2(-drift2 + 5.1, 14.8)) * 2.0 - 1.0;
-            float fy = 0.67 * n1y + 0.33 * n2y;
-            vec2 fogOffset = vec2(fx * 0.003, fy * 0.0012 * wOverH);
-            sampleUv += fogOffset * uFogDrift * uMotionGain * edgeFade;
-          }}
-        }}
-
         if (uWater > 0.0 && uMotionGain > 0.0 && uHasMotionMask > 0.5) {{
           float waterR = texture2D(uMotionMask, vUv).r;
           if (waterR > 0.001) {{
@@ -840,6 +866,37 @@ def build_html(
         }}
 
         vec4 texelColor = texture2D(uMap, sampleUv);
+
+        if (uFogDrift > 0.0 && uMotionGain > 0.0) {{
+          float fogAmt = uFogDrift * uMotionGain;
+          float f1 = 1.0 / 0.15;
+          float f2 = 1.0 / 0.06;
+          vec2 p1 = vec2((vUv.x - uTime / 60.0) * f1, vUv.y * hOverW * f1);
+          vec2 p2 = vec2((vUv.x - uTime / 35.0) * f2 + 17.3, vUv.y * hOverW * f2 + 9.2);
+          float n1 = smoothNoise(p1) * 2.0 - 1.0;
+          float n2 = smoothNoise(p2) * 2.0 - 1.0;
+          float fogNoise = 0.65 * n1 + 0.35 * n2;
+
+          vec3 colSrgb = pow(max(texelColor.rgb, vec3(0.0)), vec3(1.0 / 2.2));
+          if (uIsFarthest > 0.5) {{
+            if (fogNoise > 0.0) {{
+              colSrgb = mix(colSrgb, uFogColorSrgb, 0.12 * fogNoise * fogAmt);
+            }}
+            colSrgb = clamp(colSrgb * (1.0 + 0.07 * fogNoise * fogAmt), 0.0, 1.0);
+          }} else {{
+            float dist = length(colSrgb - uFogColorSrgb) / 1.7320508;
+            float hazeWeight = 1.0 - smoothstep(0.10, 0.30, dist);
+            if (hazeWeight > 0.001) {{
+              float w = hazeWeight * fogAmt;
+              if (fogNoise > 0.0) {{
+                colSrgb = mix(colSrgb, uFogColorSrgb, 0.18 * fogNoise * w);
+              }}
+              colSrgb = clamp(colSrgb * (1.0 + 0.07 * fogNoise * w), 0.0, 1.0);
+            }}
+          }}
+          texelColor.rgb = pow(colSrgb, vec3(2.2));
+        }}
+
         gl_FragColor = vec4(texelColor.rgb, 1.0);
         #include <colorspace_fragment>
       }}
@@ -1028,6 +1085,10 @@ def build_html(
             const mv01 = cEj1 * extW + cEi0;
             const mv11 = cEj1 * extW + cEi1;
 
+            if (!(opaqueExt[mv00] && opaqueExt[mv10] && opaqueExt[mv01] && opaqueExt[mv11])) {{
+              continue;
+            }}
+
             extraQuadPosCorners.push(v00, v10, v01, v11);
             extraQuadUvCorners.push(mv00, mv10, mv01, mv11);
             extraQuadDepths.push(farZ);
@@ -1114,17 +1175,6 @@ def build_html(
           return out;
         }}
 
-        const alphaInterior = isFarthest && MOTION_CFG.fog_drift > 0
-          ? extendScalarAttr(
-              mirrorGridFloat(
-                computeAlphaInterior(opaqueOrig, gridW, gridH, canvasW, canvasH),
-                gridW,
-                gridH,
-                padX,
-                padY
-              )
-            )
-          : new Float32Array(totalVerts);
         const swayHeight = MOTION_CFG.sway > 0 && motionCtx.motionMaskImg
           ? extendScalarAttr(
               mirrorGridFloat(
@@ -1136,7 +1186,6 @@ def build_html(
               )
             )
           : new Float32Array(totalVerts);
-        geom.setAttribute("aAlphaInterior", new THREE.BufferAttribute(alphaInterior, 1));
         geom.setAttribute("aSwayHeight", new THREE.BufferAttribute(swayHeight, 1));
 
         mat = new THREE.ShaderMaterial({{
@@ -1146,7 +1195,9 @@ def build_html(
             uMotionMask: {{ value: motionCtx.motionMaskTex }},
             uTime: motionCtx.timeUniform,
             uMotionGain: motionCtx.gainUniform,
-            uFogDrift: {{ value: isFarthest ? MOTION_CFG.fog_drift : 0.0 }},
+            uFogDrift: {{ value: MOTION_CFG.fog_drift }},
+            uIsFarthest: {{ value: isFarthest ? 1.0 : 0.0 }},
+            uFogColorSrgb: {{ value: motionCtx.fogColorSrgb }},
             uSway: {{ value: motionCtx.hasMask ? MOTION_CFG.sway : 0.0 }},
             uWater: {{ value: motionCtx.hasMask ? MOTION_CFG.water : 0.0 }},
             uHasMotionMask: {{ value: motionCtx.hasMask ? 1.0 : 0.0 }},
@@ -1175,6 +1226,96 @@ def build_html(
       const mesh = new THREE.Mesh(geom, mat);
       mesh.renderOrder = renderOrder;
       mesh.frustumCulled = false;
+
+      if (isPiecewise) {{
+        let maxPieceZ = 0.0;
+        for (let j = 0; j < gridH; j++) {{
+          const srcRow = j * gridW;
+          const extRow = (j + padY) * extW + padX;
+          for (let i = 0; i < gridW; i++) {{
+            if (!opaqueOrig[srcRow + i]) continue;
+            const raw = depthView.getUint16((srcRow + i) * 2, true);
+            if (raw === 0) continue;
+            const z = depths[extRow + i];
+            if (z > maxPieceZ) maxPieceZ = z;
+          }}
+        }}
+
+        if (maxPieceZ > 0.0) {{
+          const backingZ = maxPieceZ * 1.03;
+          const backPositions = new Float32Array(nVerts * 3);
+          for (let ej = 0; ej < extH; ej++) {{
+            const gj = ej - padY;
+            const vNorm = gj / (gridH - 1);
+            const v = vNorm * canvasH;
+            const dy = -(v - cy) / f;
+            const dstRow = ej * extW;
+            for (let ei = 0; ei < extW; ei++) {{
+              const gi = ei - padX;
+              const uNorm = gi / (gridW - 1);
+              const u = uNorm * canvasW;
+              const dx = (u - cx) / f;
+              const p3 = (dstRow + ei) * 3;
+              backPositions[p3] = dx * backingZ;
+              backPositions[p3 + 1] = dy * backingZ;
+              backPositions[p3 + 2] = -backingZ;
+            }}
+          }}
+
+          const backTempIndices = new Uint32Array(maxTris * 3);
+          let backCount = 0;
+          for (let j = 0; j < extH - 1; j++) {{
+            const row0 = j * extW;
+            const row1 = (j + 1) * extW;
+            for (let i = 0; i < extW - 1; i++) {{
+              const v00 = row0 + i;
+              const v10 = v00 + 1;
+              const v01 = row1 + i;
+              const v11 = v01 + 1;
+              if (!(opaqueExt[v00] || opaqueExt[v10] || opaqueExt[v01] || opaqueExt[v11])) {{
+                continue;
+              }}
+              backTempIndices[backCount++] = v00;
+              backTempIndices[backCount++] = v01;
+              backTempIndices[backCount++] = v10;
+              backTempIndices[backCount++] = v10;
+              backTempIndices[backCount++] = v01;
+              backTempIndices[backCount++] = v11;
+            }}
+          }}
+
+          if (backCount > 0) {{
+            const backGeom = new THREE.BufferGeometry();
+            backGeom.setAttribute("position", new THREE.BufferAttribute(backPositions, 3));
+            backGeom.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+            backGeom.setIndex(new THREE.BufferAttribute(backTempIndices.subarray(0, backCount), 1));
+
+            const blurCanvas = buildAlphaWeightedBlurCanvas(colorImg, alphaImg, 0.015);
+            const blurTex = makeTexture(blurCanvas, true, maxAniso);
+            blurTex.wrapS = THREE.MirroredRepeatWrapping;
+            blurTex.wrapT = THREE.MirroredRepeatWrapping;
+
+            const backMat = new THREE.MeshBasicMaterial({{
+              map: blurTex,
+              alphaMap: alphaTex,
+              alphaTest: 0.5,
+              side: THREE.DoubleSide,
+              depthTest: true,
+              depthWrite: true,
+            }});
+
+            const backingMesh = new THREE.Mesh(backGeom, backMat);
+            backingMesh.renderOrder = renderOrder;
+            backingMesh.frustumCulled = false;
+
+            const group = new THREE.Group();
+            group.add(mesh);
+            group.add(backingMesh);
+            return group;
+          }}
+        }}
+      }}
+
       return mesh;
     }}
 
@@ -1314,10 +1455,15 @@ def build_html(
       const scene = new THREE.Scene();
       const bg = PACK.background;
       const bgScale = Math.max(bg[0], bg[1], bg[2]) > 1.0 ? 1.0 / 255.0 : 1.0;
-      scene.background = new THREE.Color().setRGB(
+      const fogColorSrgb = new THREE.Vector3(
         bg[0] * bgScale,
         bg[1] * bgScale,
-        bg[2] * bgScale,
+        bg[2] * bgScale
+      );
+      scene.background = new THREE.Color().setRGB(
+        fogColorSrgb.x,
+        fogColorSrgb.y,
+        fogColorSrgb.z,
         THREE.SRGBColorSpace
       );
 
@@ -1384,6 +1530,7 @@ def build_html(
         hasMask: Boolean(motionMaskImg),
         motionMaskImg,
         motionMaskTex,
+        fogColorSrgb,
         timeUniform: sharedTimeUniform,
         gainUniform: sharedMotionGainUniform,
       }};
