@@ -53,7 +53,7 @@ def main():
     planp = W / "plan.json"
     if not planp.exists():
         t0 = time.time()
-        reply, _, cost, n = llm.call(llm.DIRECTOR, (P / "director_plan.md").read_text(), [("the photograph", photo), ("the wider canvas", W / "wide.png"), ("depth map of the canvas, white = near", W / "disp_wide.npy.png")], stage="photo_first", piece="plan")
+        reply, _, cost, n = llm.call(llm.DIRECTOR, (P / "director_plan.md").read_text(), [("the photograph", photo), ("the wider canvas", W / "wide.png"), ("depth map of the canvas, white = near", W / "disp_wide.png")], stage="photo_first", piece="plan")
         planp.write_text(json.dumps(jblock(reply), indent=1)); run.add("plan", "director", time.time() - t0, cost, n)
     plan = json.loads(planp.read_text()); st = {k: plan[k] for k in ("fov_deg", "near_m", "far_m", "bands", "orbit_deg")}; st["up_deg"] = 12
     statep = W / "state.json"; state = json.loads(statep.read_text()) if statep.exists() else {"history": [], "best": None}

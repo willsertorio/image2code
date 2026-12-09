@@ -6,5 +6,29 @@
   "cost": 0,
   "turn": null,
   "note": ""
+ },
+ {
+  "step": "outpaint",
+  "who": "image",
+  "seconds": 29.7,
+  "cost": 0.1392,
+  "turn": 232,
+  "note": ""
+ },
+ {
+  "step": "outpaint_merge",
+  "who": "tool",
+  "seconds": 2.6,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "depth_wide",
+  "who": "tool",
+  "seconds": 15.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
  }
 ]
