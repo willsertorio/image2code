@@ -97,6 +97,27 @@ sample8 = auto_sample("forest", "Pine forest", "Pine forest: one automatic run f
       {"step": "Four automatic correction rounds against the photo", "turns": 4, "tokens_in": 73704, "tokens_out": 50643, "tokens": 124347, "cost": 0.98, "time": "about 8 min"}],
      "total": {"step": "Total", "turns": 5, "tokens_in": 84919, "tokens_out": 61729, "tokens": 146648, "cost": 1.18, "time": "about 1 h 45 min"}})
 
+sample9 = auto_sample("forest-assets", "Pine forest", "Pine forest: every tree is modelled from code in Blender and reviewed by an automatic director against reference drawings; the forest is laid out in Blender, then exported with fog and colour matched to the photo",
+    "forest_assets.html", "The whole scene in one file: player code, nine tree models (three species, three shapes each) with near and far copies, about 8,200 placements, terrain",
+    [{"name": "Reference photo", "source": "", "licence": "Provided with the task"},
+     {"name": "Tree models: built from code for this sample", "source": "", "licence": "Generated for this sample"},
+     {"name": "Reference drawings, foliage and bark textures: drawn by an image model from the photo", "source": "", "licence": "Generated for this sample"},
+     {"name": "three.js r170 (loaded from jsDelivr)", "source": "https://threejs.org", "licence": "MIT"}],
+    {"rows": [
+      {"step": "Director: asset list and briefs from the photo", "turns": 1, "tokens_in": 2548, "tokens_out": 4704, "tokens": 7252, "cost": 0.10, "time": "52 s"},
+      {"step": "Image model: three reference drawings, six foliage and bark textures (9 images)", "turns": 9, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 1.25, "time": "2 min 39 s"},
+      {"step": "Coder: three tree scripts, five rounds each", "turns": 15, "tokens_in": 192622, "tokens_out": 197438, "tokens": 390060, "cost": 3.54, "time": "28 min 25 s"},
+      {"step": "Director: fifteen reviews of the tree renders", "turns": 15, "tokens_in": 151631, "tokens_out": 19831, "tokens": 171462, "cost": 1.00, "time": "4 min 21 s"},
+      {"step": "Director: layout brief and five reviews of the scene", "turns": 6, "tokens_in": 66809, "tokens_out": 11421, "tokens": 78230, "cost": 0.50, "time": "2 min 24 s"},
+      {"step": "Coder: scene layout script, five rounds", "turns": 5, "tokens_in": 99051, "tokens_out": 162791, "tokens": 261842, "cost": 2.74, "time": "23 min 09 s"},
+      dict(_none, step="Blender builds and review renders (no paid calls)", cost=0, time="30 min 12 s"),
+      {"step": "Not used: one extra layout round for composition, discarded because it scored lower", "turns": 4, "tokens_in": 102787, "tokens_out": 117256, "tokens": 220043, "cost": 0.72, "time": "15 min 04 s"}],
+     "total": {"step": "Total", "turns": 55, "tokens_in": 615448, "tokens_out": 513441, "tokens": 1128889, "cost": 9.85, "time": "1 h 47 min"}})
+_TECH = [(sample, "Photo-first", "Lighthouse"), (sample5, "Assets-first", "Lighthouse"), (sample9, "Assets-first", "Pine forest"),
+         (sample6, "Generated pieces", "Lighthouse"), (sample7, "Generated pieces", "Mountains"), (sample8, "Generated pieces", "Pine forest")]
+for _s, _t, _l in _TECH: _s["tech"] = _t; _s["label"] = _l
+_ALL = [x[0] for x in _TECH]
+
 overview = {"flows": [
   {"id": "photo-first", "name": "Photo-first", "lead": "The photo is turned into the scene: its depth gives the terrain, its pixels give the colour.", "steps": [
     {"t": "Photo", "d": "One reference photo."},
@@ -150,7 +171,6 @@ ul.learn { margin: 12px 0 0; padding-left: 18px; max-width: 72ch; color: var(--i
 <body>
 <nav class="side" aria-label="Pages">
   <a href="#overview" data-id="overview"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Overview</span></a>
-  <span class="group">Samples</span>
   <span id="menu" style="display:contents"></span>
 </nav>
 <main class="main"><article class="doc" id="page"></article></main>
@@ -161,7 +181,7 @@ const OVERVIEW = __OVERVIEW__;
 const ICON_BOX = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>';
 const ARROWS = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18-6-6 6-6"/><path d="m15 6 6 6-6 6"/></svg>';
 const menu = document.getElementById('menu'), page = document.getElementById('page');
-menu.innerHTML = SAMPLES.map(s => `<a href="#${s.id}" data-id="${s.id}">${ICON_BOX}<span>${s.menu}</span></a>`).join('');
+menu.innerHTML = [...new Set(SAMPLES.map(s => s.tech))].map(t => `<span class="group">${t}</span>` + SAMPLES.filter(s => s.tech === t).map(s => `<a href="#${s.id}" data-id="${s.id}" title="${t}: ${s.label}">${ICON_BOX}<span>${s.label}</span></a>`).join('')).join('');
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const host = u => u.replace(/^https?:\/\//, '').replace(/\/$/, '');
 const na = '<span class="na">–</span>';
@@ -196,7 +216,7 @@ function renderSample(s) {
   const total = s.files.filter(f => !f.nocount).reduce((a, f) => a + f.bytes, 0);
   page.className = 'doc wide';
   page.innerHTML = `
-    <header class="title-row"><div><h1>${esc(s.menu)}</h1><p class="note">${esc(s.sub.replace(/^[^:]+:\s*/, '').replace(/^./, c => c.toUpperCase()))}</p>${s.rubric.length ? `<div class="label">${s.rubric.length} criteria</div>` : ''}</div></header>
+    <header class="title-row"><div><div class="label">${esc(s.tech)}</div><h1>${esc(s.label)}</h1><p class="note">${esc(s.sub.replace(/^[^:]+:\s*/, '').replace(/^./, c => c.toUpperCase()))}</p>${s.rubric.length ? `<div class="label">${s.rubric.length} criteria</div>` : ''}</div></header>
     <section id="compare">${s.model ? `<div class="compare">${pane('Model version', s.model)}${pane('Redesign', s.redesign)}</div>` : pane('3D scene', s.redesign)}</section>
     <section>
       <h2>Reference vs render</h2>
@@ -260,7 +280,7 @@ function route() {
   const id = location.hash.slice(1) || 'overview';
   const s = SAMPLES.find(x => x.id === id);
   document.querySelectorAll('nav.side a').forEach(a => a.dataset.id === (s ? s.id : 'overview') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-  document.title = 'Image2Code: ' + (s ? s.name + ', ' + s.menu : 'Overview');
+  document.title = 'Image2Code: ' + (s ? s.tech + ', ' + s.label : 'Overview');
   s ? renderSample(s) : renderOverview(); scrollTo(0, 0);
 }
 addEventListener('hashchange', route); route();
@@ -269,10 +289,10 @@ addEventListener('hashchange', route); route();
 </html>
 '''
 import os
-for _s in (sample, sample5, sample6, sample7, sample8):   # version the scene files so browsers do not show a stale cached copy
+for _s in _ALL:   # version the scene files so browsers do not show a stale cached copy
     for _k in ("model", "redesign"):
         if not _s[_k]: continue
         _s[_k] = _s[_k].split("?")[0] + "?v=" + str(int(os.path.getmtime(HERE / _s[_k].split("?")[0])))
-html = html.replace("__OVERVIEW__", json.dumps(overview, ensure_ascii=False)).replace("__STYLE__", style).replace("__SAMPLE__", json.dumps([sample, sample5, sample6, sample7, sample8], ensure_ascii=False).replace("</", "<\\/"))
+html = html.replace("__OVERVIEW__", json.dumps(overview, ensure_ascii=False)).replace("__STYLE__", style).replace("__SAMPLE__", json.dumps(_ALL, ensure_ascii=False).replace("</", "<\\/"))
 (HERE / "index.html").write_text(html, encoding="utf-8")
 print("wrote index.html", len(html), "criteria", len(rubric))
