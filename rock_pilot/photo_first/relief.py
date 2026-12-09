@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Relief-layers pipeline CLI: canvas, merge, depth, split, pack, motionmask."""
+"""Relief-layers pipeline CLI: canvas, merge, depth, geometry, split, pack, motionmask."""
 
 from __future__ import annotations
 
@@ -663,6 +663,153 @@ def cmd_depth(args: argparse.Namespace) -> None:
     print(
         f"[depth] {orig_w}x{orig_h} (net {in_w}x{in_h}) "
         f"min={d_min:.4f} max={d_max:.4f} time={elapsed:.2f}s"
+    )
+
+
+def cmd_geometry(args: argparse.Namespace) -> None:
+    import onnxruntime as ort
+    from scipy.optimize import least_squares
+
+    t0 = time.perf_counter()
+    img_path = Path(args.image)
+    out_npy = Path(args.out)
+    model_path = Path(args.model)
+
+    rgb = _load_rgb(img_path)
+    orig_h, orig_w = rgb.shape[:2]
+
+    scale = float(args.long_side) / max(orig_w, orig_h)
+    in_w = max(14, int(round((orig_w * scale) / 14.0)) * 14)
+    in_h = max(14, int(round((orig_h * scale) / 14.0)) * 14)
+
+    resized = np.asarray(
+        Image.fromarray(rgb, mode="RGB").resize((in_w, in_h), Image.Resampling.LANCZOS),
+        dtype=np.float32,
+    ) / 255.0
+    x = np.ascontiguousarray(np.transpose(resized, (2, 0, 1))[None, ...], dtype=np.float32)
+    num_tokens = np.array(int(args.tokens), dtype=np.int64)
+
+    sess = ort.InferenceSession(str(model_path), providers=["CPUExecutionProvider"])
+    out_names = [o.name for o in sess.get_outputs()]
+    raw_outs = sess.run(out_names, {"image": x, "num_tokens": num_tokens})
+    out_map = dict(zip(out_names, raw_outs))
+
+    points = np.asarray(out_map["points"][0], dtype=np.float64)
+    mask_net = np.asarray(out_map["mask"][0], dtype=np.float32)
+    metric_scale = float(np.squeeze(out_map["metric_scale"]))
+
+    mh, mw = points.shape[:2]
+    a = mw / float(mh)
+    d = math.sqrt(a * a + 1.0)
+    u_lin = ((np.arange(mw, dtype=np.float64) + 0.5) / mw * 2.0 - 1.0) * (a / d)
+    v_lin = ((np.arange(mh, dtype=np.float64) + 0.5) / mh * 2.0 - 1.0) * (1.0 / d)
+    u_grid, v_grid = np.meshgrid(u_lin, v_lin)
+
+    valid_net = (
+        (mask_net > 0.5)
+        & np.isfinite(points[:, :, 0])
+        & np.isfinite(points[:, :, 1])
+        & np.isfinite(points[:, :, 2])
+    )
+    valid_idx = np.flatnonzero(valid_net)
+    if valid_idx.size == 0:
+        raise RuntimeError("MoGe-2 predicted no valid pixels")
+
+    rng = np.random.default_rng(0)
+    n_sample = min(valid_idx.size, max(1, int(round(0.02 * valid_idx.size))))
+    sample_idx = rng.choice(valid_idx, size=n_sample, replace=False)
+
+    px = points[:, :, 0].ravel()[sample_idx]
+    py = points[:, :, 1].ravel()[sample_idx]
+    pz = points[:, :, 2].ravel()[sample_idx]
+    pu = u_grid.ravel()[sample_idx]
+    pv = v_grid.ravel()[sample_idx]
+
+    s_min = float(-np.min(pz)) + 1e-4
+    s0 = max(0.0, s_min + 0.1)
+
+    def _focal_for_shift(s_val: float) -> tuple[float, np.ndarray, np.ndarray]:
+        inv_zs = 1.0 / (pz + s_val)
+        rx = px * inv_zs
+        ry = py * inv_zs
+        denom = float(np.sum(rx * rx + ry * ry))
+        f_val = float(np.sum(rx * pu + ry * pv) / denom) if denom > 1e-12 else 1.0
+        return f_val, rx, ry
+
+    def _residuals(params: np.ndarray) -> np.ndarray:
+        f_val, rx, ry = _focal_for_shift(float(params[0]))
+        return np.concatenate([f_val * rx - pu, f_val * ry - pv])
+
+    opt = least_squares(
+        _residuals,
+        x0=np.array([s0], dtype=np.float64),
+        bounds=(np.array([s_min], dtype=np.float64), np.array([np.inf], dtype=np.float64)),
+        loss="soft_l1",
+        f_scale=0.01,
+    )
+    shift = float(opt.x[0])
+    f_norm, _, _ = _focal_for_shift(shift)
+    if f_norm <= 0.0:
+        raise RuntimeError(f"Non-positive recovered focal length: {f_norm}")
+
+    f_px = float(f_norm * math.hypot(orig_w, orig_h) / 2.0)
+    fov_x_deg = float(math.degrees(2.0 * math.atan(orig_w / (2.0 * f_px))))
+
+    z_m_net = ((points[:, :, 2] + shift) * metric_scale).astype(np.float32)
+    z_m = cv2.resize(z_m_net, (orig_w, orig_h), interpolation=cv2.INTER_LINEAR).astype(
+        np.float32
+    )
+    mask_full = (
+        cv2.resize(mask_net, (orig_w, orig_h), interpolation=cv2.INTER_LINEAR) > 0.5
+    )
+
+    z_m = np.maximum(z_m, np.float32(0.05))
+    inv_depth = np.zeros((orig_h, orig_w), dtype=np.float32)
+    inv_depth[mask_full] = (1.0 / z_m[mask_full]).astype(np.float32)
+
+    out_npy.parent.mkdir(parents=True, exist_ok=True)
+    np.save(out_npy, inv_depth)
+
+    p995 = float(np.percentile(inv_depth, 99.5))
+    if p995 > 0.0:
+        vis = np.clip(inv_depth / p995, 0.0, 1.0)
+    else:
+        vis = np.zeros_like(inv_depth)
+    vis_u8 = np.clip(np.round(vis * 255.0), 0, 255).astype(np.uint8)
+    _save_gray(out_npy.with_suffix(".png"), vis_u8)
+
+    valid_frac = float(np.mean(mask_full))
+    if np.any(mask_full):
+        pcts = np.percentile(z_m[mask_full], [1, 10, 50, 90, 99])
+        depth_pcts = {
+            "1": float(pcts[0]),
+            "10": float(pcts[1]),
+            "50": float(pcts[2]),
+            "90": float(pcts[3]),
+            "99": float(pcts[4]),
+        }
+    else:
+        depth_pcts = {"1": 0.0, "10": 0.0, "50": 0.0, "90": 0.0, "99": 0.0}
+
+    meta = {
+        "f_px": f_px,
+        "fov_x_deg": fov_x_deg,
+        "metric_scale": metric_scale,
+        "shift": shift,
+        "valid_frac": valid_frac,
+        "depth_m_percentiles": depth_pcts,
+    }
+    out_npy.with_suffix(".json").write_text(
+        json.dumps(meta, indent=2) + "\n", encoding="utf-8"
+    )
+
+    elapsed = time.perf_counter() - t0
+    print(
+        f"[geometry] {orig_w}x{orig_h} (net {in_w}x{in_h}) "
+        f"f_px={f_px:.2f} fov_x_deg={fov_x_deg:.2f} valid_frac={valid_frac:.4f} "
+        f"depth_m(p1/10/50/90/99)="
+        f"{depth_pcts['1']:.2f}/{depth_pcts['10']:.2f}/{depth_pcts['50']:.2f}/"
+        f"{depth_pcts['90']:.2f}/{depth_pcts['99']:.2f} time={elapsed:.2f}s"
     )
 
 
@@ -1530,6 +1677,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_depth.add_argument("--model", required=True, help="Path to ONNX model.")
     p_depth.add_argument("--long-side", type=int, default=1036)
     p_depth.set_defaults(func=cmd_depth)
+
+    p_geom = sub.add_parser("geometry", help="Run MoGe-2 ONNX model for metric inverse depth.")
+    p_geom.add_argument("image", help="Input RGB image.")
+    p_geom.add_argument("out", help="Output .npy path.")
+    p_geom.add_argument("--model", required=True, help="Path to MoGe-2 ONNX model.")
+    p_geom.add_argument("--long-side", type=int, default=1036)
+    p_geom.add_argument("--tokens", type=int, default=2500)
+    p_geom.set_defaults(func=cmd_geometry)
 
     p_split = sub.add_parser("split", help="Segment sky and land depth bands.")
     p_split.add_argument("work", help="Working directory.")

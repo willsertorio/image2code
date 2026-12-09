@@ -3,24 +3,27 @@
   0.12,
   0.09,
   0.88,
-  0.89
+  0.85
  ],
- "fov_deg": 35,
- "relief": 0.5,
- "bands": 2,
+ "subject": [
+  0.72,
+  0.5
+ ],
+ "bands": 3,
  "style": "solid",
  "sky": true,
- "orbit_deg": 25,
- "up_deg": 8,
+ "orbit_deg": 10,
+ "up_deg": 3,
  "note": [
-  "band 0: the large near boulders along the bottom and left (the rounded orange boulders, the upright block at bottom centre, the dark wet rocks by the water at bottom right). Nothing needs to be painted in front of it.",
-  "band 1: the cracked granite slabs of the middle ground rising to the knoll on the right, with the white lighthouse and its red lantern, the small shed, the two people and the far ridge with dry grass on the left. BEHIND the near boulders paint more of the same cracked, warm-lit granite slabs and crevices continuing downward. No lighthouse, no people, no sky in the painted area."
+  "band 0: the nearest large rounded granite boulders at the left and along the bottom edge. Nothing is painted behind this band's own picture; keep the boulder silhouettes crisp.",
+  "band 1: the middle field of cracked, sloping granite slabs running across the centre. Behind what band 0 hides, paint more of the same warm fractured granite slabs and crevices in sunset light, with no boulder ghosts and no lighthouse.",
+  "band 2: the far rocky knoll with the white lighthouse, red lantern, small annex and two tiny figures, plus the distant ridge with dry grass on the left horizon. Behind what the nearer rocks hide, continue the knoll's smooth pale granite with dark cracks and patches of dry grass down and to the sides; do not add buildings or people. Behind everything is a clean, cloudless pastel sunset sky (mauve at the top to peach-orange at the horizon) with no ghost of the tower."
  ],
  "motion": {
-  "sky_drift": 0.2,
+  "sky_drift": 0.15,
   "fog_drift": 0,
   "sway": 0.15,
-  "water": 0.3
+  "water": 0
  },
- "reason": "The only clear occlusion is the near boulders in front of the continuous granite slope that carries the lighthouse, so two solid bands with moderate relief keep the tower's straight edges on one unbroken surface against the separate sky layer. The crop keeps the lighthouse and the rock sweep with real picture on all sides; the sky has no clouds and the water lies below the crop, so motion stays minimal."
+ "reason": "The lighthouse knoll, the mid slabs and the near boulders are three clearly occluding depth groups, so each gets its own solid band with the sky as the far layer, and the orbit pivots on the tower base so the tower stays rigid while the near boulders slide. The crop keeps the tower with headroom and the foreground boulders with real picture on all sides; the sliver of water in the bottom-right corner falls outside it, so water is 0 and only a faint sky drift and grass sway are used."
 }
