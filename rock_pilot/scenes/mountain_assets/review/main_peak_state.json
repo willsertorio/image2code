@@ -1,0 +1,23 @@
+{
+ "round": 1,
+ "history": [
+  {
+   "pass": false,
+   "score": 3,
+   "seen": "The model reads as a snow-covered cake: a rounded-rectangle plateau standing on a tall vertical grey wall that runs around the whole footprint, with a low, blunt summit bump and a few radial streaks of rock painted on otherwise uniform snow. The toothy left ridge is a row of tiny bumps, there is no dark steep right face, and the close view shows a blocky, low-resolution mesh with pixelated rock colour.",
+   "corrections": [
+    "Remove the vertical base wall/skirt entirely. The heightfield must fall naturally to 0 m at the footprint edge over the outer 300-500 m on all sides, with an irregular, non-rectangular outline. Do not offset the whole surface upward; the base terrain should sit at 0-300 m, not on a 500 m plinth.",
+    "Rebuild the large form from the ridge lines instead of a plateau. Put the summit at (X +250, Z +200, 1100 m) and make the terrain between the ridges drop away steeply, so that 400 m to either side of any crest the ground is at least 300 m lower. The front-left ridge should fall at 35 deg to the 800 m notch at X -500 with a slightly concave skyline. The right ridge should fall at 50 deg to 500 m at X +900. The rear ridge should fade to 400 m at the back edge. From the front, the summit pyramid should occupy the upper 500 m of the silhouette as a clean triangle.",
+    "Make the left-ridge teeth real. Add 4 sharp rocky pinnacles at X -700, -820, -940 and -1060 m, at heights 860, 830, 870 and 820 m, each with 40-70 m of prominence above the cols between them and side slopes of 55-65 deg. Then drop the ridge to 600 m, add a rocky spur at X -1550 m (700 m), and fall to 300 m at the left edge. Paint all of these #6e6862 / #4a4642.",
+    "Create the dark right face. From the summit, the front-centre-to-right sector down to 500 m should be a 45-55 deg face painted rock (#4a4642 base), cut by 5 vertical ribs spaced about 90 m apart and standing 15-25 m proud, with gullies #3a3734 between them. Add the 30 m shoulder bump 40 m below the summit on the right ridge. Keep the front-left face smooth and bright snow #f3f5f9.",
+    "Increase the heightfield resolution to about 3 m grid spacing (at least 1000x750 vertices), so that rock/snow boundaries and edges are not blocky. Replace the radial streak painting with a slope-based mask: rock above 45 deg, snow below 40 deg. Add stepped cliff bands 20-40 m tall at heights 400-600 m with flat, snow-covered ledges between them. Add 30 m snow couloirs at X 0 and X +450 m, and the forward rock rib at X -200 m, 350 m height, with a dark gully on its right side."
+   ],
+   "round": 1
+  }
+ ],
+ "passed": false,
+ "best": {
+  "round": 1,
+  "score": 3
+ }
+}

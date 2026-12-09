@@ -1,0 +1,50 @@
+[
+ {
+  "step": "plan",
+  "who": "director",
+  "seconds": 59.7,
+  "cost": 0.1252,
+  "turn": 162,
+  "note": ""
+ },
+ {
+  "step": "main_peak_ref",
+  "who": "image",
+  "seconds": 16.4,
+  "cost": 0.1388,
+  "turn": 163,
+  "note": ""
+ },
+ {
+  "step": "main_peak_r1",
+  "who": "neon",
+  "seconds": 144.9,
+  "cost": 0.2302,
+  "turn": 164,
+  "note": ""
+ },
+ {
+  "step": "main_peak_r1_build",
+  "who": "blender",
+  "seconds": 2.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "main_peak_r1_turntable",
+  "who": "blender",
+  "seconds": 12.9,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "main_peak_review1",
+  "who": "director",
+  "seconds": 18.1,
+  "cost": 0.0601,
+  "turn": 165,
+  "note": "score 3 pass False"
+ }
+]
