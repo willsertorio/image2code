@@ -1,0 +1,53 @@
+{
+ "n": 301,
+ "role": "steer",
+ "stage": "photo_steer",
+ "piece": "motion2",
+ "started_at": "2026-12-09T18:50:00Z",
+ "ended_at": "2026-12-09T18:50:07Z",
+ "seconds": 6.5,
+ "model": "anthropic/claude-opus-5.5",
+ "prompt": "The still scene is accepted. Now the soft motion. You see the photo view at two moments 2.5 seconds apart, and a picture of where they differ (difference amplified 8 times; black = nothing moved).\n\nMotion strengths used: {\"sky_drift\": 0.3}\nMask fractions: [motionmask] water=0.0000 veg=0.0181 sky=0.5829\n\nJudge: does only the right material move (sky, fog, vegetation, water), is anything solid moving that should not (rock, buildings, people), and is the amount subtle (visible on a second look, never wobbling)? You may adjust the strengths once.\n\n```json\n{\"ok\": true, \"seen\": \"what moves and where\", \"motion\": {\"sky_drift\": 0, \"fog_drift\": 0, \"sway\": 0, \"water\": 0}}\n```\n",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "photo view at t = 0",
+   "file": "/home/user/image2code/rock_pilot/scenes/lighthouse_photo/relief/shots/motion2/photo_t0.jpg"
+  },
+  {
+   "type": "image",
+   "label": "photo view at t = 2.5 s",
+   "file": "/home/user/image2code/rock_pilot/scenes/lighthouse_photo/relief/shots/motion2/photo_t1.jpg"
+  },
+  {
+   "type": "image",
+   "label": "difference, amplified 8 times",
+   "file": "/home/user/image2code/rock_pilot/scenes/lighthouse_photo/relief/shots/motion2/diff.jpg"
+  }
+ ],
+ "model_reply": "```json\n{\"ok\": true, \"seen\": \"Only the sky moves: faint, even shimmer across the cloudless gradient, visible only in the 8x difference. The lighthouse, its lantern, the people and all of the rock stay fully black in the difference, with no halo or creep along the silhouettes. The sky has no clouds, so the drift stays very subtle, as intended. The vegetation mask (1.8%) covers only small dry grass tufts between the rocks. Swaying them would risk moving the rock edges for little gain, so sway stays off. No water or fog is in the photograph.\", \"motion\": {\"sky_drift\": 0.3, \"fog_drift\": 0, \"sway\": 0, \"water\": 0}}\n```",
+ "usage": {
+  "prompt_tokens": 5155,
+  "completion_tokens": 436,
+  "total_tokens": 5591,
+  "cost": 0.02934,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.02934,
+   "upstream_inference_prompt_cost": 0.02062,
+   "upstream_inference_completions_cost": 0.00872
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 200,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.02934
+}
