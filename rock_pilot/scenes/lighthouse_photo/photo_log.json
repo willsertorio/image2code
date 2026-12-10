@@ -1008,5 +1008,103 @@
   "cost": 0,
   "turn": null,
   "note": ""
+ },
+ {
+  "step": "shots_s1",
+  "who": "tool",
+  "seconds": 91.2,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "steer1",
+  "who": "steer",
+  "seconds": 72.1,
+  "cost": 0.4498,
+  "turn": 525,
+  "note": "",
+  "tokens_in": 26117,
+  "tokens_out": 6021
+ },
+ {
+  "step": "split_s2",
+  "who": "tool",
+  "seconds": 3.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "behind_band2_s2",
+  "who": "image",
+  "seconds": 23.5,
+  "cost": 0.1399,
+  "turn": 526,
+  "note": ""
+ },
+ {
+  "step": "behind_band2_s2_merge",
+  "who": "tool",
+  "seconds": 2.2,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "behind_band1_s2",
+  "who": "image",
+  "seconds": 26.6,
+  "cost": 0.1392,
+  "turn": 527,
+  "note": ""
+ },
+ {
+  "step": "behind_band1_s2_merge",
+  "who": "tool",
+  "seconds": 2.6,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "behind_band3_s2",
+  "who": "image",
+  "seconds": 32.9,
+  "cost": 0.1388,
+  "turn": 528,
+  "note": ""
+ },
+ {
+  "step": "behind_band3_s2_merge",
+  "who": "tool",
+  "seconds": 2.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "depth_band1_s2",
+  "who": "tool",
+  "seconds": 13.0,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "depth_band2_s2",
+  "who": "tool",
+  "seconds": 11.8,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "depth_band3_s2",
+  "who": "tool",
+  "seconds": 12.5,
+  "cost": 0,
+  "turn": null,
+  "note": ""
  }
 ]

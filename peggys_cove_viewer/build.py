@@ -270,10 +270,19 @@ sample21["costs"] = {"rows": _r, "total": _tot(_r, "31 min")}
 _P_LIB = "A library reading room in daytime with two rows of tall dark-wood bookshelves filled with coloured book spines, a long oak table between them with four green-shaded brass lamps, wooden chairs, and a tall arched window at the far end sending a beam of sunlight onto the chequered floor."
 _P_ISL = "A floating island in a sunset sky with a grassy top, a small stone tower with a conical purple roof, a twisted tree, and a waterfall pouring off the edge into the clouds below; two smaller rock fragments float nearby, linked to it by a rope bridge. Warm light from the low sun on the right."
 sample19["prompt"] = _P_LIB; sample20["prompt"] = sample21["prompt"] = _P_ISL
+sample22 = auto_sample("library-pieces", "", "", "library_pieces.html", "The whole scene in one file: player code, meshes and textures for the bookcases, table, chairs, lamps and window", [_src_gen, _src_mesh, _src_three], None)
+_r = [_img0, dict(_none, step="First build, coder: the scene plan and 2 correction rounds (result rejected: camera on the table, no bookshelves)", turns=3, cost=3.67, time="13 min 02 s"),
+    dict(_none, step="First build, cutouts and 3D generator: 7 pieces", turns=7, cost=9.24, time="9 min 40 s"),
+    dict(_none, step="Correction loop, steering model: 7 reviews (score from 2 to 7.5 out of 10)", turns=7, cost=1.57, time="5 min 02 s"),
+    dict(_none, step="Correction loop, coder: 6 changes asked for by the steering model (camera pose, bookcases, chequered floor, light)", turns=7, cost=2.61, time="19 min 08 s"),
+    dict(_none, step="Correction loop, cutouts and 3D generator: new pieces", turns=7, cost=1.68, time="included below"),
+    dict(_none, step="Pages and screenshots (no paid calls)", cost=0, time="about 21 min"), _dir(1.50)]
+sample22["costs"] = {"rows": _r, "total": _tot(_r, "1 h 10 min")}
+sample22["prompt"] = _P_LIB
 _TECH = [(sample, "Photo-first", "Lighthouse"), (sample5, "Assets-first", "Lighthouse"), (sample9, "Assets-first", "Pine forest"), (sample10, "Assets-first", "Mountains"),
          (sample13, "Photo layers", "Lighthouse"), (sample11, "Photo layers", "Mountains"), (sample12, "Photo layers", "Pine forest"), (sample17, "Photo layers", "Auditorium"), (sample14, "Video layers", "River"), (sample16, "Video layers", "Wind farm"), (sample15, "Manual build", "Wind farm"),
          (sample6, "Generated pieces", "Lighthouse"), (sample7, "Generated pieces", "Mountains"), (sample8, "Generated pieces", "Pine forest"), (sample18, "Generated pieces", "Auditorium"),
-         (sample19, "Photo layers", "Library"), (sample20, "Photo layers", "Floating island"), (sample21, "Generated pieces", "Floating island")]
+         (sample19, "Photo layers", "Library"), (sample20, "Photo layers", "Floating island"), (sample22, "Generated pieces", "Library"), (sample21, "Generated pieces", "Floating island")]
 _CAT = {"Video layers": "Video2Code", "Manual build": "Video2Code"}
 for _s, _t, _l in _TECH: _s["tech"] = _t; _s["label"] = _l; _s["cat"] = "Text2Code" if _s.get("prompt") else _CAT.get(_t, "Image2Code")
 _ALL = [x[0] for x in _TECH]

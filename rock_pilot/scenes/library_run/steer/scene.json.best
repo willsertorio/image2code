@@ -1,9 +1,9 @@
 {
   "photo": "photo.png",
   "camera": {
-    "position": [0.0, 1.35, -1.85],
-    "target": [0.0, 0.85, -5.85],
-    "fov": 75
+    "position": [0.0, 1.55, -2.5],
+    "target": [0.0, 0.55, -6.5],
+    "fov": 81
   },
   "sun": {
     "azimuth_deg": -20,
@@ -12,15 +12,15 @@
   },
   "exposure": 1.0,
   "lighting": {
-    "ambient": 0.4,
+    "ambient": 0.2,
     "exposure": 1.0
   },
   "sea": false,
   "terrain": {
     "pattern": {
       "type": "checker",
-      "tile": 0.24,
-      "colors": ["#23262b", "#cfc8b8"],
+      "tile": 0.14,
+      "colors": ["#30343e", "#b3ab99"],
       "rotation_deg": 45,
       "roughness": 0.82
     }
@@ -31,34 +31,34 @@
     "height_m": 5.5,
     "floor": "#5a5852",
     "floor_texture": "meshes/floor_tiles.jpg",
-    "floor_tile_m": 1.28,
-    "walls": "#967f66",
-    "ceiling": "#7d6a54",
-    "ambient": 0.1,
+    "floor_tile_m": 0.64,
+    "walls": "#7c6852",
+    "ceiling": "#665643",
+    "ambient": 0.06,
     "floor_rise_per_m": 0.0,
     "lights": [
       {
-        "pos": [-0.2, 2.6, -7.85],
+        "pos": [0.0, 3.4, -6.2],
         "color": "#fffdf5",
-        "intensity": 4.2,
+        "intensity": 2.8,
         "range_m": 16
       },
       {
-        "pos": [0.85, 1.5, -4.8],
+        "pos": [0.75, 2.1, -4.6],
         "color": "#ffd9a3",
-        "intensity": 1.5,
-        "range_m": 8
+        "intensity": 0.9,
+        "range_m": 7
       },
       {
         "pos": [1.25, 0.85, -3.1],
         "color": "#ffd499",
-        "intensity": 1.0,
+        "intensity": 0.6,
         "range_m": 5
       },
       {
         "pos": [0.0, 3.8, -2.0],
         "color": "#d9b88c",
-        "intensity": 0.2,
+        "intensity": 0.12,
         "range_m": 12
       }
     ]
@@ -131,8 +131,8 @@
       "yaw_deg": 0,
       "glow": {
         "color": [1.0, 0.98, 0.92],
-        "intensity": 3,
-        "threshold": 0.35
+        "intensity": 6.5,
+        "threshold": 0.22
       }
     },
     {
@@ -382,10 +382,10 @@
       "rows": 1,
       "per_row": 5,
       "row_gap_m": 1.0,
-      "seat_gap_m": 0.64,
-      "origin": [-0.78, -4.65],
+      "seat_gap_m": 0.44,
+      "origin": [-0.52, -4.65],
       "row_dir_deg": 90,
-      "face_deg": 270,
+      "face_deg": 90,
       "aisles_after": [],
       "aisle_m": 0.0,
       "curve_m": 0.0,
@@ -400,10 +400,10 @@
       "rows": 1,
       "per_row": 5,
       "row_gap_m": 1.0,
-      "seat_gap_m": 0.64,
-      "origin": [0.78, -4.65],
+      "seat_gap_m": 0.44,
+      "origin": [0.52, -4.65],
       "row_dir_deg": 90,
-      "face_deg": 90,
+      "face_deg": 270,
       "aisles_after": [],
       "aisle_m": 0.0,
       "curve_m": 0.0,

@@ -30,18 +30,13 @@
   "step 8: settings {\"bands\": 4, \"style\": \"solid\", \"orbit_deg\": 10, \"up_deg\": 3}; score 5; worst: Higher view: pale fur fringes along every near band's top edge and a ragged, spiky ridge top against the sky. Next is the full right view, with its notched tower edge and smeared lower-left foreground.; action: {\"do\": \"settings\", \"settings\": {\"orbit_deg\": 7, \"up_deg\": 0}}",
   "step 9: settings {\"bands\": 4, \"style\": \"solid\", \"orbit_deg\": 7, \"up_deg\": 0}; score 5; worst: Right views: pale, sky-coloured patches and stretched whitish blocks in the lower-left foreground rock, where the near boulders slide away and uncover unpainted or smeared surface (feedback item 2, with fill-type gaps).; action: {\"do\": \"settings\", \"settings\": {\"orbit_deg\": 6}}",
   "step 10: settings {\"bands\": 4, \"style\": \"solid\", \"orbit_deg\": 6, \"up_deg\": 0}; score 5; worst: Right views: pale stretched streaks and sky-coloured patches on the lower-left foreground rock where the near boulders slide away. This is feedback item 2 and it is still visible.; action: {\"do\": \"accept\"}",
-  "motion 1: {\"ok\": false, \"seen\": \"The motion itself is fine, but I am not accepting the scene: the client's feedback flaws only show in orbited views, and neither these two photo-view frames nor a motion setting can show or fix them. Motion: only a faint shimmer across the cloudless sky, a thin line of sway in the grass on the left ridge (around y 490-520), and a small patch in the grassy cracks on the rock right of the tower base (around x 980-1050, y 470-580). The tower, shed, people and foreground boulders are fully black in the difference, so nothing solid moves, and the amount is subtle with no wobb"
+  "motion 1: {\"ok\": false, \"seen\": \"The motion itself is fine, but I am not accepting the scene: the client's feedback flaws only show in orbited views, and neither these two photo-view frames nor a motion setting can show or fix them. Motion: only a faint shimmer across the cloudless sky, a thin line of sway in the grass on the left ridge (around y 490-520), and a small patch in the grassy cracks on the rock right of the tower base (around x 980-1050, y 470-580). The tower, shed, people and foreground boulders are fully black in the difference, so nothing solid moves, and the amount is subtle with no wobb",
+  "step 1: settings {\"bands\": 3, \"style\": \"solid\", \"orbit_deg\": 10, \"up_deg\": 3}; score 4; worst: Higher view: pale fur fringes along the top edges of the near rock bands. Next are the striped streaks on the foreground rock at full right (feedback item 2) and the tower sharing a band with the rock crest, which smears its base (feedback 1a, 1c, 3b).; action: {\"do\": \"settings\", \"settings\": {\"bands\": 4, \"up_deg\": 0, \"orbit_deg\": 8}}"
  ],
  "settings": {
-  "bands": 4,
+  "bands": 3,
   "style": "solid",
   "orbit_deg": 10,
   "up_deg": 3
- },
- "motion": {
-  "sky_drift": 0.15,
-  "sway": 0.15
- },
- "spent": 8.5309,
- "viewer": "/home/user/image2code/rock_pilot/scenes/lighthouse_photo/out/lighthouse_photo_20261210_2132.html"
+ }
 }
