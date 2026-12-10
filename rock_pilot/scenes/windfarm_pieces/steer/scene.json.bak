@@ -10,22 +10,23 @@
   "vfov_deg": 36
  },
  "sun": {
-  "azimuth_deg": -120,
-  "elevation_deg": 45
+  "azimuth_deg": 115,
+  "elevation_deg": 55,
+  "color": "#e8ecf0"
  },
- "exposure": 0.9,
+ "exposure": 0.85,
  "sky": {
   "mode": "hdri",
   "file": "meshes/sky.jpg",
   "rotation_deg": -60,
-  "intensity": 1.1,
-  "color": "#c4d2e0",
-  "density": 0.00038
+  "intensity": 1.45,
+  "color": "#cfd6dc",
+  "density": 0.00018
  },
  "sea": true,
- "sea_level_m": 27,
+ "sea_level_m": 37,
  "terrain": {
-  "color": "#27331e",
+  "color": "#2b3320",
   "texture": "meshes/heath.jpg",
   "tile_m": 90,
   "bump": 1.0,
@@ -37,21 +38,21 @@
    3600,
    -5400
   ],
-  "y_at_near": 15,
-  "rise_per_m": 0.009,
-  "cross_rise_per_m": 0.036,
-  "noise_m": 11,
+  "y_at_near": 11,
+  "rise_per_m": 0.01,
+  "cross_rise_per_m": 0.05,
+  "noise_m": 9,
   "seed": 7,
   "cover": {
    "kind": "shrubs",
-   "size": 3.0,
-   "height": 1.5,
+   "size": 2.5,
+   "height": 1.3,
    "colors": [
-    "#1e2816",
-    "#2c3720",
-    "#3b4729",
-    "#4f5b34",
-    "#687345"
+    "#1f2618",
+    "#2b3320",
+    "#3a4229",
+    "#4c5234",
+    "#636744"
    ],
    "coverage": 1
   }
