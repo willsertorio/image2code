@@ -48,5 +48,37 @@
   "cost": 0,
   "turn": null,
   "note": ""
+ },
+ {
+  "step": "behind_band2_s1",
+  "who": "image",
+  "seconds": 28.1,
+  "cost": 0.1396,
+  "turn": 467,
+  "note": ""
+ },
+ {
+  "step": "behind_band1_s1",
+  "who": "image",
+  "seconds": 28.6,
+  "cost": 0.1388,
+  "turn": 468,
+  "note": ""
+ },
+ {
+  "step": "behind_band2_s1_merge",
+  "who": "tool",
+  "seconds": 2.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "behind_band1_s1_merge",
+  "who": "tool",
+  "seconds": 2.5,
+  "cost": 0,
+  "turn": null,
+  "note": ""
  }
 ]
