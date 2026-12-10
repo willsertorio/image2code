@@ -214,8 +214,21 @@ sample15["name"] = "Built by hand from one video"
 sample15["ref_video"] = "samples/windfarm_original"; sample15["ref_video_page"] = "https://commons.wikimedia.org/wiki/File:Albany_Wind_Farm,_September_2026.webm"
 sample13["model"] = "samples/model.html"
 sample14["ref_video"] = "samples/molalla_video/clip"; sample14["ref_video_page"] = "https://archive.org/details/Flickr-43416061480"
+sample16 = auto_sample("windfarm-video", "Wind farm (video)", "Wind farm: the same clip as the manual build, run through the automatic video pipeline",
+    "windfarm_video/index.html", "The page; beside it the clip (two formats, 3.2 and 2.3 MB) and three depth files (6.6 MB each)",
+    [{"name": "Source video: Albany Wind Farm, September 2026, by Aliceinthealice (first 10 seconds)", "source": "https://commons.wikimedia.org/wiki/File:Albany_Wind_Farm,_September_2026.webm", "licence": "CC0 1.0"},
+     {"name": "Geometry (distances and lens): MoGe-2, run locally", "source": "https://github.com/microsoft/MoGe", "licence": "MIT"},
+     {"name": "three.js r170 (loaded from jsDelivr)", "source": "https://threejs.org", "licence": "MIT"}],
+    {"rows": [
+      dict(_none, step="First build with the existing pipeline: clip cutting, geometry for 60 frames, depth files (no paid calls)", cost=0, time="4 min 06 s"),
+      dict(_none, step="Steering model: 5 reviews of paused frames against the clip (final score 5.5 out of 10)", turns=5, cost=1.56, time="4 min 07 s"),
+      dict(_none, step="Coder: 4 fixes asked for by the steering model (clip view framing, thin objects, far side of edges; one was undone because the score did not rise)", turns=4, cost=3.05, time="23 min 28 s"),
+      dict(_none, step="Rebuilds, pages and screenshots during the review loop (no paid calls)", cost=0, time="about 15 min"),
+      dict(_none, step="Lead director: the session starting the run, checking the result and publishing. Estimate from its token log at list price", cost=2.00, time="included above")],
+     "total": {"step": "Total", "turns": 9, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 6.61, "time": "47 min"}})
+sample16["ref_video"] = "samples/windfarm_video/clip"; sample16["ref_video_page"] = "https://commons.wikimedia.org/wiki/File:Albany_Wind_Farm,_September_2026.webm"
 _TECH = [(sample, "Photo-first", "Lighthouse"), (sample5, "Assets-first", "Lighthouse"), (sample9, "Assets-first", "Pine forest"), (sample10, "Assets-first", "Mountains"),
-         (sample13, "Photo layers", "Lighthouse"), (sample11, "Photo layers", "Mountains"), (sample12, "Photo layers", "Pine forest"), (sample14, "Video layers", "River"), (sample15, "Manual build", "Wind farm"),
+         (sample13, "Photo layers", "Lighthouse"), (sample11, "Photo layers", "Mountains"), (sample12, "Photo layers", "Pine forest"), (sample14, "Video layers", "River"), (sample16, "Video layers", "Wind farm"), (sample15, "Manual build", "Wind farm"),
          (sample6, "Generated pieces", "Lighthouse"), (sample7, "Generated pieces", "Mountains"), (sample8, "Generated pieces", "Pine forest")]
 _CAT = {"Video layers": "Video2Code", "Manual build": "Video2Code"}
 for _s, _t, _l in _TECH: _s["tech"] = _t; _s["label"] = _l; _s["cat"] = _CAT.get(_t, "Image2Code")

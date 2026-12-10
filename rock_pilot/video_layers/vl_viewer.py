@@ -27,14 +27,15 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     height: 100%;
     overflow: hidden;
     background: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
   }
   canvas {
     display: block;
-    width: 100%;
-    height: 100%;
   }
   #hud {
     position: fixed;
@@ -294,7 +295,6 @@ const renderer = new THREE.WebGLRenderer({
   powerPreference: 'high-performance',
 });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
 renderer.toneMappingExposure = 1.0;
@@ -317,41 +317,40 @@ const clipW = META.width;
 const clipH = META.height;
 const halfW = (clipW - 1) * 0.5;
 const halfH = (clipH - 1) * 0.5;
-const focalPx = META.f_px;
+const defaultFocalPx = Array.isArray(META.f_px) ? Number(META.f_px[0]) : Number(META.f_px);
+
+function getIntrinsic(field, fallback, layer0, layer1, frac, mustBePositive) {
+  const val = META[field];
+  if (Array.isArray(val) && val.length > 0) {
+    const v0 = Number(val[Math.min(layer0, val.length - 1)]);
+    const v1 = Number(val[Math.min(layer1, val.length - 1)]);
+    if (Number.isFinite(v0) && Number.isFinite(v1) && (!mustBePositive || (v0 > 0 && v1 > 0))) {
+      return v0 * (1 - frac) + v1 * frac;
+    }
+  }
+  const num = Number(val);
+  if (Number.isFinite(num) && (!mustBePositive || num > 0)) {
+    return num;
+  }
+  return fallback;
+}
+
+function getFrameIntrinsics(layer0, layer1, frac) {
+  const f = getIntrinsic('f_px', defaultFocalPx, layer0, layer1, frac, true);
+  const fx = getIntrinsic('fx', f, layer0, layer1, frac, true);
+  const fy = getIntrinsic('fy', f, layer0, layer1, frac, true);
+  const cx = getIntrinsic('cx', halfW, layer0, layer1, frac, false);
+  const cy = getIntrinsic('cy', halfH, layer0, layer1, frac, false);
+  return { fx, fy, cx, cy };
+}
+
+let currentIntrinsics = getFrameIntrinsics(0, 0, 0);
+let maxOrbitZoom = 1.0;
 
 const nearPlane = Math.max(0.01, Math.min(0.1, 0.2 / Math.max(META.inv_max, 0.01)));
-const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, nearPlane, 2000);
+const camera = new THREE.PerspectiveCamera(45, clipW / clipH, nearPlane, 2000);
 camera.position.set(0, 0, 0);
 camera.up.set(0, 1, 0);
-
-let baseTanHalfY = halfH / focalPx;
-let fixedTanHalfY = baseTanHalfY;
-window.__fovInfo = { base: baseTanHalfY, fixed: fixedTanHalfY };
-
-function setCameraTanHalfY(tanHalfY) {
-  const newFov = 2 * Math.atan(tanHalfY) * (180 / Math.PI);
-  if (Math.abs(newFov - camera.fov) > 1e-6) {
-    camera.fov = newFov;
-    camera.updateProjectionMatrix();
-  }
-}
-
-function updateCameraProjection() {
-  const w = Math.max(1, window.innerWidth);
-  const h = Math.max(1, window.innerHeight);
-  const aspect = w / h;
-  baseTanHalfY = Math.min(halfH / focalPx, (halfW / focalPx) / aspect);
-  camera.aspect = aspect;
-  if (borderVerts && borderDepthU16 && borderFarU16) {
-    fixedTanHalfY = computeFixedTanHalfY();
-  } else {
-    fixedTanHalfY = baseTanHalfY;
-  }
-  window.__fovInfo = { base: baseTanHalfY, fixed: fixedTanHalfY };
-  camera.fov = 2 * Math.atan(fixedTanHalfY) * (180 / Math.PI);
-  camera.updateProjectionMatrix();
-  renderer.setSize(w, h);
-}
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enablePan = false;
@@ -364,6 +363,72 @@ controls.maxAzimuthAngle = orbitRad;
 controls.minPolarAngle = Math.PI * 0.5 - upRad;
 controls.maxPolarAngle = Math.PI * 0.5 + downRad;
 controls.enabled = true;
+
+const _orbitOffset = new THREE.Vector3();
+const _orbitSph = new THREE.Spherical();
+
+function computeOrbitZoom() {
+  if (maxOrbitZoom <= 1.0) return 1.0;
+  _orbitOffset.copy(camera.position).sub(controls.target);
+  if (_orbitOffset.lengthSq() < 1e-12) return 1.0;
+  _orbitSph.setFromVector3(_orbitOffset);
+  const yaw = _orbitSph.theta;
+  const pitch = Math.PI * 0.5 - _orbitSph.phi;
+  const normYaw = orbitRad > 1e-6 ? Math.abs(yaw) / orbitRad : 0;
+  const normPitch = pitch >= 0
+    ? (upRad > 1e-6 ? pitch / upRad : 0)
+    : (downRad > 1e-6 ? -pitch / downRad : 0);
+  const mag = Math.min(1.0, Math.hypot(normYaw, normPitch));
+  if (mag <= 1e-4) return 1.0;
+  const s = mag * mag * (3.0 - 2.0 * mag);
+  return 1.0 + (maxOrbitZoom - 1.0) * s;
+}
+
+function applyCameraProjection(intrinsics, zoom) {
+  const z = Math.max(1.0, Number.isFinite(zoom) ? zoom : 1.0);
+  const { fx, fy, cx, cy } = intrinsics;
+  const near = camera.near;
+  const far = camera.far;
+  const left = ((0 - cx) / fx) * near / z;
+  const right = (((clipW - 1) - cx) / fx) * near / z;
+  const top = -((0 - cy) / fy) * near / z;
+  const bottom = -(((clipH - 1) - cy) / fy) * near / z;
+
+  camera.projectionMatrix.makePerspective(left, right, top, bottom, near, far);
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+
+  const baseTanHalfY = halfH / fy;
+  const tanHalfY = baseTanHalfY / z;
+  const tanHalfX = (halfW / fx) / z;
+  camera.fov = 2 * Math.atan(tanHalfY) * (180 / Math.PI);
+  camera.aspect = tanHalfX / tanHalfY;
+
+  window.__fovInfo = {
+    base: baseTanHalfY,
+    fixed: baseTanHalfY / maxOrbitZoom,
+    current: tanHalfY,
+    zoom: z,
+  };
+}
+
+function updateCanvasSize() {
+  const winW = Math.max(1, window.innerWidth);
+  const winH = Math.max(1, window.innerHeight);
+  const clipAspect = clipW / clipH;
+  let canvasW;
+  let canvasH;
+  if (winW / winH > clipAspect) {
+    canvasH = winH;
+    canvasW = Math.round(winH * clipAspect);
+  } else {
+    canvasW = winW;
+    canvasH = Math.round(winW / clipAspect);
+  }
+  canvasW = Math.max(1, canvasW);
+  canvasH = Math.max(1, canvasH);
+  renderer.setSize(canvasW, canvasH);
+  applyCameraProjection(currentIntrinsics, computeOrbitZoom());
+}
 
 const videoTex = new THREE.VideoTexture(video);
 videoTex.colorSpace = THREE.NoColorSpace;
@@ -471,6 +536,7 @@ function getPivotZ(layer0, layer1, frac) {
 const commonUniforms = {
   uVideo: { value: videoTex },
   uDepthTex: { value: null },
+  uDilatedDepthTex: { value: null },
   uFarTex: { value: null },
   uFillTex: { value: null },
   uLayer0: { value: 0 },
@@ -480,7 +546,10 @@ const commonUniforms = {
   uGridH: { value: META.grid_h },
   uClipW: { value: clipW },
   uClipH: { value: clipH },
-  uFocalPx: { value: focalPx },
+  uFx: { value: currentIntrinsics.fx },
+  uFy: { value: currentIntrinsics.fy },
+  uCx: { value: currentIntrinsics.cx },
+  uCy: { value: currentIntrinsics.cy },
   uZSky: { value: 1000.0 },
 };
 
@@ -489,6 +558,104 @@ uniform sampler2D uVideo;
 in vec2 vUv;
 void main() {
   gl_FragColor = vec4(texture(uVideo, vUv).rgb, 1.0);
+}
+`;
+
+const FRAG_FAR = `
+precision highp sampler2DArray;
+uniform sampler2D uVideo;
+uniform sampler2DArray uDepthTex;
+uniform sampler2DArray uDilatedDepthTex;
+uniform sampler2DArray uFillTex;
+uniform int uLayer0;
+uniform int uLayer1;
+uniform float uLayerFrac;
+uniform float uGridW;
+uniform float uGridH;
+uniform float uZSky;
+
+in vec2 vUv;
+in float vFarInv;
+in vec2 vFillOff;
+
+float sampleLayer(sampler2DArray tex, vec2 g, int layer) {
+  vec2 uv = (g + 0.5) / vec2(uGridW, uGridH);
+  return texture(tex, vec3(uv, float(layer))).r;
+}
+
+vec2 uvToGrid(vec2 uv) {
+  return vec2(uv.x * (uGridW - 1.0), (1.0 - uv.y) * (uGridH - 1.0));
+}
+
+vec2 gridToUv(vec2 g) {
+  return vec2(
+    clamp(g.x / (uGridW - 1.0), 0.0, 1.0),
+    clamp(1.0 - g.y / (uGridH - 1.0), 0.0, 1.0)
+  );
+}
+
+void main() {
+  float invFloor = 1.0 / uZSky;
+  float farInv = max(vFarInv, invFloor);
+  float thresh = farInv * 1.06;
+  int depthLayer = (uLayerFrac < 0.5) ? uLayer0 : uLayer1;
+
+  vec2 g0 = uvToGrid(vUv);
+  float invMax = max(sampleLayer(uDilatedDepthTex, g0, depthLayer), invFloor);
+  if (invMax <= thresh) {
+    gl_FragColor = vec4(texture(uVideo, vUv).rgb, 1.0);
+    return;
+  }
+
+  vec2 dir = vFillOff;
+  float dirLen = length(dir);
+  if (dirLen <= 0.25) {
+    vec2 fUv = (g0 + 0.5) / vec2(uGridW, uGridH);
+    dir = texture(uFillTex, vec3(fUv, float(depthLayer))).rg;
+    dirLen = length(dir);
+  }
+  if (dirLen <= 0.25) {
+    float iUL = sampleLayer(uDepthTex, g0 + vec2(-0.75, -0.75), depthLayer);
+    float iUR = sampleLayer(uDepthTex, g0 + vec2( 0.75, -0.75), depthLayer);
+    float iDL = sampleLayer(uDepthTex, g0 + vec2(-0.75,  0.75), depthLayer);
+    float iDR = sampleLayer(uDepthTex, g0 + vec2( 0.75,  0.75), depthLayer);
+    dir = vec2((iUL + iDL) - (iUR + iDR), (iUL + iUR) - (iDL + iDR));
+    dirLen = length(dir);
+  }
+  if (dirLen > 1e-5) {
+    dir /= dirLen;
+  } else {
+    dir = vec2(1.0, 0.0);
+  }
+
+  vec2 gMax = vec2(uGridW - 1.0, uGridH - 1.0);
+  vec2 gFinal = g0;
+  bool cleared = false;
+  const float STEP = 0.6;
+  for (int s = 1; s <= 20; s++) {
+    vec2 g = clamp(g0 + dir * (float(s) * STEP), vec2(0.0), gMax);
+    float d = max(sampleLayer(uDilatedDepthTex, g, depthLayer), invFloor);
+    gFinal = g;
+    if (d <= thresh) {
+      cleared = true;
+      vec2 gNext = clamp(g + dir * 1.0, vec2(0.0), gMax);
+      if (max(sampleLayer(uDilatedDepthTex, gNext, depthLayer), invFloor) <= thresh) {
+        gFinal = gNext;
+      }
+      break;
+    }
+  }
+
+  vec2 uvFinal = gridToUv(gFinal);
+  vec2 cellUv = vec2(1.0 / (uGridW - 1.0), 1.0 / (uGridH - 1.0));
+  vec2 r = cleared ? (cellUv * 0.6) : (cellUv * 2.5);
+  vec3 col = 0.25 * (
+    texture(uVideo, clamp(uvFinal + vec2(-r.x, -r.y), 0.0, 1.0)).rgb +
+    texture(uVideo, clamp(uvFinal + vec2( r.x, -r.y), 0.0, 1.0)).rgb +
+    texture(uVideo, clamp(uvFinal + vec2(-r.x,  r.y), 0.0, 1.0)).rgb +
+    texture(uVideo, clamp(uvFinal + vec2( r.x,  r.y), 0.0, 1.0)).rgb
+  );
+  gl_FragColor = vec4(col, 1.0);
 }
 `;
 
@@ -502,7 +669,10 @@ uniform float uGridW;
 uniform float uGridH;
 uniform float uClipW;
 uniform float uClipH;
-uniform float uFocalPx;
+uniform float uFx;
+uniform float uFy;
+uniform float uCx;
+uniform float uCy;
 uniform float uZSky;
 
 float sampleArray(sampler2DArray tex, vec2 g) {
@@ -517,17 +687,16 @@ vec3 rayPos(vec2 g, float inv) {
   vec2 uv01 = g / vec2(uGridW - 1.0, uGridH - 1.0);
   float u = uv01.x * (uClipW - 1.0);
   float v = uv01.y * (uClipH - 1.0);
-  float cx = (uClipW - 1.0) * 0.5;
-  float cy = (uClipH - 1.0) * 0.5;
   return vec3(
-    (u - cx) / uFocalPx * z,
-    -(v - cy) / uFocalPx * z,
+    (u - uCx) / uFx * z,
+    -(v - uCy) / uFy * z,
     -z
   );
 }
 `;
 
 const VERT_FRONT = VERT_COMMON + `
+uniform sampler2DArray uDilatedDepthTex;
 in vec2 aGrid;
 in vec2 aCell;
 out vec2 vUv;
@@ -542,9 +711,12 @@ void main() {
   float eMax = max(max(e00, e10), max(e01, e11));
   float eMin = min(min(e00, e10), min(e01, e11));
 
-  float useInv = (eMax <= eMin * 1.06)
-    ? max(sampleArray(uDepthTex, aGrid), invFloor)
-    : eMax;
+  float dV = max(sampleArray(uDepthTex, aGrid), invFloor);
+  float useInv = dV;
+  if (eMax > eMin * 1.06) {
+    float dNearV = max(sampleArray(uDilatedDepthTex, aGrid), invFloor);
+    useInv = (dV * 1.06 >= dNearV) ? dV : dNearV;
+  }
 
   vec3 pos = rayPos(aGrid, useInv);
   vUv = vec2(aGrid.x / (uGridW - 1.0), 1.0 - aGrid.y / (uGridH - 1.0));
@@ -553,9 +725,12 @@ void main() {
 `;
 
 const VERT_FAR_SEAM = VERT_COMMON + `
+uniform sampler2DArray uFillTex;
 in vec2 aGrid;
 in vec2 aCell;
 out vec2 vUv;
+out float vFarInv;
+out vec2 vFillOff;
 
 void main() {
   float invFloor = 1.0 / uZSky;
@@ -568,6 +743,11 @@ void main() {
   float eMin = min(min(e00, e10), min(e01, e11));
 
   vUv = vec2(aGrid.x / (uGridW - 1.0), 1.0 - aGrid.y / (uGridH - 1.0));
+  vFarInv = eMin;
+  int fillLayer = (uLayerFrac < 0.5) ? uLayer0 : uLayer1;
+  vec2 texUv = (aGrid + 0.5) / vec2(uGridW, uGridH);
+  vFillOff = texture(uFillTex, vec3(texUv, float(fillLayer))).rg;
+
   if (eMax <= eMin * 1.06) {
     gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
     return;
@@ -589,11 +769,16 @@ uniform float uGridW;
 uniform float uGridH;
 uniform float uClipW;
 uniform float uClipH;
-uniform float uFocalPx;
+uniform float uFx;
+uniform float uFy;
+uniform float uCx;
+uniform float uCy;
 uniform float uZSky;
 
 in vec2 aGrid;
 out vec2 vUv;
+out float vFarInv;
+out vec2 vFillOff;
 
 float sampleArray(sampler2DArray tex, vec2 g) {
   vec2 uv = (g + 0.5) / vec2(uGridW, uGridH);
@@ -607,11 +792,9 @@ vec3 rayPos(vec2 g, float inv) {
   vec2 uv01 = g / vec2(uGridW - 1.0, uGridH - 1.0);
   float u = uv01.x * (uClipW - 1.0);
   float v = uv01.y * (uClipH - 1.0);
-  float cx = (uClipW - 1.0) * 0.5;
-  float cy = (uClipH - 1.0) * 0.5;
   return vec3(
-    (u - cx) / uFocalPx * z,
-    -(v - cy) / uFocalPx * z,
+    (u - uCx) / uFx * z,
+    -(v - uCy) / uFy * z,
     -z
   );
 }
@@ -619,10 +802,12 @@ vec3 rayPos(vec2 g, float inv) {
 void main() {
   float farInv = sampleArray(uFarTex, aGrid);
   vec3 pos = rayPos(aGrid, farInv) * 1.002;
+  vFarInv = max(farInv, 1.0 / uZSky);
 
   int fillLayer = (uLayerFrac < 0.5) ? uLayer0 : uLayer1;
   vec2 texUv = (aGrid + 0.5) / vec2(uGridW, uGridH);
   vec2 fillOff = texture(uFillTex, vec3(texUv, float(fillLayer))).rg;
+  vFillOff = fillOff;
   vec2 sampleGrid = aGrid + fillOff;
   vUv = vec2(
     clamp(sampleGrid.x / (uGridW - 1.0), 0.0, 1.0),
@@ -632,7 +817,7 @@ void main() {
 }
 `;
 
-// Border ring smoothing and constant worst-case orbit framing
+// Border ring smoothing and worst-case orbit-limit zoom calculation
 let borderVerts = null;
 let borderDepthU16 = null;
 let borderFarU16 = null;
@@ -650,8 +835,8 @@ function buildBorderRing(gridW, gridH) {
       (j === gridH - 1 ? 8 : 0);
     verts.push({
       idx: j * gridW + i,
-      rx: (u - halfW) / focalPx,
-      ry: -(v - halfH) / focalPx,
+      u,
+      v,
       side,
     });
   };
@@ -716,14 +901,53 @@ function smoothBorderDepths(depthU16, farU16, verts, nFrames, gridW, gridH) {
   }
 }
 
+function computeDilatedDepth(depthU16, nFrames, gridW, gridH) {
+  const stride = gridW * gridH;
+  const tmp = new Uint16Array(stride);
+  const out = new Uint16Array(depthU16.length);
+
+  for (let f = 0; f < nFrames; f++) {
+    const base = f * stride;
+    for (let j = 0; j < gridH; j++) {
+      const row = j * gridW;
+      for (let i = 0; i < gridW; i++) {
+        const iL = i > 0 ? i - 1 : 0;
+        const iR = i + 1 < gridW ? i + 1 : gridW - 1;
+        let m = depthU16[base + row + i];
+        const vL = depthU16[base + row + iL];
+        const vR = depthU16[base + row + iR];
+        if (vL > m) m = vL;
+        if (vR > m) m = vR;
+        tmp[row + i] = m;
+      }
+    }
+    for (let j = 0; j < gridH; j++) {
+      const jU = j > 0 ? j - 1 : 0;
+      const jD = j + 1 < gridH ? j + 1 : gridH - 1;
+      const row = j * gridW;
+      const rowU = jU * gridW;
+      const rowD = jD * gridW;
+      for (let i = 0; i < gridW; i++) {
+        let m = tmp[row + i];
+        const vU = tmp[rowU + i];
+        const vD = tmp[rowD + i];
+        if (vU > m) m = vU;
+        if (vD > m) m = vD;
+        out[base + row + i] = m;
+      }
+    }
+  }
+  return out;
+}
+
 const _camFwd = new THREE.Vector3();
 const _camRight = new THREE.Vector3();
 const _camUp = new THREE.Vector3();
 const _worldUp = new THREE.Vector3(0, 1, 0);
 
-function computeFixedTanHalfY() {
+function computeMaxOrbitZoom() {
   if (!borderVerts || !borderDepthU16 || !borderFarU16) {
-    return baseTanHalfY;
+    return 1.0;
   }
 
   const phiUp = Math.PI * 0.5 - upRad;
@@ -763,20 +987,24 @@ function computeFixedTanHalfY() {
   const invScale = META.inv_max / 65535.0;
   const invFloor = 1.0 / commonUniforms.uZSky.value;
   const margin = 1.015;
-  const aspect = camera.aspect;
 
-  let worstTanHalfY = baseTanHalfY;
+  let neededZoom = 1.0;
 
   for (let f = 0; f < nFrames; f++) {
     const pivotZ = getPivotZ(f, f, 0);
     const base = f * frameStride;
+    const intr = getFrameIntrinsics(f, f, 0);
+    const needLeft = intr.cx / intr.fx;
+    const needRight = ((clipW - 1) - intr.cx) / intr.fx;
+    const needTop = intr.cy / intr.fy;
+    const needBottom = ((clipH - 1) - intr.cy) / intr.fy;
 
     for (let p = 0; p < poses.length; p++) {
       const pose = poses[p];
       const px = pose.ox * pivotZ;
       const py = pose.oy * pivotZ;
       const pz = -pivotZ + pose.oz * pivotZ;
-      const fx = pose.fx, fy = pose.fy, fz = pose.fz;
+      const fxC = pose.fx, fyC = pose.fy, fzC = pose.fz;
       const rxC = pose.rxC, ryC = pose.ryC, rzC = pose.rzC;
       const uxC = pose.uxC, uyC = pose.uyC, uzC = pose.uzC;
 
@@ -787,6 +1015,8 @@ function computeFixedTanHalfY() {
 
       for (let k = 0; k < verts.length; k += step) {
         const bv = verts[k];
+        const rx = (bv.u - intr.cx) / intr.fx;
+        const ry = -(bv.v - intr.cy) / intr.fy;
         const idx = base + bv.idx;
         const dInv = borderDepthU16[idx] * invScale;
         const fInv = borderFarU16[idx] * invScale;
@@ -796,10 +1026,10 @@ function computeFixedTanHalfY() {
 
         for (let pass = 0; pass < 2; pass++) {
           const z = pass === 0 ? zFront : zBack;
-          const vx = bv.rx * z - px;
-          const vy = bv.ry * z - py;
+          const vx = rx * z - px;
+          const vy = ry * z - py;
           const vz = -z - pz;
-          const d = vx * fx + vy * fy + vz * fz;
+          const d = vx * fxC + vy * fyC + vz * fzC;
           if (d <= 1e-4) continue;
           const nx = (vx * rxC + vy * ryC + vz * rzC) / d;
           const ny = (vx * uxC + vy * uyC + vz * uzC) / d;
@@ -818,21 +1048,25 @@ function computeFixedTanHalfY() {
         }
       }
 
-      const availX = Math.min(minLeft, minRight);
-      const availY = Math.min(minTop, minBottom);
-      if (Number.isFinite(availX) && availX > 0) {
-        worstTanHalfY = Math.min(worstTanHalfY, (availX / margin) / aspect);
+      if (Number.isFinite(minLeft) && minLeft > 1e-4) {
+        neededZoom = Math.max(neededZoom, (needLeft * margin) / minLeft);
       }
-      if (Number.isFinite(availY) && availY > 0) {
-        worstTanHalfY = Math.min(worstTanHalfY, availY / margin);
+      if (Number.isFinite(minRight) && minRight > 1e-4) {
+        neededZoom = Math.max(neededZoom, (needRight * margin) / minRight);
+      }
+      if (Number.isFinite(minTop) && minTop > 1e-4) {
+        neededZoom = Math.max(neededZoom, (needTop * margin) / minTop);
+      }
+      if (Number.isFinite(minBottom) && minBottom > 1e-4) {
+        neededZoom = Math.max(neededZoom, (needBottom * margin) / minBottom);
       }
     }
   }
 
-  return Math.max(baseTanHalfY * 0.45, Math.min(baseTanHalfY, worstTanHalfY));
+  return Math.max(1.0, Math.min(1.0 / 0.45, neededZoom));
 }
 
-updateCameraProjection();
+updateCanvasSize();
 
 function buildCellGeometry(gridW, gridH) {
   const cellsX = gridW - 1;
@@ -930,7 +1164,7 @@ async function fetchBinary(url) {
   return resp.arrayBuffer();
 }
 
-function makeDepthArrayTexture(uint16Arr, lut, gridW, gridH, nFrames) {
+function makeDepthArrayTexture(uint16Arr, lut, gridW, gridH, nFrames, filter = THREE.LinearFilter) {
   const halfArr = new Uint16Array(uint16Arr.length);
   for (let i = 0; i < uint16Arr.length; i++) {
     halfArr[i] = lut[uint16Arr[i]];
@@ -938,8 +1172,8 @@ function makeDepthArrayTexture(uint16Arr, lut, gridW, gridH, nFrames) {
   const tex = new THREE.DataArrayTexture(halfArr, gridW, gridH, nFrames);
   tex.format = THREE.RedFormat;
   tex.type = THREE.HalfFloatType;
-  tex.minFilter = THREE.LinearFilter;
-  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = filter;
+  tex.magFilter = filter;
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.generateMipmaps = false;
@@ -1183,6 +1417,7 @@ function applyScrubSeek(t) {
   controls.enableDamping = false;
   controls.update();
   controls.enableDamping = true;
+  applyCameraProjection(currentIntrinsics, computeOrbitZoom());
   updateProgressUI(clamped);
 
   if (video.seeking) {
@@ -1350,7 +1585,7 @@ btnClip.addEventListener('click', (ev) => {
   easeToClipView(0.6);
 });
 
-window.addEventListener('resize', updateCameraProjection);
+window.addEventListener('resize', updateCanvasSize);
 
 function waitForVideoLoaded(videoEl) {
   return new Promise((resolve, reject) => {
@@ -1419,6 +1654,11 @@ function updateDepthUniforms(t) {
   commonUniforms.uLayer0.value = sample.layer0;
   commonUniforms.uLayer1.value = sample.layer1;
   commonUniforms.uLayerFrac.value = sample.frac;
+  currentIntrinsics = getFrameIntrinsics(sample.layer0, sample.layer1, sample.frac);
+  commonUniforms.uFx.value = currentIntrinsics.fx;
+  commonUniforms.uFy.value = currentIntrinsics.fy;
+  commonUniforms.uCx.value = currentIntrinsics.cx;
+  commonUniforms.uCy.value = currentIntrinsics.cy;
   return sample;
 }
 
@@ -1457,6 +1697,7 @@ function renderOnce() {
     controls.update();
   }
 
+  applyCameraProjection(currentIntrinsics, computeOrbitZoom());
   renderer.render(scene, camera);
 }
 
@@ -1494,6 +1735,8 @@ async function init() {
   borderDepthU16 = depthU16;
   borderFarU16 = farU16;
 
+  const dilatedDepthU16 = computeDilatedDepth(depthU16, META.n_frames, META.grid_w, META.grid_h);
+
   let minNonZero = 65536;
   for (let i = 0; i < depthU16.length; i++) {
     const v = depthU16[i];
@@ -1506,10 +1749,8 @@ async function init() {
   commonUniforms.uZSky.value = zSky;
 
   camera.far = Math.max(1000.0, zSky * 2.5);
-  fixedTanHalfY = computeFixedTanHalfY();
-  window.__fovInfo = { base: baseTanHalfY, fixed: fixedTanHalfY };
-  camera.fov = 2 * Math.atan(fixedTanHalfY) * (180 / Math.PI);
-  camera.updateProjectionMatrix();
+  maxOrbitZoom = computeMaxOrbitZoom();
+  applyCameraProjection(currentIntrinsics, computeOrbitZoom());
 
   const invLut = new Uint16Array(65536);
   for (let v = 0; v < 65536; v++) {
@@ -1517,6 +1758,9 @@ async function init() {
   }
 
   commonUniforms.uDepthTex.value = makeDepthArrayTexture(depthU16, invLut, META.grid_w, META.grid_h, META.n_frames);
+  commonUniforms.uDilatedDepthTex.value = makeDepthArrayTexture(
+    dilatedDepthU16, invLut, META.grid_w, META.grid_h, META.n_frames, THREE.NearestFilter
+  );
   commonUniforms.uFarTex.value = makeDepthArrayTexture(farU16, invLut, META.grid_w, META.grid_h, META.n_frames);
   commonUniforms.uFillTex.value = makeFillArrayTexture(fillI8, META.grid_w, META.grid_h, META.n_frames);
 
@@ -1536,7 +1780,7 @@ async function init() {
   const farSeamMat = new THREE.ShaderMaterial({
     uniforms: commonUniforms,
     vertexShader: VERT_FAR_SEAM,
-    fragmentShader: FRAG_SHADER,
+    fragmentShader: FRAG_FAR,
     depthTest: true,
     depthWrite: true,
     transparent: false,
@@ -1546,7 +1790,7 @@ async function init() {
   const backingMat = new THREE.ShaderMaterial({
     uniforms: commonUniforms,
     vertexShader: VERT_BACKING,
-    fragmentShader: FRAG_SHADER,
+    fragmentShader: FRAG_FAR,
     depthTest: true,
     depthWrite: true,
     transparent: false,
@@ -1578,6 +1822,7 @@ async function init() {
     const pz = getPivotZ(sample.layer0, sample.layer1, sample.frac);
     controls.enabled = true;
     applyViewPreset(viewParam, pz);
+    applyCameraProjection(currentIntrinsics, computeOrbitZoom());
     syncHudLabel();
     updateProgressUI(targetTime);
     showHintOnce();
@@ -1586,6 +1831,7 @@ async function init() {
     renderer.render(scene, camera);
     await nextFrame();
     videoTex.needsUpdate = true;
+    applyCameraProjection(currentIntrinsics, computeOrbitZoom());
     renderer.render(scene, camera);
     window.__ready = true;
     animate();
@@ -1601,11 +1847,13 @@ async function init() {
     controls.enableDamping = false;
     controls.update();
     controls.enableDamping = true;
+    applyCameraProjection(currentIntrinsics, computeOrbitZoom());
     updateProgressUI(clipT);
 
     videoTex.needsUpdate = true;
     renderer.render(scene, camera);
     await nextFrame();
+    applyCameraProjection(currentIntrinsics, computeOrbitZoom());
     renderer.render(scene, camera);
     window.__ready = true;
     showHintOnce();

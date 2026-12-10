@@ -1,0 +1,113 @@
+{
+ "n": 401,
+ "role": "steer",
+ "stage": "video_steer",
+ "piece": "steer2",
+ "started_at": "2026-12-10T13:24:33Z",
+ "ended_at": "2026-12-10T13:25:29Z",
+ "seconds": 56.2,
+ "model": "anthropic/claude-fable-5.2",
+ "prompt": "Step 2 of 5. Spent $0.95 of $8.00. Settings: {\"orbit_deg\": 5, \"up_deg\": 2}.\nThe coder changed vl_viewer.py as you asked. Judge the new result; the change is undone unless the score goes up.\nJournal so far:\nstep 1: settings {\"orbit_deg\": 5, \"up_deg\": 2}; score 2.0; worst: The clip view is zoomed in about 1.245x and cropped compared with the real frame, which caps the score at 3. Next worst is the main turbine, which is shredded and ghosted at the orbit limits because its thin parts take the sky's depth.; action: {\"do\": \"code\", \"file\": \"vl_viewer.py\", \"brief\": \"PROBLEM: with zero orbit (playing, or paused before any drag) the page does NOT reproduce the video frame. It shows the frame magnified uniformly by about 1.245x around the frame centre, with the edges cropped. Measured on a 1280x720 capture at t=1s: the main object is at (703,297) in the real frame but at (718,283) on the page; another object is at x=255 in the frame but x=160 on the page; a point at y=620 lands at y=685. The same factor appears at 5s and 9s and is the same for near ground and far sky, so this is a pure zoom / field-of-view error (an overscan or zoom factor, or a projection FOV that does not match the intrinsics used to unpro",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the real clip frame at 1 s",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s2/t1_frame.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 1 s, view: clip",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s2/t1_clip.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 1 s, view: left",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s2/t1_left.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 1 s, view: right",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s2/t1_right.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 1 s, view: high",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s2/t1_high.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the real clip frame at 5 s",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s2/t5_frame.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 5 s, view: clip",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s2/t5_clip.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 5 s, view: left",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s2/t5_left.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 5 s, view: right",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s2/t5_right.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 5 s, view: high",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s2/t5_high.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the real clip frame at 9 s",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s2/t9_frame.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 9 s, view: clip",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s2/t9_clip.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 9 s, view: left",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s2/t9_left.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 9 s, view: right",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s2/t9_right.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 9 s, view: high",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s2/t9_high.jpg"
+  }
+ ],
+ "model_reply": "```json\n{\"score\": 4, \"seen\": \"Clip view now matches the real frame at 1 s, 5 s and 9 s (turbine positions, horizon and framing identical), so the zoom fix worked. Orbit shows real parallax: the ground slides against the sky and the far turbines shift. But at left and right in all three moments the main turbine is shredded. Its nacelle and lower tower stay near at x~720-740, while the rotor, blades and upper tower slide ~100 px sideways with the sky, so there is a detached nacelle stub, a floating tower piece (5 s) and a second rotor/tower copy beside it. The lower tower is bent into an S-shape with staircase edges and dark slivers next to it. In the high view the nacelle is doubled and the tower is broken into segments. Along the whole horizon and at the bases of the left and far turbines there are blocky sky-coloured or ground-coloured rectangles and small white stubs (left at 1/5/9 s, high at 1/5/9 s).\", \"worst\": \"The main turbine is torn into two depth layers at the orbit limits: the thin parts (blades, hub, upper tower) take the sky's depth while the nacelle and lower tower stay near, giving a split, ghosted, wavy turbine.\", \"action\": {\"do\": \"code\", \"file\": \"vlayers.py\", \"brief\": \"The clip view is now correct; do NOT change anything that affects the zero-orbit view (lens/intrinsics, frame timing, texture mapping, file formats the viewer reads). The problem is the depth grids and edge data.\\n\\nWHAT I SEE at the orbit limits (5 deg left/right, 2 deg up), at 1 s, 5 s and 9 s:\\n(A) A tall thin near object in front of the sky (a pole about 15-20 px wide in a 1280x720 frame, with a ~35 px blob on top and three long thin arms 5-15 px wide) is split into two depths. The blob and the lower third of the pole stay at the near depth. The thin arms, the hub and the upper two thirds of the pole are given the far (sky) depth and slide ~100 px sideways with the sky. Result: a detached blob, floating pole segments and a second copy of the pole and arms next to it. Smaller copies of the same object further away (5-8 px wide poles) show the same thing: their bases break off as little stubs.\\n(B) The part of the pole that does stay near is bent into an S-curve with 10-20 px staircase steps, i.e. its depth wobbles along its length and the near/far boundary follows coarse grid cells rather than the object outline.\\n(C) Along the horizon (far hills against sky, both very far) there are many blocky rectangles of sky colour inside the hills and hill colour inside the sky, 10-60 px wide. A depth edge is being cut between two surfaces that are both so far away that they should move together.\\n\\nWHAT TO CHANGE (general, no scene-specific logic):\\n1. Find where thin near structures are lost and fix it there. Compare the raw per-frame model depth at full resolution with the stored grid. (a) When reducing depth to the grid, do not average across a depth discontinuity: use foreground-preserving pooling (take the near surface when a meaningful fraction of the cell is near, e.g. a low percentile or min of disparity-clustered samples) so that structures a few pixels wide survive. Raise the grid resolution if it is coarser than about 1 cell per 4-6 source pixels, within what the viewer already supports through the existing metadata. (b) The time-consistency step must only correct per-frame scale/shift (global or very low spatial frequency). It must not blend depth per pixel across time, which erases thin moving parts. If per-pixel temporal smoothing exists, keep the current frame's own (scale-aligned) depth wherever it differs from the temporal result by more than ~15% in disparity.\\n2. Make near objects coherent. After step 1, build the near-side mask at each depth discontinuity. Inside each connected near component, smooth the depth only with samples from the same component (masked median/bilateral in disparity, never mixing near and far) so that a pole has a smoothly varying depth along its length rather than a wobble. Then snap the near/far boundary to image edges using the full-resolution video frame as guide (joint bilateral / guided filter on disparity, or guided dilation of the near mask by 1-2 px until it meets an image edge). Thin parts attached to a near component (connected in the image, bounded by image edges, narrower than ~25 px) that the model left at the far depth should inherit the depth of the near component they connect to, by propagating disparity along the connected structure.\\n3. Decide depth edges by parallax, not by depth ratio. Declare a cut between neighbouring cells only if their disparity difference would produce more than ~1.5 px of relative shift at the maximum orbit (8 deg) at the output resolution. Two far surfaces (distant hills vs sky) must stay one continuous sheet with no cut, no far-side copy and no fill. Also clamp sky / very far depth to a finite far plane (e.g. at most ~3x the 98th percentile of non-sky depth) so that far values are stable in time and space.\\n4. Far side and fill offsets: where a cut remains, the fill colour must come from the far side only, sampled at least 2-3 px beyond the snapped object boundary so that no object-coloured halo or stub is copied into the backing.\\n\\nKEEP UNCHANGED: clip cutting, 6 depth frames per second, the output file names and formats and metadata keys the viewer reads, the metric scale and the lens. The zero-orbit view must stay pixel-identical to the video.\"}}\n```",
+ "usage": {
+  "prompt_tokens": 19569,
+  "completion_tokens": 4284,
+  "total_tokens": 23853,
+  "cost": 0.327912,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.327912,
+   "upstream_inference_prompt_cost": 0.156552,
+   "upstream_inference_completions_cost": 0.17136
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 2399,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.327912
+}

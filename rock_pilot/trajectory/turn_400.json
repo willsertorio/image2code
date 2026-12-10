@@ -1,0 +1,113 @@
+{
+ "n": 400,
+ "role": "steer",
+ "stage": "video_steer",
+ "piece": "steer1",
+ "started_at": "2026-12-10T13:18:01Z",
+ "ended_at": "2026-12-10T13:19:01Z",
+ "seconds": 59.9,
+ "model": "anthropic/claude-fable-5.2",
+ "prompt": "Step 1 of 5. Spent $0.00 of $8.00. Settings: {\"orbit_deg\": 5, \"up_deg\": 2}.\nFirst build.\nJournal so far:\n",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the real clip frame at 1 s",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s1/t1_frame.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 1 s, view: clip",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s1/t1_clip.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 1 s, view: left",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s1/t1_left.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 1 s, view: right",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s1/t1_right.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 1 s, view: high",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s1/t1_high.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the real clip frame at 5 s",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s1/t5_frame.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 5 s, view: clip",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s1/t5_clip.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 5 s, view: left",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s1/t5_left.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 5 s, view: right",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s1/t5_right.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 5 s, view: high",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s1/t5_high.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the real clip frame at 9 s",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s1/t9_frame.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 9 s, view: clip",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s1/t9_clip.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 9 s, view: left",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s1/t9_left.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 9 s, view: right",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s1/t9_right.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 9 s, view: high",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_video/work/shots/s1/t9_high.jpg"
+  }
+ ],
+ "model_reply": "```json\n{\"score\": 2, \"seen\": \"Clip view at 1 s, 5 s and 9 s is not the clip frame: it is magnified about 1.245x around the frame centre. At 1 s the main hub sits at (718,283) instead of (703,297), the tower base at y=685 instead of 620, and the left turbine at x=160 instead of 255; the frame edges are cropped. The timing matches (blade poses agree). Left/right views at all three times: the main turbine is torn apart. The rotor, hub and upper tower slide about 100 px with the sky, while a second copy of the nacelle and broken tower segments stay in place. The tower shows gaps, its base bends like rubber with stair-step slivers, and a dark smear appears beside it. Blocky sky-coloured patches run along the horizon and at the feet of the distant turbines. High view: the rotor lifts off the nacelle (doubled hub), the tower has a gap, and there are horizontal block slivers on the horizon. Ground and sky do show real parallax, so it is not a flat postcard.\", \"worst\": \"The clip view is zoomed in about 1.245x and cropped compared with the real frame, which caps the score at 3. Next worst is the main turbine, which is shredded and ghosted at the orbit limits because its thin parts take the sky's depth.\", \"action\": {\"do\": \"code\", \"file\": \"vl_viewer.py\", \"brief\": \"PROBLEM: with zero orbit (playing, or paused before any drag) the page does NOT reproduce the video frame. It shows the frame magnified uniformly by about 1.245x around the frame centre, with the edges cropped. Measured on a 1280x720 capture at t=1s: the main object is at (703,297) in the real frame but at (718,283) on the page; another object is at x=255 in the frame but x=160 on the page; a point at y=620 lands at y=685. The same factor appears at 5s and 9s and is the same for near ground and far sky, so this is a pure zoom / field-of-view error (an overscan or zoom factor, or a projection FOV that does not match the intrinsics used to unproject the grid), not a camera translation.\\n\\nREQUIRED: at zero orbit the rendered image must be pixel-identical in framing to the video frame. Video corner pixels must land exactly on the canvas corners, with no zoom, no crop and no offset, for any clip aspect or lens. Do this by construction: the projection used for rendering must be built from exactly the same intrinsics (fx, fy, cx, cy per depth frame) that the vertex shader uses to unproject grid UV + depth into 3D, with the camera at the original camera position when orbit = 0, so the unproject-then-project round trip is the identity for every depth value. Remove any constant overscan / zoom / FOV-narrowing factor from the zero-orbit state. Check that the canvas keeps the video aspect ratio and that CSS sizing does not crop it (no object-fit: cover style cropping).\\n\\nIf a zoom is wanted to hide the empty frame borders that appear when orbiting, make it a smooth function of the current orbit offset: exactly 1.0 when yaw = 0 and pitch = 0, rising smoothly (e.g. smoothstep of the normalised orbit magnitude) to at most the current value at the orbit limits. It must be exactly 1.0 during playback and whenever the view snaps back to the clip view.\\n\\nKEEP UNCHANGED: depth-edge handling (cells drawn at near and far depth plus the far backing fill), depth frame interpolation and timing, video texture sync, play/pause behaviour, the orbit pivot and orbit limits read from settings, the capture/view hooks (clip, left, right, high), and all data formats read from vlayers.py. No scene-specific constants.\"}}\n```",
+ "usage": {
+  "prompt_tokens": 19157,
+  "completion_tokens": 4840,
+  "total_tokens": 23997,
+  "cost": 0.346856,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.346856,
+   "upstream_inference_prompt_cost": 0.153256,
+   "upstream_inference_completions_cost": 0.1936
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 3577,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.346856
+}

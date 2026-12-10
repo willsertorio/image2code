@@ -418,49 +418,51 @@ def cmd_geometry(args: argparse.Namespace) -> None:
     fov_x_deg = float(math.degrees(2.0 * math.atan(orig_w / (2.0 * f_clip))))
     f_norm_clip = float(f_clip / (math.hypot(orig_w, orig_h) / 2.0))
 
-    z_stack = np.empty((n_frames, orig_h, orig_w), dtype=np.float32)
-    sky_raw = np.empty((n_frames, orig_h, orig_w), dtype=bool)
+    inv_stack = np.empty((n_frames, orig_h, orig_w), dtype=np.float32)
+    sky_mask_stack = np.empty((n_frames, orig_h, orig_w), dtype=bool)
     shifts_fixed: list[float] = []
 
     for k, rec in enumerate(raw_records):
         shift_fixed = _solve_shift_fixed_focal(rec, f_norm_clip)
         shifts_fixed.append(shift_fixed)
 
-        z_m_net = ((rec["points_z"].astype(np.float64) + shift_fixed) * rec["metric_scale"])
-        finite = np.isfinite(z_m_net)
-        if np.any(finite):
-            fill_val = float(np.max(z_m_net[finite]))
-        else:
-            fill_val = 100.0
-        z_m_net = np.where(finite, z_m_net, fill_val).astype(np.float32)
+        z_m_net = (rec["points_z"].astype(np.float64) + shift_fixed) * rec["metric_scale"]
+        valid_net = (rec["mask_net"] > 0.5) & np.isfinite(z_m_net) & (z_m_net > 0.0)
+        inv_net = np.where(
+            valid_net, 1.0 / np.maximum(z_m_net, 0.05), 0.0
+        ).astype(np.float32)
 
-        z_m = cv2.resize(
-            z_m_net, (orig_w, orig_h), interpolation=cv2.INTER_LINEAR
+        # Fill invalid/sky net pixels with nearest valid disparity before upsampling
+        # so bilinear resize never dilutes thin near objects with sky values
+        if np.any(valid_net) and not np.all(valid_net):
+            vj, vi = ndimage.distance_transform_edt(
+                ~valid_net, return_distances=False, return_indices=True
+            )
+            inv_net_filled = inv_net[vj, vi]
+        else:
+            inv_net_filled = inv_net
+
+        inv_full = cv2.resize(
+            inv_net_filled, (orig_w, orig_h), interpolation=cv2.INTER_LINEAR
         ).astype(np.float32)
         mask_full = (
             cv2.resize(
-                rec["mask_net"], (orig_w, orig_h), interpolation=cv2.INTER_LINEAR
+                rec["mask_net"].astype(np.float32),
+                (orig_w, orig_h),
+                interpolation=cv2.INTER_LINEAR,
             )
             > 0.5
         )
-        z_stack[k] = np.maximum(z_m, np.float32(0.05))
-        sky_raw[k] = ~mask_full
+        inv_stack[k] = np.where(mask_full, np.clip(inv_full, 0.0, 20.0), np.float32(0.0))
+        sky_mask_stack[k] = ~mask_full
 
-    # 2. Sky temporal consistency: majority in a 5-frame window
-    sky_clean = np.empty_like(sky_raw)
-    for k in range(n_frames):
-        s0 = max(0, k - 2)
-        s1 = min(n_frames, k + 3)
-        win_len = s1 - s0
-        sky_count = np.sum(sky_raw[s0:s1], axis=0)
-        sky_clean[k] = sky_count > (win_len / 2.0)
-
-    # 3. Scale temporal consistency: smooth median log depth (Gaussian, sigma=0.5s)
+    # 2. Global per-frame scale consistency only (no per-pixel temporal sky/depth
+    # voting, which erases moving thin structures against the sky).
     raw_log_z = np.full(n_frames, np.nan, dtype=np.float64)
     for k in range(n_frames):
-        valid = ~sky_clean[k]
+        valid = (~sky_mask_stack[k]) & (inv_stack[k] > 0.0)
         if np.any(valid):
-            raw_log_z[k] = float(np.median(np.log(z_stack[k][valid])))
+            raw_log_z[k] = float(np.median(-np.log(inv_stack[k][valid])))
 
     valid_log = np.isfinite(raw_log_z)
     if not np.any(valid_log):
@@ -484,15 +486,17 @@ def cmd_geometry(args: argparse.Namespace) -> None:
 
     for k in range(n_frames):
         sc = float(scale_corrs[k])
-        z_corr = np.maximum(z_stack[k] * np.float32(sc), np.float32(0.05))
-        valid = ~sky_clean[k]
-        sky_frac = float(np.mean(sky_clean[k]))
+        valid = (~sky_mask_stack[k]) & (inv_stack[k] > 0.0)
+        sky_frac = float(np.mean(sky_mask_stack[k]))
 
         inv_depth = np.zeros((orig_h, orig_w), dtype=np.float32)
-        inv_depth[valid] = (1.0 / z_corr[valid]).astype(np.float32)
+        if np.any(valid):
+            inv_depth[valid] = np.minimum(
+                inv_stack[k][valid] / np.float32(sc), np.float32(20.0)
+            )
         np.save(geo_dir / f"{k:04d}.npy", inv_depth)
 
-        med_z = float(np.median(z_corr[valid])) if np.any(valid) else 0.0
+        med_z = float(np.median(1.0 / inv_depth[valid])) if np.any(valid) else 0.0
         median_depths.append(med_z)
 
         per_frame_meta.append(
@@ -534,46 +538,248 @@ def cmd_geometry(args: argparse.Namespace) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _temporal_edge_preserving_smooth(inv_grid: np.ndarray, sigma: float = 1.0) -> np.ndarray:
-    """Light temporal Gaussian (sigma frames), gated at 10% relative change."""
-    n_frames = inv_grid.shape[0]
-    if n_frames <= 1 or sigma <= 0.0:
-        return inv_grid.copy()
+def _refine_fullres_frame(
+    inv_full: np.ndarray,
+    rgb: np.ndarray,
+    inv_far: float,
+    d_inv_thresh: float,
+) -> tuple[np.ndarray, float]:
+    """Propagate near depth to attached thin image structures and snap boundaries to RGB edges."""
+    h, w = inv_full.shape
+    inv = np.maximum(inv_full.astype(np.float32, copy=True), np.float32(inv_far))
 
-    radius = max(1, int(math.ceil(3.0 * sigma)))
-    out = np.empty_like(inv_grid)
+    # Half-resolution background estimation for speed while preserving full-res edges
+    hw = max(16, w // 2)
+    hh = max(16, h // 2)
 
-    for t in range(n_frames):
-        cur = inv_grid[t]
-        num = np.zeros_like(cur, dtype=np.float64)
-        den = np.zeros_like(cur, dtype=np.float64)
-        for dt in range(-radius, radius + 1):
-            t2 = t + dt
-            if t2 < 0 or t2 >= n_frames:
-                continue
-            w = math.exp(-0.5 * (dt / sigma) ** 2)
-            nb = inv_grid[t2]
-            ok = np.abs(nb - cur) <= 0.10 * np.maximum(cur, nb)
-            w_arr = np.where(ok, w, 0.0)
-            num += w_arr * nb
-            den += w_arr
-        out[t] = (num / np.maximum(den, 1e-12)).astype(np.float32)
+    inv_half = cv2.resize(inv, (hw, hh), interpolation=cv2.INTER_AREA)
+    r_bg = max(7, int(round(0.025 * max(hw, hh))))
+    k_bg = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r_bg + 1, 2 * r_bg + 1))
+    bg_inv_half = cv2.erode(inv_half, k_bg)
+    bg_inv = cv2.resize(bg_inv_half, (w, h), interpolation=cv2.INTER_LINEAR)
 
+    # Near foreground seeds: pixels standing in front of local far background by > parallax threshold
+    near_seed = (inv - bg_inv > d_inv_thresh) & (inv > bg_inv * 1.12)
+    n_s, s_lbl, s_stats, _ = cv2.connectedComponentsWithStats(
+        near_seed.astype(np.uint8), connectivity=8
+    )
+    if n_s > 1:
+        keep = np.zeros(n_s, dtype=bool)
+        keep[1:] = s_stats[1:, cv2.CC_STAT_AREA] >= 64
+        near_seed = keep[s_lbl]
+    else:
+        near_seed = np.zeros((h, w), dtype=bool)
+
+    propagated_count = 0
+    if np.any(near_seed):
+        # Morphological top-hat and black-hat at half-res (diameter ~29 px at full-res)
+        # respond only to structures narrower than ~25 px and are zero on broad step edges.
+        rgb_half = cv2.resize(rgb, (hw, hh), interpolation=cv2.INTER_AREA)
+        k_thin_sz = max(9, int(round(14.0 * max(hw, hh) / 640.0)))
+        if k_thin_sz % 2 == 0:
+            k_thin_sz += 1
+        k_thin = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_thin_sz, k_thin_sz))
+        open_half = cv2.morphologyEx(rgb_half, cv2.MORPH_OPEN, k_thin)
+        close_half = cv2.morphologyEx(rgb_half, cv2.MORPH_CLOSE, k_thin)
+
+        open_full = cv2.resize(open_half, (w, h), interpolation=cv2.INTER_LINEAR)
+        close_full = cv2.resize(close_half, (w, h), interpolation=cv2.INTER_LINEAR)
+
+        rgb_i16 = rgb.astype(np.int16)
+        tophat = np.maximum(rgb_i16 - open_full.astype(np.int16), 0)
+        blackhat = np.maximum(close_full.astype(np.int16) - rgb_i16, 0)
+        thin_score = np.max(np.maximum(tophat, blackhat), axis=2).astype(np.uint8)
+
+        thin_cand = (thin_score >= 22) & (~near_seed)
+        k3 = np.ones((3, 3), dtype=np.uint8)
+        thin_cand = (
+            cv2.morphologyEx(thin_cand.astype(np.uint8), cv2.MORPH_CLOSE, k3) > 0
+        ) & (~near_seed)
+
+        # Bridge a 2-px gap between model's near mask and thin image structure
+        k5 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+        seed_bridge = cv2.dilate(near_seed.astype(np.uint8), k5) > 0
+        union = (seed_bridge | thin_cand).astype(np.uint8)
+
+        n_u, u_lbl, u_stats, _ = cv2.connectedComponentsWithStats(union, connectivity=8)
+        if n_u > 1:
+            has_seed = np.bincount(u_lbl[near_seed], minlength=n_u) > 0
+            has_thin = np.bincount(u_lbl[thin_cand], minlength=n_u) > 0
+            active = np.flatnonzero(has_seed & has_thin)
+            active = active[active > 0]
+
+            max_dist = float(0.35 * math.hypot(w, h))
+            for lbl in active:
+                x0 = int(u_stats[lbl, cv2.CC_STAT_LEFT])
+                y0 = int(u_stats[lbl, cv2.CC_STAT_TOP])
+                cw = int(u_stats[lbl, cv2.CC_STAT_WIDTH])
+                ch = int(u_stats[lbl, cv2.CC_STAT_HEIGHT])
+                x1, y1 = x0 + cw, y0 + ch
+
+                u_c = u_lbl[y0:y1, x0:x1] == lbl
+                s_c = u_c & near_seed[y0:y1, x0:x1]
+                if not np.any(s_c):
+                    continue
+                t_c = (
+                    u_c
+                    & (
+                        thin_cand[y0:y1, x0:x1]
+                        | (
+                            seed_bridge[y0:y1, x0:x1]
+                            & (thin_score[y0:y1, x0:x1] >= 12)
+                        )
+                    )
+                    & (~s_c)
+                )
+                if not np.any(t_c):
+                    continue
+
+                dist, (sj, si) = ndimage.distance_transform_edt(
+                    ~s_c, return_distances=True, return_indices=True
+                )
+                inv_c = inv[y0:y1, x0:x1]
+                inv_prop = inv_c[sj, si]
+                upd = t_c & (dist <= max_dist) & (inv_c < inv_prop - d_inv_thresh)
+                if np.any(upd):
+                    inv_c[upd] = inv_prop[upd]
+                    propagated_count += int(np.count_nonzero(upd))
+
+    # Snap near/far boundary to full-resolution RGB edges in a +/-2 px band
+    near_mask = (inv - bg_inv > d_inv_thresh) & (inv > bg_inv * 1.10)
+    if np.any(near_mask) and not np.all(near_mask):
+        near_u8 = near_mask.astype(np.uint8)
+        k3 = np.ones((3, 3), dtype=np.uint8)
+        k5 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+        boundary = (cv2.dilate(near_u8, k5) - cv2.erode(near_u8, k5)) > 0
+
+        # Keep thin structures alive inside conf_near
+        near_eroded = cv2.erode(near_u8, k3) > 0
+        conf_near = np.where(near_eroded, True, near_mask & (~boundary))
+        # Ensure every near component still contributes near color even if <= 2 px wide
+        if not np.any(conf_near):
+            conf_near = near_mask
+        else:
+            # For very thin arms where near_eroded is empty, fall back to near_mask locally
+            w_check = cv2.GaussianBlur(conf_near.astype(np.float32), (7, 7), 2.0)
+            conf_near = conf_near | (near_mask & (w_check < 0.05))
+
+        conf_far = (~near_mask) & (~boundary)
+
+        cn_f = conf_near.astype(np.float32)
+        cf_f = conf_far.astype(np.float32)
+        rgb_f = rgb.astype(np.float32)
+
+        w_n = cv2.GaussianBlur(cn_f, (9, 9), 2.5)
+        w_f = cv2.GaussianBlur(cf_f, (9, 9), 2.5)
+
+        rgb_n = cv2.GaussianBlur(rgb_f * cn_f[:, :, None], (9, 9), 2.5) / np.maximum(
+            w_n[:, :, None], np.float32(1e-6)
+        )
+        rgb_far_c = cv2.GaussianBlur(rgb_f * cf_f[:, :, None], (9, 9), 2.5) / np.maximum(
+            w_f[:, :, None], np.float32(1e-6)
+        )
+        inv_n = cv2.GaussianBlur(inv * cn_f, (9, 9), 2.5) / np.maximum(
+            w_n, np.float32(1e-6)
+        )
+        inv_far_c = cv2.GaussianBlur(inv * cf_f, (9, 9), 2.5) / np.maximum(
+            w_f, np.float32(1e-6)
+        )
+
+        by, bx = np.nonzero(boundary)
+        if by.size > 0:
+            valid_b = (w_n[by, bx] > 1e-3) & (w_f[by, bx] > 1e-3)
+            by, bx = by[valid_b], bx[valid_b]
+            if by.size > 0:
+                rn = rgb_n[by, bx]
+                rf = rgb_far_c[by, bx]
+                contrast = np.linalg.norm(rn - rf, axis=1)
+                has_edge = contrast > 18.0
+                if np.any(has_edge):
+                    by, bx = by[has_edge], bx[has_edge]
+                    rp = rgb_f[by, bx]
+                    rn = rn[has_edge]
+                    rf = rf[has_edge]
+                    d_n = np.linalg.norm(rp - rn, axis=1)
+                    d_f = np.linalg.norm(rp - rf, axis=1)
+                    pick_near = d_n < d_f
+                    inv[by, bx] = np.where(
+                        pick_near, inv_n[by, bx], inv_far_c[by, bx]
+                    ).astype(np.float32)
+
+    return inv, float(propagated_count) / float(h * w)
+
+
+def _foreground_preserving_pool(
+    inv_full: np.ndarray,
+    grid_w: int,
+    grid_h: int,
+    d_inv_thresh: float,
+) -> np.ndarray:
+    """Pool full-resolution inverse depth to (grid_h, grid_w) without losing thin near structures."""
+    h, w = inv_full.shape
+    bw = max(2, int(round(w / float(grid_w))))
+    bh = max(2, int(round(h / float(grid_h))))
+
+    u_centers = np.linspace(0.0, float(w - 1), grid_w)
+    v_centers = np.linspace(0.0, float(h - 1), grid_h)
+
+    du = np.arange(bw, dtype=np.float64) - 0.5 * (bw - 1)
+    dv = np.arange(bh, dtype=np.float64) - 0.5 * (bh - 1)
+
+    u_samp = np.clip(np.round(u_centers[:, None] + du[None, :]).astype(np.int32), 0, w - 1)
+    v_samp = np.clip(np.round(v_centers[:, None] + dv[None, :]).astype(np.int32), 0, h - 1)
+
+    # Gather (grid_h, grid_w, bh * bw) samples
+    samples = inv_full[
+        v_samp[:, None, :, None], u_samp[None, :, None, :]
+    ].reshape(grid_h, grid_w, bh * bw)
+
+    s_sorted = np.sort(samples, axis=-1)
+    n_s = s_sorted.shape[-1]
+    idx_lo = max(0, int(round(0.15 * (n_s - 1))))
+    idx_med = n_s // 2
+    idx_hi = min(n_s - 1, int(round(0.82 * (n_s - 1))))
+
+    lo = s_sorted[:, :, idx_lo]
+    med = s_sorted[:, :, idx_med]
+    hi = s_sorted[:, :, idx_hi]
+
+    has_jump = (hi - lo > d_inv_thresh) & (hi > lo * 1.05)
+    out = np.where(has_jump, hi, med).astype(np.float32)
     return out
 
 
-def _depth_edges(
-    inv: np.ndarray, thresh: float = 0.06
+def _depth_edges_parallax(
+    inv: np.ndarray, d_inv_thresh: float, rel_thresh: float = 0.05
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Return (edge, edge_near, diff_h, diff_v) for a 2D inverse-depth grid."""
+    """Declare depth cuts only where disparity jump produces > parallax threshold and is not a smooth ramp."""
     gh, gw = inv.shape
+
     a_h = inv[:, :-1]
     b_h = inv[:, 1:]
-    diff_h = np.abs(a_h - b_h) > thresh * np.maximum(a_h, b_h)
+    step_h = b_h - a_h
+    abs_h = np.abs(step_h)
+    diff_h = (abs_h > d_inv_thresh) & (abs_h > rel_thresh * np.maximum(a_h, b_h))
+    if gw >= 4:
+        prev_h = step_h[:, :-2]
+        mid_h = step_h[:, 1:-1]
+        next_h = step_h[:, 2:]
+        same_sign_h = (prev_h * mid_h > 0.0) & (mid_h * next_h > 0.0)
+        min_nb_h = np.minimum(np.abs(prev_h), np.abs(next_h))
+        diff_h[:, 1:-1] &= ~(same_sign_h & (np.abs(mid_h) <= 2.0 * min_nb_h))
 
     a_v = inv[:-1, :]
     b_v = inv[1:, :]
-    diff_v = np.abs(a_v - b_v) > thresh * np.maximum(a_v, b_v)
+    step_v = b_v - a_v
+    abs_v = np.abs(step_v)
+    diff_v = (abs_v > d_inv_thresh) & (abs_v > rel_thresh * np.maximum(a_v, b_v))
+    if gh >= 4:
+        prev_v = step_v[:-2, :]
+        mid_v = step_v[1:-1, :]
+        next_v = step_v[2:, :]
+        same_sign_v = (prev_v * mid_v > 0.0) & (mid_v * next_v > 0.0)
+        min_nb_v = np.minimum(np.abs(prev_v), np.abs(next_v))
+        diff_v[1:-1, :] &= ~(same_sign_v & (np.abs(mid_v) <= 2.0 * min_nb_v))
 
     edge = np.zeros((gh, gw), dtype=bool)
     edge[:, :-1] |= diff_h
@@ -590,12 +796,53 @@ def _depth_edges(
     return edge, edge_near, diff_h, diff_v
 
 
-def _remove_small_islands(
-    inv: np.ndarray, min_size: int = 6, thresh: float = 0.06
+def _temporal_safe_smooth(
+    inv_grid: np.ndarray,
+    d_inv_thresh: np.ndarray,
+    sigma: float = 0.75,
 ) -> np.ndarray:
-    """Replace edge-bounded connected islands smaller than min_size with their surrounding majority side."""
+    """Light temporal smoothing that never erases moving thin structures (>15% disparity gate)."""
+    n_frames = inv_grid.shape[0]
+    if n_frames <= 1 or sigma <= 0.0:
+        return inv_grid.copy()
+
+    radius = max(1, int(math.ceil(2.5 * sigma)))
+    out = np.empty_like(inv_grid)
+    sq3 = np.ones((3, 3), dtype=bool)
+
+    for t in range(n_frames):
+        cur = inv_grid[t]
+        edge_t, _, _, _ = _depth_edges_parallax(cur, float(d_inv_thresh[t]))
+        near_cut = ndimage.binary_dilation(edge_t, structure=sq3)
+
+        num = np.zeros_like(cur, dtype=np.float64)
+        den = np.zeros_like(cur, dtype=np.float64)
+        for dt in range(-radius, radius + 1):
+            t2 = t + dt
+            if t2 < 0 or t2 >= n_frames:
+                continue
+            w = math.exp(-0.5 * (dt / sigma) ** 2)
+            nb = inv_grid[t2]
+            ok = np.abs(nb - cur) <= 0.15 * np.maximum(cur, nb)
+            w_arr = np.where(ok, w, 0.0)
+            num += w_arr * nb
+            den += w_arr
+
+        sm = (num / np.maximum(den, 1e-12)).astype(np.float32)
+        keep_cur = near_cut | (np.abs(sm - cur) > 0.15 * np.maximum(cur, sm))
+        out[t] = np.where(keep_cur, cur, sm)
+
+    return out
+
+
+def _smooth_near_components(
+    inv: np.ndarray, d_inv_thresh: float
+) -> np.ndarray:
+    """Smooth disparity inside each connected near component without ever mixing across cuts."""
     gh, gw = inv.shape
-    _, _, diff_h, diff_v = _depth_edges(inv, thresh=thresh)
+    _, edge_near, diff_h, diff_v = _depth_edges_parallax(inv, d_inv_thresh)
+    if not np.any(edge_near):
+        return inv.copy()
 
     n_nodes = gh * gw
     idx = np.arange(n_nodes, dtype=np.int32).reshape(gh, gw)
@@ -613,182 +860,98 @@ def _remove_small_islands(
     graph = coo_matrix((np.ones(u.size, dtype=np.int8), (u, v)), shape=(n_nodes, n_nodes))
     n_comp, labels_flat = connected_components(graph, directed=False, return_labels=True)
     labels = labels_flat.reshape(gh, gw)
-    counts = np.bincount(labels_flat, minlength=n_comp)
 
-    small_mask = counts[labels] < min_size
-    if not np.any(small_mask) or np.all(small_mask):
-        return inv
+    near_comp_flags = np.bincount(labels[edge_near], minlength=n_comp) > 0
+    smooth_mask = near_comp_flags[labels]
+    ys, xs = np.nonzero(smooth_mask)
+    if ys.size == 0:
+        return inv.copy()
 
-    out = inv.copy()
-    sy, sx = np.nonzero(small_mask)
-    sl = labels[sy, sx]
-    order = np.argsort(sl)
-    sy, sx, sl = sy[order], sx[order], sl[order]
-    split_pts = np.flatnonzero(np.diff(sl)) + 1
-    starts = np.concatenate(([0], split_pts))
-    ends = np.concatenate((split_pts, [sl.size]))
+    cur_inv = inv.astype(np.float64, copy=True)
+    cur_lbl = labels[ys, xs]
 
-    unresolved = np.zeros((gh, gw), dtype=bool)
-    for s, e in zip(starts, ends):
-        cy = sy[s:e]
-        cx = sx[s:e]
-        nb_labels: list[np.ndarray] = []
-        nb_vals: list[np.ndarray] = []
-        for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-            ny = cy + dy
-            nx = cx + dx
-            in_b = (ny >= 0) & (ny < gh) & (nx >= 0) & (nx < gw)
-            ny, nx = ny[in_b], nx[in_b]
-            ok = ~small_mask[ny, nx]
-            if np.any(ok):
-                nb_labels.append(labels[ny[ok], nx[ok]])
-                nb_vals.append(inv[ny[ok], nx[ok]])
-        if nb_labels:
-            all_lbl = np.concatenate(nb_labels)
-            all_val = np.concatenate(nb_vals)
-            uniq, u_counts = np.unique(all_lbl, return_counts=True)
-            maj_lbl = uniq[int(np.argmax(u_counts))]
-            maj_vals = all_val[all_lbl == maj_lbl]
-            out[cy, cx] = np.float32(np.median(maj_vals))
-        else:
-            unresolved[cy, cx] = True
+    r = 4
+    sigma_s = 3.5
+    inv_2s2 = 0.5 / (sigma_s * sigma_s)
 
-    if np.any(unresolved):
-        sj, si = ndimage.distance_transform_edt(
-            small_mask, return_distances=False, return_indices=True
-        )
-        out[unresolved] = inv[sj[unresolved], si[unresolved]]
+    for rel_r in (0.25, 0.15):
+        cur_val = cur_inv[ys, xs]
+        sig_r = np.maximum(rel_r * cur_val, 2.0 * d_inv_thresh)
+        inv_2r2 = 0.5 / (sig_r * sig_r)
 
-    return out
+        num = np.zeros_like(cur_val)
+        den = np.zeros_like(cur_val)
+        for dy in range(-r, r + 1):
+            ny = np.clip(ys + dy, 0, gh - 1)
+            for dx in range(-r, r + 1):
+                nx = np.clip(xs + dx, 0, gw - 1)
+                same = labels[ny, nx] == cur_lbl
+                if not np.any(same):
+                    continue
+                nb = cur_inv[ny, nx]
+                diff = nb - cur_val
+                w_s = math.exp(-(dx * dx + dy * dy) * inv_2s2)
+                w = np.where(same, w_s * np.exp(-(diff * diff) * inv_2r2), 0.0)
+                num += w * nb
+                den += w
 
+        cur_inv[ys, xs] = num / np.maximum(den, 1e-12)
 
-def _smooth_edge_classification(inv: np.ndarray, thresh: float = 0.06) -> np.ndarray:
-    """Apply radius-1 morphological open+close to near/far classification along depth edges."""
-    gh, gw = inv.shape
-    edge, _, _, _ = _depth_edges(inv, thresh=thresh)
-    if not np.any(edge):
-        return inv
-
-    sq3 = np.ones((3, 3), dtype=bool)
-    edge_band = ndimage.binary_dilation(edge, structure=sq3, iterations=2)
-
-    local_max = ndimage.maximum_filter(inv, size=5, mode="nearest")
-    local_min = ndimage.minimum_filter(inv, size=5, mode="nearest")
-    local_mid = 0.5 * (local_max + local_min)
-
-    is_near = inv > local_mid
-    cleaned = ndimage.binary_opening(is_near, structure=sq3)
-    cleaned = ndimage.binary_closing(cleaned, structure=sq3)
-
-    flip_to_far = edge_band & is_near & (~cleaned)
-    flip_to_near = edge_band & (~is_near) & cleaned
-
-    if not (np.any(flip_to_far) or np.any(flip_to_near)):
-        return inv
-
-    out = inv.copy()
-    r = 2
-    dy5, dx5 = np.mgrid[-r : r + 1, -r : r + 1]
-    dy5 = dy5.ravel()
-    dx5 = dx5.ravel()
-
-    confirmed_far = (~is_near) & (~cleaned)
-    confirmed_near = is_near & cleaned
-
-    for flip_mask, src_primary, src_fallback in (
-        (flip_to_far, confirmed_far, ~is_near),
-        (flip_to_near, confirmed_near, is_near),
-    ):
-        ys, xs = np.nonzero(flip_mask)
-        if ys.size == 0:
-            continue
-        ny = np.clip(ys[:, None] + dy5[None, :], 0, gh - 1)
-        nx = np.clip(xs[:, None] + dx5[None, :], 0, gw - 1)
-        nb_inv = inv[ny, nx]
-        nb_ok = src_primary[ny, nx]
-        has_ok = np.any(nb_ok, axis=1)
-        if np.any(~has_ok):
-            nb_ok[~has_ok] = src_fallback[ny[~has_ok], nx[~has_ok]]
-            has_ok = np.any(nb_ok, axis=1)
-        if np.any(has_ok):
-            vals = np.where(nb_ok[has_ok], nb_inv[has_ok], np.nan)
-            out[ys[has_ok], xs[has_ok]] = np.nanmedian(vals, axis=1).astype(np.float32)
-
-    return out
-
-
-def _clean_depth_frame(
-    inv: np.ndarray, grid_w: int, thresh: float = 0.06
-) -> np.ndarray:
-    """Despeckle, consolidate ragged fine structures, and make depth edges coherent."""
-    # 1) Edge-preserving despeckle: odd-sized median in inv is order-identical to
-    # median in log-depth and keeps exact near/far values without creating ramps.
-    if grid_w >= 320:
-        cur = ndimage.median_filter(inv, size=5, mode="nearest").astype(np.float32)
-    else:
-        cur = ndimage.median_filter(inv, size=3, mode="nearest").astype(np.float32)
-        cur = ndimage.median_filter(cur, size=3, mode="nearest").astype(np.float32)
-
-    # 3) Consolidate ragged fine structures (foliage): where >40% (>10 of 25) cells
-    # in a 5x5 neighbourhood are edge cells, replace with the local 5x5 median so
-    # the region is one continuous surface leaving only its outer silhouette as an edge.
-    edge, _, _, _ = _depth_edges(cur, thresh=thresh)
-    edge_count_5x5 = ndimage.convolve(
-        edge.astype(np.int32), np.ones((5, 5), dtype=np.int32), mode="nearest"
-    )
-    ragged = edge_count_5x5 > 10
-    if np.any(ragged):
-        med5 = ndimage.median_filter(cur, size=5, mode="nearest").astype(np.float32)
-        cur = np.where(ragged, med5, cur)
-
-    # 2) Coherent edges: remove small islands (< 6 cells), smooth near/far
-    # classification along each edge with radius-1 open+close, and remove tiny remnants.
-    cur = _remove_small_islands(cur, min_size=6, thresh=thresh)
-    cur = _smooth_edge_classification(cur, thresh=thresh)
-    cur = _remove_small_islands(cur, min_size=6, thresh=thresh)
-    return cur
+    return cur_inv.astype(np.float32)
 
 
 def _compute_far_and_fill(
-    inv: np.ndarray, radius: int
+    inv: np.ndarray,
+    radius: int,
+    d_inv_thresh: float,
+    buf_cells: int,
 ) -> tuple[np.ndarray, np.ndarray, float, float]:
-    """Compute robust far inverse depth and safe (dx, dy) fill offsets for one grid frame."""
+    """Compute robust far inverse depth and safe far-side-only (dx, dy) fill offsets."""
     gh, gw = inv.shape
     yy, xx = np.ogrid[-radius : radius + 1, -radius : radius + 1]
     disc = (xx * xx + yy * yy) <= radius * radius
 
-    edge, edge_near, _, _ = _depth_edges(inv, thresh=0.06)
+    edge, edge_near, _, _ = _depth_edges_parallax(inv, d_inv_thresh)
+    if not np.any(edge):
+        return (
+            inv.astype(np.float32, copy=True),
+            np.zeros((gh, gw, 2), dtype=np.int8),
+            0.0,
+            0.0,
+        )
 
     near_edge = ndimage.binary_dilation(edge, structure=disc)
     eroded = ndimage.grey_erosion(inv, footprint=disc)
 
-    replaced = near_edge & (inv > 0.0) & (eroded <= inv * 0.94)
+    replaced = near_edge & (inv - eroded > d_inv_thresh) & (inv > eroded * 1.05)
     clearly_far = ~replaced
 
-    far = inv.copy().astype(np.float32)
+    far = inv.astype(np.float32, copy=True)
 
     if np.any(edge_near) and np.any(replaced):
-        # Robust far depth for each edge cell: median of clearly-far cells within radius 3
-        r_far = 3
+        r_far = max(3, buf_cells + 2)
         y3, x3 = np.ogrid[-r_far : r_far + 1, -r_far : r_far + 1]
         disc3 = (x3 * x3 + y3 * y3) <= r_far * r_far
         dy3, dx3 = np.nonzero(disc3)
         dy3 = dy3 - r_far
         dx3 = dx3 - r_far
 
+        sq3 = np.ones((3, 3), dtype=bool)
+        edge_near_buf1 = ndimage.binary_dilation(edge_near, structure=sq3)
+        pure_far = clearly_far & (~edge_near_buf1)
+
         ys, xs = np.nonzero(edge_near)
         ny = np.clip(ys[:, None] + dy3[None, :], 0, gh - 1)
         nx = np.clip(xs[:, None] + dx3[None, :], 0, gw - 1)
         nb_inv = inv[ny, nx]
-        cur_thresh = inv[ys, xs][:, None] * 0.94
+        cur_inv = inv[ys, xs][:, None]
+        is_farther = (cur_inv - nb_inv > d_inv_thresh) & (cur_inv > nb_inv * 1.05)
 
         far_edge = eroded.astype(np.float32, copy=True)
-        nb_ok = clearly_far[ny, nx] & (nb_inv <= cur_thresh)
+        nb_ok = pure_far[ny, nx] & is_farther
         has_ok = np.any(nb_ok, axis=1)
         if np.any(~has_ok):
-            fb_ok = (~edge_near[ny[~has_ok], nx[~has_ok]]) & (
-                nb_inv[~has_ok] <= cur_thresh[~has_ok]
-            )
+            fb_ok = clearly_far[ny[~has_ok], nx[~has_ok]] & is_farther[~has_ok]
             nb_ok[~has_ok] = fb_ok
             has_ok = np.any(nb_ok, axis=1)
         if np.any(has_ok):
@@ -797,7 +960,7 @@ def _compute_far_and_fill(
                 np.float32
             )
 
-        # Smooth far-side values along the edge contour (masked Gaussian, sigma=1.5)
+        # Smooth far-side values along the edge contour
         en_f = edge_near.astype(np.float32)
         num_e = ndimage.gaussian_filter(
             np.where(edge_near, far_edge, np.float32(0.0)), sigma=1.5, mode="nearest"
@@ -827,17 +990,22 @@ def _compute_far_and_fill(
         ).astype(np.float32)
 
         far = np.where(replaced, np.minimum(far_rep, inv), inv).astype(np.float32)
-        replaced = replaced & (far <= inv * 0.94)
+        replaced = replaced & (inv - far > d_inv_thresh) & (inv > far * 1.05)
         far = np.where(replaced, far, inv).astype(np.float32)
 
-    # Fill offsets: only from clearly-far cells at least 1 cell away from the edge
+    # Fill offsets: strictly from the far side, at least buf_cells beyond the near boundary
     fill = np.zeros((gh, gw, 2), dtype=np.int8)
-    sq3 = np.ones((3, 3), dtype=bool)
-    edge_near_buf = ndimage.binary_dilation(edge_near, structure=sq3)
     not_rep = ~replaced
-    safe_far = not_rep & (~edge_near_buf)
+    near_region = replaced | edge_near
+
+    yb, xb = np.ogrid[-buf_cells : buf_cells + 1, -buf_cells : buf_cells + 1]
+    disc_buf = (xb * xb + yb * yb) <= buf_cells * buf_cells
+    safe_far = not_rep & (~ndimage.binary_dilation(near_region, structure=disc_buf))
+
+    sq3 = np.ones((3, 3), dtype=bool)
+    safe_far_1 = not_rep & (~ndimage.binary_dilation(near_region, structure=sq3))
     if not np.any(safe_far):
-        safe_far = not_rep
+        safe_far = safe_far_1 if np.any(safe_far_1) else not_rep
 
     if np.any(replaced) and np.any(safe_far):
         jj, ii = np.indices((gh, gw), dtype=np.int32)
@@ -848,49 +1016,40 @@ def _compute_far_and_fill(
         matched = np.zeros((gh, gw), dtype=bool)
         matched[replaced] = (
             np.abs(near_inv[replaced] - far[replaced])
-            <= 0.10 * np.maximum(far[replaced], near_inv[replaced])
+            <= np.maximum(d_inv_thresh, 0.10 * np.maximum(far[replaced], near_inv[replaced]))
         )
 
-        # Sky far band
-        rem_sky = replaced & (~matched) & (far <= 0.0)
-        if np.any(rem_sky):
-            cand = safe_far & (inv <= 0.0)
-            if not np.any(cand):
-                cand = not_rep & (inv <= 0.0)
-            if np.any(cand):
-                sj, si = ndimage.distance_transform_edt(
-                    ~cand, return_distances=False, return_indices=True
-                )
-                src_j[rem_sky] = sj[rem_sky]
-                src_i[rem_sky] = si[rem_sky]
-                matched[rem_sky] = True
-
-        # Positive far values grouped into log-spaced bands
-        rem_pos = replaced & (~matched) & (far > 0.0)
-        if np.any(rem_pos):
-            f_min = float(np.min(far[rem_pos]))
-            f_max = float(np.max(far[rem_pos]))
-            step = 1.06
+        rem = replaced & (~matched)
+        if np.any(rem):
+            f_min = float(np.min(far[rem]))
+            f_max = float(np.max(far[rem]))
+            step = 1.08
             n_bands = max(
                 1,
                 min(
-                    32,
-                    int(math.ceil(math.log(max(f_max / f_min, 1.0)) / math.log(step))),
+                    24,
+                    int(
+                        math.ceil(
+                            math.log(max(f_max / max(f_min, 1e-9), 1.0)) / math.log(step)
+                        )
+                    ),
                 ),
             )
-            edges = np.geomspace(f_min, f_max * 1.001, n_bands + 1)
+            edges_b = np.geomspace(max(f_min, 1e-9), max(f_max * 1.001, 2e-9), n_bands + 1)
             for b in range(n_bands):
-                lo, hi = float(edges[b]), float(edges[b + 1])
-                in_band = rem_pos & (far >= lo) & (far < hi)
+                lo, hi = float(edges_b[b]), float(edges_b[b + 1])
+                in_band = rem & (far >= lo) & (far < hi)
                 if not np.any(in_band):
                     continue
-                cand = safe_far & (inv >= lo * 0.90) & (inv <= hi * 1.10)
+                lo_tol = max(0.0, min(lo * 0.90, lo - d_inv_thresh))
+                hi_tol = max(hi * 1.10, hi + d_inv_thresh)
+                cand = safe_far & (inv >= lo_tol) & (inv <= hi_tol)
                 if not np.any(cand):
-                    cand = (~edge_near_buf) & (inv >= lo * 0.90) & (inv <= hi * 1.10)
+                    cand = safe_far_1 & (inv >= lo_tol) & (inv <= hi_tol)
                 if not np.any(cand):
-                    cand = safe_far & (inv <= hi * 1.10)
+                    cand = safe_far & (inv <= hi_tol)
                 if not np.any(cand):
-                    cand = not_rep & (inv <= hi * 1.10)
+                    cand = not_rep & (inv <= hi_tol)
                 if np.any(cand):
                     sj, si = ndimage.distance_transform_edt(
                         ~cand, return_distances=False, return_indices=True
@@ -912,6 +1071,7 @@ def _write_depth_preview(
     preview_path: Path,
     inv_grid: np.ndarray,
     inv_max: float,
+    inv_far: float,
     times: list[float],
     fps: float,
     width: int,
@@ -985,7 +1145,7 @@ def _write_depth_preview(
             norm = np.clip(inv_res / max(inv_max, 1e-9), 0.0, 1.0)
             u8 = np.clip(np.round(norm * 255.0), 0, 255).astype(np.uint8)
             right = cv2.applyColorMap(u8, cv2.COLORMAP_TURBO)
-            right[inv_res <= 0.0] = 0
+            right[inv_res <= inv_far * 1.005] = 0
 
             combo = np.hstack([left, right])
             proc.stdin.write(combo.tobytes())
@@ -996,7 +1156,9 @@ def _write_depth_preview(
         stderr = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
         ret = proc.wait()
         if ret != 0:
-            raise RuntimeError(f"Failed writing depth_preview.mp4 (exit {ret}): {stderr.strip()}")
+            raise RuntimeError(
+                f"Failed writing depth_preview.mp4 (exit {ret}): {stderr.strip()}"
+            )
 
 
 def cmd_pack(args: argparse.Namespace) -> None:
@@ -1023,23 +1185,28 @@ def cmd_pack(args: argparse.Namespace) -> None:
     depth_fps = float(clip_info["depth_fps"])
     n_frames = int(clip_info["n_frames"])
     times = [float(t) for t in clip_info["times"]]
+    f_px = float(geo_meta["f_px"])
 
     grid_w = int(args.grid)
     if grid_w < 4:
         raise ValueError(f"--grid must be >= 4, got {grid_w}")
+    if width / float(grid_w) > 6.0:
+        grid_w = int(math.ceil(width / 5.0))
+        print(f"[pack] raised grid_w to {grid_w} (<= 5 px/cell for width={width})")
     grid_h = max(4, int(round(grid_w * height / float(width))))
 
-    u_idx = np.round(np.linspace(0, width - 1, grid_w)).astype(np.int32)
-    v_idx = np.round(np.linspace(0, height - 1, grid_h)).astype(np.int32)
-
-    inv_grid = np.empty((n_frames, grid_h, grid_w), dtype=np.float32)
-
-    # Sample background colour while loading full-res geometry and frames
+    # Pass 1: gather background colour, clip-wide far plane, and per-frame pivot_z
     sky_samples: list[np.ndarray] = []
     sub_rgb_samples: list[np.ndarray] = []
     sub_inv_samples: list[np.ndarray] = []
+    pos_inv_samples: list[np.ndarray] = []
 
-    print(f"[pack] sampling {n_frames} depth grids at {grid_w}x{grid_h}")
+    y0_c = height // 3
+    y1_c = height - height // 3
+    x0_c = width // 3
+    x1_c = width - width // 3
+    pivot_raw = np.empty(n_frames, dtype=np.float64)
+
     for k in range(n_frames):
         npy_path = geo_dir / f"{k:04d}.npy"
         png_path = frames_dir / f"{k:04d}.png"
@@ -1049,17 +1216,24 @@ def cmd_pack(args: argparse.Namespace) -> None:
             raise FileNotFoundError(f"Missing depth frame image: {png_path}")
 
         inv_full = np.load(npy_path).astype(np.float32, copy=False)
-        inv_med = cv2.medianBlur(inv_full, 5)
-        inv_grid[k] = inv_med[v_idx[:, None], u_idx[None, :]]
-
         rgb = _load_rgb(png_path)
+
         rgb_sub = rgb[::8, ::8]
         inv_sub = inv_full[::8, ::8]
         sky_mask = inv_sub <= 0.0
         if np.any(sky_mask):
             sky_samples.append(rgb_sub[sky_mask])
+        pos_sub = inv_sub[inv_sub > 0.0]
+        if pos_sub.size > 0:
+            pos_inv_samples.append(pos_sub)
         sub_rgb_samples.append(rgb_sub.reshape(-1, 3))
         sub_inv_samples.append(inv_sub.ravel())
+
+        center = inv_full[y0_c:y1_c:4, x0_c:x1_c:4]
+        pos_c = center[center > 0.0]
+        if pos_c.size == 0:
+            pos_c = pos_sub
+        pivot_raw[k] = float(np.median(1.0 / pos_c)) if pos_c.size > 0 else 10.0
 
     # Background colour: median of sky pixels, or farthest 5% if no sky
     if sky_samples:
@@ -1073,53 +1247,18 @@ def cmd_pack(args: argparse.Namespace) -> None:
         bg_med = np.median(all_rgb[far_mask], axis=0)
     background = [int(round(float(c))) for c in bg_med]
 
-    # inv_max = 99.5th percentile over all frames * 1.05; clip
-    inv_max = float(np.percentile(inv_grid, 99.5)) * 1.05
-    if inv_max <= 0.0:
-        inv_max = float(np.max(inv_grid))
-    if inv_max <= 0.0:
-        inv_max = 1.0
-    inv_grid = np.clip(inv_grid, 0.0, inv_max)
+    # Clamp sky / very far depth to a finite far plane (~3x 98th percentile of non-sky depth)
+    if pos_inv_samples:
+        all_pos_inv = np.concatenate(pos_inv_samples)
+        inv_p2 = float(np.percentile(all_pos_inv, 2.0))
+        z_p98 = 1.0 / max(inv_p2, 1e-6)
+        z_far = 3.0 * z_p98
+        inv_far = max(1.0 / z_far, 1e-6)
+    else:
+        z_far = 1000.0
+        inv_far = 1e-3
 
-    # Edge-preserving temporal Gaussian smoothing (sigma=1 depth frame, 10% gate)
-    inv_smooth = _temporal_edge_preserving_smooth(inv_grid, sigma=1.0)
-    inv_smooth = np.clip(inv_smooth, 0.0, inv_max)
-
-    # Despeckle, consolidate ragged foliage, and enforce coherent edges on the
-    # temporally consistent depth grids so edges stay smooth and stable in time
-    print(f"[pack] cleaning depth edges and despeckling {n_frames} frames")
-    inv_clean = np.empty_like(inv_smooth)
-    for k in range(n_frames):
-        inv_clean[k] = np.clip(_clean_depth_frame(inv_smooth[k], grid_w), 0.0, inv_max)
-
-    # far.bin and fill.bin
-    radius = max(3, grid_w // 28)
-    far_grid = np.empty_like(inv_clean)
-    fill_grid = np.empty((n_frames, grid_h, grid_w, 2), dtype=np.int8)
-    edge_fracs: list[float] = []
-    replaced_fracs: list[float] = []
-
-    print(f"[pack] computing far and fill layers (R={radius})")
-    for k in range(n_frames):
-        far_k, fill_k, e_frac, r_frac = _compute_far_and_fill(inv_clean[k], radius)
-        far_grid[k] = np.clip(far_k, 0.0, inv_max)
-        fill_grid[k] = fill_k
-        edge_fracs.append(e_frac)
-        replaced_fracs.append(r_frac)
-
-    # pivot_z per depth frame: median depth of non-sky vertices in central third, smoothed (sigma=0.5s)
-    j0 = grid_h // 3
-    j1 = grid_h - grid_h // 3
-    i0 = grid_w // 3
-    i1 = grid_w - grid_w // 3
-    pivot_raw = np.empty(n_frames, dtype=np.float64)
-    for k in range(n_frames):
-        center = inv_clean[k, j0:j1, i0:i1]
-        pos = center[center > 0.0]
-        if pos.size == 0:
-            pos = inv_clean[k][inv_clean[k] > 0.0]
-        pivot_raw[k] = float(np.median(1.0 / pos)) if pos.size > 0 else 10.0
-
+    # Smoothed pivot_z (sigma=0.5s) and per-frame parallax cut threshold (1.5 px at 8 deg)
     sigma_frames = 0.5 * depth_fps
     if n_frames > 1 and sigma_frames > 0.0:
         pivot_smooth = ndimage.gaussian_filter1d(
@@ -1127,7 +1266,69 @@ def cmd_pack(args: argparse.Namespace) -> None:
         )
     else:
         pivot_smooth = pivot_raw
+    pivot_smooth = np.maximum(pivot_smooth, 0.5)
     pivot_z = [float(z) for z in pivot_smooth]
+
+    sin_max_orbit = math.sin(math.radians(8.0))
+    d_inv_thresh = 1.5 / (f_px * sin_max_orbit * pivot_smooth)
+
+    # Pass 2: refine full-res depth (thin attached parts + RGB edge snap) and pool to grid
+    print(
+        f"[pack] refining and foreground-pooling {n_frames} frames to {grid_w}x{grid_h} "
+        f"({width / grid_w:.2f} px/cell, z_far={z_far:.1f}m)"
+    )
+    inv_grid = np.empty((n_frames, grid_h, grid_w), dtype=np.float32)
+    prop_fracs: list[float] = []
+
+    for k in range(n_frames):
+        inv_full = np.load(geo_dir / f"{k:04d}.npy").astype(np.float32, copy=False)
+        rgb = _load_rgb(frames_dir / f"{k:04d}.png")
+        dt_k = float(d_inv_thresh[k])
+
+        inv_ref, prop_frac = _refine_fullres_frame(inv_full, rgb, inv_far, dt_k)
+        prop_fracs.append(prop_frac)
+        inv_grid[k] = _foreground_preserving_pool(inv_ref, grid_w, grid_h, dt_k)
+
+    # inv_max = 99.5th percentile over all frames * 1.05; clip to [inv_far, inv_max]
+    inv_max = float(np.percentile(inv_grid, 99.5)) * 1.05
+    if inv_max <= inv_far * 2.0:
+        inv_max = max(float(np.max(inv_grid)), inv_far * 2.0, 1.0)
+    inv_grid = np.clip(inv_grid, inv_far, inv_max)
+
+    # Safe temporal smoothing (never erases moving thin parts or cuts)
+    inv_smooth = _temporal_safe_smooth(inv_grid, d_inv_thresh, sigma=0.75)
+    inv_smooth = np.clip(inv_smooth, inv_far, inv_max)
+
+    # Component-masked bilateral smoothing inside each near component
+    print(f"[pack] smoothing connected near components across {n_frames} frames")
+    inv_clean = np.empty_like(inv_smooth)
+    for k in range(n_frames):
+        inv_clean[k] = np.clip(
+            _smooth_near_components(inv_smooth[k], float(d_inv_thresh[k])),
+            inv_far,
+            inv_max,
+        )
+
+    # far.bin and fill.bin with parallax-based cuts and safe far-side-only fill offsets
+    radius = max(4, grid_w // 28)
+    buf_cells = max(2, int(math.ceil(3.0 * grid_w / float(width))))
+    far_grid = np.empty_like(inv_clean)
+    fill_grid = np.empty((n_frames, grid_h, grid_w, 2), dtype=np.int8)
+    edge_fracs: list[float] = []
+    replaced_fracs: list[float] = []
+
+    print(
+        f"[pack] computing parallax-gated far and fill layers "
+        f"(R={radius}, fill_buf={buf_cells} cells)"
+    )
+    for k in range(n_frames):
+        far_k, fill_k, e_frac, r_frac = _compute_far_and_fill(
+            inv_clean[k], radius, float(d_inv_thresh[k]), buf_cells
+        )
+        far_grid[k] = np.clip(far_k, inv_far, inv_max)
+        fill_grid[k] = fill_k
+        edge_fracs.append(e_frac)
+        replaced_fracs.append(r_frac)
 
     # Write binary files and meta.json
     pack_dir.mkdir(parents=True, exist_ok=True)
@@ -1155,7 +1356,7 @@ def cmd_pack(args: argparse.Namespace) -> None:
         "grid_w": grid_w,
         "grid_h": grid_h,
         "inv_max": inv_max,
-        "f_px": float(geo_meta["f_px"]),
+        "f_px": f_px,
         "fov_x_deg": float(geo_meta["fov_x_deg"]),
         "pivot_z": pivot_z,
         "background": background,
@@ -1168,19 +1369,15 @@ def cmd_pack(args: argparse.Namespace) -> None:
     if mp4_path.is_file():
         print(f"[pack] writing {preview_path}")
         _write_depth_preview(
-            mp4_path, preview_path, inv_clean, inv_max, times, fps, width, height
+            mp4_path, preview_path, inv_clean, inv_max, inv_far, times, fps, width, height
         )
 
-    pos_all = inv_clean[inv_clean > 0.0]
-    if pos_all.size > 0:
-        z_min = float(1.0 / np.max(pos_all))
-        z_max = float(1.0 / np.min(pos_all))
-    else:
-        z_min = 0.0
-        z_max = 0.0
+    z_min = float(1.0 / np.max(inv_clean))
+    z_max = float(1.0 / np.min(inv_clean))
 
     ef = np.asarray(edge_fracs, dtype=np.float64)
     rf = np.asarray(replaced_fracs, dtype=np.float64)
+    pf = np.asarray(prop_fracs, dtype=np.float64)
 
     file_sizes = []
     for name in ("clip.mp4", "clip.webm", "depth.bin", "far.bin", "fill.bin", "meta.json"):
@@ -1191,7 +1388,9 @@ def cmd_pack(args: argparse.Namespace) -> None:
     elapsed = time.perf_counter() - t0
     print(
         f"[pack] summary: n_frames={n_frames} grid={grid_w}x{grid_h} "
-        f"inv_max={inv_max:.4f} z_range=[{z_min:.2f}m, {z_max:.2f}m] "
+        f"inv_max={inv_max:.4f} inv_far={inv_far:.5f} z_range=[{z_min:.2f}m, {z_max:.2f}m] "
+        f"d_inv_thresh(min/med/max)={d_inv_thresh.min():.5f}/{np.median(d_inv_thresh):.5f}/{d_inv_thresh.max():.5f} "
+        f"thin_prop_med={np.median(pf):.4f} "
         f"edge_frac(min/med/max)={ef.min():.4f}/{np.median(ef):.4f}/{ef.max():.4f} "
         f"replaced_frac(min/med/max)={rf.min():.4f}/{np.median(rf):.4f}/{rf.max():.4f} "
         f"background={background} time={elapsed:.2f}s"
@@ -1238,7 +1437,7 @@ def build_parser() -> argparse.ArgumentParser:
     # pack
     p_pack = sub.add_parser("pack", help="Build depth/far/fill binaries, meta.json, and preview")
     p_pack.add_argument("work_dir", help="Working output directory")
-    p_pack.add_argument("--grid", type=int, default=224, help="Depth grid width")
+    p_pack.add_argument("--grid", type=int, default=320, help="Depth grid width")
     p_pack.set_defaults(func=cmd_pack)
 
     # all
@@ -1251,7 +1450,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_all.add_argument("--width", type=int, default=1280, help="Output width (even)")
     p_all.add_argument("--fps", type=float, default=30.0, help="Output constant frame rate")
     p_all.add_argument("--depth-fps", type=float, default=6.0, help="Depth frame rate")
-    p_all.add_argument("--grid", type=int, default=224, help="Depth grid width")
+    p_all.add_argument("--grid", type=int, default=320, help="Depth grid width")
     p_all.add_argument("--long-side", type=int, default=644, help="MoGe-2 input long side")
     p_all.add_argument("--tokens", type=int, default=1200, help="MoGe-2 num_tokens input")
     p_all.set_defaults(func=cmd_all)
