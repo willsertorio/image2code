@@ -499,7 +499,7 @@ function b64ToBytes(s) {
   return u8;
 }
 
-// ---------- sky + sea GLSL (colours authored in sRGB, written straight to the canvas) ----------
+// ---------- sky + sea GLSL ----------
 const GLSL = /* glsl */`
 uniform float uTime; uniform vec3 uSunDir; uniform vec3 uFogCol; uniform float uFogMode; uniform float uHasSea; uniform float uSeaLevel; uniform float uLinearOut;
 float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -609,7 +609,7 @@ const lastLodCamPos = new THREE.Vector3(1e9, 1e9, 1e9);
 let lastLodFarM = -1;
 let lastShowTop = null;
 
-// ---------- full-screen grade pass (256x1 RGBA LUT histogram match) ----------
+// ---------- full-screen grade pass ----------
 let gradeRT = null, gradeScene = null, gradeCam = null, gradeMat = null, lutData = null, lutTex = null;
 if (GRADE_ON) {
   const dpr = renderer.getPixelRatio();
@@ -704,7 +704,7 @@ if (GRADE_ON) {
   gradeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), gradeMat));
 }
 
-// ---------- room (indoors) vs sky/sun/sea (outdoors) ----------
+// ---------- room vs outdoors ----------
 let roomBounds = null;
 function floorY(x, z) {
   if (!ROOM) return 0;
@@ -815,7 +815,6 @@ if (ROOM) {
     seaMesh.frustumCulled = false; scene.add(seaMesh);
   }
 
-  // environment light from the sky
   if (!HDRI_MODE) {
     const es = new THREE.Scene();
     es.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), new THREE.ShaderMaterial({
@@ -861,7 +860,7 @@ if (BL && BL.terrain) {
 }
 const HAS_TERRAIN = !!(T || blTerrain);
 const HAS_GROUND_TEX = !!(T && T.texture && D.terrain_tex);
-let groundTexUniform = null;
+let groundTexUniform = null, terrainMatRef = null, terrainMeshRef = null;
 
 function terrainY(x, z) {
   if (blTerrain && blHeights) {
@@ -999,8 +998,10 @@ if (blTerrain && blHeights) {
     geo.computeVertexNormals();
     terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
   }
+  terrainMatRef = terrainMat;
   const mesh = new THREE.Mesh(geo, terrainMat);
   mesh.receiveShadow = true;
+  terrainMeshRef = mesh;
   scene.add(mesh);
   sceneBox.expandByObject(mesh);
   terrainBox.expandByObject(mesh);
@@ -1080,7 +1081,7 @@ if (!ROOM && SKY.patches && Number(SKY.patches) > 0) {
   }
 }
 
-// ---------- models (load each GLB / card once) ----------
+// ---------- models ----------
 const loader = new GLTFLoader(), glbCache = new Map(), cardCache = new Map(), triCache = new Map(), taperGeoCache = new Map(), treeMetricsCache = new Map();
 function isTopSlabNode(o, root) {
   if (o.name && o.name.toLowerCase().includes('top')) return true;
@@ -1377,6 +1378,423 @@ function seatHost(host, obj, targetY, seatPiece = true) {
     host.updateMatrixWorld(true);
   }
 }
+
+// ---------- spinning parts ----------
+function jacobi3x3(c00, c01, c02, c11, c12, c22) {
+  const A = [
+    [c00, c01, c02],
+    [c01, c11, c12],
+    [c02, c12, c22],
+  ];
+  const V = [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ];
+  for (let iter = 0; iter < 50; iter++) {
+    let p = 0, q = 1, maxOff = Math.abs(A[0][1]);
+    if (Math.abs(A[0][2]) > maxOff) { p = 0; q = 2; maxOff = Math.abs(A[0][2]); }
+    if (Math.abs(A[1][2]) > maxOff) { p = 1; q = 2; maxOff = Math.abs(A[1][2]); }
+    if (maxOff < 1e-12) break;
+    const app = A[p][p], aqq = A[q][q], apq = A[p][q];
+    const tau = (aqq - app) / (2 * apq);
+    const t = (tau >= 0 ? 1 : -1) / (Math.abs(tau) + Math.sqrt(1 + tau * tau));
+    const c = 1 / Math.sqrt(1 + t * t);
+    const s = t * c;
+    const r = 3 - p - q;
+    const arp = A[r][p], arq = A[r][q];
+    A[r][p] = A[p][r] = c * arp - s * arq;
+    A[r][q] = A[q][r] = s * arp + c * arq;
+    A[p][p] = app - t * apq;
+    A[q][q] = aqq + t * apq;
+    A[p][q] = A[q][p] = 0;
+    for (let i = 0; i < 3; i++) {
+      const vip = V[i][p], viq = V[i][q];
+      V[i][p] = c * vip - s * viq;
+      V[i][q] = s * vip + c * viq;
+    }
+  }
+  const pairs = [0, 1, 2].map((k) => ({
+    val: A[k][k],
+    vec: new THREE.Vector3(V[0][k], V[1][k], V[2][k]).normalize(),
+  }));
+  pairs.sort((a, b) => a.val - b.val);
+  return pairs;
+}
+
+function collectWorldVertices(root) {
+  root.updateMatrixWorld(true);
+  let total = 0;
+  root.traverse((o) => {
+    if (o.isMesh && o.geometry && o.geometry.attributes.position) total += o.geometry.attributes.position.count;
+  });
+  const verts = new Float64Array(total * 3);
+  const v = new THREE.Vector3();
+  let off = 0;
+  root.traverse((o) => {
+    if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+    const pos = o.geometry.attributes.position;
+    const mw = o.matrixWorld;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(mw);
+      verts[off++] = v.x;
+      verts[off++] = v.y;
+      verts[off++] = v.z;
+    }
+  });
+  return verts;
+}
+
+function collectWorldTrianglesAndVertices(root) {
+  root.updateMatrixWorld(true);
+  let totalTris = 0, totalVerts = 0;
+  root.traverse((o) => {
+    if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+    const g = o.geometry;
+    totalVerts += g.attributes.position.count;
+    totalTris += g.index ? Math.floor(g.index.count / 3) : Math.floor(g.attributes.position.count / 3);
+  });
+  const centroids = new Float64Array(totalTris * 3);
+  const areas = new Float64Array(totalTris);
+  const verts = new Float64Array(totalVerts * 3);
+  const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
+  const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), cr = new THREE.Vector3();
+  let tCount = 0, vOff = 0;
+  root.traverse((o) => {
+    if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+    const g = o.geometry, pos = g.attributes.position, idx = g.index, mw = o.matrixWorld;
+    for (let i = 0; i < pos.count; i++) {
+      v0.fromBufferAttribute(pos, i).applyMatrix4(mw);
+      verts[vOff++] = v0.x;
+      verts[vOff++] = v0.y;
+      verts[vOff++] = v0.z;
+    }
+    const nIdx = idx ? idx.count : pos.count;
+    for (let k = 0; k + 2 < nIdx; k += 3) {
+      const i0 = idx ? idx.getX(k) : k;
+      const i1 = idx ? idx.getX(k + 1) : k + 1;
+      const i2 = idx ? idx.getX(k + 2) : k + 2;
+      v0.fromBufferAttribute(pos, i0).applyMatrix4(mw);
+      v1.fromBufferAttribute(pos, i1).applyMatrix4(mw);
+      v2.fromBufferAttribute(pos, i2).applyMatrix4(mw);
+      e1.subVectors(v1, v0);
+      e2.subVectors(v2, v0);
+      cr.crossVectors(e1, e2);
+      const area = 0.5 * cr.length();
+      if (area <= 1e-12) continue;
+      const b = tCount * 3;
+      centroids[b] = (v0.x + v1.x + v2.x) / 3;
+      centroids[b + 1] = (v0.y + v1.y + v2.y) / 3;
+      centroids[b + 2] = (v0.z + v1.z + v2.z) / 3;
+      areas[tCount] = area;
+      tCount++;
+    }
+  });
+  return { centroids, areas, tCount, verts, vCount: vOff / 3 };
+}
+
+function analyzeHousingShape(housing, h) {
+  const verts = collectWorldVertices(housing);
+  const N = verts.length / 3;
+  if (N < 10) return { isTowerLike: false, validHead: false };
+
+  let mx = 0, my = 0, mz = 0;
+  for (let i = 0; i < verts.length; i += 3) {
+    mx += verts[i]; my += verts[i + 1]; mz += verts[i + 2];
+  }
+  mx /= N; my /= N; mz /= N;
+
+  let c00 = 0, c01 = 0, c02 = 0, c11 = 0, c12 = 0, c22 = 0;
+  for (let i = 0; i < verts.length; i += 3) {
+    const dx = verts[i] - mx, dy = verts[i + 1] - my, dz = verts[i + 2] - mz;
+    c00 += dx * dx; c01 += dx * dy; c02 += dx * dz;
+    c11 += dy * dy; c12 += dy * dz; c22 += dz * dz;
+  }
+  const invN = 1 / N;
+  const pairs = jacobi3x3(c00 * invN, c01 * invN, c02 * invN, c11 * invN, c12 * invN, c22 * invN);
+  const exts = pairs.map((pr) => {
+    const u = pr.vec;
+    let mn = Infinity, mxp = -Infinity;
+    for (let i = 0; i < verts.length; i += 3) {
+      const p = verts[i] * u.x + verts[i + 1] * u.y + verts[i + 2] * u.z;
+      if (p < mn) mn = p;
+      if (p > mxp) mxp = p;
+    }
+    return { ext: mxp - mn, min: mn, max: mxp, vec: u };
+  });
+  exts.sort((a, b) => a.ext - b.ext);
+  const largest = exts[2], second = exts[1];
+  if (second.ext <= 1e-9 || largest.ext < 3 * second.ext) {
+    return { isTowerLike: false, validHead: false };
+  }
+
+  const Lvec = largest.vec.clone().normalize();
+  const sMin = largest.min, sMax = largest.max, len = sMax - sMin;
+  const midLo = sMin + 0.25 * len, midHi = sMin + 0.75 * len;
+  const midIdx = [];
+  let sx = 0, sy = 0, sz = 0;
+  for (let i = 0; i < N; i++) {
+    const b = i * 3;
+    const s = verts[b] * Lvec.x + verts[b + 1] * Lvec.y + verts[b + 2] * Lvec.z;
+    if (s >= midLo && s <= midHi) {
+      midIdx.push(b);
+      sx += verts[b]; sy += verts[b + 1]; sz += verts[b + 2];
+    }
+  }
+  if (!midIdx.length) return { isTowerLike: true, L: Lvec, shaftPt: new THREE.Vector3(mx, my, mz), validHead: false };
+  const shaftPt = new THREE.Vector3(sx / midIdx.length, sy / midIdx.length, sz / midIdx.length);
+
+  const midDists = new Float64Array(midIdx.length);
+  for (let k = 0; k < midIdx.length; k++) {
+    const b = midIdx[k];
+    const dx = verts[b] - shaftPt.x, dy = verts[b + 1] - shaftPt.y, dz = verts[b + 2] - shaftPt.z;
+    const pr = dx * Lvec.x + dy * Lvec.y + dz * Lvec.z;
+    const rx = dx - pr * Lvec.x, ry = dy - pr * Lvec.y, rz = dz - pr * Lvec.z;
+    midDists[k] = Math.hypot(rx, ry, rz);
+  }
+  midDists.sort();
+  const mMid = Math.floor(midDists.length / 2);
+  const rs = midDists.length % 2 === 1 ? midDists[mMid] : 0.5 * (midDists[mMid - 1] + midDists[mMid]);
+
+  const sh = h.dot(Lvec);
+  const nearMax = Math.abs(sh - sMax) <= Math.abs(sh - sMin);
+  const endCut = nearMax ? (sMax - 0.25 * len) : (sMin + 0.25 * len);
+  const rCut = 1.3 * rs;
+  const headIdx = [];
+  for (let i = 0; i < N; i++) {
+    const b = i * 3;
+    const s = verts[b] * Lvec.x + verts[b + 1] * Lvec.y + verts[b + 2] * Lvec.z;
+    if (nearMax ? (s < endCut) : (s > endCut)) continue;
+    const dx = verts[b] - shaftPt.x, dy = verts[b + 1] - shaftPt.y, dz = verts[b + 2] - shaftPt.z;
+    const pr = dx * Lvec.x + dy * Lvec.y + dz * Lvec.z;
+    const rx = dx - pr * Lvec.x, ry = dy - pr * Lvec.y, rz = dz - pr * Lvec.z;
+    if (Math.hypot(rx, ry, rz) > rCut) headIdx.push(b);
+  }
+  if (headIdx.length < 30) {
+    return { isTowerLike: true, L: Lvec, shaftPt, validHead: false };
+  }
+
+  const helper = Math.abs(Lvec.x) < 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+  const b1 = new THREE.Vector3().crossVectors(helper, Lvec).normalize();
+  const b2 = new THREE.Vector3().crossVectors(Lvec, b1).normalize();
+  const nh = headIdx.length;
+  const pxArr = new Float64Array(nh), pyArr = new Float64Array(nh);
+  let meanX = 0, meanY = 0;
+  for (let k = 0; k < nh; k++) {
+    const b = headIdx[k];
+    const dx = verts[b] - shaftPt.x, dy = verts[b + 1] - shaftPt.y, dz = verts[b + 2] - shaftPt.z;
+    const x2 = dx * b1.x + dy * b1.y + dz * b1.z;
+    const y2 = dx * b2.x + dy * b2.y + dz * b2.z;
+    pxArr[k] = x2; pyArr[k] = y2;
+    meanX += x2; meanY += y2;
+  }
+  meanX /= nh; meanY /= nh;
+  let cxx = 0, cxy = 0, cyy = 0;
+  for (let k = 0; k < nh; k++) {
+    const ux = pxArr[k] - meanX, uy = pyArr[k] - meanY;
+    cxx += ux * ux; cxy += ux * uy; cyy += uy * uy;
+  }
+  const theta = 0.5 * Math.atan2(2 * cxy, cxx - cyy);
+  const ct = Math.cos(theta), st = Math.sin(theta);
+  const aDir = b1.clone().multiplyScalar(ct).addScaledVector(b2, st).normalize();
+  const aCross = b1.clone().multiplyScalar(-st).addScaledVector(b2, ct).normalize();
+
+  let minA = Infinity, maxA = -Infinity, minC = Infinity, maxC = -Infinity, minL = Infinity, maxL = -Infinity;
+  for (let k = 0; k < nh; k++) {
+    const b = headIdx[k];
+    const vx = verts[b], vy = verts[b + 1], vz = verts[b + 2];
+    const pa = vx * aDir.x + vy * aDir.y + vz * aDir.z;
+    const pc = vx * aCross.x + vy * aCross.y + vz * aCross.z;
+    const pl = vx * Lvec.x + vy * Lvec.y + vz * Lvec.z;
+    if (pa < minA) minA = pa; if (pa > maxA) maxA = pa;
+    if (pc < minC) minC = pc; if (pc > maxC) maxC = pc;
+    if (pl < minL) minL = pl; if (pl > maxL) maxL = pl;
+  }
+  const extA = maxA - minA, extC = maxC - minC;
+  if (extC <= 1e-9 || extA < 1.25 * extC) {
+    return { isTowerLike: true, L: Lvec, shaftPt, validHead: false };
+  }
+  const cHead = new THREE.Vector3()
+    .addScaledVector(aDir, 0.5 * (minA + maxA))
+    .addScaledVector(aCross, 0.5 * (minC + maxC))
+    .addScaledVector(Lvec, 0.5 * (minL + maxL));
+  const halfLen = 0.5 * extA;
+  return { isTowerLike: true, L: Lvec, shaftPt, validHead: true, a: aDir, cHead, e: halfLen };
+}
+
+function setupSpinningPart(p, holder, sceneAxis) {
+  holder.updateMatrixWorld(true);
+  const { centroids, areas, tCount, verts, vCount } = collectWorldTrianglesAndVertices(holder);
+
+  let W = 0, mx = 0, my = 0, mz = 0;
+  for (let i = 0; i < tCount; i++) {
+    const w = areas[i], b = i * 3;
+    W += w;
+    mx += w * centroids[b];
+    my += w * centroids[b + 1];
+    mz += w * centroids[b + 2];
+  }
+  const m = W > 1e-12 ? new THREE.Vector3(mx / W, my / W, mz / W) : holder.position.clone();
+  let n = sceneAxis.clone().normalize();
+  if (W > 1e-12) {
+    let c00 = 0, c01 = 0, c02 = 0, c11 = 0, c12 = 0, c22 = 0;
+    for (let i = 0; i < tCount; i++) {
+      const w = areas[i], b = i * 3;
+      const dx = centroids[b] - m.x, dy = centroids[b + 1] - m.y, dz = centroids[b + 2] - m.z;
+      c00 += w * dx * dx; c01 += w * dx * dy; c02 += w * dx * dz;
+      c11 += w * dy * dy; c12 += w * dy * dz; c22 += w * dz * dz;
+    }
+    const invW = 1 / W;
+    const pairs = jacobi3x3(c00 * invW, c01 * invW, c02 * invW, c11 * invW, c12 * invW, c22 * invW);
+    const lMin = pairs[0].val, lMid = pairs[1].val;
+    if (lMid > 1e-12 && lMin <= 0.6 * lMid) {
+      n = pairs[0].vec.clone().normalize();
+    }
+  }
+
+  const c = m.clone();
+  let R = 0;
+  for (let i = 0; i < vCount; i++) {
+    const b = i * 3;
+    const dx = verts[b] - c.x, dy = verts[b + 1] - c.y, dz = verts[b + 2] - c.z;
+    const pr = dx * n.x + dy * n.y + dz * n.z;
+    const rx = dx - pr * n.x, ry = dy - pr * n.y, rz = dz - pr * n.z;
+    const r = Math.hypot(rx, ry, rz);
+    if (r > R) R = r;
+  }
+  R = Math.max(1e-6, R);
+  const windows = [0.5, 0.35, 0.25, 0.18, 0.18];
+  for (let wi = 0; wi < windows.length; wi++) {
+    const win2 = (windows[wi] * R) * (windows[wi] * R);
+    let sw = 0, sx = 0, sy = 0, sz = 0;
+    for (let i = 0; i < tCount; i++) {
+      const b = i * 3;
+      const dx = centroids[b] - c.x, dy = centroids[b + 1] - c.y, dz = centroids[b + 2] - c.z;
+      const pr = dx * n.x + dy * n.y + dz * n.z;
+      const rx = dx - pr * n.x, ry = dy - pr * n.y, rz = dz - pr * n.z;
+      if (rx * rx + ry * ry + rz * rz < win2) {
+        const w = areas[i];
+        sw += w;
+        sx += w * centroids[b];
+        sy += w * centroids[b + 1];
+        sz += w * centroids[b + 2];
+      }
+    }
+    if (sw > 1e-12) c.set(sx / sw, sy / sw, sz / sw);
+  }
+  const h = c.clone();
+  const rh = 0.18 * R;
+
+  const housing = p.on ? pieces[p.on] : null;
+  const hShape = housing ? analyzeHousingShape(housing, h) : { isTowerLike: false, validHead: false };
+
+  const d = n.clone();
+  if (hShape.isTowerLike) {
+    d.addScaledVector(hShape.L, -d.dot(hShape.L));
+    if (d.lengthSq() > 1e-10) {
+      d.normalize();
+    } else {
+      d.copy(sceneAxis).addScaledVector(hShape.L, -sceneAxis.dot(hShape.L)).normalize();
+    }
+  }
+  const photoCamPos = new THREE.Vector3().fromArray(L.camera.pos || [0, 0, 0]);
+  if (hShape.validHead) {
+    const sideDot = d.dot(h.clone().sub(hShape.cHead));
+    if (Math.abs(sideDot) < 0.2 * rh) {
+      if (d.dot(photoCamPos.clone().sub(h)) < 0) d.negate();
+    } else if (sideDot < 0) {
+      d.negate();
+    }
+  } else {
+    const sDot = d.dot(sceneAxis);
+    if (Math.abs(sDot) < 1e-4) {
+      if (d.dot(photoCamPos.clone().sub(h)) < 0) d.negate();
+    } else if (sDot < 0) {
+      d.negate();
+    }
+  }
+  const nOut = n.clone();
+  if (nOut.dot(d) < 0) nOut.negate();
+
+  const rh2 = rh * rh;
+  let bRear = Infinity;
+  for (let i = 0; i < vCount; i++) {
+    const bi = i * 3;
+    const dx = verts[bi] - h.x, dy = verts[bi + 1] - h.y, dz = verts[bi + 2] - h.z;
+    const pr = dx * nOut.x + dy * nOut.y + dz * nOut.z;
+    const rx = dx - pr * nOut.x, ry = dy - pr * nOut.y, rz = dz - pr * nOut.z;
+    if (rx * rx + ry * ry + rz * rz < rh2) {
+      if (pr < bRear) bRear = pr;
+    }
+  }
+  if (!Number.isFinite(bRear)) bRear = 0;
+
+  let housingYaw = 0;
+  if (hShape.isTowerLike && hShape.validHead) {
+    const aAlign = hShape.a.clone();
+    if (aAlign.dot(d) < 0) aAlign.negate();
+    const sinAng = hShape.L.dot(new THREE.Vector3().crossVectors(aAlign, d));
+    const cosAng = aAlign.dot(d);
+    housingYaw = Math.atan2(sinAng, cosAng);
+
+    const qH = new THREE.Quaternion().setFromAxisAngle(hShape.L, housingYaw);
+    housing.position.sub(hShape.shaftPt).applyQuaternion(qH).add(hShape.shaftPt);
+    housing.quaternion.premultiply(qH);
+    housing.updateMatrixWorld(true);
+
+    const cHeadNew = hShape.cHead.clone().sub(hShape.shaftPt).applyQuaternion(qH).add(hShape.shaftPt);
+
+    const qAlign = new THREE.Quaternion().setFromUnitVectors(nOut, d);
+    holder.position.sub(h).applyQuaternion(qAlign).add(h);
+    holder.quaternion.premultiply(qAlign);
+    holder.updateMatrixWorld(true);
+
+    const targetH = cHeadNew.clone().addScaledVector(d, hShape.e - bRear - 0.1 * rh);
+    holder.position.add(targetH.clone().sub(h));
+    holder.updateMatrixWorld(true);
+    h.copy(targetH);
+
+    sceneBox.expandByObject(housing);
+    piecesBox.expandByObject(housing);
+  }
+
+  const pivot = new THREE.Group();
+  pivot.name = p.name + '_pivot';
+  pivot.position.copy(h);
+  pivot.quaternion.identity();
+  const parentObj = holder.parent || scene;
+  parentObj.add(pivot);
+  pivot.updateMatrixWorld(true);
+  pivot.attach(holder);
+  pivot.updateMatrixWorld(true);
+
+  const pWorldQ = pivot.getWorldQuaternion(new THREE.Quaternion());
+  const dLocal = d.clone().applyQuaternion(pWorldQ.invert()).normalize();
+  const phase = rad(p.phase_deg || 0);
+  const q0 = pivot.quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(dLocal, phase));
+  pivot.quaternion.copy(q0);
+  pivot.updateMatrixWorld(true);
+
+  const fmtV = (v) => v ? `[${v.x.toFixed(3)}, ${v.y.toFixed(3)}, ${v.z.toFixed(3)}]` : 'null';
+  console.log(
+    `[rotor] ${p.name}: h=${fmtV(h)} n=${fmtV(n)} a=${fmtV(hShape.validHead ? hShape.a : null)} d=${fmtV(d)} housingYawDeg=${(housingYaw * 180 / Math.PI).toFixed(2)}`
+  );
+
+  const hLocalInRotor = holder.worldToLocal(h.clone());
+  const savedQ = pivot.quaternion.clone();
+  pivot.quaternion.copy(q0).multiply(new THREE.Quaternion().setFromAxisAngle(dLocal, 2.1));
+  pivot.updateMatrixWorld(true);
+  const hMoved = hLocalInRotor.clone().applyMatrix4(holder.matrixWorld);
+  const drift = hMoved.distanceTo(h);
+  if (drift > 0.001 * R) {
+    console.warn(`[rotor self-check] ${p.name}: hub drifted by ${drift.toFixed(6)} m (limit ${(0.001 * R).toFixed(6)} m)`);
+  }
+  pivot.quaternion.copy(savedQ);
+  pivot.updateMatrixWorld(true);
+
+  return { pivot, q0, dLocal, h, d };
+}
+
 const LH = { base: new THREE.Vector3(0, 10, -100), h: 16 };
 let refBuildingSet = false;
 async function addPiece(p, fileToUse, privateGeo = false) {
@@ -1399,20 +1817,16 @@ async function addPiece(p, fileToUse, privateGeo = false) {
     const maxDim = Math.max(1e-4, sz.x, sz.y, sz.z);
     if (p.diameter_m != null) align.scale.setScalar(Number(p.diameter_m) / maxDim);
 
-    const phase = rad(p.phase_deg || 0);
-    const spin = new THREE.Group();
-    spin.rotation.z = phase;
-    spin.add(align);
-
     const holder = new THREE.Group();
     holder.name = p.name;
     const hubPos = new THREE.Vector3().fromArray(p.hub || p.pos || [0, 0, 0]);
     if (p.on && pieces[p.on] && piecePlannedPos[p.on]) {
       hubPos.add(pieces[p.on].position).sub(piecePlannedPos[p.on]);
     }
+    const axisYaw = rad(p.axis_yaw_deg || 0);
     holder.position.copy(hubPos);
-    holder.rotation.y = rad(p.axis_yaw_deg || 0);
-    holder.add(spin);
+    holder.rotation.y = axisYaw;
+    holder.add(align);
 
     holder.traverse((o) => {
       if (!o.isMesh) return;
@@ -1424,13 +1838,23 @@ async function addPiece(p, fileToUse, privateGeo = false) {
 
     scene.add(holder);
     holder.updateMatrixWorld(true);
-    const info = { name: p.name, rpm: Number(p.spin_rpm ?? 0) || 0 };
-    rotorEntries.push({ spin, phase, info });
+
+    const sceneAxis = new THREE.Vector3(Math.sin(axisYaw), 0, Math.cos(axisYaw)).normalize();
+    const { pivot, q0, dLocal, h, d } = setupSpinningPart(p, holder, sceneAxis);
+
+    const info = {
+      name: p.name,
+      rpm: Number(p.spin_rpm ?? 0) || 0,
+      hub: [h.x, h.y, h.z],
+      axis: [d.x, d.y, d.z],
+      housing: p.on || null,
+    };
+    rotorEntries.push({ pivot, q0, dLocal, info });
     V.rotors.push(info);
-    pieces[p.name] = holder;
-    placedPieces.push(holder);
-    sceneBox.expandByObject(holder);
-    piecesBox.expandByObject(holder);
+    pieces[p.name] = pivot;
+    placedPieces.push(pivot);
+    sceneBox.expandByObject(pivot);
+    piecesBox.expandByObject(pivot);
     return;
   }
 
@@ -1539,7 +1963,189 @@ async function addPiece(p, fileToUse, privateGeo = false) {
   piecesBox.expandByObject(holder);
 }
 
-// ---------- blender_layout instanced plants with dynamic LOD re-bucketing ----------
+// ---------- ground cover with volume ----------
+function addCover() {
+  if (ROOM || BL || !T || !T.cover) return;
+  const cfg = T.cover;
+  const cov = cfg.coverage != null ? Math.min(1, Math.max(0, Number(cfg.coverage))) : 1;
+  if (cov <= 0) return;
+  const S = Math.max(0.2, Number(cfg.size) || 2), H = Math.max(0.1, Number(cfg.height) || 1);
+  const hRatio = Math.max(H / S, 0.45);
+  const pal = (Array.isArray(cfg.colors) && cfg.colors.length)
+    ? cfg.colors.map((c) => new THREE.Color(c))
+    : [new THREE.Color('#2f3d24'), new THREE.Color('#4f6236')];
+  let darkCol = pal[0], darkLum = Infinity;
+  for (const c of pal) {
+    const l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+    if (l < darkLum) { darkLum = l; darkCol = c; }
+  }
+  const darkTint = darkCol.clone().multiplyScalar(0.7);
+
+  const sstep = (a, b, x) => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  const geo = new THREE.SphereGeometry(1, 12, 8);
+  const pos = geo.attributes.position;
+  const cols = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+    const len = Math.hypot(vx, vy, vz) || 1;
+    const dx = vx / len, dy = vy / len, dz = vz / len;
+    const r = Math.min(1.3, Math.max(0.75, 1 + 0.18 * Math.sin(3.1 * dx + 1.3) * Math.sin(2.7 * dz + 0.4) + 0.12 * Math.sin(5.3 * dy + 2.0 * dx)));
+    const x = dx * r, y = Math.max(-0.25, dy * r), z = dz * r;
+    pos.setXYZ(i, x, y, z);
+    const g = (0.35 + 0.65 * sstep(-0.25, 0.9, y)) * (0.85 + 0.15 * Math.sin(7 * dx) * Math.sin(7 * dz));
+    cols[i * 3] = cols[i * 3 + 1] = cols[i * 3 + 2] = g;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  geo.computeVertexNormals();
+
+  const x0 = Math.min(T.x[0], T.x[1]), x1 = Math.max(T.x[0], T.x[1]);
+  const z0 = Math.min(T.z[0], T.z[1]), z1 = Math.max(T.z[0], T.z[1]);
+  const cx = L.camera.pos[0], cz = L.camera.pos[2];
+  const maxR = Math.max(Math.hypot(x0 - cx, z0 - cz), Math.hypot(x1 - cx, z0 - cz), Math.hypot(x0 - cx, z1 - cz), Math.hypot(x1 - cx, z1 - cz));
+
+  const rotorSet = new Set(rotorEntries.map((r) => r.pivot));
+  const footprints = [];
+  const tmpV = new THREE.Vector3();
+  for (const holder of placedPieces) {
+    if (rotorSet.has(holder)) continue;
+    const bb = new THREE.Box3().setFromObject(holder);
+    if (bb.isEmpty()) continue;
+    const yCut = bb.min.y + Math.max(1.5, 0.12 * (bb.max.y - bb.min.y));
+    let bx0 = Infinity, bx1 = -Infinity, bz0 = Infinity, bz1 = -Infinity, cnt = 0;
+    holder.traverse((o) => {
+      if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+      const pAttr = o.geometry.attributes.position, mw = o.matrixWorld;
+      for (let i = 0; i < pAttr.count; i++) {
+        tmpV.fromBufferAttribute(pAttr, i).applyMatrix4(mw);
+        if (tmpV.y <= yCut) {
+          if (tmpV.x < bx0) bx0 = tmpV.x; if (tmpV.x > bx1) bx1 = tmpV.x;
+          if (tmpV.z < bz0) bz0 = tmpV.z; if (tmpV.z > bz1) bz1 = tmpV.z;
+          cnt++;
+        }
+      }
+    });
+    if (cnt < 3) { bx0 = bb.min.x; bx1 = bb.max.x; bz0 = bb.min.z; bz1 = bb.max.z; }
+    footprints.push({ x: 0.5 * (bx0 + bx1), z: 0.5 * (bz0 + bz1), r: 0.5 * Math.max(bx1 - bx0, bz1 - bz0) });
+  }
+
+  if (HAS_GROUND_TEX) {
+    if (terrainMatRef) terrainMatRef.color.lerp(darkTint, 0.8);
+  } else if (terrainMeshRef && terrainMeshRef.geometry.attributes.color) {
+    const tPos = terrainMeshRef.geometry.attributes.position;
+    const tCol = terrainMeshRef.geometry.attributes.color;
+    const vc = new THREE.Color();
+    for (let i = 0; i < tPos.count; i++) {
+      const tx = tPos.getX(i), ty = tPos.getY(i), tz = tPos.getZ(i);
+      if (HAS_SEA && ty <= SEA_Y) continue;
+      let blocked = false;
+      for (let j = 0; j < footprints.length; j++) {
+        const fp = footprints[j], dx = tx - fp.x, dz = tz - fp.z;
+        if (dx * dx + dz * dz < fp.r * fp.r) { blocked = true; break; }
+      }
+      if (blocked) continue;
+      vc.setRGB(tCol.getX(i), tCol.getY(i), tCol.getZ(i)).lerp(darkTint, 0.8);
+      tCol.setXYZ(i, vc.r, vc.g, vc.b);
+    }
+    tCol.needsUpdate = true;
+  } else if (terrainMatRef) {
+    terrainMatRef.color.lerp(darkTint, 0.8);
+  }
+
+  const spFactor = 0.55 / Math.sqrt(Math.max(cov, 0.2));
+  const thinProb = cov < 0.2 ? cov / 0.2 : 1;
+
+  let k = 0.035, rings = [];
+  for (let attempt = 0; attempt < 25; attempt++) {
+    const rng = makeRng(777);
+    rings = [];
+    for (let r = 0.5 * S; r <= maxR; ) {
+      const d = Math.max(S, k * r), sp = spFactor * d;
+      const n = Math.max(1, Math.ceil((2 * Math.PI * r) / sp)), step = (2 * Math.PI) / n;
+      for (let i = 0; i < n; i++) {
+        if (thinProb < 1 && rng() > thinProb) continue;
+        const a = (i + 0.5 + (rng() * 2 - 1) * 0.4) * step, rr = r + (rng() * 2 - 1) * 0.4 * sp;
+        const x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr;
+        if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+        rings.push([x, z, d]);
+        if (rings.length > 60000) break;
+      }
+      if (rings.length > 60000) break;
+      r += sp;
+    }
+    if (rings.length <= 60000) break;
+    k *= 1.2;
+  }
+
+  const finePieces = footprints.filter((fp) => Math.max(S, k * Math.hypot(fp.x - cx, fp.z - cz)) > 1.5 * S);
+  let discR = 45, extra = [];
+  if (finePieces.length) {
+    const sp = spFactor * S;
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const rng = makeRng(991), discR2 = discR * discR;
+      extra = [];
+      for (const fp of finePieces) {
+        for (let gx = fp.x - discR; gx <= fp.x + discR; gx += sp) {
+          for (let gz = fp.z - discR; gz <= fp.z + discR; gz += sp) {
+            if (thinProb < 1 && rng() > thinProb) continue;
+            const x = gx + (rng() * 2 - 1) * 0.4 * sp, z = gz + (rng() * 2 - 1) * 0.4 * sp;
+            if ((x - fp.x) * (x - fp.x) + (z - fp.z) * (z - fp.z) > discR2) continue;
+            if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+            extra.push([x, z, S]);
+            if (extra.length > 25000) break;
+          }
+          if (extra.length > 25000) break;
+        }
+        if (extra.length > 25000) break;
+      }
+      if (extra.length <= 25000) break;
+      discR *= 0.85;
+    }
+  }
+
+  const kept = [];
+  for (const list of [rings, extra]) {
+    for (let i = 0; i < list.length; i++) {
+      const [x, z, d] = list[i], y = terrainY(x, z);
+      if (HAS_SEA && y <= SEA_Y) continue;
+      let blocked = false;
+      for (let j = 0; j < footprints.length; j++) {
+        const fp = footprints[j], rEx = fp.r + 0.3 * d, dx = x - fp.x, dz = z - fp.z;
+        if (dx * dx + dz * dz < rEx * rEx) { blocked = true; break; }
+      }
+      if (!blocked) kept.push([x, y, z, d]);
+    }
+  }
+  if (!kept.length) return;
+
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const im = new THREE.InstancedMesh(geo, mat, kept.length);
+  im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false;
+  const rng = makeRng(1234), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), vP = new THREE.Vector3(), vS = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), cTmp = new THREE.Color();
+  for (let i = 0; i < kept.length; i++) {
+    const [x, y, z, d] = kept[i];
+    const sx = d * 0.5 * (0.8 + rng() * 0.45);
+    const sz = d * 0.5 * (0.8 + rng() * 0.45);
+    const sy = (d * hRatio) * (0.75 + rng() * 0.55);
+    vP.set(x, y - 0.15 * sy, z);
+    q.setFromAxisAngle(up, rng() * Math.PI * 2);
+    vS.set(sx, sy, sz);
+    m4.compose(vP, q, vS);
+    im.setMatrixAt(i, m4);
+    let nv = 0.5 + 0.25 * Math.sin(x / (6 * S) + 1.7 * Math.sin(z / (9 * S))) + 0.25 * Math.sin(z / (5 * S) + 1.3 * Math.sin(x / (7 * S)));
+    nv = Math.min(1, Math.max(0, nv + (rng() * 2 - 1) * 0.12));
+    const t = nv * (pal.length - 1), i0 = Math.min(pal.length - 1, Math.floor(t)), i1 = Math.min(pal.length - 1, i0 + 1);
+    cTmp.copy(pal[i0]).lerp(pal[i1], t - i0).multiplyScalar(0.92 + rng() * 0.16);
+    im.setColorAt(i, cTmp);
+  }
+  im.instanceMatrix.needsUpdate = true;
+  if (im.instanceColor) im.instanceColor.needsUpdate = true;
+  scene.add(im);
+}
+
+// ---------- blender_layout instanced plants ----------
 async function addBlenderPlants() {
   if (!BL || !BL.plant_count) return;
   const n = BL.plant_count;
@@ -1734,7 +2340,7 @@ function updatePlantLOD(force = false) {
   }
 }
 
-// ---------- scatter (instanced trees: GLB meshes or PNG cards, plus regular "rows" layout) ----------
+// ---------- scatter ----------
 async function addScatter(S) {
   const files = S.files || []; if (!files.length) return;
   const tint = new THREE.Color(S.tint || '#ffffff');
@@ -2246,6 +2852,7 @@ let loaded = false, frames = 0, t0 = performance.now(), fps = 0, lastSceneTris =
 const clock = new THREE.Clock(), stat = document.getElementById('stat');
 const showStat = () => { stat.textContent = lastSceneTris.toLocaleString() + ' triangles · ' + fps.toFixed(0) + ' fps'; };
 
+const _qRotorSpin = new THREE.Quaternion();
 function updateSceneForCamera() {
   U.uTime.value = clock.getElapsedTime();
   controls.update();
@@ -2278,7 +2885,8 @@ function updateSceneForCamera() {
     const t = U.uTime.value;
     for (let i = 0; i < rotorEntries.length; i++) {
       const r = rotorEntries[i];
-      r.spin.rotation.z = r.phase + t * r.info.rpm * (Math.PI / 30);
+      _qRotorSpin.setFromAxisAngle(r.dLocal, t * r.info.rpm * (Math.PI / 30));
+      r.pivot.quaternion.copy(r.q0).multiply(_qRotorSpin);
     }
   }
   updatePlantLOD(false);
@@ -2485,8 +3093,9 @@ function tick() {
     for (const p of buildingPieces) await addPiece(p, pieceFile.get(p), needsPrivateGeo(p));
     for (const p of personPieces) await addPiece(p, pieceFile.get(p), needsPrivateGeo(p));
     if (L.assets) await addAssets(L.assets);
-    await Promise.all(rotorPieces.map((p) => addPiece(p, pieceFile.get(p), false)));
+    for (const p of rotorPieces) await addPiece(p, pieceFile.get(p), false);
     for (const s of L.scatter || []) await addScatter(s);
+    addCover();
   }
 
   if (sceneBox.isEmpty()) sceneBox.set(new THREE.Vector3(-50, 0, -150), new THREE.Vector3(50, 30, 0));

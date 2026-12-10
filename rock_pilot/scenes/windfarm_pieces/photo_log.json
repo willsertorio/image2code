@@ -22,5 +22,303 @@
   "cost": 0,
   "turn": null,
   "note": ""
+ },
+ {
+  "step": "shots_s1",
+  "who": "tool",
+  "seconds": 62.4,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "steer1",
+  "who": "steer",
+  "seconds": 139.6,
+  "cost": 0.5867,
+  "turn": 424,
+  "note": "",
+  "tokens_in": 14388,
+  "tokens_out": 11789
+ },
+ {
+  "step": "code_s1",
+  "who": "neon",
+  "seconds": 513.0,
+  "cost": 1.0795,
+  "turn": 424,
+  "note": "",
+  "tokens_in": 52443,
+  "tokens_out": 61481
+ },
+ {
+  "step": "pieces_s2",
+  "who": "tool",
+  "seconds": 0.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "pieces_cost_s2",
+  "who": "generator",
+  "seconds": 0,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "page_s2",
+  "who": "tool",
+  "seconds": 0.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "shots_s2",
+  "who": "tool",
+  "seconds": 62.6,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "steer2",
+  "who": "steer",
+  "seconds": 73.6,
+  "cost": 0.3606,
+  "turn": 425,
+  "note": "",
+  "tokens_in": 14818,
+  "tokens_out": 6052
+ },
+ {
+  "step": "code_s2",
+  "who": "neon",
+  "seconds": 348.8,
+  "cost": 1.139,
+  "turn": 425,
+  "note": "",
+  "tokens_in": 59679,
+  "tokens_out": 64000
+ },
+ {
+  "step": "pieces_s2f",
+  "who": "tool",
+  "seconds": 0.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "pieces_cost_s2f",
+  "who": "generator",
+  "seconds": 0,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "page_s2f",
+  "who": "tool",
+  "seconds": 0.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "shots_s2f",
+  "who": "tool",
+  "seconds": 62.8,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "steer3",
+  "who": "steer",
+  "seconds": 69.1,
+  "cost": 0.3442,
+  "turn": 426,
+  "note": "",
+  "tokens_in": 15291,
+  "tokens_out": 5547
+ },
+ {
+  "step": "code_s3",
+  "who": "neon",
+  "seconds": 450.5,
+  "cost": 1.0274,
+  "turn": 426,
+  "note": "",
+  "tokens_in": 59363,
+  "tokens_out": 56622
+ },
+ {
+  "step": "scene_s3",
+  "who": "neon",
+  "seconds": 52.3,
+  "cost": 0.1309,
+  "turn": 427,
+  "note": "",
+  "tokens_in": 15802,
+  "tokens_out": 5569
+ },
+ {
+  "step": "pieces_s4",
+  "who": "tool",
+  "seconds": 0.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "pieces_cost_s4",
+  "who": "generator",
+  "seconds": 0,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "page_s4",
+  "who": "tool",
+  "seconds": 0.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "shots_s4",
+  "who": "tool",
+  "seconds": 102.9,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "steer4",
+  "who": "steer",
+  "seconds": 57.1,
+  "cost": 0.3115,
+  "turn": 428,
+  "note": "",
+  "tokens_in": 15767,
+  "tokens_out": 4633
+ },
+ {
+  "step": "code_s4",
+  "who": "neon",
+  "seconds": 345.1,
+  "cost": 1.0485,
+  "turn": 428,
+  "note": "",
+  "tokens_in": 62148,
+  "tokens_out": 57471
+ },
+ {
+  "step": "scene_s4",
+  "who": "neon",
+  "seconds": 124.2,
+  "cost": 0.2434,
+  "turn": 429,
+  "note": "",
+  "tokens_in": 16158,
+  "tokens_out": 12997
+ },
+ {
+  "step": "pieces_s5",
+  "who": "tool",
+  "seconds": 0.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "pieces_cost_s5",
+  "who": "generator",
+  "seconds": 0,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "page_s5",
+  "who": "tool",
+  "seconds": 0.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "shots_s5",
+  "who": "tool",
+  "seconds": 130.5,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "steer5",
+  "who": "steer",
+  "seconds": 43.8,
+  "cost": 0.2645,
+  "turn": 430,
+  "note": "",
+  "tokens_in": 16199,
+  "tokens_out": 3372
+ },
+ {
+  "step": "scene_s5",
+  "who": "neon",
+  "seconds": 116.3,
+  "cost": 0.2472,
+  "turn": 430,
+  "note": "",
+  "tokens_in": 16554,
+  "tokens_out": 13169
+ },
+ {
+  "step": "pieces_s6",
+  "who": "tool",
+  "seconds": 0.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "pieces_cost_s6",
+  "who": "generator",
+  "seconds": 0,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "page_s6",
+  "who": "tool",
+  "seconds": 0.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "shots_s6",
+  "who": "tool",
+  "seconds": 126.0,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "steer6",
+  "who": "steer",
+  "seconds": 14.7,
+  "cost": 0.1711,
+  "turn": 431,
+  "note": "",
+  "tokens_in": 16653,
+  "tokens_out": 947
  }
 ]
