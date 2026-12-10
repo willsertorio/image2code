@@ -199,8 +199,20 @@ sample14 = auto_sample("river-video", "River (video)", "River: a 10 second drone
       dict(_none, step="Coder: play and pause bar, free orbit while playing, track fix, fixed framing (4 turns, requested after the first result)", turns=4, cost=1.63, time="about 16 min"),
       dict(_none, step="Lead director: the session choosing the clip, writing the briefs and the harness, checking results. Estimate from its token log at list price", cost=11.50, time="included above")],
      "total": {"step": "Total", "turns": 15, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 17.31, "time": "55 min"}})
+sample15 = auto_sample("windfarm-manual", "Wind farm (video)", "Wind farm: a video in, a coded scene out, built by hand. A 3D artist worked with Claude Fable 5.2 for 5 hours: the turbines and other assets were generated with Tripo AI, extra reference images with Nano Banana, and the scene was assembled in Blender before export to three.js",
+    "windfarm_manual.html", "The whole scene in one file: player code, three.js, models and textures (no outside requests)",
+    [{"name": "Source video: Albany Wind Farm, September 2026, by Aliceinthealice", "source": "https://commons.wikimedia.org/wiki/File:Albany_Wind_Farm,_September_2026.webm", "licence": "CC0 1.0"},
+     {"name": "3D assets: generated with Tripo AI", "source": "https://www.tripo3d.ai", "licence": "Generated for this sample"},
+     {"name": "Extra reference images: generated with Nano Banana", "source": "", "licence": "Generated for this sample"},
+     {"name": "Scene assembly: Blender", "source": "https://www.blender.org", "licence": "GPL"},
+     {"name": "three.js r170 (included in the file)", "source": "https://threejs.org", "licence": "MIT"}],
+    {"rows": [
+      dict(_none, step="Claude Fable 5.2: code and direction with the artist", cost=75.00, time="included below"),
+      dict(_none, step="3D artist: assets with Tripo AI, images with Nano Banana, assembly in Blender (handling time; tool fees not reported)", cost=0, time="5 h")],
+     "total": {"step": "Total", "turns": 0, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 75.00, "time": "5 h"}})
+sample15["name"] = "Built by hand from one video"
 _TECH = [(sample, "Photo-first", "Lighthouse"), (sample5, "Assets-first", "Lighthouse"), (sample9, "Assets-first", "Pine forest"), (sample10, "Assets-first", "Mountains"),
-         (sample13, "Photo layers", "Lighthouse"), (sample11, "Photo layers", "Mountains"), (sample12, "Photo layers", "Pine forest"), (sample14, "Video layers", "River"),
+         (sample13, "Photo layers", "Lighthouse"), (sample11, "Photo layers", "Mountains"), (sample12, "Photo layers", "Pine forest"), (sample14, "Video layers", "River"), (sample15, "Manual build", "Wind farm"),
          (sample6, "Generated pieces", "Lighthouse"), (sample7, "Generated pieces", "Mountains"), (sample8, "Generated pieces", "Pine forest")]
 for _s, _t, _l in _TECH: _s["tech"] = _t; _s["label"] = _l
 _ALL = [x[0] for x in _TECH]
