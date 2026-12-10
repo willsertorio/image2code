@@ -22,5 +22,23 @@
   "cost": 0,
   "turn": null,
   "note": ""
+ },
+ {
+  "step": "shots_s1",
+  "who": "tool",
+  "seconds": 92.9,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "steer1",
+  "who": "steer",
+  "seconds": 34.5,
+  "cost": 0.1919,
+  "turn": 517,
+  "note": "",
+  "tokens_in": 11073,
+  "tokens_out": 2582
  }
 ]
