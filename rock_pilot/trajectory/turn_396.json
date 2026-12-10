@@ -1,0 +1,113 @@
+{
+ "n": 396,
+ "role": "steer",
+ "stage": "video_steer",
+ "piece": "steer2",
+ "started_at": "2026-12-10T11:51:37Z",
+ "ended_at": "2026-12-10T11:52:05Z",
+ "seconds": 28.8,
+ "model": "anthropic/claude-fable-5.2",
+ "prompt": "Step 2 of 6. Spent $0.69 of $8.00. Settings: {\"orbit_deg\": 5, \"up_deg\": 2}.\nThe coder changed vl_viewer.py as you asked. Judge the new result; the change is undone unless the score goes up.\nJournal so far:\nstep 1: settings {\"orbit_deg\": 5, \"up_deg\": 2}; score 3.0; worst: The clip view does not match the clip: the whole frame is washed out with lifted gamma at every time, as if the video were sRGB-encoded twice.; action: {\"do\": \"code\", \"file\": \"vl_viewer.py\", \"brief\": \"Two fixes in the page; keep everything else (mesh, depth-edge splitting, backing surface, playback, orbit controls) unchanged.\\n\\n1) COLOUR (most important). In the unrotated clip view the page is washed out compared with the source video frame at every time: shadows are lifted, dark green water becomes pale teal, dark rock becomes light beige, contrast is low. This is the look of the video texture being gamma/sRGB-encoded twice: the video texel is sampled as if it were linear and then an sRGB output encode (or tone mapping) is applied on top. Make the displayed colour bit-for-bit the video's colour: the fragment colour written to the canvas m",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the real clip frame at 1 s",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s2/t1_frame.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 1 s, view: clip",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s2/t1_clip.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 1 s, view: left",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s2/t1_left.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 1 s, view: right",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s2/t1_right.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 1 s, view: high",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s2/t1_high.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the real clip frame at 5 s",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s2/t5_frame.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 5 s, view: clip",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s2/t5_clip.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 5 s, view: left",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s2/t5_left.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 5 s, view: right",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s2/t5_right.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 5 s, view: high",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s2/t5_high.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the real clip frame at 9 s",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s2/t9_frame.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 9 s, view: clip",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s2/t9_clip.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 9 s, view: left",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s2/t9_left.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 9 s, view: right",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s2/t9_right.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 9 s, view: high",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s2/t9_high.jpg"
+  }
+ ],
+ "model_reply": "```json\n{\"score\": 7.5, \"seen\": \"Clip view now matches the real frame at 1 s, 5 s and 9 s (colour, contrast and framing identical), so the washed-out gamma is fixed. Orbit views show real depth: the central rock, left ledge and foreground shrubs slide against the water and the far forest, rigid rock stays rigid, and there are no holes at the frame borders. Remaining flaws are small and local. Left view at 1 s: a comb of thin vertical posts along the left cliff of the central rock where it meets the green pool (around x 470-500, y 320-380). Left view at 5 s: a dark vertical streak with sawtooth at the same cliff top (around x 490, y 220-300). Left view at 9 s: the same kind of jagged sliver at around x 500-520, y 250-330. Right view at 9 s: a small ghost fragment floating beside the shrub over the right channel (around x 970, y 250-290). High view is clean.\", \"worst\": \"Sawtooth 'fence post' slivers and small ghost fragments along depth edges (the central rock's cliff against the pool, the shrub against the right channel) at the left and right orbit limits.\", \"action\": {\"do\": \"code\", \"file\": \"vl_viewer.py\", \"brief\": \"The colour fix is good: keep it exactly, and keep the clip view pixel-identical to the video. Keep playback, the orbit controls, the mesh resolution and the backing surface unchanged.\\n\\nOne remaining flaw, at depth edges at the orbit limits only. Where a near object meets a far one (a rock cliff top against the water behind it, a shrub against the river behind it), the left and right orbit views show a comb of thin vertical 'fence posts' or sawtooth slivers along the edge, and sometimes a small floating ghost fragment of far-coloured texture stuck to the near object (or near-coloured texture hanging over the background). It follows the grid cell pattern, a few pixels wide and one cell tall.\\n\\nLikely cause: an edge cell is drawn twice (once at the near depth, once at the far depth) but each copy paints the WHOLE cell's video texels. The near copy therefore carries background pixels at the near depth, and the far copy carries foreground pixels at the far depth. Once the view is rotated, these show up as staircase slivers and ghosts.\\n\\nFix, generally and for any clip:\\n1) In the fragment shader, decide per pixel for edge cells which side the pixel belongs to. Sample the depth texture at the fragment's video UV. Use nearest or unfiltered sampling, or compare against the cell's near and far values, so that an interpolated in-between depth is never used. Compare it with the midpoint of the cell's near and far depths, preferably in inverse depth (disparity). In the near copy, discard fragments whose depth is on the far side. In the far copy, discard fragments whose depth is on the near side. The backing surface, at the far depth with neighbouring background colour, must show through there instead. Check that the backing surface really covers those discarded far-copy pixels.\\n2) Never emit a triangle that spans both near and far vertices: all vertices of each copy must be snapped to that copy's depth, so no stretched sliver connects the two.\\n3) In the unrotated clip view the result must stay exactly the video frame: every pixel is covered by exactly one of near copy, far copy or backing sampling the same video UV, with no gaps and no discards that leave the clear colour visible. If the clip camera is exactly the capture camera this holds automatically. Verify there is no 1-pixel crack between copies, and add a tiny overlap if needed.\\n\\nNo scene-specific constants: derive thresholds from each cell's own near and far depth values.\"}}\n```",
+ "usage": {
+  "prompt_tokens": 19528,
+  "completion_tokens": 1888,
+  "total_tokens": 21416,
+  "cost": 0.231744,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.231744,
+   "upstream_inference_prompt_cost": 0.156224,
+   "upstream_inference_completions_cost": 0.07552
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 648,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.231744
+}

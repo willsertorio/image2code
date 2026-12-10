@@ -17,6 +17,8 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 from scipy.optimize import least_squares
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 
 
 def _run_cmd(cmd: list[str]) -> None:
@@ -560,41 +562,287 @@ def _temporal_edge_preserving_smooth(inv_grid: np.ndarray, sigma: float = 1.0) -
     return out
 
 
+def _depth_edges(
+    inv: np.ndarray, thresh: float = 0.06
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Return (edge, edge_near, diff_h, diff_v) for a 2D inverse-depth grid."""
+    gh, gw = inv.shape
+    a_h = inv[:, :-1]
+    b_h = inv[:, 1:]
+    diff_h = np.abs(a_h - b_h) > thresh * np.maximum(a_h, b_h)
+
+    a_v = inv[:-1, :]
+    b_v = inv[1:, :]
+    diff_v = np.abs(a_v - b_v) > thresh * np.maximum(a_v, b_v)
+
+    edge = np.zeros((gh, gw), dtype=bool)
+    edge[:, :-1] |= diff_h
+    edge[:, 1:] |= diff_h
+    edge[:-1, :] |= diff_v
+    edge[1:, :] |= diff_v
+
+    edge_near = np.zeros((gh, gw), dtype=bool)
+    edge_near[:, :-1] |= diff_h & (a_h > b_h)
+    edge_near[:, 1:] |= diff_h & (b_h > a_h)
+    edge_near[:-1, :] |= diff_v & (a_v > b_v)
+    edge_near[1:, :] |= diff_v & (b_v > a_v)
+
+    return edge, edge_near, diff_h, diff_v
+
+
+def _remove_small_islands(
+    inv: np.ndarray, min_size: int = 6, thresh: float = 0.06
+) -> np.ndarray:
+    """Replace edge-bounded connected islands smaller than min_size with their surrounding majority side."""
+    gh, gw = inv.shape
+    _, _, diff_h, diff_v = _depth_edges(inv, thresh=thresh)
+
+    n_nodes = gh * gw
+    idx = np.arange(n_nodes, dtype=np.int32).reshape(gh, gw)
+
+    ok_h = ~diff_h
+    u_h = idx[:, :-1][ok_h]
+    v_h = idx[:, 1:][ok_h]
+
+    ok_v = ~diff_v
+    u_v = idx[:-1, :][ok_v]
+    v_v = idx[1:, :][ok_v]
+
+    u = np.concatenate([u_h, u_v])
+    v = np.concatenate([v_h, v_v])
+    graph = coo_matrix((np.ones(u.size, dtype=np.int8), (u, v)), shape=(n_nodes, n_nodes))
+    n_comp, labels_flat = connected_components(graph, directed=False, return_labels=True)
+    labels = labels_flat.reshape(gh, gw)
+    counts = np.bincount(labels_flat, minlength=n_comp)
+
+    small_mask = counts[labels] < min_size
+    if not np.any(small_mask) or np.all(small_mask):
+        return inv
+
+    out = inv.copy()
+    sy, sx = np.nonzero(small_mask)
+    sl = labels[sy, sx]
+    order = np.argsort(sl)
+    sy, sx, sl = sy[order], sx[order], sl[order]
+    split_pts = np.flatnonzero(np.diff(sl)) + 1
+    starts = np.concatenate(([0], split_pts))
+    ends = np.concatenate((split_pts, [sl.size]))
+
+    unresolved = np.zeros((gh, gw), dtype=bool)
+    for s, e in zip(starts, ends):
+        cy = sy[s:e]
+        cx = sx[s:e]
+        nb_labels: list[np.ndarray] = []
+        nb_vals: list[np.ndarray] = []
+        for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            ny = cy + dy
+            nx = cx + dx
+            in_b = (ny >= 0) & (ny < gh) & (nx >= 0) & (nx < gw)
+            ny, nx = ny[in_b], nx[in_b]
+            ok = ~small_mask[ny, nx]
+            if np.any(ok):
+                nb_labels.append(labels[ny[ok], nx[ok]])
+                nb_vals.append(inv[ny[ok], nx[ok]])
+        if nb_labels:
+            all_lbl = np.concatenate(nb_labels)
+            all_val = np.concatenate(nb_vals)
+            uniq, u_counts = np.unique(all_lbl, return_counts=True)
+            maj_lbl = uniq[int(np.argmax(u_counts))]
+            maj_vals = all_val[all_lbl == maj_lbl]
+            out[cy, cx] = np.float32(np.median(maj_vals))
+        else:
+            unresolved[cy, cx] = True
+
+    if np.any(unresolved):
+        sj, si = ndimage.distance_transform_edt(
+            small_mask, return_distances=False, return_indices=True
+        )
+        out[unresolved] = inv[sj[unresolved], si[unresolved]]
+
+    return out
+
+
+def _smooth_edge_classification(inv: np.ndarray, thresh: float = 0.06) -> np.ndarray:
+    """Apply radius-1 morphological open+close to near/far classification along depth edges."""
+    gh, gw = inv.shape
+    edge, _, _, _ = _depth_edges(inv, thresh=thresh)
+    if not np.any(edge):
+        return inv
+
+    sq3 = np.ones((3, 3), dtype=bool)
+    edge_band = ndimage.binary_dilation(edge, structure=sq3, iterations=2)
+
+    local_max = ndimage.maximum_filter(inv, size=5, mode="nearest")
+    local_min = ndimage.minimum_filter(inv, size=5, mode="nearest")
+    local_mid = 0.5 * (local_max + local_min)
+
+    is_near = inv > local_mid
+    cleaned = ndimage.binary_opening(is_near, structure=sq3)
+    cleaned = ndimage.binary_closing(cleaned, structure=sq3)
+
+    flip_to_far = edge_band & is_near & (~cleaned)
+    flip_to_near = edge_band & (~is_near) & cleaned
+
+    if not (np.any(flip_to_far) or np.any(flip_to_near)):
+        return inv
+
+    out = inv.copy()
+    r = 2
+    dy5, dx5 = np.mgrid[-r : r + 1, -r : r + 1]
+    dy5 = dy5.ravel()
+    dx5 = dx5.ravel()
+
+    confirmed_far = (~is_near) & (~cleaned)
+    confirmed_near = is_near & cleaned
+
+    for flip_mask, src_primary, src_fallback in (
+        (flip_to_far, confirmed_far, ~is_near),
+        (flip_to_near, confirmed_near, is_near),
+    ):
+        ys, xs = np.nonzero(flip_mask)
+        if ys.size == 0:
+            continue
+        ny = np.clip(ys[:, None] + dy5[None, :], 0, gh - 1)
+        nx = np.clip(xs[:, None] + dx5[None, :], 0, gw - 1)
+        nb_inv = inv[ny, nx]
+        nb_ok = src_primary[ny, nx]
+        has_ok = np.any(nb_ok, axis=1)
+        if np.any(~has_ok):
+            nb_ok[~has_ok] = src_fallback[ny[~has_ok], nx[~has_ok]]
+            has_ok = np.any(nb_ok, axis=1)
+        if np.any(has_ok):
+            vals = np.where(nb_ok[has_ok], nb_inv[has_ok], np.nan)
+            out[ys[has_ok], xs[has_ok]] = np.nanmedian(vals, axis=1).astype(np.float32)
+
+    return out
+
+
+def _clean_depth_frame(
+    inv: np.ndarray, grid_w: int, thresh: float = 0.06
+) -> np.ndarray:
+    """Despeckle, consolidate ragged fine structures, and make depth edges coherent."""
+    # 1) Edge-preserving despeckle: odd-sized median in inv is order-identical to
+    # median in log-depth and keeps exact near/far values without creating ramps.
+    if grid_w >= 320:
+        cur = ndimage.median_filter(inv, size=5, mode="nearest").astype(np.float32)
+    else:
+        cur = ndimage.median_filter(inv, size=3, mode="nearest").astype(np.float32)
+        cur = ndimage.median_filter(cur, size=3, mode="nearest").astype(np.float32)
+
+    # 3) Consolidate ragged fine structures (foliage): where >40% (>10 of 25) cells
+    # in a 5x5 neighbourhood are edge cells, replace with the local 5x5 median so
+    # the region is one continuous surface leaving only its outer silhouette as an edge.
+    edge, _, _, _ = _depth_edges(cur, thresh=thresh)
+    edge_count_5x5 = ndimage.convolve(
+        edge.astype(np.int32), np.ones((5, 5), dtype=np.int32), mode="nearest"
+    )
+    ragged = edge_count_5x5 > 10
+    if np.any(ragged):
+        med5 = ndimage.median_filter(cur, size=5, mode="nearest").astype(np.float32)
+        cur = np.where(ragged, med5, cur)
+
+    # 2) Coherent edges: remove small islands (< 6 cells), smooth near/far
+    # classification along each edge with radius-1 open+close, and remove tiny remnants.
+    cur = _remove_small_islands(cur, min_size=6, thresh=thresh)
+    cur = _smooth_edge_classification(cur, thresh=thresh)
+    cur = _remove_small_islands(cur, min_size=6, thresh=thresh)
+    return cur
+
+
 def _compute_far_and_fill(
     inv: np.ndarray, radius: int
 ) -> tuple[np.ndarray, np.ndarray, float, float]:
-    """Compute far inverse depth and (dx, dy) fill offsets for one grid frame."""
+    """Compute robust far inverse depth and safe (dx, dy) fill offsets for one grid frame."""
     gh, gw = inv.shape
     yy, xx = np.ogrid[-radius : radius + 1, -radius : radius + 1]
     disc = (xx * xx + yy * yy) <= radius * radius
 
-    # Depth edge: >6% relative change between neighbouring vertices
-    edge = np.zeros((gh, gw), dtype=bool)
-    diff_h = np.abs(inv[:, :-1] - inv[:, 1:]) > 0.06 * np.maximum(
-        inv[:, :-1], inv[:, 1:]
-    )
-    edge[:, :-1] |= diff_h
-    edge[:, 1:] |= diff_h
-    diff_v = np.abs(inv[:-1, :] - inv[1:, :]) > 0.06 * np.maximum(
-        inv[:-1, :], inv[1:, :]
-    )
-    edge[:-1, :] |= diff_v
-    edge[1:, :] |= diff_v
+    edge, edge_near, _, _ = _depth_edges(inv, thresh=0.06)
 
     near_edge = ndimage.binary_dilation(edge, structure=disc)
     eroded = ndimage.grey_erosion(inv, footprint=disc)
 
     replaced = near_edge & (inv > 0.0) & (eroded <= inv * 0.94)
-    eroded_smooth = ndimage.gaussian_filter(eroded.astype(np.float32), sigma=1.0)
-    far = np.where(replaced, np.minimum(eroded_smooth, inv), inv).astype(np.float32)
+    clearly_far = ~replaced
 
-    # Fill offsets: nearest non-replaced vertex with inv within 10% of far
+    far = inv.copy().astype(np.float32)
+
+    if np.any(edge_near) and np.any(replaced):
+        # Robust far depth for each edge cell: median of clearly-far cells within radius 3
+        r_far = 3
+        y3, x3 = np.ogrid[-r_far : r_far + 1, -r_far : r_far + 1]
+        disc3 = (x3 * x3 + y3 * y3) <= r_far * r_far
+        dy3, dx3 = np.nonzero(disc3)
+        dy3 = dy3 - r_far
+        dx3 = dx3 - r_far
+
+        ys, xs = np.nonzero(edge_near)
+        ny = np.clip(ys[:, None] + dy3[None, :], 0, gh - 1)
+        nx = np.clip(xs[:, None] + dx3[None, :], 0, gw - 1)
+        nb_inv = inv[ny, nx]
+        cur_thresh = inv[ys, xs][:, None] * 0.94
+
+        far_edge = eroded.astype(np.float32, copy=True)
+        nb_ok = clearly_far[ny, nx] & (nb_inv <= cur_thresh)
+        has_ok = np.any(nb_ok, axis=1)
+        if np.any(~has_ok):
+            fb_ok = (~edge_near[ny[~has_ok], nx[~has_ok]]) & (
+                nb_inv[~has_ok] <= cur_thresh[~has_ok]
+            )
+            nb_ok[~has_ok] = fb_ok
+            has_ok = np.any(nb_ok, axis=1)
+        if np.any(has_ok):
+            vals = np.where(nb_ok[has_ok], nb_inv[has_ok], np.nan)
+            far_edge[ys[has_ok], xs[has_ok]] = np.nanmedian(vals, axis=1).astype(
+                np.float32
+            )
+
+        # Smooth far-side values along the edge contour (masked Gaussian, sigma=1.5)
+        en_f = edge_near.astype(np.float32)
+        num_e = ndimage.gaussian_filter(
+            np.where(edge_near, far_edge, np.float32(0.0)), sigma=1.5, mode="nearest"
+        )
+        den_e = ndimage.gaussian_filter(en_f, sigma=1.5, mode="nearest")
+        far_edge_smooth = np.where(
+            edge_near & (den_e > 1e-6),
+            num_e / np.maximum(den_e, np.float32(1e-6)),
+            far_edge,
+        ).astype(np.float32)
+
+        # Propagate smoothed edge far depth into the backing band behind the near side
+        ej, ei = ndimage.distance_transform_edt(
+            ~edge_near, return_distances=False, return_indices=True
+        )
+        far_prop = far_edge_smooth[ej, ei]
+
+        rep_f = replaced.astype(np.float32)
+        num_r = ndimage.gaussian_filter(
+            np.where(replaced, far_prop, np.float32(0.0)), sigma=1.0, mode="nearest"
+        )
+        den_r = ndimage.gaussian_filter(rep_f, sigma=1.0, mode="nearest")
+        far_rep = np.where(
+            replaced & (den_r > 1e-6),
+            num_r / np.maximum(den_r, np.float32(1e-6)),
+            far_prop,
+        ).astype(np.float32)
+
+        far = np.where(replaced, np.minimum(far_rep, inv), inv).astype(np.float32)
+        replaced = replaced & (far <= inv * 0.94)
+        far = np.where(replaced, far, inv).astype(np.float32)
+
+    # Fill offsets: only from clearly-far cells at least 1 cell away from the edge
     fill = np.zeros((gh, gw, 2), dtype=np.int8)
+    sq3 = np.ones((3, 3), dtype=bool)
+    edge_near_buf = ndimage.binary_dilation(edge_near, structure=sq3)
     not_rep = ~replaced
-    if np.any(replaced) and np.any(not_rep):
+    safe_far = not_rep & (~edge_near_buf)
+    if not np.any(safe_far):
+        safe_far = not_rep
+
+    if np.any(replaced) and np.any(safe_far):
         jj, ii = np.indices((gh, gw), dtype=np.int32)
         src_j, src_i = ndimage.distance_transform_edt(
-            replaced, return_distances=False, return_indices=True
+            ~safe_far, return_distances=False, return_indices=True
         )
         near_inv = inv[src_j, src_i]
         matched = np.zeros((gh, gw), dtype=bool)
@@ -606,7 +854,9 @@ def _compute_far_and_fill(
         # Sky far band
         rem_sky = replaced & (~matched) & (far <= 0.0)
         if np.any(rem_sky):
-            cand = not_rep & (inv <= 0.0)
+            cand = safe_far & (inv <= 0.0)
+            if not np.any(cand):
+                cand = not_rep & (inv <= 0.0)
             if np.any(cand):
                 sj, si = ndimage.distance_transform_edt(
                     ~cand, return_distances=False, return_indices=True
@@ -634,7 +884,11 @@ def _compute_far_and_fill(
                 in_band = rem_pos & (far >= lo) & (far < hi)
                 if not np.any(in_band):
                     continue
-                cand = not_rep & (inv >= lo * 0.90) & (inv <= hi * 1.10)
+                cand = safe_far & (inv >= lo * 0.90) & (inv <= hi * 1.10)
+                if not np.any(cand):
+                    cand = (~edge_near_buf) & (inv >= lo * 0.90) & (inv <= hi * 1.10)
+                if not np.any(cand):
+                    cand = safe_far & (inv <= hi * 1.10)
                 if not np.any(cand):
                     cand = not_rep & (inv <= hi * 1.10)
                 if np.any(cand):
@@ -831,16 +1085,23 @@ def cmd_pack(args: argparse.Namespace) -> None:
     inv_smooth = _temporal_edge_preserving_smooth(inv_grid, sigma=1.0)
     inv_smooth = np.clip(inv_smooth, 0.0, inv_max)
 
+    # Despeckle, consolidate ragged foliage, and enforce coherent edges on the
+    # temporally consistent depth grids so edges stay smooth and stable in time
+    print(f"[pack] cleaning depth edges and despeckling {n_frames} frames")
+    inv_clean = np.empty_like(inv_smooth)
+    for k in range(n_frames):
+        inv_clean[k] = np.clip(_clean_depth_frame(inv_smooth[k], grid_w), 0.0, inv_max)
+
     # far.bin and fill.bin
     radius = max(3, grid_w // 28)
-    far_grid = np.empty_like(inv_smooth)
+    far_grid = np.empty_like(inv_clean)
     fill_grid = np.empty((n_frames, grid_h, grid_w, 2), dtype=np.int8)
     edge_fracs: list[float] = []
     replaced_fracs: list[float] = []
 
     print(f"[pack] computing far and fill layers (R={radius})")
     for k in range(n_frames):
-        far_k, fill_k, e_frac, r_frac = _compute_far_and_fill(inv_smooth[k], radius)
+        far_k, fill_k, e_frac, r_frac = _compute_far_and_fill(inv_clean[k], radius)
         far_grid[k] = np.clip(far_k, 0.0, inv_max)
         fill_grid[k] = fill_k
         edge_fracs.append(e_frac)
@@ -853,10 +1114,10 @@ def cmd_pack(args: argparse.Namespace) -> None:
     i1 = grid_w - grid_w // 3
     pivot_raw = np.empty(n_frames, dtype=np.float64)
     for k in range(n_frames):
-        center = inv_smooth[k, j0:j1, i0:i1]
+        center = inv_clean[k, j0:j1, i0:i1]
         pos = center[center > 0.0]
         if pos.size == 0:
-            pos = inv_smooth[k][inv_smooth[k] > 0.0]
+            pos = inv_clean[k][inv_clean[k] > 0.0]
         pivot_raw[k] = float(np.median(1.0 / pos)) if pos.size > 0 else 10.0
 
     sigma_frames = 0.5 * depth_fps
@@ -875,7 +1136,7 @@ def cmd_pack(args: argparse.Namespace) -> None:
     fill_bin_path = pack_dir / "fill.bin"
     meta_path = pack_dir / "meta.json"
 
-    depth_u16 = np.clip(np.round(inv_smooth / inv_max * 65535.0), 0, 65535).astype("<u2")
+    depth_u16 = np.clip(np.round(inv_clean / inv_max * 65535.0), 0, 65535).astype("<u2")
     far_u16 = np.clip(np.round(far_grid / inv_max * 65535.0), 0, 65535).astype("<u2")
     fill_i8 = np.ascontiguousarray(fill_grid, dtype=np.int8)
 
@@ -907,10 +1168,10 @@ def cmd_pack(args: argparse.Namespace) -> None:
     if mp4_path.is_file():
         print(f"[pack] writing {preview_path}")
         _write_depth_preview(
-            mp4_path, preview_path, inv_smooth, inv_max, times, fps, width, height
+            mp4_path, preview_path, inv_clean, inv_max, times, fps, width, height
         )
 
-    pos_all = inv_smooth[inv_smooth > 0.0]
+    pos_all = inv_clean[inv_clean > 0.0]
     if pos_all.size > 0:
         z_min = float(1.0 / np.max(pos_all))
         z_max = float(1.0 / np.min(pos_all))

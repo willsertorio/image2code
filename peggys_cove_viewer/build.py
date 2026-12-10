@@ -185,8 +185,21 @@ sample13 = auto_sample("lighthouse-layers", "Lighthouse", "Lighthouse: the same 
       dict(_none, step="Two earlier attempts with squeezed depth, rejected: all steering, image and coder calls", turns=41, cost=8.36, time="55 min"),
       dict(_none, step="Lead director: the session designing the changes, diagnosing the rejected attempts and running the three runs. Estimate from its token log at list price, most of it cached context re-read on each step", cost=19.82, time="included above")],
      "total": {"step": "Total", "turns": 65, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 34.00, "time": "1 h 35 min"}})
+sample14 = auto_sample("river-video", "River (video)", "River: a 10 second drone clip in, a coded scene out. The page plays the clip on a depth surface that changes with the video; click or tap to pause, then drag to orbit the frozen moment 5 degrees to each side. Distances come from a geometry model run on six frames per second and made consistent over time; at depth edges the surface is split, and what a nearer object uncovers is filled from the neighbouring background. The steering model scored it 8 out of 10; small grid-sized fragments remain at treetops against the far forest. Loads about 18 MB. Press H in the scene for the buttons",
+    "molalla_video/index.html", "The page; beside it the clip (two formats, 7.5 and 8.9 MB) and three depth files (3.4 MB each)",
+    [{"name": "Source clip: Molalla River in autumn, Bureau of Land Management Oregon and Washington (first 10 seconds)", "source": "https://archive.org/details/Flickr-43416061480", "licence": "CC BY 2.0"},
+     {"name": "Geometry (distances and lens): MoGe-2, run locally", "source": "https://github.com/microsoft/MoGe", "licence": "MIT"},
+     {"name": "three.js r170 (loaded from jsDelivr)", "source": "https://threejs.org", "licence": "MIT"}],
+    {"rows": [
+      {"step": "Coder: the builder and the page, first versions (2 turns)", "turns": 2, "tokens_in": 6178, "tokens_out": 53553, "tokens": 59731, "cost": 0.82, "time": "about 5 min"},
+      dict(_none, step="First build: clip cutting, geometry for 60 frames, depth files (no paid calls)", cost=0, time="4 min 55 s"),
+      dict(_none, step="Steering model: 5 reviews of paused frames against the clip", turns=5, cost=1.16, time="2 min 08 s"),
+      dict(_none, step="Coder: 4 fixes asked for by the steering model (colour, frame edges, depth edges; two were undone because the score did not rise)", turns=4, cost=2.20, time="18 min 54 s"),
+      dict(_none, step="Rebuilds, pages and screenshots during the review loop (no paid calls)", cost=0, time="6 min 58 s"),
+      dict(_none, step="Lead director: the session choosing the clip, writing the briefs and the harness, checking results. Estimate from its token log at list price", cost=9.00, time="included above")],
+     "total": {"step": "Total", "turns": 11, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 13.18, "time": "38 min"}})
 _TECH = [(sample, "Photo-first", "Lighthouse"), (sample5, "Assets-first", "Lighthouse"), (sample9, "Assets-first", "Pine forest"), (sample10, "Assets-first", "Mountains"),
-         (sample13, "Photo layers", "Lighthouse"), (sample11, "Photo layers", "Mountains"), (sample12, "Photo layers", "Pine forest"),
+         (sample13, "Photo layers", "Lighthouse"), (sample11, "Photo layers", "Mountains"), (sample12, "Photo layers", "Pine forest"), (sample14, "Video layers", "River"),
          (sample6, "Generated pieces", "Lighthouse"), (sample7, "Generated pieces", "Mountains"), (sample8, "Generated pieces", "Pine forest")]
 for _s, _t, _l in _TECH: _s["tech"] = _t; _s["label"] = _l
 _ALL = [x[0] for x in _TECH]

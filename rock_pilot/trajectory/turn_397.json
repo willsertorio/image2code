@@ -1,0 +1,113 @@
+{
+ "n": 397,
+ "role": "steer",
+ "stage": "video_steer",
+ "piece": "steer3",
+ "started_at": "2026-12-10T11:57:08Z",
+ "ended_at": "2026-12-10T11:57:41Z",
+ "seconds": 32.9,
+ "model": "anthropic/claude-fable-5.2",
+ "prompt": "Step 3 of 6. Spent $1.50 of $8.00. Settings: {\"orbit_deg\": 5, \"up_deg\": 2}.\nThe coder changed vl_viewer.py as you asked. Judge the new result; the change is undone unless the score goes up.\nJournal so far:\nstep 1: settings {\"orbit_deg\": 5, \"up_deg\": 2}; score 3.0; worst: The clip view does not match the clip: the whole frame is washed out with lifted gamma at every time, as if the video were sRGB-encoded twice.; action: {\"do\": \"code\", \"file\": \"vl_viewer.py\", \"brief\": \"Two fixes in the page; keep everything else (mesh, depth-edge splitting, backing surface, playback, orbit controls) unchanged.\\n\\n1) COLOUR (most important). In the unrotated clip view the page is washed out compared with the source video frame at every time: shadows are lifted, dark green water becomes pale teal, dark rock becomes light beige, contrast is low. This is the look of the video texture being gamma/sRGB-encoded twice: the video texel is sampled as if it were linear and then an sRGB output encode (or tone mapping) is applied on top. Make the displayed colour bit-for-bit the video's colour: the fragment colour written to the canvas m\nstep 2: settings {\"orbit_deg\": 5, \"up_deg\": 2}; score 7.5; worst: Sawtooth 'fence post' slivers and small ghost fragments along depth edges (the central rock's cliff against the pool, the shrub against the right channel) at the left and right orbit limits.; action: {\"do\": \"code\", \"file\": \"vl_viewer.py\", \"brief\": \"The colour fix is good: keep it exactly, and keep the clip view pixel-identical to the video. Keep playback, the orbit controls, the mesh resolution and the backing surface unchanged.\\n\\nOne remaining flaw, at depth edges at the orbit limits only. Where a near object meets a far one (a rock cliff top against the water behind it, a shrub against the river behind it), the left and right orbit views show a comb of thin vertical 'fence posts' or sawtooth slivers along the edge, and sometimes a small floating ghost fragment of far-coloured texture stuck to the near object (or near-coloured texture hanging over the background). It follows the grid c",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the real clip frame at 1 s",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s3/t1_frame.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 1 s, view: clip",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s3/t1_clip.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 1 s, view: left",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s3/t1_left.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 1 s, view: right",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s3/t1_right.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 1 s, view: high",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s3/t1_high.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the real clip frame at 5 s",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s3/t5_frame.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 5 s, view: clip",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s3/t5_clip.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 5 s, view: left",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s3/t5_left.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 5 s, view: right",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s3/t5_right.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 5 s, view: high",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s3/t5_high.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the real clip frame at 9 s",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s3/t9_frame.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 9 s, view: clip",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s3/t9_clip.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 9 s, view: left",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s3/t9_left.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 9 s, view: right",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s3/t9_right.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 9 s, view: high",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s3/t9_high.jpg"
+  }
+ ],
+ "model_reply": "```json\n{\"score\": 7.5, \"seen\": \"Clip view matches the clip frame at 1 s, 5 s and 9 s (colour and geometry). Parallax is real in all orbit views: the central rock slides against the pools and the far forest, and the rock stays rigid. Depth edges are still not clean. 1 s left: small green fragment on the cliff edge near x490,y340. 5 s left: checker comb of light/dark cells above the rock top at x510-560,y90-150 and a ragged vertical seam along the cliff at x470-490,y250-450. 9 s left: checker blocks at x590-620,y20-120, plus a green dithered stripe and a white bar hanging over the rock's left cliff at x505-520,y240-350. 9 s right: obvious checkerboard over the yellow tree at x350-430,y0-130 and at the shrub by the right channel at x960-990,y200-270. High views are nearly clean. No visible improvement over the previous step: the sawtooth slivers have become checkerboards.\", \"worst\": \"Grid-cell-sized checkerboard and comb patterns plus small ghost stripes at depth edges in the left and right orbit views, worst at 9 s (yellow tree top-left, treetop above the rock, the rock's left cliff).\", \"action\": {\"do\": \"code\", \"file\": \"vl_viewer.py\", \"brief\": \"Keep unchanged: the colour path (clip view must stay pixel-identical to the video), playback, orbit controls, mesh resolution, and the idea of near copy + far copy + backing surface.\\n\\nProblem, seen only at the left/right orbit limits. Along depth edges there are CHECKERBOARD / comb patterns the size of one grid cell: alternating cells show near-object texture and background texture. Examples: foliage of a tree top against the far forest, a shrub against the river behind it, the top edge of a rock cliff against the pool behind it. There are also thin ghost stripes: a strip of background-coloured texture stuck on the near object's edge, or near-object texture hanging over the background. The cut follows grid cells instead of the object silhouette, and noisy depth (foliage) makes the per-cell edge decision flip from cell to cell.\\n\\nFix it generally:\\n1) Make the split per PIXEL, not per cell. In the fragment shader of an edge cell, sample the depth grid at the fragment's own video uv (nearest sample, no interpolation across the edge) and compare it with the midpoint between that cell's near and far depth. The near copy keeps only fragments on the near side and discards the rest. The far copy keeps only fragments on the far side and discards the rest. Each video pixel is then drawn exactly once, at its own side's depth, and the cut follows the silhouette. A near-object pixel must never be drawn at far depth, and a far pixel never at near depth.\\n2) Make the edge decision stable. Use a relative depth jump (ratio of far to near across the cell) with hysteresis: a strong threshold starts an edge, and a weaker threshold extends it only where connected to a strong edge cell. Drop isolated edge cells that have no edge neighbour among the 8 surrounding cells and draw them as ordinary continuous cells. Foliage noise must not produce alternating split and unsplit cells.\\n3) No z-fighting. The backing surface must sit strictly behind the far copy: push it about 1% farther in depth, or use polygon offset. It must show only where nothing else is drawn, and its colour must come from the far-side neighbours only, never from the near object.\\n4) In the unrotated clip view the result must stay identical to the video: discards in the near and far copies must be exactly complementary so no pixel is lost. Fully general, no scene-specific constants.\"}}\n```",
+ "usage": {
+  "prompt_tokens": 19875,
+  "completion_tokens": 2581,
+  "total_tokens": 22456,
+  "cost": 0.26224,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.26224,
+   "upstream_inference_prompt_cost": 0.159,
+   "upstream_inference_completions_cost": 0.10324
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 1342,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.26224
+}

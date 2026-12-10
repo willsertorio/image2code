@@ -1,0 +1,113 @@
+{
+ "n": 398,
+ "role": "steer",
+ "stage": "video_steer",
+ "piece": "steer4",
+ "started_at": "2026-12-10T12:03:41Z",
+ "ended_at": "2026-12-10T12:04:11Z",
+ "seconds": 30.5,
+ "model": "anthropic/claude-fable-5.2",
+ "prompt": "Step 4 of 6. Spent $2.34 of $8.00. Settings: {\"orbit_deg\": 5, \"up_deg\": 2}.\nThe coder changed vl_viewer.py as you asked. Judge the new result; the change is undone unless the score goes up.\nJournal so far:\nstep 1: settings {\"orbit_deg\": 5, \"up_deg\": 2}; score 3.0; worst: The clip view does not match the clip: the whole frame is washed out with lifted gamma at every time, as if the video were sRGB-encoded twice.; action: {\"do\": \"code\", \"file\": \"vl_viewer.py\", \"brief\": \"Two fixes in the page; keep everything else (mesh, depth-edge splitting, backing surface, playback, orbit controls) unchanged.\\n\\n1) COLOUR (most important). In the unrotated clip view the page is washed out compared with the source video frame at every time: shadows are lifted, dark green water becomes pale teal, dark rock becomes light beige, contrast is low. This is the look of the video texture being gamma/sRGB-encoded twice: the video texel is sampled as if it were linear and then an sRGB output encode (or tone mapping) is applied on top. Make the displayed colour bit-for-bit the video's colour: the fragment colour written to the canvas m\nstep 2: settings {\"orbit_deg\": 5, \"up_deg\": 2}; score 7.5; worst: Sawtooth 'fence post' slivers and small ghost fragments along depth edges (the central rock's cliff against the pool, the shrub against the right channel) at the left and right orbit limits.; action: {\"do\": \"code\", \"file\": \"vl_viewer.py\", \"brief\": \"The colour fix is good: keep it exactly, and keep the clip view pixel-identical to the video. Keep playback, the orbit controls, the mesh resolution and the backing surface unchanged.\\n\\nOne remaining flaw, at depth edges at the orbit limits only. Where a near object meets a far one (a rock cliff top against the water behind it, a shrub against the river behind it), the left and right orbit views show a comb of thin vertical 'fence posts' or sawtooth slivers along the edge, and sometimes a small floating ghost fragment of far-coloured texture stuck to the near object (or near-coloured texture hanging over the background). It follows the grid c\nstep 3: settings {\"orbit_deg\": 5, \"up_deg\": 2}; score 7.5; worst: Grid-cell-sized checkerboard and comb patterns plus small ghost stripes at depth edges in the left and right orbit views, worst at 9 s (yellow tree top-left, treetop above the rock, the rock's left cliff).; action: {\"do\": \"code\", \"file\": \"vl_viewer.py\", \"brief\": \"Keep unchanged: the colour path (clip view must stay pixel-identical to the video), playback, orbit controls, mesh resolution, and the idea of near copy + far copy + backing surface.\\n\\nProblem, seen only at the left/right orbit limits. Along depth edges there are CHECKERBOARD / comb patterns the size of one grid cell: alternating cells show near-object texture and background texture. Examples: foliage of a tree top against the far forest, a shrub against the river behind it, the top edge of a rock cliff against the pool behind it. There are also thin ghost stripes: a strip of background-coloured texture stuck on the near object's edge, or nea\ncode change to vl_viewer.py did not raise the score (7.5 vs 7.5): undone",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the real clip frame at 1 s",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s4/t1_frame.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 1 s, view: clip",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s4/t1_clip.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 1 s, view: left",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s4/t1_left.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 1 s, view: right",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s4/t1_right.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 1 s, view: high",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s4/t1_high.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the real clip frame at 5 s",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s4/t5_frame.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 5 s, view: clip",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s4/t5_clip.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 5 s, view: left",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s4/t5_left.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 5 s, view: right",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s4/t5_right.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 5 s, view: high",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s4/t5_high.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the real clip frame at 9 s",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s4/t9_frame.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 9 s, view: clip",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s4/t9_clip.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 9 s, view: left",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s4/t9_left.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 9 s, view: right",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s4/t9_right.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page paused at 9 s, view: high",
+   "file": "/home/user/image2code/rock_pilot/scenes/molalla_video/work/shots/s4/t9_high.jpg"
+  }
+ ],
+ "model_reply": "```json\n{\"score\": 7.5, \"seen\": \"Clip view matches the clip frame at 1 s, 5 s and 9 s (colour and framing identical). Parallax is real: the central rock, pools and forest slide differently, and the high view is clean at all three times. The left and right views still show the same grid-cell artefacts along depth edges as before. 1 s left: checker specks at the rock's left cliff against the pool (~490,340) and at the treetop (~560,90). 1 s right: comb at the top-left yellow tree (~400,10). 5 s left: dark slivers at ~500,160 and a sawtooth down the cliff (~480,250-450). 5 s right: comb at ~400,30 and a vertical ghost stripe beside the shrub (~915,200). 9 s left: checkerboard at the treetop (~600,80) and comb at ~520,230. 9 s right: comb at ~380,40 and stripes at ~970,100 and ~970,240. No improvement over the previous result.\", \"worst\": \"Grid-cell checkerboard and comb patterns plus thin ghost stripes at depth edges in the left and right orbit views, in foliage against far forest, the shrub against the right channel and the rock's left cliff against the pool. Unchanged by two viewer-side attempts, so the cause is probably speckled depth and edge data.\", \"action\": {\"do\": \"code\", \"file\": \"vlayers.py\", \"brief\": \"Keep unchanged: clip cutting, lens estimation, depth frames per second, grid resolution, time consistency, and the exact output format and file names the page reads (the page must work without any change). The unrotated view must stay identical.\\n\\nProblem seen on the page at the left/right orbit limits: along depth edges there are checkerboard / comb patterns one grid cell in size (alternating cells of near texture and far texture) and thin ghost stripes. They appear where fine or ragged structures meet a far background: tree-top foliage against distant forest, a shrub against a river behind it, the top of a rock cliff against the water behind it. Two attempts to fix this in the page did not help, so fix the DATA: the depth grids and far-side / fill values are speckled at single-cell scale around edges, so neighbouring cells alternately count as near and far.\\n\\nChange, for every depth frame, before the grids and the far-side / fill offsets are written:\\n1) Despeckle the depth grid with an edge-preserving filter: a 3x3 (or 5x5 at high grid resolution) median in log-depth, applied 1-2 times. It must not blur real edges into ramps: a cell keeps a value that is either clearly near or clearly far, never an in-between mix.\\n2) Make edges coherent. Compute the depth-edge mask (relative jump between neighbouring cells above the existing threshold). Label connected near/far islands; any island smaller than about 6 cells, or any 1-cell-wide spur or notch, is replaced with the median depth of its surrounding majority side. Then apply a morphological open+close (radius 1 cell) to the near/far classification along each edge, so the edge is a smooth contour and not a zigzag flipping cell by cell.\\n3) In ragged fine structures where more than about 40% of cells in a 5x5 neighbourhood are edge cells (foliage), do not keep per-cell splits: set the depth there to the local median so the region is one continuous surface, leaving only its outer silhouette as an edge.\\n4) Far-side and fill values: compute the far depth for an edge cell robustly, as the median of the clearly-far cells within a 2-3 cell radius, not from a single neighbour. Smooth the far-side values along the edge contour so adjacent edge cells have nearly the same far depth. Take fill colour offsets only from clearly-far cells at least 1 cell away from the edge, so no near-object colour gets into the backing.\\n5) Apply the same cleaning to every depth frame and keep it stable in time: run the island/open-close step on the temporally consistent depth, so edges do not flicker between frames.\\n\\nGeneric for any clip: no scene-specific constants beyond the cell counts and ratios above.\"}}\n```",
+ "usage": {
+  "prompt_tokens": 20269,
+  "completion_tokens": 2258,
+  "total_tokens": 22527,
+  "cost": 0.252472,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.252472,
+   "upstream_inference_prompt_cost": 0.162152,
+   "upstream_inference_completions_cost": 0.09032
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 888,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.252472
+}

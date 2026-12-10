@@ -145,18 +145,18 @@ const renderer = new THREE.WebGLRenderer({
 });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
+renderer.toneMappingExposure = 1.0;
 
 const bg = Array.isArray(META.background) && META.background.length >= 3
   ? META.background
   : [0, 0, 0];
 const bgScale = Math.max(bg[0], bg[1], bg[2]) > 1 ? 1 / 255 : 1;
-const bgColor = new THREE.Color().setRGB(
+const bgColor = new THREE.Color(
   bg[0] * bgScale,
   bg[1] * bgScale,
   bg[2] * bgScale,
-  THREE.SRGBColorSpace,
 );
 renderer.setClearColor(bgColor, 1);
 document.body.appendChild(renderer.domElement);
@@ -174,17 +174,33 @@ const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerH
 camera.position.set(0, 0, 0);
 camera.up.set(0, 1, 0);
 
+let baseTanHalfY = halfH / focalPx;
+
+function setCameraTanHalfY(tanHalfY) {
+  const newFov = 2 * Math.atan(tanHalfY) * (180 / Math.PI);
+  if (Math.abs(newFov - camera.fov) > 1e-6) {
+    camera.fov = newFov;
+    camera.updateProjectionMatrix();
+  }
+}
+
 function updateCameraProjection() {
   const w = Math.max(1, window.innerWidth);
   const h = Math.max(1, window.innerHeight);
   const aspect = w / h;
-  const tanHalfY = Math.min(halfH / focalPx, (halfW / focalPx) / aspect);
+  baseTanHalfY = Math.min(halfH / focalPx, (halfW / focalPx) / aspect);
   camera.aspect = aspect;
-  camera.fov = 2 * Math.atan(tanHalfY) * (180 / Math.PI);
+  camera.fov = 2 * Math.atan(baseTanHalfY) * (180 / Math.PI);
   camera.updateProjectionMatrix();
   renderer.setSize(w, h);
+  if (borderVerts) {
+    updateOrbitZoom(
+      commonUniforms.uLayer0.value,
+      commonUniforms.uLayer1.value,
+      commonUniforms.uLayerFrac.value,
+    );
+  }
 }
-updateCameraProjection();
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enablePan = false;
@@ -199,7 +215,7 @@ controls.maxPolarAngle = Math.PI * 0.5 + downRad;
 controls.enabled = false;
 
 const videoTex = new THREE.VideoTexture(video);
-videoTex.colorSpace = THREE.SRGBColorSpace;
+videoTex.colorSpace = THREE.NoColorSpace;
 videoTex.minFilter = THREE.LinearFilter;
 videoTex.magFilter = THREE.LinearFilter;
 videoTex.generateMipmaps = false;
@@ -234,11 +250,20 @@ function getFrameSample(t) {
   return { layer0, layer1, frac };
 }
 
+let fallbackPivotZ = null;
+
 function getPivotZ(layer0, layer1, frac) {
   const arr = META.pivot_z;
   if (Array.isArray(arr) && arr.length > 0) {
-    const p0 = arr[Math.min(layer0, arr.length - 1)];
-    const p1 = arr[Math.min(layer1, arr.length - 1)];
+    const p0 = Number(arr[Math.min(layer0, arr.length - 1)]);
+    const p1 = Number(arr[Math.min(layer1, arr.length - 1)]);
+    if (Number.isFinite(p0) && Number.isFinite(p1) && p0 > 0 && p1 > 0) {
+      return Math.max(0.1, p0 * (1 - frac) + p1 * frac);
+    }
+  }
+  if (fallbackPivotZ && fallbackPivotZ.length > 0) {
+    const p0 = fallbackPivotZ[Math.min(layer0, fallbackPivotZ.length - 1)];
+    const p1 = fallbackPivotZ[Math.min(layer1, fallbackPivotZ.length - 1)];
     return Math.max(0.1, p0 * (1 - frac) + p1 * frac);
   }
   return Math.max(0.1, Number(arr) || 5.0);
@@ -264,8 +289,7 @@ const FRAG_SHADER = `
 uniform sampler2D uVideo;
 in vec2 vUv;
 void main() {
-  gl_FragColor = texture(uVideo, vUv);
-  #include <colorspace_fragment>
+  gl_FragColor = vec4(texture(uVideo, vUv).rgb, 1.0);
 }
 `;
 
@@ -409,6 +433,197 @@ void main() {
 }
 `;
 
+// Border ring smoothing and dynamic orbit-zoom framing
+let borderVerts = null;
+let borderDepthU16 = null;
+let borderFarU16 = null;
+let frameStride = META.grid_w * META.grid_h;
+
+function buildBorderRing(gridW, gridH) {
+  const verts = [];
+  const pushVert = (i, j) => {
+    const u = (i / (gridW - 1)) * (clipW - 1);
+    const v = (j / (gridH - 1)) * (clipH - 1);
+    const side =
+      (i === 0 ? 1 : 0) |
+      (i === gridW - 1 ? 2 : 0) |
+      (j === 0 ? 4 : 0) |
+      (j === gridH - 1 ? 8 : 0);
+    verts.push({
+      idx: j * gridW + i,
+      rx: (u - halfW) / focalPx,
+      ry: -(v - halfH) / focalPx,
+      side,
+    });
+  };
+  for (let i = 0; i < gridW; i++) pushVert(i, 0);
+  for (let j = 1; j < gridH; j++) pushVert(gridW - 1, j);
+  for (let i = gridW - 2; i >= 0; i--) pushVert(i, gridH - 1);
+  for (let j = gridH - 2; j >= 1; j--) pushVert(0, j);
+  return verts;
+}
+
+function smoothClosedArray(src, radius, passes) {
+  const n = src.length;
+  let cur = Float64Array.from(src);
+  let nxt = new Float64Array(n);
+  const win = 2 * radius + 1;
+  for (let p = 0; p < passes; p++) {
+    let sum = 0;
+    for (let k = -radius; k <= radius; k++) {
+      sum += cur[((k % n) + n) % n];
+    }
+    for (let i = 0; i < n; i++) {
+      nxt[i] = sum / win;
+      const outIdx = (((i - radius) % n) + n) % n;
+      const inIdx = (i + radius + 1) % n;
+      sum += cur[inIdx] - cur[outIdx];
+    }
+    const tmp = cur;
+    cur = nxt;
+    nxt = tmp;
+  }
+  return cur;
+}
+
+function smoothBorderDepths(depthU16, farU16, verts, nFrames, gridW, gridH) {
+  const ringLen = verts.length;
+  const radius = Math.max(4, Math.min(12, Math.round(Math.min(gridW, gridH) * 0.08)));
+  const dRing = new Float64Array(ringLen);
+  const fRing = new Float64Array(ringLen);
+  const stride = gridW * gridH;
+
+  for (let f = 0; f < nFrames; f++) {
+    const base = f * stride;
+    const pz = getPivotZ(f, f, 0);
+    const maxBorderU16 = META.inv_max > 0
+      ? Math.min(65535, Math.round((3.0 / Math.max(pz, 0.1)) / META.inv_max * 65535))
+      : 65535;
+
+    for (let k = 0; k < ringLen; k++) {
+      const idx = base + verts[k].idx;
+      dRing[k] = depthU16[idx];
+      fRing[k] = farU16[idx];
+    }
+    const dSmooth = smoothClosedArray(dRing, radius, 3);
+    const fSmooth = smoothClosedArray(fRing, radius, 3);
+    for (let k = 0; k < ringLen; k++) {
+      const idx = base + verts[k].idx;
+      const dVal = Math.max(0, Math.min(maxBorderU16, Math.round(dSmooth[k])));
+      const fVal = Math.max(0, Math.min(dVal, Math.round(fSmooth[k])));
+      depthU16[idx] = dVal;
+      farU16[idx] = fVal;
+    }
+  }
+}
+
+const _camFwd = new THREE.Vector3();
+const _camRight = new THREE.Vector3();
+const _camUp = new THREE.Vector3();
+const _worldUp = new THREE.Vector3(0, 1, 0);
+const _camOff = new THREE.Vector3();
+
+function updateOrbitZoom(layer0, layer1, frac) {
+  if (!borderVerts || !borderDepthU16 || !borderFarU16) return;
+
+  if (isPlaying) {
+    setCameraTanHalfY(baseTanHalfY);
+    return;
+  }
+
+  _camOff.copy(camera.position).sub(controls.target);
+  const radius = _camOff.length();
+  if (radius < 1e-6) {
+    setCameraTanHalfY(baseTanHalfY);
+    return;
+  }
+  const theta = Math.atan2(_camOff.x, _camOff.z);
+  const phi = Math.acos(Math.max(-1, Math.min(1, _camOff.y / radius)));
+  const elev = Math.PI * 0.5 - phi;
+  const orbitAngle = Math.hypot(theta, elev);
+  const radiusRatio = Math.abs(radius - currentPivotZ) / Math.max(currentPivotZ, 1e-6);
+
+  if (orbitAngle < 1e-5 && radiusRatio < 1e-5) {
+    setCameraTanHalfY(baseTanHalfY);
+    return;
+  }
+
+  _camFwd.copy(controls.target).sub(camera.position).normalize();
+  _camRight.crossVectors(_camFwd, _worldUp).normalize();
+  _camUp.crossVectors(_camRight, _camFwd);
+
+  const px = camera.position.x;
+  const py = camera.position.y;
+  const pz = camera.position.z;
+  const fx = _camFwd.x, fy = _camFwd.y, fz = _camFwd.z;
+  const rxC = _camRight.x, ryC = _camRight.y, rzC = _camRight.z;
+  const uxC = _camUp.x, uyC = _camUp.y, uzC = _camUp.z;
+
+  const base0 = layer0 * frameStride;
+  const base1 = layer1 * frameStride;
+  const invScale = META.inv_max / 65535.0;
+  const invFloor = 1.0 / commonUniforms.uZSky.value;
+
+  let minLeft = Infinity;
+  let minRight = Infinity;
+  let minTop = Infinity;
+  let minBottom = Infinity;
+
+  const verts = borderVerts;
+  for (let k = 0; k < verts.length; k++) {
+    const bv = verts[k];
+    const idx0 = base0 + bv.idx;
+    const idx1 = base1 + bv.idx;
+    const dInv = (borderDepthU16[idx0] * (1 - frac) + borderDepthU16[idx1] * frac) * invScale;
+    const fInv = (borderFarU16[idx0] * (1 - frac) + borderFarU16[idx1] * frac) * invScale;
+
+    const zFront = 1.0 / Math.max(dInv, invFloor);
+    const zBack = 1.002 / Math.max(fInv, invFloor);
+    const side = bv.side;
+
+    for (let pass = 0; pass < 2; pass++) {
+      const z = pass === 0 ? zFront : zBack;
+      const vx = bv.rx * z - px;
+      const vy = bv.ry * z - py;
+      const vz = -z - pz;
+      const d = vx * fx + vy * fy + vz * fz;
+      if (d <= 1e-4) continue;
+      const nx = (vx * rxC + vy * ryC + vz * rzC) / d;
+      const ny = (vx * uxC + vy * uyC + vz * uzC) / d;
+      if (side & 1) {
+        if (-nx < minLeft) minLeft = -nx;
+      }
+      if (side & 2) {
+        if (nx < minRight) minRight = nx;
+      }
+      if (side & 4) {
+        if (ny < minTop) minTop = ny;
+      }
+      if (side & 8) {
+        if (-ny < minBottom) minBottom = -ny;
+      }
+    }
+  }
+
+  const availX = Math.min(minLeft, minRight);
+  const availY = Math.min(minTop, minBottom);
+  const ramp = Math.min(1.0, (orbitAngle + radiusRatio) / (0.5 * DEG2RAD));
+  const smoothRamp = ramp * ramp * (3 - 2 * ramp);
+  const margin = 1.0 + 0.015 * smoothRamp;
+
+  let targetTanHalfY = baseTanHalfY;
+  if (Number.isFinite(availX) && availX > 0) {
+    targetTanHalfY = Math.min(targetTanHalfY, (availX / margin) / camera.aspect);
+  }
+  if (Number.isFinite(availY) && availY > 0) {
+    targetTanHalfY = Math.min(targetTanHalfY, availY / margin);
+  }
+  targetTanHalfY = Math.max(baseTanHalfY * 0.45, Math.min(baseTanHalfY, targetTanHalfY));
+  setCameraTanHalfY(targetTanHalfY);
+}
+
+updateCameraProjection();
+
 function buildCellGeometry(gridW, gridH) {
   const cellsX = gridW - 1;
   const cellsY = gridH - 1;
@@ -543,6 +758,27 @@ function makeFillArrayTexture(int8Arr, gridW, gridH, nFrames) {
   return tex;
 }
 
+function computeMedianPivotZ(depthU16, nFrames, stride) {
+  const pivots = new Float64Array(nFrames);
+  const invScale = META.inv_max / 65535.0;
+  for (let f = 0; f < nFrames; f++) {
+    const base = f * stride;
+    const vals = [];
+    for (let i = 0; i < stride; i++) {
+      const v = depthU16[base + i];
+      if (v > 0) vals.push(v);
+    }
+    if (vals.length === 0) {
+      pivots[f] = 5.0;
+    } else {
+      vals.sort((a, b) => a - b);
+      const medInv = vals[vals.length >> 1] * invScale;
+      pivots[f] = medInv > 1e-6 ? 1.0 / medInv : 5.0;
+    }
+  }
+  return pivots;
+}
+
 // Playback, camera, and ease state
 let isPlaying = false;
 let currentPivotZ = getPivotZ(0, 0, 0);
@@ -555,6 +791,7 @@ function setClipViewPose(pivotZ) {
   controls.maxDistance = 1.1 * pivotZ;
   camera.position.set(0, 0, 0);
   camera.lookAt(0, 0, -pivotZ);
+  setCameraTanHalfY(baseTanHalfY);
 }
 
 function setSphericalPose(theta, phi, radius, pivotZ) {
@@ -824,12 +1061,22 @@ function renderOnce() {
         controls.enableDamping = true;
       }
     }
+    updateOrbitZoom(
+      commonUniforms.uLayer0.value,
+      commonUniforms.uLayer1.value,
+      commonUniforms.uLayerFrac.value,
+    );
   } else if (isPlaying) {
     const sample = updateDepthUniforms(getClipTime());
     const pz = getPivotZ(sample.layer0, sample.layer1, sample.frac);
     setClipViewPose(pz);
   } else if (controls.enabled) {
     controls.update();
+    updateOrbitZoom(
+      commonUniforms.uLayer0.value,
+      commonUniforms.uLayer1.value,
+      commonUniforms.uLayerFrac.value,
+    );
   }
 
   renderer.render(scene, camera);
@@ -861,6 +1108,13 @@ async function init() {
   const depthU16 = new Uint16Array(depthBuf);
   const farU16 = new Uint16Array(farBuf);
   const fillI8 = new Int8Array(fillBuf);
+
+  fallbackPivotZ = computeMedianPivotZ(depthU16, META.n_frames, frameStride);
+
+  borderVerts = buildBorderRing(META.grid_w, META.grid_h);
+  smoothBorderDepths(depthU16, farU16, borderVerts, META.n_frames, META.grid_w, META.grid_h);
+  borderDepthU16 = depthU16;
+  borderFarU16 = farU16;
 
   let minNonZero = 65536;
   for (let i = 0; i < depthU16.length; i++) {
@@ -895,6 +1149,7 @@ async function init() {
     depthTest: true,
     depthWrite: true,
     transparent: false,
+    toneMapped: false,
     side: THREE.DoubleSide,
   });
   const farSeamMat = new THREE.ShaderMaterial({
@@ -904,6 +1159,7 @@ async function init() {
     depthTest: true,
     depthWrite: true,
     transparent: false,
+    toneMapped: false,
     side: THREE.DoubleSide,
   });
   const backingMat = new THREE.ShaderMaterial({
@@ -913,6 +1169,7 @@ async function init() {
     depthTest: true,
     depthWrite: true,
     transparent: false,
+    toneMapped: false,
     side: THREE.DoubleSide,
   });
 
@@ -940,6 +1197,7 @@ async function init() {
     const pz = getPivotZ(sample.layer0, sample.layer1, sample.frac);
     controls.enabled = true;
     applyViewPreset(viewParam, pz);
+    updateOrbitZoom(sample.layer0, sample.layer1, sample.frac);
     syncHudLabel();
 
     videoTex.needsUpdate = true;
