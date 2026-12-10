@@ -140,3 +140,9 @@ Cover clumps must read as soft rounded bushes, never as faceted shingles. The cl
 - Sea: an opaque blue-grey water surface (scene sea colour, default #2f5d78) reaching the horizon, fogged to the sky's horizon colour. It never takes the ground colour.
 - Far land: a ring of low hazy hill silhouettes at the horizon distance all around, tinted towards the fog colour, so open water is closed by a distant headland.
 - The Walk camera's eye sits above the local cover top, never inside a clump.
+
+## Explicit photo camera pose and patterned floors
+
+**camera.position / camera.target / camera.fov (authoritative).** `camera.position: [x, y, z]` and `camera.target: [x, y, z]` are in the SAME world frame and units (metres, y up, ground at y=0) as `pieces[].position`. `camera.fov` is the vertical field of view in degrees. When `position` and `target` are present the viewer uses them verbatim for the photo view: no auto-framing, no fitting to a bounding box, no snapping to ground or to the nearest object, no collision push, no min/max distance clamp. If the viewer applies any scene-wide scale or recentre to the pieces, it applies exactly the same transform to the camera position and target. The planner must place the camera where the photographer stood (outside every piece, at human eye height unless the photo is obviously aerial or low).
+
+**terrain.pattern (procedural tiled floor).** Optional `terrain.pattern: {"type": "checker", "tile": <metres per tile edge>, "colors": ["#hexA", "#hexB"], "rotation_deg": <rotation of the grid about the vertical axis, 45 = diamond layout>, "roughness": 0..1}`. When present the ground is drawn with this pattern in world-space metres instead of a flat colour: crisp tiles with slight per-tile brightness variation and thin grout lines. It receives shadows. Use it for tiled, paved or chequered floors, indoors or outdoors.

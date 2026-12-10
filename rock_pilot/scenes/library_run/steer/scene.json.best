@@ -1,46 +1,61 @@
 {
   "photo": "photo.png",
   "camera": {
-    "pos": [0.0, 1.63, 0.0],
-    "pitch_up_deg": -9.6,
-    "vfov_deg": 53.1
+    "position": [0.0, 1.55, -2.25],
+    "target": [0.0, 0.8, -4.4],
+    "fov": 62
   },
-  "exposure": 1.05,
+  "sun": {
+    "azimuth_deg": -20,
+    "elevation_deg": 27,
+    "color": "#ffd9a8"
+  },
+  "exposure": 0.85,
   "sea": false,
-  "terrain": null,
+  "terrain": {
+    "pattern": {
+      "type": "checker",
+      "tile": 0.24,
+      "colors": ["#2e3138", "#cfc8b8"],
+      "rotation_deg": 45,
+      "roughness": 0.82
+    }
+  },
   "room": {
-    "x": [-2.4, 2.4],
-    "z": [2.5, -8.2],
-    "height_m": 4.8,
+    "x": [-2.55, 2.55],
+    "z": [2.2, -8.2],
+    "height_m": 5.5,
     "floor": "#5a5852",
-    "walls": "#a68e74",
-    "ceiling": "#9c856b",
-    "ambient": 0.55,
+    "floor_texture": "meshes/floor_tiles.jpg",
+    "floor_tile_m": 1.28,
+    "walls": "#967f66",
+    "ceiling": "#7d6a54",
+    "ambient": 0.1,
     "floor_rise_per_m": 0.0,
     "lights": [
       {
-        "pos": [0.4, 3.2, -7.2],
-        "color": "#fff5e4",
-        "intensity": 2.2,
+        "pos": [-0.2, 2.6, -7.85],
+        "color": "#fffdf5",
+        "intensity": 4.2,
         "range_m": 16
       },
       {
-        "pos": [0.8, 1.8, -3.5],
-        "color": "#ffebd2",
-        "intensity": 1.2,
-        "range_m": 12
-      },
-      {
-        "pos": [0.0, 3.6, -1.5],
-        "color": "#f5e8d6",
-        "intensity": 0.9,
-        "range_m": 12
-      },
-      {
-        "pos": [0.0, 1.4, -4.5],
-        "color": "#ffefc8",
-        "intensity": 0.8,
+        "pos": [0.85, 1.5, -4.8],
+        "color": "#ffd9a3",
+        "intensity": 1.5,
         "range_m": 8
+      },
+      {
+        "pos": [1.25, 0.85, -3.1],
+        "color": "#ffd499",
+        "intensity": 1.0,
+        "range_m": 5
+      },
+      {
+        "pos": [0.0, 3.8, -2.0],
+        "color": "#d9b88c",
+        "intensity": 0.2,
+        "range_m": 12
       }
     ]
   },
@@ -67,13 +82,6 @@
       "tris": 25000
     },
     {
-      "name": "bookcase",
-      "kind": "building",
-      "desc": "One single tall brown wooden library bookcase bay (one section wide, six shelves high) packed with upright vintage hardcover books in muted greens, blues, creams, browns, and reds, with a moulded wooden top cornice and plinth base, like the bookcase sections lining the left and right walls of the photograph; show one whole free-standing bookcase section alone, leaving out the room walls and floor.",
-      "faces": 400000,
-      "tris": 40000
-    },
-    {
       "name": "window",
       "kind": "building",
       "desc": "The tall arched wooden-framed window centred on the far back wall of the photograph, with a semicircular arched top fanlight, six rectangular lower glass panes divided by brown wooden muntins, deep wooden casing, and bright daylight glowing through the glass; show the whole window unit alone, leaving out the plaster wall, radiator, and bookcases.",
@@ -86,6 +94,18 @@
       "desc": "The cream-painted vertical-ribbed cast-iron radiator standing against the back wall directly beneath the arched window in the photograph; show the whole free-standing radiator alone, leaving out the wall, window, and table.",
       "faces": 300000,
       "tris": 20000
+    },
+    {
+      "name": "bookcase_walnut",
+      "kind": "building",
+      "desc": "One single tall dark-walnut wooden library bookcase bay cut out from the best-lit bookcase section in the photograph, about 1.0 m wide, 3.0 m tall, and 0.35 m deep, with 7 shelves every shelf packed full with upright cloth-bound vintage hardcover books in muted green, red, blue, tan, and cream, a dark walnut moulded crown cornice on top and a solid dark walnut plinth base at the bottom; show one whole free-standing bookcase bay from straight in front, leaving out the room walls, floor, and adjacent bays.",
+      "faces": 400000,
+      "tris": 40000
+    },
+    {
+      "name": "floor_tiles",
+      "kind": "ground_tex",
+      "desc": "Worn matte marble checkerboard floor of alternating dark charcoal-black and warm off-white square marble tiles with subtle natural veining and light scuffing, laid diagonally at 45 degrees to the frame edges, showing 4 full diagonal tile repeats across the width and height, completely flat straight-down top view, seamless and tileable edge to edge, even diffused lighting, no objects, no shadows, no perspective."
     }
   ],
   "pieces": [
@@ -101,9 +121,9 @@
       "name": "window_back",
       "file": "meshes/window.glb",
       "kind": "building",
-      "height_m": 3.35,
+      "height_m": 3.05,
       "pos": [0.0, 0.0, -8.12],
-      "y": 1.05,
+      "y": 1.0,
       "yaw_deg": 0
     },
     {
@@ -115,91 +135,233 @@
       "yaw_deg": 0
     },
     {
-      "name": "bookcase_back_left",
-      "file": "meshes/bookcase.glb",
-      "kind": "building",
-      "height_m": 2.55,
-      "pos": [-1.52, 0.0, -7.95],
-      "yaw_deg": 180
-    },
-    {
-      "name": "bookcase_back_right",
-      "file": "meshes/bookcase.glb",
-      "kind": "building",
-      "height_m": 2.55,
-      "pos": [1.52, 0.0, -7.95],
-      "yaw_deg": 180
-    },
-    {
       "name": "lamp_l1",
       "file": "meshes/lamp.glb",
       "kind": "building",
-      "height_m": 0.42,
-      "pos": [-0.22, 0.0, -3.15],
+      "height_m": 0.45,
+      "pos": [-0.175, 0.0, -3.85],
       "y": 0.78,
-      "yaw_deg": 90
+      "yaw_deg": 270
     },
     {
       "name": "lamp_r1",
       "file": "meshes/lamp.glb",
       "kind": "building",
-      "height_m": 0.42,
-      "pos": [0.22, 0.0, -3.15],
+      "height_m": 0.45,
+      "pos": [0.175, 0.0, -3.85],
       "y": 0.78,
-      "yaw_deg": 270
+      "yaw_deg": 90
     },
     {
       "name": "lamp_l2",
       "file": "meshes/lamp.glb",
       "kind": "building",
-      "height_m": 0.42,
-      "pos": [-0.22, 0.0, -4.15],
+      "height_m": 0.45,
+      "pos": [-0.175, 0.0, -4.75],
       "y": 0.78,
-      "yaw_deg": 90
+      "yaw_deg": 270
     },
     {
       "name": "lamp_r2",
       "file": "meshes/lamp.glb",
       "kind": "building",
-      "height_m": 0.42,
-      "pos": [0.22, 0.0, -4.15],
+      "height_m": 0.45,
+      "pos": [0.175, 0.0, -4.75],
       "y": 0.78,
-      "yaw_deg": 270
+      "yaw_deg": 90
     },
     {
       "name": "lamp_l3",
       "file": "meshes/lamp.glb",
       "kind": "building",
-      "height_m": 0.42,
-      "pos": [-0.22, 0.0, -5.15],
+      "height_m": 0.45,
+      "pos": [-0.175, 0.0, -5.65],
       "y": 0.78,
-      "yaw_deg": 90
+      "yaw_deg": 270
     },
     {
       "name": "lamp_r3",
       "file": "meshes/lamp.glb",
       "kind": "building",
-      "height_m": 0.42,
-      "pos": [0.22, 0.0, -5.15],
-      "y": 0.78,
-      "yaw_deg": 270
-    },
-    {
-      "name": "lamp_l4",
-      "file": "meshes/lamp.glb",
-      "kind": "building",
-      "height_m": 0.42,
-      "pos": [-0.22, 0.0, -6.15],
+      "height_m": 0.45,
+      "pos": [0.175, 0.0, -5.65],
       "y": 0.78,
       "yaw_deg": 90
     },
     {
-      "name": "lamp_r4",
-      "file": "meshes/lamp.glb",
+      "name": "bookcase_back_left",
+      "file": "meshes/bookcase_walnut.glb",
       "kind": "building",
-      "height_m": 0.42,
-      "pos": [0.22, 0.0, -6.15],
-      "y": 0.78,
+      "height_m": 3.0,
+      "pos": [-1.68, 0.0, -8.02],
+      "yaw_deg": 0
+    },
+    {
+      "name": "bookcase_back_right",
+      "file": "meshes/bookcase_walnut.glb",
+      "kind": "building",
+      "height_m": 3.0,
+      "pos": [1.68, 0.0, -8.02],
+      "yaw_deg": 0
+    },
+    {
+      "name": "bookcase_left_01",
+      "file": "meshes/bookcase_walnut.glb",
+      "kind": "building",
+      "height_m": 3.0,
+      "pos": [-2.37, 0.0, -7.35],
+      "yaw_deg": 90
+    },
+    {
+      "name": "bookcase_left_02",
+      "file": "meshes/bookcase_walnut.glb",
+      "kind": "building",
+      "height_m": 3.0,
+      "pos": [-2.37, 0.0, -6.37],
+      "yaw_deg": 90
+    },
+    {
+      "name": "bookcase_left_03",
+      "file": "meshes/bookcase_walnut.glb",
+      "kind": "building",
+      "height_m": 3.0,
+      "pos": [-2.37, 0.0, -5.39],
+      "yaw_deg": 90
+    },
+    {
+      "name": "bookcase_left_04",
+      "file": "meshes/bookcase_walnut.glb",
+      "kind": "building",
+      "height_m": 3.0,
+      "pos": [-2.37, 0.0, -4.41],
+      "yaw_deg": 90
+    },
+    {
+      "name": "bookcase_left_05",
+      "file": "meshes/bookcase_walnut.glb",
+      "kind": "building",
+      "height_m": 3.0,
+      "pos": [-2.37, 0.0, -3.43],
+      "yaw_deg": 90
+    },
+    {
+      "name": "bookcase_left_06",
+      "file": "meshes/bookcase_walnut.glb",
+      "kind": "building",
+      "height_m": 3.0,
+      "pos": [-2.37, 0.0, -2.45],
+      "yaw_deg": 90
+    },
+    {
+      "name": "bookcase_left_07",
+      "file": "meshes/bookcase_walnut.glb",
+      "kind": "building",
+      "height_m": 3.0,
+      "pos": [-2.37, 0.0, -1.47],
+      "yaw_deg": 90
+    },
+    {
+      "name": "bookcase_left_08",
+      "file": "meshes/bookcase_walnut.glb",
+      "kind": "building",
+      "height_m": 3.0,
+      "pos": [-2.37, 0.0, -0.49],
+      "yaw_deg": 90
+    },
+    {
+      "name": "bookcase_left_09",
+      "file": "meshes/bookcase_walnut.glb",
+      "kind": "building",
+      "height_m": 3.0,
+      "pos": [-2.37, 0.0, 0.49],
+      "yaw_deg": 90
+    },
+    {
+      "name": "bookcase_left_10",
+      "file": "meshes/bookcase_walnut.glb",
+      "kind": "building",
+      "height_m": 3.0,
+      "pos": [-2.37, 0.0, 1.47],
+      "yaw_deg": 90
+    },
+    {
+      "name": "bookcase_right_01",
+      "file": "meshes/bookcase_walnut.glb",
+      "kind": "building",
+      "height_m": 3.0,
+      "pos": [2.37, 0.0, -7.35],
+      "yaw_deg": 270
+    },
+    {
+      "name": "bookcase_right_02",
+      "file": "meshes/bookcase_walnut.glb",
+      "kind": "building",
+      "height_m": 3.0,
+      "pos": [2.37, 0.0, -6.37],
+      "yaw_deg": 270
+    },
+    {
+      "name": "bookcase_right_03",
+      "file": "meshes/bookcase_walnut.glb",
+      "kind": "building",
+      "height_m": 3.0,
+      "pos": [2.37, 0.0, -5.39],
+      "yaw_deg": 270
+    },
+    {
+      "name": "bookcase_right_04",
+      "file": "meshes/bookcase_walnut.glb",
+      "kind": "building",
+      "height_m": 3.0,
+      "pos": [2.37, 0.0, -4.41],
+      "yaw_deg": 270
+    },
+    {
+      "name": "bookcase_right_05",
+      "file": "meshes/bookcase_walnut.glb",
+      "kind": "building",
+      "height_m": 3.0,
+      "pos": [2.37, 0.0, -3.43],
+      "yaw_deg": 270
+    },
+    {
+      "name": "bookcase_right_06",
+      "file": "meshes/bookcase_walnut.glb",
+      "kind": "building",
+      "height_m": 3.0,
+      "pos": [2.37, 0.0, -2.45],
+      "yaw_deg": 270
+    },
+    {
+      "name": "bookcase_right_07",
+      "file": "meshes/bookcase_walnut.glb",
+      "kind": "building",
+      "height_m": 3.0,
+      "pos": [2.37, 0.0, -1.47],
+      "yaw_deg": 270
+    },
+    {
+      "name": "bookcase_right_08",
+      "file": "meshes/bookcase_walnut.glb",
+      "kind": "building",
+      "height_m": 3.0,
+      "pos": [2.37, 0.0, -0.49],
+      "yaw_deg": 270
+    },
+    {
+      "name": "bookcase_right_09",
+      "file": "meshes/bookcase_walnut.glb",
+      "kind": "building",
+      "height_m": 3.0,
+      "pos": [2.37, 0.0, 0.49],
+      "yaw_deg": 270
+    },
+    {
+      "name": "bookcase_right_10",
+      "file": "meshes/bookcase_walnut.glb",
+      "kind": "building",
+      "height_m": 3.0,
+      "pos": [2.37, 0.0, 1.47],
       "yaw_deg": 270
     }
   ],
@@ -209,90 +371,36 @@
       "weights": [1],
       "layout": "rows",
       "rows": 1,
-      "per_row": 6,
+      "per_row": 5,
       "row_gap_m": 1.0,
-      "seat_gap_m": 0.68,
-      "origin": [-0.92, -4.65],
+      "seat_gap_m": 0.64,
+      "origin": [-0.78, -4.65],
       "row_dir_deg": 90,
       "face_deg": 270,
       "aisles_after": [],
       "aisle_m": 0.0,
       "curve_m": 0.0,
-      "height_m": [0.9, 0.9],
+      "height_m": [0.88, 0.88],
       "seed": 1,
-      "tint": "#ffffff"
+      "tint": "#e0b882"
     },
     {
       "files": ["meshes/chair.glb"],
       "weights": [1],
       "layout": "rows",
       "rows": 1,
-      "per_row": 6,
+      "per_row": 5,
       "row_gap_m": 1.0,
-      "seat_gap_m": 0.68,
-      "origin": [0.92, -4.65],
+      "seat_gap_m": 0.64,
+      "origin": [0.78, -4.65],
       "row_dir_deg": 90,
       "face_deg": 90,
       "aisles_after": [],
       "aisle_m": 0.0,
       "curve_m": 0.0,
-      "height_m": [0.9, 0.9],
+      "height_m": [0.88, 0.88],
       "seed": 2,
-      "tint": "#ffffff"
-    },
-    {
-      "files": ["meshes/bookcase.glb"],
-      "weights": [1],
-      "layout": "rows",
-      "rows": 1,
-      "per_row": 10,
-      "row_gap_m": 1.0,
-      "seat_gap_m": 0.95,
-      "origin": [-2.18, -2.75],
-      "row_dir_deg": 90,
-      "face_deg": 270,
-      "aisles_after": [],
-      "aisle_m": 0.0,
-      "curve_m": 0.0,
-      "height_m": [2.55, 2.55],
-      "seed": 3,
-      "tint": "#ffffff"
-    },
-    {
-      "files": ["meshes/bookcase.glb"],
-      "weights": [1],
-      "layout": "rows",
-      "rows": 1,
-      "per_row": 10,
-      "row_gap_m": 1.0,
-      "seat_gap_m": 0.95,
-      "origin": [2.18, -2.75],
-      "row_dir_deg": 90,
-      "face_deg": 90,
-      "aisles_after": [],
-      "aisle_m": 0.0,
-      "curve_m": 0.0,
-      "height_m": [2.55, 2.55],
-      "seed": 4,
-      "tint": "#ffffff"
-    },
-    {
-      "files": ["meshes/bookcase.glb"],
-      "weights": [1],
-      "layout": "rows",
-      "rows": 1,
-      "per_row": 4,
-      "row_gap_m": 1.0,
-      "seat_gap_m": 0.95,
-      "origin": [0.0, 2.25],
-      "row_dir_deg": 0,
-      "face_deg": 0,
-      "aisles_after": [2],
-      "aisle_m": 0.6,
-      "curve_m": 0.0,
-      "height_m": [2.55, 2.55],
-      "seed": 5,
-      "tint": "#ffffff"
+      "tint": "#e0b882"
     }
   ],
   "assets": null

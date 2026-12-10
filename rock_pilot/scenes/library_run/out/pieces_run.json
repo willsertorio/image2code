@@ -106,41 +106,6 @@
       "cost_usd": 0.0
     },
     {
-      "name": "bookcase",
-      "kind": "building",
-      "failed": false,
-      "cutout_attempts": 0,
-      "cutout_cropped": false,
-      "steps": {
-        "cutout": {
-          "status": "ok",
-          "made": false,
-          "seconds": 0.0,
-          "cost_usd": 0.0
-        },
-        "mesh": {
-          "status": "ok",
-          "made": false,
-          "seconds": 0.0,
-          "cost_usd": 0.0
-        },
-        "prepared": {
-          "status": "ok",
-          "made": false,
-          "seconds": 0.0,
-          "cost_usd": 0.0
-        },
-        "far": {
-          "status": "ok",
-          "made": false,
-          "seconds": 0.0,
-          "cost_usd": 0.0
-        }
-      },
-      "seconds": 0.0,
-      "cost_usd": 0.0
-    },
-    {
       "name": "window",
       "kind": "building",
       "failed": false,
@@ -202,6 +167,76 @@
         },
         "far": {
           "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "bookcase_walnut",
+      "kind": "building",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "far": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "floor_tiles",
+      "kind": "ground_tex",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "-",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "-",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "far": {
+          "status": "-",
           "made": false,
           "seconds": 0.0,
           "cost_usd": 0.0

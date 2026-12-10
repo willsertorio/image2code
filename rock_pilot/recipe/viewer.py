@@ -488,6 +488,9 @@ const HAS_SEA = !ROOM && L.sea !== false;
 const SEA_Y = L.sea_level_m ?? 0;
 const GRADE = L.grade || null;
 const GRADE_ON = !!GRADE;
+const LIGHTING = L.lighting || {};
+const LIGHT_AMB = LIGHTING.ambient != null ? Number(LIGHTING.ambient) : 1.0;
+const LIGHT_EXP = LIGHTING.exposure != null ? Number(LIGHTING.exposure) : 1.0;
 const SUN_CFG = L.sun || { azimuth_deg: -125, elevation_deg: 10 };
 const az = rad(SUN_CFG.azimuth_deg), el = rad(SUN_CFG.elevation_deg);
 const SUN = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
@@ -525,7 +528,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = L.exposure ?? 1.0;
+renderer.toneMappingExposure = (L.exposure ?? 1.0) * LIGHT_EXP;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
@@ -546,9 +549,23 @@ if (!ROOM) {
   }
 }
 
-const camera = new THREE.PerspectiveCamera(L.camera.vfov_deg, innerWidth / innerHeight, 0.1, 20000);
+const CAM = L.camera || {};
+const CAM_POS = CAM.position || CAM.pos || [0, 0, 0];
+const CAM_TGT = CAM.target || CAM.look_at || CAM.lookAt || null;
+const HAS_EXPLICIT_CAM = !!((CAM.position || CAM.pos) && CAM_TGT);
+const _rawFov = CAM.fov ?? CAM.fov_deg ?? CAM.vfov_deg;
+const CAM_FOV = (_rawFov != null && Number(_rawFov) > 0) ? Number(_rawFov) : (HAS_EXPLICIT_CAM ? 55 : 40);
+if (L.camera && !L.camera.pos) L.camera.pos = CAM_POS;
+const explicitCamDist = HAS_EXPLICIT_CAM
+  ? new THREE.Vector3().fromArray(CAM_POS).distanceTo(new THREE.Vector3().fromArray(CAM_TGT))
+  : 0;
+let isExplicitPhotoView = false;
+
+const camera = new THREE.PerspectiveCamera(CAM_FOV, innerWidth / innerHeight, HAS_EXPLICIT_CAM ? 0.05 : 0.1, 20000);
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true; controls.maxDistance = 1200;
+controls.enableDamping = true;
+controls.maxDistance = HAS_EXPLICIT_CAM ? Math.max(1200, explicitCamDist * 4) : 1200;
+controls.addEventListener('start', () => { isExplicitPhotoView = false; });
 
 const fogSrgb = new THREE.Vector3();
 { const c = horizonColor.clone().convertLinearToSRGB(); fogSrgb.set(c.r, c.g, c.b); }
@@ -685,7 +702,15 @@ if (ROOM) {
   const wallH = rh - minFloorY, wallMidY = minFloorY + wallH * 0.5;
   roomBounds = { x0: rx0, x1: rx1, z0: rz0, z1: rz1, w: rw, d: rd, h: rh, cx: rcx, cz: rcz };
 
-  const floorMat = new THREE.MeshStandardMaterial({ color: ROOM.floor || '#3a3d42', roughness: 0.85, metalness: 0 });
+  const roomPat = L.terrain && L.terrain.pattern && L.terrain.pattern.type === 'checker' ? L.terrain.pattern : null;
+  const floorMat = roomPat
+    ? new THREE.MeshStandardMaterial({
+        map: buildCheckerPatternTex(roomPat),
+        color: '#ffffff',
+        roughness: roomPat.roughness != null ? Math.min(1, Math.max(0, Number(roomPat.roughness))) : 0.5,
+        metalness: 0,
+      })
+    : new THREE.MeshStandardMaterial({ color: ROOM.floor || '#3a3d42', roughness: 0.85, metalness: 0 });
   const wallMat = new THREE.MeshStandardMaterial({ color: ROOM.walls || '#1b1c20', roughness: 0.85, metalness: 0 });
   const ceilMat = new THREE.MeshStandardMaterial({ color: ceilCol, roughness: 0.85, metalness: 0 });
 
@@ -694,6 +719,7 @@ if (ROOM) {
   floorGeo.translate(rcx, 0, rcz);
   const fpos = floorGeo.attributes.position;
   for (let i = 0; i < fpos.count; i++) fpos.setY(i, floorY(fpos.getX(i), fpos.getZ(i)));
+  if (roomPat) applyPatternUVs(floorGeo, roomPat);
   floorGeo.computeVertexNormals();
   const floorMesh = new THREE.Mesh(floorGeo, floorMat);
   floorMesh.receiveShadow = true;
@@ -730,9 +756,9 @@ if (ROOM) {
   scene.add(rightWall);
 
   const amb = ROOM.ambient ?? 0.5;
-  hemiIntensity = 1.2 * amb;
+  hemiIntensity = 1.2 * amb * LIGHT_AMB;
   scene.add(new THREE.HemisphereLight('#ffffff', ROOM.floor || '#3a3d42', hemiIntensity));
-  scene.add(new THREE.AmbientLight('#ffffff', 2.4 * amb));
+  scene.add(new THREE.AmbientLight('#ffffff', 2.4 * amb * LIGHT_AMB));
 
   const lights = ROOM.lights || [];
   lights.forEach((lt, idx) => {
@@ -748,7 +774,7 @@ if (ROOM) {
     scene.add(pl);
   });
 
-  controls.maxDistance = 0.5 * Math.hypot(rw, rh, rd);
+  controls.maxDistance = Math.max(0.5 * Math.hypot(rw, rh, rd), HAS_EXPLICIT_CAM ? explicitCamDist * 4 : 0);
   sceneBox.expandByPoint(new THREE.Vector3(rx0, minFloorY, rz0));
   sceneBox.expandByPoint(new THREE.Vector3(rx1, rh, rz1));
 } else {
@@ -791,16 +817,16 @@ if (ROOM) {
           gl_FragColor = vec4(d.y >= 0.0 ? toLin(skyBase(d)) : low, 1.0); }` })));
     const pm = new THREE.PMREMGenerator(renderer);
     scene.environment = pm.fromScene(es, 0, 1, 500).texture; pm.dispose();
-    scene.environmentIntensity = FOG_MODE ? 0.5 : 0.6;
+    scene.environmentIntensity = (FOG_MODE ? 0.5 : 0.6) * LIGHT_AMB;
   }
   sunLight = new THREE.DirectionalLight(FOG_MODE ? '#F4F6F0' : (SUN_CFG.color || (SUN_CFG.elevation_deg >= 30 ? '#FFF6EC' : '#FFBE8A')), FOG_MODE ? 0.9 : 4.2);
   sunLight.castShadow = true; sunLight.shadow.mapSize.set(4096, 4096);
   sunLight.shadow.bias = -0.0004; sunLight.shadow.normalBias = 0.10; sunLight.shadow.radius = 2.5;
   if (FOG_MODE) sunLight.shadow.intensity = 0.45;
   scene.add(sunLight, sunLight.target);
-  hemiIntensity = HDRI_MODE ? 0.7 * 0.35 : (FOG_MODE ? 2.6 : 0.7);
+  hemiIntensity = (HDRI_MODE ? 0.7 * 0.35 : (FOG_MODE ? 2.6 : 0.7)) * LIGHT_AMB;
   scene.add(new THREE.HemisphereLight(FOG_MODE ? fogColor : '#BFC6DD', FOG_MODE ? '#6b7468' : '#5A5048', hemiIntensity));
-  if (FOG_MODE) scene.add(new THREE.AmbientLight('#ffffff', 0.5));
+  if (FOG_MODE) scene.add(new THREE.AmbientLight('#ffffff', 0.5 * LIGHT_AMB));
 }
 
 // ---------- terrain ----------
@@ -870,9 +896,79 @@ if (BL && BL.terrain) {
   const hBytes = b64ToBytes(blTerrain.heights);
   blHeights = new Float32Array(hBytes.buffer, hBytes.byteOffset, hBytes.byteLength / 4);
 }
+function pnoise(x, y, per, seed) {
+  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  const x0 = ((ix % per) + per) % per, x1 = (x0 + 1) % per;
+  const y0 = ((iy % per) + per) % per, y1 = (y0 + 1) % per;
+  const a = hash2(x0, y0, seed), b = hash2(x1, y0, seed);
+  const c = hash2(x0, y1, seed), d = hash2(x1, y1, seed);
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+function buildCheckerPatternTex(pat) {
+  const sz = 512, tiles = 8, tilePx = sz / tiles;
+  const c = document.createElement('canvas');
+  c.width = c.height = sz;
+  const ctx = c.getContext('2d'), img = ctx.createImageData(sz, sz), d = img.data;
+  const rawCols = (Array.isArray(pat.colors) && pat.colors.length >= 2) ? pat.colors : ['#e8e4dc', '#222428'];
+  const cA = new THREE.Color(rawCols[0]).convertLinearToSRGB();
+  const cB = new THREE.Color(rawCols[1]).convertLinearToSRGB();
+  const rgb = [
+    [cA.r * 255, cA.g * 255, cA.b * 255],
+    [cB.r * 255, cB.g * 255, cB.b * 255],
+  ];
+  const jitter = new Float32Array(tiles * tiles);
+  for (let ty = 0; ty < tiles; ty++) {
+    for (let tx = 0; tx < tiles; tx++) {
+      jitter[ty * tiles + tx] = 0.94 + hash2(tx, ty, 521) * 0.12;
+    }
+  }
+  for (let y = 0; y < sz; y++) {
+    const ty = Math.floor(y / tilePx), ly = y - ty * tilePx;
+    const groutY = ly === 0 || ly === tilePx - 1;
+    for (let x = 0; x < sz; x++) {
+      const tx = Math.floor(x / tilePx), lx = x - tx * tilePx;
+      const isGrout = groutY || lx === 0 || lx === tilePx - 1;
+      const col = rgb[(tx + ty) & 1];
+      const jt = jitter[ty * tiles + tx];
+      const mottle = 0.95 + 0.10 * (0.65 * pnoise(x / 16, y / 16, 32, 71) + 0.35 * pnoise(x / 4, y / 4, 128, 131));
+      const mul = jt * mottle * (isGrout ? 0.55 : 1.0);
+      const o = (y * sz + x) * 4;
+      d[o] = Math.min(255, Math.max(0, Math.round(col[0] * mul)));
+      d[o + 1] = Math.min(255, Math.max(0, Math.round(col[1] * mul)));
+      d[o + 2] = Math.min(255, Math.max(0, Math.round(col[2] * mul)));
+      d[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+function applyPatternUVs(geo, pat) {
+  const tile = Math.max(0.01, Number(pat.tile) || 1.0);
+  const span = 8 * tile;
+  const rot = rad(Number(pat.rotation_deg) || 0);
+  const cr = Math.cos(rot), sr = Math.sin(rot);
+  const pos = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    const rx = x * cr - z * sr, rz = x * sr + z * cr;
+    uv.setXY(i, rx / span, rz / span);
+  }
+  uv.needsUpdate = true;
+}
+
 const HAS_TERRAIN = !!(T || blTerrain);
+const HAS_PATTERN = !!(T && T.pattern && T.pattern.type === 'checker');
 const HAS_COVER = !!(T && T.cover && (T.cover.coverage == null || Number(T.cover.coverage) > 0));
-const HAS_GROUND_TEX = !!(T && T.texture && D.terrain_tex && !HAS_COVER);
+const HAS_GROUND_TEX = !!(T && T.texture && D.terrain_tex && !HAS_COVER && !HAS_PATTERN);
 let groundTexUniform = null, terrainMatRef = null, terrainMeshRef = null;
 
 function terrainY(x, z) {
@@ -933,7 +1029,19 @@ if (blTerrain && blHeights) {
   geo.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
   const pos = geo.attributes.position;
   let terrainMat;
-  if (HAS_COVER) {
+  if (HAS_PATTERN) {
+    for (let i = 0; i < pos.count; i++) pos.setY(i, terrainY(pos.getX(i), pos.getZ(i)));
+    applyPatternUVs(geo, T.pattern);
+    geo.computeVertexNormals();
+    const patTex = buildCheckerPatternTex(T.pattern);
+    const patRough = T.pattern.roughness != null ? Math.min(1, Math.max(0, Number(T.pattern.roughness))) : 0.5;
+    terrainMat = new THREE.MeshStandardMaterial({
+      map: patTex,
+      color: '#ffffff',
+      roughness: patRough,
+      metalness: 0,
+    });
+  } else if (HAS_COVER) {
     for (let i = 0; i < pos.count; i++) pos.setY(i, terrainY(pos.getX(i), pos.getZ(i)));
     geo.computeVertexNormals();
     const cfg = T.cover, S = Math.max(0.2, Number(cfg.size) || 2);
@@ -1284,6 +1392,46 @@ function styleMaterialForKind(mat, kind) {
   mat.userData._styledKind = kind;
   return mat;
 }
+function applyPieceGlow(holder, glowCfg) {
+  if (!glowCfg) return;
+  const col = Array.isArray(glowCfg.color) && glowCfg.color.length >= 3 ? glowCfg.color : [1, 1, 1];
+  const r = Number(col[0] ?? 1), g = Number(col[1] ?? 1), b = Number(col[2] ?? 1);
+  const intensity = glowCfg.intensity != null ? Number(glowCfg.intensity) : 2;
+  const threshold = glowCfg.threshold != null ? Number(glowCfg.threshold) : 0.35;
+  const wrapMat = (srcMat) => {
+    if (!srcMat) return srcMat;
+    const isPbr = !!(srcMat.isMeshStandardMaterial || srcMat.isMeshPhysicalMaterial);
+    const mat = isPbr
+      ? srcMat.clone()
+      : new THREE.MeshStandardMaterial({
+          map: srcMat.map || null,
+          color: srcMat.color ? srcMat.color.clone() : new THREE.Color(1, 1, 1),
+          side: srcMat.side ?? THREE.FrontSide,
+          transparent: !!srcMat.transparent,
+          opacity: srcMat.opacity ?? 1,
+          alphaTest: srcMat.alphaTest ?? 0,
+        });
+    const prevCompile = isPbr && srcMat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile ? srcMat.onBeforeCompile : null;
+    const prevKey = isPbr && srcMat.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey ? srcMat.customProgramCacheKey : null;
+    mat.onBeforeCompile = (shader, rdr) => {
+      if (prevCompile) prevCompile.call(mat, shader, rdr);
+      shader.uniforms.uGlowColor = { value: new THREE.Color(r, g, b) };
+      shader.uniforms.uGlowIntensity = { value: intensity };
+      shader.uniforms.uGlowThreshold = { value: threshold };
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uGlowColor;\nuniform float uGlowIntensity;\nuniform float uGlowThreshold;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  float glowLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));\n  totalEmissiveRadiance += uGlowColor * uGlowIntensity * smoothstep(uGlowThreshold, uGlowThreshold + 0.2, glowLum);');
+    };
+    mat.customProgramCacheKey = () => (prevKey ? prevKey.call(mat) + '|' : '') + 'glow-' + threshold;
+    mat.needsUpdate = true;
+    return mat;
+  };
+  holder.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    if (Array.isArray(o.material)) o.material = o.material.map(wrapMat);
+    else o.material = wrapMat(o.material);
+  });
+}
 const rocks = [], pieces = {}, piecePlannedPos = {}, placedPieces = [], buildings = [];
 function editWorld(holder, fn) {
   holder.traverse((o) => {
@@ -1620,6 +1768,7 @@ async function addPiece(p, fileToUse, privateGeo = false) {
       if (Array.isArray(o.material)) o.material = o.material.map((m) => styleMaterialForKind(m, 'building'));
       else if (o.material) o.material = styleMaterialForKind(o.material, 'building');
     });
+    if (p.glow) applyPieceGlow(holder, p.glow);
     scene.add(holder); holder.updateMatrixWorld(true);
     const sceneAxis = new THREE.Vector3(Math.sin(axisYaw), 0, Math.cos(axisYaw)).normalize();
     const { pivot, q0, dLocal, h, d } = setupSpinningPart(p, holder, sceneAxis);
@@ -1692,6 +1841,7 @@ async function addPiece(p, fileToUse, privateGeo = false) {
       if (kind === 'rock') rocks.push(o);
     }
   });
+  if (p.glow) applyPieceGlow(holder, p.glow);
   scene.add(holder); holder.updateMatrixWorld(true);
   if (!ROOM && privateGeo && kind === 'rock' && (p.to_sea === true || (p.to_sea !== false && HAS_SEA))) groundPiece(holder, p.sea_depth ?? 2.5);
   if (!ROOM && kind === 'building') {
@@ -2265,16 +2415,23 @@ function clearAirCamPos(F, rx, rz, dist, fallbackH) {
 
 const views = ROOM ? ['Photo', 'Orbit', 'Drone', 'Walk', 'Top'] : ['Photo', 'Orbit', 'Back', 'Drone', 'Walk', 'Top'];
 function setView(name) {
-  const P = new THREE.Vector3().fromArray(L.camera.pos), p = rad(L.camera.pitch_up_deg || 0);
+  const P = new THREE.Vector3().fromArray(CAM_POS), p = rad(L.camera.pitch_up_deg || 0);
   let pos, tgt, fov = 40;
-  if (ROOM && name !== 'Photo') {
+  if (name === 'Photo' && HAS_EXPLICIT_CAM) {
+    pos = P.clone();
+    tgt = new THREE.Vector3().fromArray(CAM_TGT);
+    fov = CAM_FOV;
+  } else if (ROOM && name !== 'Photo') {
     const b = roomBounds, midY = floorY(b.cx, b.cz) + 1.5;
     tgt = new THREE.Vector3(b.cx, midY, b.cz);
     if (name === 'Orbit') { pos = new THREE.Vector3(b.cx + b.w * 0.35, Math.min(b.h - 0.6, midY + b.h * 0.35), b.cz + b.d * 0.35); fov = 50; }
     else if (name === 'Drone') { pos = new THREE.Vector3(b.cx, b.h - 0.4, b.cz + b.d * 0.32); tgt = new THREE.Vector3(b.cx, floorY(b.cx, b.cz - b.d * 0.15) + 1.0, b.cz - b.d * 0.15); fov = 55; }
     else if (name === 'Walk') { const wx = b.cx, wz = b.cz + b.d * 0.25; pos = new THREE.Vector3(wx, floorY(wx, wz) + 1.6, wz); tgt = new THREE.Vector3(b.cx, floorY(b.cx, b.cz - b.d * 0.25) + 1.6, b.cz - b.d * 0.25); fov = 50; }
     else if (name === 'Top') { pos = new THREE.Vector3(b.cx, b.h - 0.35, b.cz + 0.1); tgt = new THREE.Vector3(b.cx, floorY(b.cx, b.cz), b.cz); fov = 65; }
-    else { name = 'Photo'; pos = P; fov = L.camera.vfov_deg; tgt = P.clone().add(new THREE.Vector3(0, Math.sin(p), -Math.cos(p)).multiplyScalar(10)); }
+    else {
+      name = 'Photo'; pos = P.clone(); fov = CAM_FOV;
+      tgt = HAS_EXPLICIT_CAM ? new THREE.Vector3().fromArray(CAM_TGT) : P.clone().add(new THREE.Vector3(0, Math.sin(p), -Math.cos(p)).multiplyScalar(10));
+    }
   } else if (!ROOM && name !== 'Photo' && forestView) {
     const { F, H, viewDist, baseAng, walkPos } = forestView;
     const rotXZ = (deg) => { const a = baseAng + rad(deg); return [Math.sin(a), Math.cos(a)]; };
@@ -2316,11 +2473,32 @@ function setView(name) {
       tgt = new THREE.Vector3(C.x, B.min.y + 0.4 * bh, C.z); fov = 45;
     } else { tgt = C.clone(); pos = new THREE.Vector3(C.x, B.max.y + 2.2 * R, C.z + Math.max(0.5, 0.001 * R)); }
   } else {
-    name = 'Photo'; pos = P; fov = L.camera.vfov_deg;
-    tgt = P.clone().add(new THREE.Vector3(0, Math.sin(p), -Math.cos(p)).multiplyScalar(ROOM ? 10 : 60));
+    name = 'Photo'; pos = P.clone(); fov = CAM_FOV;
+    tgt = HAS_EXPLICIT_CAM
+      ? new THREE.Vector3().fromArray(CAM_TGT)
+      : P.clone().add(new THREE.Vector3(0, Math.sin(p), -Math.cos(p)).multiplyScalar(ROOM ? 10 : 60));
   }
-  camera.fov = fov; camera.updateProjectionMatrix();
-  camera.position.copy(pos); controls.target.copy(tgt); controls.update();
+  isExplicitPhotoView = (name === 'Photo' && HAS_EXPLICIT_CAM);
+  camera.fov = fov;
+  if (isExplicitPhotoView) {
+    const dCam = pos.distanceTo(tgt);
+    camera.near = 0.05;
+    camera.far = Math.max(camera.far, dCam * 20, 2000);
+    controls.minDistance = Math.min(controls.minDistance || 0, Math.max(0.01, dCam * 0.05));
+    controls.maxDistance = Math.max(controls.maxDistance, dCam * 4, 100);
+  }
+  camera.updateProjectionMatrix();
+  camera.position.copy(pos); controls.target.copy(tgt);
+  if (isExplicitPhotoView) {
+    const prevDamp = controls.enableDamping;
+    controls.enableDamping = false;
+    controls.update();
+    controls.enableDamping = prevDamp;
+    camera.position.copy(pos);
+    camera.lookAt(tgt);
+  } else {
+    controls.update();
+  }
   if (coverState) coverState.dirty = true;
   document.querySelectorAll('#btns button').forEach((b) => b.classList.toggle('on', b.textContent === name));
   if (loaded) renderFrame();
@@ -2359,14 +2537,18 @@ function updateSceneForCamera() {
   U.uTime.value = clock.getElapsedTime();
   controls.update();
   if (ROOM) {
-    const b = roomBounds;
-    camera.position.x = Math.min(b.x1 - 0.2, Math.max(b.x0 + 0.2, camera.position.x));
-    camera.position.z = Math.min(b.z1 - 0.2, Math.max(b.z0 + 0.2, camera.position.z));
-    camera.position.y = Math.min(b.h - 0.2, Math.max(floorY(camera.position.x, camera.position.z) + 0.3, camera.position.y));
+    if (!isExplicitPhotoView) {
+      const b = roomBounds;
+      camera.position.x = Math.min(b.x1 - 0.2, Math.max(b.x0 + 0.2, camera.position.x));
+      camera.position.z = Math.min(b.z1 - 0.2, Math.max(b.z0 + 0.2, camera.position.z));
+      camera.position.y = Math.min(b.h - 0.2, Math.max(floorY(camera.position.x, camera.position.z) + 0.3, camera.position.y));
+    }
   } else {
-    let minY = HAS_SEA ? SEA_Y + 0.5 : -Infinity;
-    if (HAS_TERRAIN) minY = Math.max(minY, terrainY(camera.position.x, camera.position.z) + coverHeightAt(camera.position.x, camera.position.z) + 0.8);
-    if (camera.position.y < minY) camera.position.y = minY;
+    if (!isExplicitPhotoView) {
+      let minY = HAS_SEA ? SEA_Y + 0.5 : -Infinity;
+      if (HAS_TERRAIN) minY = Math.max(minY, terrainY(camera.position.x, camera.position.z) + coverHeightAt(camera.position.x, camera.position.z) + 0.8);
+      if (camera.position.y < minY) camera.position.y = minY;
+    }
     if (dome) dome.position.copy(camera.position);
     if (seaMesh) seaMesh.position.set(camera.position.x, SEA_Y, camera.position.z);
     if (seaNormTex) seaNormTex.offset.set(U.uTime.value * 0.012, U.uTime.value * 0.008);
@@ -2478,7 +2660,7 @@ function tick() {
     if (scene.backgroundRotation) scene.backgroundRotation.y = rotY;
     const pm = new THREE.PMREMGenerator(renderer);
     scene.environment = pm.fromEquirectangular(tex).texture; pm.dispose();
-    scene.environmentIntensity = 0.7 * skyIntensity;
+    scene.environmentIntensity = 0.7 * skyIntensity * LIGHT_AMB;
     if (scene.environmentRotation) scene.environmentRotation.y = rotY;
   }
 
@@ -2544,9 +2726,9 @@ function tick() {
     const C = B.getCenter(new THREE.Vector3()), R = Math.max(1, 0.5 * B.getSize(new THREE.Vector3()).length());
     outdoorBounds = { box: B, C, R };
     const fullR = Math.max(R, 0.5 * sceneBox.getSize(new THREE.Vector3()).length());
-    const P = new THREE.Vector3().fromArray(L.camera.pos);
+    const P = new THREE.Vector3().fromArray(CAM_POS);
     const far = Math.max(20000, 12 * fullR + P.distanceTo(C));
-    camera.far = far; camera.near = Math.max(0.1, far / 50000); camera.updateProjectionMatrix();
+    camera.far = far; camera.near = HAS_EXPLICIT_CAM ? 0.05 : Math.max(0.1, far / 50000); camera.updateProjectionMatrix();
     if (seaMesh) seaMesh.scale.setScalar(far / 20000);
     if (farLandMesh) farLandMesh.scale.setScalar(far * 0.85);
     if (!pieceBoxes.length) {
@@ -2569,7 +2751,7 @@ function tick() {
       forestView = { F, H, viewDist, baseAng, walkPos };
       controls.target.set(F.x, F.y + 0.5 * H, F.z);
     } else { controls.target.copy(C); }
-    controls.maxDistance = 8 * fullR; controls.update();
+    controls.maxDistance = Math.max(8 * fullR, HAS_EXPLICIT_CAM ? explicitCamDist * 4 : 0); controls.update();
   }
   if (sunLight) {
     const sc = sunLight.shadow.camera;
