@@ -1,0 +1,41 @@
+{
+ "n": 466,
+ "stage": "test",
+ "piece": "edits",
+ "started_at": "2026-12-10T21:33:12Z",
+ "ended_at": "2026-12-10T21:33:23Z",
+ "builder_model": "google/gemini-4-neon",
+ "file": "recipe/viewer.py",
+ "prompt": "In the page's rotor code, add one line of JS comment `// rotors spin about their measured hub` directly above the line that defines `setRotorRpm` (function or const). Nothing else.\n",
+ "attachments": [],
+ "context": [],
+ "model_reply": "<<<<<<< SEARCH\nfunction setRotorRpm(rpm) {\n  const r = Number(rpm) || 0;\n  for (let i = 0; i < rotorEntries.length; i++) rotorEntries[i].info.rpm = r;\n}\n=======\n// rotors spin about their measured hub\nfunction setRotorRpm(rpm) {\n  const r = Number(rpm) || 0;\n  for (let i = 0; i < rotorEntries.length; i++) rotorEntries[i].info.rpm = r;\n}\n>>>>>>> REPLACE",
+ "finish_reason": "stop",
+ "usage": {
+  "prompt_tokens": 52941,
+  "completion_tokens": 244,
+  "total_tokens": 53185,
+  "cost": 0.162483,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.162483,
+   "upstream_inference_prompt_cost": 0.158823,
+   "upstream_inference_completions_cost": 0.00366
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 118,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "file_written": true,
+ "screenshot": null,
+ "critic_notes": null,
+ "accepted": null
+}

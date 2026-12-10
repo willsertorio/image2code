@@ -31,9 +31,10 @@ def main():
     save = lambda tag: [shutil.copy(p, W / f"{n}.{tag}") for n, p in files.items()]
     load = lambda tag: [shutil.copy(W / f"{n}.{tag}", p) for n, p in files.items()]
 
-    def neon(step, file, text, images=(), ctx=("recipe/SPEC.md",), tokens=120000):
+    def neon(step, file, text, images=(), ctx=("recipe/SPEC.md",), tokens=60000, edits=False):
         tp = ROOT / "turns"; n = max(int(p.stem) for p in tp.glob("[0-9]*.md") if p.stem.isdigit()) + 1; (tp / f"{n}.md").write_text(text); t0 = time.time()
         cmd = ["python3", "harness/neon.py", "--turn", n, "--model", NEON, "--file", file, "--instruction", f"turns/{n}.md", "--context", *ctx, "--stage", "pieces_steer", "--piece", step, "--reasoning", "medium", "--max-tokens", tokens]
+        if edits: cmd += ["--edits"]
         if images: cmd += ["--images", *[i for _, i in images], "--image-labels", *[l.replace(" ", "_") for l, _ in images]]
         r = subprocess.run(list(map(str, cmd)), capture_output=True, text=True, cwd=ROOT); u = usage_of(n); run.add(step, "neon", time.time() - t0, u.get("cost", 0), n, usage=u)
         if r.returncode: raise RuntimeError(f"coder call failed: {r.stdout[-800:]} {r.stderr[-800:]}")
@@ -71,7 +72,7 @@ def main():
             if act["do"] == "code":
                 f = act["file"]; assert f in ("viewer.py", "pieces.py")
                 if act.get("spec"): files["SPEC.md"].write_text(files["SPEC.md"].read_text().rstrip("\n") + "\n\n" + act["spec"].strip() + "\n")
-                neon(f"code_s{step}", f"recipe/{f}", f"Change `rock_pilot/recipe/{f}` (SPEC.md is given as context; its last section is new and is what you implement). Everything else must stay as it is. Return the whole file.\n\n" + act["brief"])
+                neon(f"code_s{step}", f"recipe/{f}", f"Change `rock_pilot/recipe/{f}` (SPEC.md is given as context; its last section is new and is what you implement). Everything else must stay as it is.\n\n" + act["brief"], edits=True)
                 if act.get("scene_brief"): neon(f"scene_s{step}", f"{rel}/scene.json", "Update this scene.json (valid JSON, following SPEC.md; the last SPEC section is new). Keep everything not mentioned.\n\n" + act["scene_brief"], images=ims[:2], tokens=40000)
             else:
                 neon(f"scene_s{step}", f"{rel}/scene.json", "Update this scene.json (valid JSON, following SPEC.md). Keep everything not mentioned.\n\n" + act["brief"], images=ims[:2], tokens=40000)

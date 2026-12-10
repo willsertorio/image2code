@@ -78,12 +78,14 @@ def main():
     ap.add_argument("--reasoning", default="", help="reasoning effort: low, medium or high (default: the model's own)")
     ap.add_argument("--turn", type=int, default=0, help="turn number (default: next free)")
     ap.add_argument("--system", default="", help="system prompt file (default harness/neon_system.md)")
+    ap.add_argument("--edits", action="store_true", help="the model returns SEARCH/REPLACE blocks that are applied to the file (for files too long to rewrite whole)")
     ap.add_argument("--dry-run", action="store_true", help="build the request and print its size, send nothing")
     a = ap.parse_args()
 
     target = (ROOT / a.file) if not os.path.isabs(a.file) else pathlib.Path(a.file)
     instruction = pathlib.Path(a.instruction).read_text()
     system = pathlib.Path(a.system).read_text() if a.system else (ROOT / "harness" / "neon_system.md").read_text()
+    if a.edits: system = (ROOT / "harness" / "neon_edits_system.md").read_text()
     current = target.read_text() if target.exists() else ""
 
     parts = [f"FILE TO WRITE: {a.file}\n"]
@@ -118,7 +120,18 @@ def main():
     if isinstance(reply, list):
         reply = "".join(p.get("text", "") for p in reply if isinstance(p, dict))
     finish = choice.get("finish_reason")
-    new = extract_file(reply)
+    edit_error = ""
+    if a.edits:
+        import re
+        new = current; blocks = re.findall(r"<<<<<<< SEARCH\n(.*?)\n=======\n(.*?)\n?>>>>>>> REPLACE", reply, re.S)
+        if not blocks: edit_error = "the reply has no edit blocks"
+        for i, (old, rep) in enumerate(blocks):
+            c = new.count(old)
+            if c != 1: edit_error = f"edit block {i + 1} of {len(blocks)}: its SEARCH text occurs {c} times in the file (must be exactly once); first line: {old.splitlines()[0][:120] if old else ''}"; break
+            new = new.replace(old, rep)
+        if edit_error: new = ""
+    else:
+        new = extract_file(reply)
     ok = bool(new) and finish != "length"
 
     log = {"n": n, "stage": a.stage, "piece": a.piece, "started_at": started, "ended_at": ended,
@@ -129,7 +142,7 @@ def main():
     (ROOT / "trajectory" / f"turn_{n:03d}.json").write_text(json.dumps(log, indent=1, ensure_ascii=False))
 
     if not ok:
-        why = "the reply was cut off (finish_reason=length)" if finish == "length" else "the reply has no code block"
+        why = "the reply was cut off (finish_reason=length)" if finish == "length" else (edit_error or "the reply has no code block")
         print(f"turn {n}: NOT written, {why}. See trajectory/turn_{n:03d}.json")
         sys.exit(2)
     target.parent.mkdir(parents=True, exist_ok=True)
