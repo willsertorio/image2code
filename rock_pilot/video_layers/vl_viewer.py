@@ -17,7 +17,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>__TITLE__</title>
 <style>
   html, body {
@@ -74,6 +74,128 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   #hud button:active {
     background: rgba(255, 255, 255, 0.26);
   }
+  #playerBar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 8;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 44px;
+    padding: 0 12px env(safe-area-inset-bottom, 0px);
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.58) 0%, rgba(0, 0, 0, 0.22) 65%, rgba(0, 0, 0, 0) 100%);
+    color: #fff;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    box-sizing: content-box;
+    touch-action: none;
+  }
+  #playerBar.hidden {
+    display: none;
+  }
+  #barPlayBtn {
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #barPlayBtn:hover {
+    background: rgba(255, 255, 255, 0.24);
+  }
+  #barPlayBtn:active {
+    background: rgba(255, 255, 255, 0.34);
+  }
+  #barPlayBtn svg {
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
+    display: block;
+    pointer-events: none;
+  }
+  #scrubTrack {
+    flex: 1 1 auto;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    touch-action: none;
+    position: relative;
+  }
+  #scrubRail {
+    position: relative;
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.28);
+    overflow: visible;
+    pointer-events: none;
+  }
+  #scrubFill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    border-radius: 999px;
+    background: #fff;
+  }
+  #scrubThumb {
+    position: absolute;
+    top: 50%;
+    left: 0%;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  }
+  #timeLabel {
+    flex: 0 0 auto;
+    font-size: 12px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.01em;
+    color: rgba(255, 255, 255, 0.92);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    white-space: nowrap;
+    min-width: 68px;
+    text-align: right;
+  }
+  #pauseHint {
+    position: fixed;
+    left: 50%;
+    bottom: calc(54px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    z-index: 8;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.48);
+    color: rgba(255, 255, 255, 0.94);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    font-size: 13px;
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  #pauseHint.visible {
+    opacity: 1;
+  }
+  #pauseHint.hidden {
+    display: none;
+  }
 </style>
 <script type="importmap">
 {
@@ -94,6 +216,20 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   <button id="btnLeft" type="button">Left</button>
   <button id="btnRight" type="button">Right</button>
   <button id="btnClip" type="button">Clip view</button>
+</div>
+<div id="pauseHint" aria-live="polite">Drag to look around</div>
+<div id="playerBar" role="region" aria-label="Playback controls">
+  <button id="barPlayBtn" type="button" aria-label="Pause">
+    <svg id="iconPlay" viewBox="0 0 24 24" aria-hidden="true" style="display:none"><polygon points="7,4 20,12 7,20"/></svg>
+    <svg id="iconPause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+  </button>
+  <div id="scrubTrack" role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <div id="scrubRail">
+      <div id="scrubFill"></div>
+      <div id="scrubThumb"></div>
+    </div>
+  </div>
+  <div id="timeLabel">0:00 / 0:00</div>
 </div>
 <script type="module">
 import * as THREE from 'three';
@@ -124,7 +260,7 @@ const tParam = params.get('t');
 const hasTargetTime = tParam !== null && tParam !== '';
 const targetTime = hasTargetTime ? Number(tParam) : null;
 const viewParam = (params.get('view') || 'clip').toLowerCase();
-// ui=0 is accepted and ignored (UI is hidden by default).
+const hideUi = params.get('ui') === '0';
 
 const DEG2RAD = Math.PI / 180;
 const orbitRad = CONFIG.orbitDeg * DEG2RAD;
@@ -137,6 +273,20 @@ const btnPlayPause = document.getElementById('btnPlayPause');
 const btnLeft = document.getElementById('btnLeft');
 const btnRight = document.getElementById('btnRight');
 const btnClip = document.getElementById('btnClip');
+const playerBar = document.getElementById('playerBar');
+const barPlayBtn = document.getElementById('barPlayBtn');
+const iconPlay = document.getElementById('iconPlay');
+const iconPause = document.getElementById('iconPause');
+const scrubTrack = document.getElementById('scrubTrack');
+const scrubFill = document.getElementById('scrubFill');
+const scrubThumb = document.getElementById('scrubThumb');
+const timeLabel = document.getElementById('timeLabel');
+const pauseHint = document.getElementById('pauseHint');
+
+if (hideUi) {
+  playerBar.classList.add('hidden');
+  pauseHint.classList.add('hidden');
+}
 
 const renderer = new THREE.WebGLRenderer({
   antialias: true,
@@ -212,7 +362,7 @@ controls.minAzimuthAngle = -orbitRad;
 controls.maxAzimuthAngle = orbitRad;
 controls.minPolarAngle = Math.PI * 0.5 - upRad;
 controls.maxPolarAngle = Math.PI * 0.5 + downRad;
-controls.enabled = false;
+controls.enabled = true;
 
 const videoTex = new THREE.VideoTexture(video);
 videoTex.colorSpace = THREE.NoColorSpace;
@@ -233,6 +383,54 @@ if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
 video.addEventListener('seeking', () => {
   hasMediaTime = false;
 });
+
+function getClipDuration() {
+  if (Number.isFinite(META.duration) && META.duration > 0) return META.duration;
+  if (Number.isFinite(video.duration) && video.duration > 0) return video.duration;
+  return 0;
+}
+
+function formatTime(sec) {
+  const s = Math.max(0, Math.floor(Number.isFinite(sec) ? sec : 0));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}:${rem < 10 ? '0' : ''}${rem}`;
+}
+
+let lastTimeText = '';
+function updateProgressUI(t) {
+  if (hideUi) return;
+  const dur = getClipDuration();
+  const clamped = dur > 0 ? Math.max(0, Math.min(dur, t)) : 0;
+  const pct = dur > 0 ? (clamped / dur) * 100 : 0;
+  const pctStr = `${pct.toFixed(3)}%`;
+  scrubFill.style.width = pctStr;
+  scrubThumb.style.left = pctStr;
+  scrubTrack.setAttribute('aria-valuenow', String(Math.round(pct)));
+  const totalSec = Math.round(dur);
+  const curSec = Math.min(totalSec, Math.floor(clamped));
+  const text = `${formatTime(curSec)} / ${formatTime(totalSec)}`;
+  if (text !== lastTimeText) {
+    lastTimeText = text;
+    timeLabel.textContent = text;
+  }
+}
+
+let hintShown = false;
+let pauseHintTimer = null;
+function showHintOnce() {
+  if (hideUi || hintShown) return;
+  hintShown = true;
+  if (pauseHintTimer !== null) {
+    clearTimeout(pauseHintTimer);
+    pauseHintTimer = null;
+  }
+  pauseHint.classList.add('visible');
+  pauseHintTimer = window.setTimeout(() => {
+    pauseHint.classList.remove('visible');
+    pauseHintTimer = null;
+  }, 3000);
+}
 
 function getClipTime() {
   if (hasTargetTime && Number.isFinite(targetTime) && video.paused) {
@@ -526,11 +724,6 @@ const _camOff = new THREE.Vector3();
 function updateOrbitZoom(layer0, layer1, frac) {
   if (!borderVerts || !borderDepthU16 || !borderFarU16) return;
 
-  if (isPlaying) {
-    setCameraTanHalfY(baseTanHalfY);
-    return;
-  }
-
   _camOff.copy(camera.position).sub(controls.target);
   const radius = _camOff.length();
   if (radius < 1e-6) {
@@ -784,25 +977,43 @@ let isPlaying = false;
 let currentPivotZ = getPivotZ(0, 0, 0);
 let easeState = null;
 
+const _pivotOffset = new THREE.Vector3();
+
 function setClipViewPose(pivotZ) {
-  currentPivotZ = pivotZ;
-  controls.target.set(0, 0, -pivotZ);
-  controls.minDistance = 0.9 * pivotZ;
-  controls.maxDistance = 1.1 * pivotZ;
+  currentPivotZ = Math.max(0.1, pivotZ);
+  controls.target.set(0, 0, -currentPivotZ);
+  controls.minDistance = 0.9 * currentPivotZ;
+  controls.maxDistance = 1.1 * currentPivotZ;
   camera.position.set(0, 0, 0);
-  camera.lookAt(0, 0, -pivotZ);
+  camera.lookAt(0, 0, -currentPivotZ);
   setCameraTanHalfY(baseTanHalfY);
 }
 
 function setSphericalPose(theta, phi, radius, pivotZ) {
-  currentPivotZ = pivotZ;
-  controls.target.set(0, 0, -pivotZ);
-  controls.minDistance = 0.9 * pivotZ;
-  controls.maxDistance = 1.1 * pivotZ;
+  currentPivotZ = Math.max(0.1, pivotZ);
+  controls.target.set(0, 0, -currentPivotZ);
+  controls.minDistance = 0.9 * currentPivotZ;
+  controls.maxDistance = 1.1 * currentPivotZ;
   const sph = new THREE.Spherical(radius, phi, theta);
   const offset = new THREE.Vector3().setFromSpherical(sph);
   camera.position.copy(controls.target).add(offset);
   camera.lookAt(controls.target);
+}
+
+function updatePivot(newPz) {
+  const safeNew = Math.max(0.1, newPz);
+  if (Math.abs(safeNew - currentPivotZ) > 1e-7) {
+    const scale = currentPivotZ > 1e-6 ? safeNew / currentPivotZ : 1.0;
+    _pivotOffset.copy(camera.position).sub(controls.target).multiplyScalar(scale);
+    controls.target.set(0, 0, -safeNew);
+    camera.position.copy(controls.target).add(_pivotOffset);
+    currentPivotZ = safeNew;
+  } else {
+    controls.target.set(0, 0, -safeNew);
+    currentPivotZ = safeNew;
+  }
+  controls.minDistance = 0.9 * safeNew;
+  controls.maxDistance = 1.1 * safeNew;
 }
 
 function getCurrentSpherical() {
@@ -814,72 +1025,56 @@ function easeInOutCubic(x) {
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 }
 
-function startEase(toTheta, toPhi, toRadius, durationSec, onComplete = null) {
+function startEase(toTheta, toPhi, toRelRadius, durationSec, onComplete = null) {
+  controls.enableDamping = false;
+  controls.update();
+  controls.enableDamping = true;
   const from = getCurrentSpherical();
+  const fromRelRadius = currentPivotZ > 1e-6 ? from.radius / currentPivotZ : 1.0;
   easeState = {
     startTime: performance.now(),
     durationMs: durationSec * 1000,
     fromTheta: from.theta,
     fromPhi: from.phi,
-    fromRadius: from.radius,
+    fromRelRadius,
     toTheta,
     toPhi,
-    toRadius,
+    toRelRadius,
     onComplete,
   };
 }
 
-function syncHudLabel() {
-  btnPlayPause.textContent = isPlaying ? 'Pause' : 'Play';
+function easeToClipView(durationSec = 0.6) {
+  startEase(0, Math.PI * 0.5, 1.0, durationSec);
 }
 
-function pauseForOrbit() {
-  easeState = null;
-  if (isPlaying) {
-    video.pause();
-    isPlaying = false;
-  }
-  const sample = getFrameSample(getClipTime());
-  const pz = getPivotZ(sample.layer0, sample.layer1, sample.frac);
-  setClipViewPose(pz);
-  controls.enabled = true;
-  controls.enableDamping = false;
-  controls.update();
-  controls.enableDamping = true;
+function syncHudLabel() {
+  btnPlayPause.textContent = isPlaying ? 'Pause' : 'Play';
+  iconPlay.style.display = isPlaying ? 'none' : 'block';
+  iconPause.style.display = isPlaying ? 'block' : 'none';
+  barPlayBtn.setAttribute('aria-label', isPlaying ? 'Pause' : 'Play');
+}
+
+function pausePlayback() {
+  if (!isPlaying) return;
+  video.pause();
+  isPlaying = false;
   syncHudLabel();
 }
 
-function resumePlaybackWithEase() {
+function resumePlayback() {
   if (isPlaying) return;
-  const pz = currentPivotZ;
-  const sph = getCurrentSpherical();
-  const alreadyAtClip =
-    Math.abs(sph.theta) < 1e-4 &&
-    Math.abs(sph.phi - Math.PI * 0.5) < 1e-4 &&
-    Math.abs(sph.radius - pz) < 1e-4;
-
-  const finishResume = () => {
-    easeState = null;
-    controls.enabled = false;
-    setClipViewPose(currentPivotZ);
-    isPlaying = true;
-    syncHudLabel();
-    video.play().catch((err) => fail(err));
-  };
-
-  if (alreadyAtClip) {
-    finishResume();
-  } else {
-    controls.enabled = false;
-    startEase(0, Math.PI * 0.5, pz, 0.5, finishResume);
-  }
+  pendingScrubTime = null;
+  isPlaying = true;
+  syncHudLabel();
+  video.play().catch((err) => fail(err));
 }
 
 function togglePlayPause() {
   if (isPlaying) {
-    pauseForOrbit();
+    pausePlayback();
   } else {
-    resumePlaybackWithEase();
+    resumePlayback();
   }
 }
 
@@ -920,20 +1115,198 @@ controls.addEventListener('start', () => {
   }
 });
 
-// Click/tap without dragging toggles play/pause
-let pointerDownPos = null;
-renderer.domElement.addEventListener('pointerdown', (ev) => {
-  if (ev.button !== 0 && ev.pointerType === 'mouse') return;
-  pointerDownPos = { x: ev.clientX, y: ev.clientY };
+// Prevent bar interactions from bubbling to the scene or starting an orbit
+for (const evName of [
+  'pointerdown', 'pointermove', 'pointerup', 'pointercancel',
+  'mousedown', 'mousemove', 'mouseup',
+  'touchstart', 'touchmove', 'touchend', 'touchcancel',
+  'click', 'wheel',
+]) {
+  playerBar.addEventListener(evName, (ev) => {
+    ev.stopPropagation();
+  });
+}
+
+barPlayBtn.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  togglePlayPause();
 });
-renderer.domElement.addEventListener('pointerup', (ev) => {
-  if (!pointerDownPos) return;
-  const dx = ev.clientX - pointerDownPos.x;
-  const dy = ev.clientY - pointerDownPos.y;
-  pointerDownPos = null;
-  if (Math.hypot(dx, dy) < 6) {
-    togglePlayPause();
+
+let isScrubbing = false;
+let scrubPointerId = null;
+let scrubDisplayTime = null;
+let pendingScrubTime = null;
+
+video.addEventListener('seeked', () => {
+  videoTex.needsUpdate = true;
+  if (pendingScrubTime !== null) {
+    const nextT = pendingScrubTime;
+    pendingScrubTime = null;
+    if (Math.abs(video.currentTime - nextT) > 1e-4) {
+      hasMediaTime = false;
+      video.currentTime = nextT;
+    }
   }
+});
+
+function scrubTimeFromClientX(clientX) {
+  const rect = scrubTrack.getBoundingClientRect();
+  const dur = getClipDuration();
+  if (rect.width <= 0 || dur <= 0) return 0;
+  const frac = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+  return frac * dur;
+}
+
+function applyScrubSeek(t) {
+  const dur = getClipDuration();
+  const clamped = Math.max(0, Math.min(dur, t));
+  scrubDisplayTime = clamped;
+  const sample = updateDepthUniforms(clamped);
+  const pz = getPivotZ(sample.layer0, sample.layer1, sample.frac);
+  updatePivot(pz);
+  controls.enableDamping = false;
+  controls.update();
+  controls.enableDamping = true;
+  updateOrbitZoom(sample.layer0, sample.layer1, sample.frac);
+  updateProgressUI(clamped);
+
+  if (video.seeking) {
+    pendingScrubTime = clamped;
+  } else {
+    pendingScrubTime = null;
+    hasMediaTime = false;
+    if (Math.abs(video.currentTime - clamped) > 1e-4) {
+      video.currentTime = clamped;
+    }
+  }
+}
+
+scrubTrack.addEventListener('pointerdown', (ev) => {
+  if (ev.button !== 0 && ev.pointerType === 'mouse') return;
+  if (isScrubbing) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  isScrubbing = true;
+  scrubPointerId = ev.pointerId;
+  try {
+    scrubTrack.setPointerCapture(ev.pointerId);
+  } catch (_) {}
+  if (isPlaying) {
+    pausePlayback();
+  }
+  applyScrubSeek(scrubTimeFromClientX(ev.clientX));
+});
+
+scrubTrack.addEventListener('pointermove', (ev) => {
+  if (!isScrubbing || ev.pointerId !== scrubPointerId) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  applyScrubSeek(scrubTimeFromClientX(ev.clientX));
+});
+
+function endScrub(ev) {
+  if (!isScrubbing || ev.pointerId !== scrubPointerId) return;
+  ev.stopPropagation();
+  isScrubbing = false;
+  scrubPointerId = null;
+  if (scrubTrack.hasPointerCapture && scrubTrack.hasPointerCapture(ev.pointerId)) {
+    try {
+      scrubTrack.releasePointerCapture(ev.pointerId);
+    } catch (_) {}
+  }
+  if (ev.type === 'pointerup') {
+    applyScrubSeek(scrubTimeFromClientX(ev.clientX));
+  }
+  scrubDisplayTime = null;
+}
+
+scrubTrack.addEventListener('pointerup', endScrub);
+scrubTrack.addEventListener('pointercancel', endScrub);
+scrubTrack.addEventListener('lostpointercapture', endScrub);
+
+// Single tap/click (< 6px, < 300ms) toggles play/pause; double tap/click eases to clip view
+const TAP_MAX_DIST = 6;
+const TAP_MAX_MS = 300;
+const DOUBLE_TAP_MS = 280;
+const DOUBLE_TAP_DIST = 30;
+
+const activePointers = new Set();
+let pointerDownInfo = null;
+let lastTapInfo = null;
+let singleTapTimer = null;
+
+function cancelPendingTap() {
+  if (singleTapTimer !== null) {
+    clearTimeout(singleTapTimer);
+    singleTapTimer = null;
+  }
+  lastTapInfo = null;
+}
+
+renderer.domElement.addEventListener('pointerdown', (ev) => {
+  if (isScrubbing) return;
+  if (ev.button !== 0 && ev.pointerType === 'mouse') return;
+  activePointers.add(ev.pointerId);
+  if (activePointers.size > 1) {
+    pointerDownInfo = null;
+    cancelPendingTap();
+    return;
+  }
+  pointerDownInfo = {
+    pointerId: ev.pointerId,
+    x: ev.clientX,
+    y: ev.clientY,
+    time: performance.now(),
+  };
+});
+
+renderer.domElement.addEventListener('pointermove', (ev) => {
+  if (!pointerDownInfo || ev.pointerId !== pointerDownInfo.pointerId) return;
+  if (Math.hypot(ev.clientX - pointerDownInfo.x, ev.clientY - pointerDownInfo.y) >= TAP_MAX_DIST) {
+    pointerDownInfo = null;
+    cancelPendingTap();
+  }
+});
+
+renderer.domElement.addEventListener('pointerup', (ev) => {
+  activePointers.delete(ev.pointerId);
+  if (!pointerDownInfo || ev.pointerId !== pointerDownInfo.pointerId) return;
+  const info = pointerDownInfo;
+  pointerDownInfo = null;
+
+  const now = performance.now();
+  const dist = Math.hypot(ev.clientX - info.x, ev.clientY - info.y);
+  const elapsed = now - info.time;
+  if (dist >= TAP_MAX_DIST || elapsed >= TAP_MAX_MS) {
+    cancelPendingTap();
+    return;
+  }
+
+  if (
+    lastTapInfo &&
+    (now - lastTapInfo.time) <= DOUBLE_TAP_MS &&
+    Math.hypot(ev.clientX - lastTapInfo.x, ev.clientY - lastTapInfo.y) <= DOUBLE_TAP_DIST
+  ) {
+    cancelPendingTap();
+    easeToClipView(0.6);
+    return;
+  }
+
+  cancelPendingTap();
+  lastTapInfo = { x: ev.clientX, y: ev.clientY, time: now };
+  singleTapTimer = window.setTimeout(() => {
+    singleTapTimer = null;
+    lastTapInfo = null;
+    togglePlayPause();
+  }, DOUBLE_TAP_MS);
+});
+
+renderer.domElement.addEventListener('pointercancel', (ev) => {
+  activePointers.delete(ev.pointerId);
+  if (pointerDownInfo && ev.pointerId === pointerDownInfo.pointerId) {
+    pointerDownInfo = null;
+  }
+  cancelPendingTap();
 });
 
 window.addEventListener('keydown', (ev) => {
@@ -951,21 +1324,15 @@ btnPlayPause.addEventListener('click', (ev) => {
 });
 btnLeft.addEventListener('click', (ev) => {
   ev.stopPropagation();
-  if (isPlaying) pauseForOrbit();
-  controls.enabled = true;
-  startEase(-orbitRad, Math.PI * 0.5, currentPivotZ, 0.8);
+  startEase(-orbitRad, Math.PI * 0.5, 1.0, 0.8);
 });
 btnRight.addEventListener('click', (ev) => {
   ev.stopPropagation();
-  if (isPlaying) pauseForOrbit();
-  controls.enabled = true;
-  startEase(orbitRad, Math.PI * 0.5, currentPivotZ, 0.8);
+  startEase(orbitRad, Math.PI * 0.5, 1.0, 0.8);
 });
 btnClip.addEventListener('click', (ev) => {
   ev.stopPropagation();
-  if (isPlaying) return;
-  controls.enabled = true;
-  startEase(0, Math.PI * 0.5, currentPivotZ, 0.8);
+  easeToClipView(0.6);
 });
 
 window.addEventListener('resize', updateCameraProjection);
@@ -1042,43 +1409,44 @@ function updateDepthUniforms(t) {
 
 function renderOnce() {
   const now = performance.now();
+
+  if (isPlaying) {
+    const clipT = getClipTime();
+    const sample = updateDepthUniforms(clipT);
+    const pz = getPivotZ(sample.layer0, sample.layer1, sample.frac);
+    updatePivot(pz);
+    updateProgressUI(clipT);
+  } else if (!isScrubbing && pendingScrubTime === null) {
+    updateProgressUI(getClipTime());
+  }
+
   if (easeState) {
     const raw = (now - easeState.startTime) / Math.max(1, easeState.durationMs);
     const t = Math.min(1, Math.max(0, raw));
     const k = easeInOutCubic(t);
     const theta = easeState.fromTheta + (easeState.toTheta - easeState.fromTheta) * k;
     const phi = easeState.fromPhi + (easeState.toPhi - easeState.fromPhi) * k;
-    const radius = easeState.fromRadius + (easeState.toRadius - easeState.fromRadius) * k;
-    setSphericalPose(theta, phi, radius, currentPivotZ);
+    const relRadius = easeState.fromRelRadius + (easeState.toRelRadius - easeState.fromRelRadius) * k;
+    setSphericalPose(theta, phi, relRadius * currentPivotZ, currentPivotZ);
     if (t >= 1) {
       const done = easeState.onComplete;
       easeState = null;
+      controls.enableDamping = false;
+      controls.update();
+      controls.enableDamping = true;
       if (done) {
         done();
-      } else {
-        controls.enableDamping = false;
-        controls.update();
-        controls.enableDamping = true;
       }
     }
-    updateOrbitZoom(
-      commonUniforms.uLayer0.value,
-      commonUniforms.uLayer1.value,
-      commonUniforms.uLayerFrac.value,
-    );
-  } else if (isPlaying) {
-    const sample = updateDepthUniforms(getClipTime());
-    const pz = getPivotZ(sample.layer0, sample.layer1, sample.frac);
-    setClipViewPose(pz);
-  } else if (controls.enabled) {
+  } else {
     controls.update();
-    updateOrbitZoom(
-      commonUniforms.uLayer0.value,
-      commonUniforms.uLayer1.value,
-      commonUniforms.uLayerFrac.value,
-    );
   }
 
+  updateOrbitZoom(
+    commonUniforms.uLayer0.value,
+    commonUniforms.uLayer1.value,
+    commonUniforms.uLayerFrac.value,
+  );
   renderer.render(scene, camera);
 }
 
@@ -1199,6 +1567,8 @@ async function init() {
     applyViewPreset(viewParam, pz);
     updateOrbitZoom(sample.layer0, sample.layer1, sample.frac);
     syncHudLabel();
+    updateProgressUI(targetTime);
+    showHintOnce();
 
     videoTex.needsUpdate = true;
     renderer.render(scene, camera);
@@ -1209,18 +1579,24 @@ async function init() {
     animate();
   } else {
     isPlaying = true;
-    controls.enabled = false;
+    controls.enabled = true;
     syncHudLabel();
     await video.play();
-    const sample = updateDepthUniforms(getClipTime());
+    const clipT = getClipTime();
+    const sample = updateDepthUniforms(clipT);
     const pz = getPivotZ(sample.layer0, sample.layer1, sample.frac);
     setClipViewPose(pz);
+    controls.enableDamping = false;
+    controls.update();
+    controls.enableDamping = true;
+    updateProgressUI(clipT);
 
     videoTex.needsUpdate = true;
     renderer.render(scene, camera);
     await nextFrame();
     renderer.render(scene, camera);
     window.__ready = true;
+    showHintOnce();
     animate();
   }
 }
