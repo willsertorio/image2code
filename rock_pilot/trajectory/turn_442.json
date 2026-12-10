@@ -1,0 +1,37 @@
+{
+ "n": 442,
+ "role": "image",
+ "stage": "text2code",
+ "piece": "island",
+ "started_at": "2026-12-10T21:12:03Z",
+ "ended_at": "2026-12-10T21:12:34Z",
+ "seconds": 30.9,
+ "model": "google/gemini-3-pro-image",
+ "prompt": "Create one photorealistic photograph, landscape 3:2, of this scene. No text, no border.\n\nA floating island in a sunset sky with a grassy top, a small stone tower with a conical purple roof, a twisted tree, and a waterfall pouring off the edge into the clouds below; two smaller rock fragments float nearby, linked to it by a rope bridge. Warm light from the low sun on the right.",
+ "attachments": [],
+ "model_reply": "",
+ "usage": {
+  "prompt_tokens": 86,
+  "completion_tokens": 1380,
+  "total_tokens": 1466,
+  "cost": 0.137692,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.137692,
+   "upstream_inference_prompt_cost": 0.000172,
+   "upstream_inference_completions_cost": 0.13752
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 260,
+   "image_tokens": 1120,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.137692
+}

@@ -54,7 +54,11 @@ def paint(run, step, prompt, src, mask, out):
     return tool(run, step + "_merge", "merge", gen, src, mask, out) if mask else gen
 
 
+FB = {"text": "", "images": []}
+
+
 def steer(run, step, text, images):
+    if FB["text"] and step != "plan": text = text + "\n\n" + FB["text"]; images = list(images) + FB["images"]
     for attempt in (1, 2):
         t0 = time.time()
         reply, _, cost, n = llm.call(llm.STEER, text, images, system=(P / "steer_system.md").read_text(), max_tokens=32000, stage="photo_steer", piece=step, role="steer")
@@ -76,6 +80,7 @@ def main():
     ap.add_argument("--depth-model", default="/home/user/depth_models/moge2_vitl_normal.onnx"); a = ap.parse_args()
     scene = (ROOT / a.scene).resolve(); W = scene / "relief"; run = Run(scene); photo = scene / "photo.png"; out = scene / "out"; out.mkdir(exist_ok=True)
     for d in ("", "plates", "inpaint", "masks", "pack", "shots", "code"): (W / d).mkdir(parents=True, exist_ok=True)
+    if (scene / "feedback.md").exists(): FB["text"] = (scene / "feedback.md").read_text(); FB["images"] = [(f"feedback sheet from the person who asked for the scene ({f.name})", f) for f in sorted(scene.glob("feedback*.png"))]
     depth = lambda step, src, dst: tool(run, step, "geometry", src, dst, "--model", a.depth_model)
 
     planp = W / "plan.json"

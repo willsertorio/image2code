@@ -1,0 +1,1 @@
+A library reading room in daytime with two rows of tall dark-wood bookshelves filled with coloured book spines, a long oak table between them with four green-shaded brass lamps, wooden chairs, and a tall arched window at the far end sending a beam of sunlight onto the chequered floor.

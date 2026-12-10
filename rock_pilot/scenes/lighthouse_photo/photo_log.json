@@ -466,5 +466,77 @@
   "note": "",
   "tokens_in": 5425,
   "tokens_out": 710
+ },
+ {
+  "step": "split_s1",
+  "who": "tool",
+  "seconds": 3.2,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "behind_band2_s1",
+  "who": "image",
+  "seconds": 23.6,
+  "cost": 0.139,
+  "turn": 439,
+  "note": ""
+ },
+ {
+  "step": "behind_band1_s1",
+  "who": "image",
+  "seconds": 24.0,
+  "cost": 0.1391,
+  "turn": 440,
+  "note": ""
+ },
+ {
+  "step": "behind_band2_s1_merge",
+  "who": "tool",
+  "seconds": 3.0,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "behind_band1_s1_merge",
+  "who": "tool",
+  "seconds": 2.8,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "depth_band1_s1",
+  "who": "tool",
+  "seconds": 12.9,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "depth_band2_s1",
+  "who": "tool",
+  "seconds": 13.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "pack_s1",
+  "who": "tool",
+  "seconds": 12.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "viewer_s1",
+  "who": "tool",
+  "seconds": 0.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
  }
 ]

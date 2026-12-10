@@ -1,0 +1,37 @@
+{
+ "n": 441,
+ "role": "image",
+ "stage": "text2code",
+ "piece": "library",
+ "started_at": "2026-12-10T21:11:39Z",
+ "ended_at": "2026-12-10T21:12:03Z",
+ "seconds": 24.1,
+ "model": "google/gemini-3-pro-image",
+ "prompt": "Create one photorealistic photograph, landscape 3:2, of this scene. No text, no border.\n\nA library reading room in daytime with two rows of tall dark-wood bookshelves filled with coloured book spines, a long oak table between them with four green-shaded brass lamps, wooden chairs, and a tall arched window at the far end sending a beam of sunlight onto the chequered floor.",
+ "attachments": [],
+ "model_reply": "",
+ "usage": {
+  "prompt_tokens": 81,
+  "completion_tokens": 1399,
+  "total_tokens": 1480,
+  "cost": 0.13791,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.13791,
+   "upstream_inference_prompt_cost": 0.000162,
+   "upstream_inference_completions_cost": 0.137748
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 279,
+   "image_tokens": 1120,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.13791
+}

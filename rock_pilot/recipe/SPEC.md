@@ -140,3 +140,11 @@ Cover clumps must read as soft rounded bushes, never as faceted shingles. The cl
 - Sea: an opaque blue-grey water surface (scene sea colour, default #2f5d78) reaching the horizon, fogged to the sky's horizon colour. It never takes the ground colour.
 - Far land: a ring of low hazy hill silhouettes at the horizon distance all around, tinted towards the fog colour, so open water is closed by a distant headland.
 - The Walk camera's eye sits above the local cover top, never inside a clump.
+
+## Ground cover from generated meshes (`ground_cover_meshes`)
+Optional top-level block in scene.json:
+`"ground_cover_meshes": {"meshes": ["<generate id>", ...], "width_m": [min, max], "height_m": [min, max], "sway": 0.05}`
+- `meshes`: 1 to 4 ids of mesh-kind `generate` entries (single shrubs / plants / rocks cut out of the photo). They are NOT listed in `pieces`; the viewer instances them as ground cover.
+- `width_m`, `height_m`: range of footprint diameter and height of one plant in metres (each instance gets a random value in the range; the mesh is scaled non-uniformly to it).
+- `sway`: wind sway amplitude as a fraction of plant height (0 = none).
+When the block is present the viewer replaces its procedural ground-cover shapes by these meshes, in three distance bands that are triangle budgets, not fixed radii: (1) near: decimated textured copies of the generated meshes; (2) middle: very low-poly copies whose size and spacing grow with distance; (3) far: the textured terrain alone. Every plant is tinted from the ground texture colour at its position plus a shared large-scale colour variation that the terrain shader also uses, so cover and terrain agree and texture tiling is hidden. Plants grow wherever the procedural cover was allowed to grow (never below sea level + 0.5 m, never inside piece footprints). Total ground-cover triangles drawn never exceed 800k; whole page under 1.5M. If the block is absent or a mesh fails to load, the previous procedural cover is used.

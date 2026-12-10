@@ -1,0 +1,1 @@
+A floating island in a sunset sky with a grassy top, a small stone tower with a conical purple roof, a twisted tree, and a waterfall pouring off the edge into the clouds below; two smaller rock fragments float nearby, linked to it by a rope bridge. Warm light from the low sun on the right.
