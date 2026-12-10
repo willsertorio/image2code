@@ -24,6 +24,6 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   const bodies = (S.pieces || []).filter((q) => q.kind === 'building' && q.pos).sort((a, c) => d2(a.pos) - d2(c.pos));
   if (bodies.length) { const g = bodies[0].pos; const dx = cam[0] - g[0], dz = cam[2] - g[2], L = Math.hypot(dx, dz) || 1;
     const gy = await p.evaluate(([x, z]) => { const V = window.__viewer; return typeof V.groundY === 'function' ? V.groundY(x, z) : null; }, [g[0] + dx / L * 45, g[2] + dz / L * 45]);
-    await look([g[0] + dx / L * 45, (gy == null ? g[1] : gy) + 4, g[2] + dz / L * 45], [g[0], (gy == null ? g[1] : gy) + 6, g[2]]); await shot('c_ground_low'); }
+    await look([g[0] + dx / L * 45, (gy == null ? g[1] : gy) + 9, g[2] + dz / L * 45], [g[0], (gy == null ? g[1] : gy) + 6, g[2]]); await shot('c_ground_low'); }
   console.log(await p.evaluate(() => (document.getElementById('stat') || {}).textContent || '')); await b.close();
 })();

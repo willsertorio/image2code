@@ -26,7 +26,7 @@ def sh(run, step, cmd):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("scene"); ap.add_argument("--cap", type=float, default=8.0); ap.add_argument("--max-steps", type=int, default=6); a = ap.parse_args()
     scene = (ROOT / a.scene).resolve(); rel = scene.relative_to(ROOT); W = scene / "steer"; W.mkdir(exist_ok=True); run = Run(scene); out = scene / "out"; sj = scene / "scene.json"
-    fb = (scene / "feedback.md").read_text() if (scene / "feedback.md").exists() else ""; best = None; journal = []
+    stat = {"text": ""}; fb = (scene / "feedback.md").read_text() if (scene / "feedback.md").exists() else ""; best = None; journal = []
     files = {"viewer.py": R / "viewer.py", "pieces.py": R / "pieces.py", "SPEC.md": R / "SPEC.md", "scene.json": sj}
     save = lambda tag: [shutil.copy(p, W / f"{n}.{tag}") for n, p in files.items()]
     load = lambda tag: [shutil.copy(W / f"{n}.{tag}", p) for n, p in files.items()]
@@ -43,11 +43,11 @@ def main():
         for line in o.splitlines():
             if line.startswith("List-price cost"): run.add(f"pieces_cost_s{step}", "generator", 0, float(line.rsplit("$", 1)[1]))
         sh(run, f"page_s{step}", ["python3", "recipe/viewer.py", rel, "--out", out / "viewer.html"]); d = W / f"s{step}"
-        print(sh(run, f"shots_s{step}", ["node", "harness/pieces_shots.js", out / "viewer.html", sj, d])[-300:])
+        o = sh(run, f"shots_s{step}", ["node", "harness/pieces_shots.js", out / "viewer.html", sj, d]); print(o[-300:]); stat["text"] = "Page statistics (software renderer, fps not meaningful): " + o.strip().splitlines()[-1]
         return [("the photograph", scene / "photo.png")] + [(LABELS[f.stem], f) for k in LABELS for f in [d / f"{k}.jpg"] if f.exists()]
 
     def steer(step, extra):
-        t0 = time.time(); text = f"Step {step} of {a.max_steps}. Spent ${run.spent():.2f} of ${a.cap:.2f}.\n{fb}\n{extra}\nJournal so far:\n" + "\n".join(journal[-8:])
+        t0 = time.time(); text = f"Step {step} of {a.max_steps}. Spent ${run.spent():.2f} of ${a.cap:.2f}.\n{fb}\n{stat["text"]}\n{extra}\nJournal so far:\n" + "\n".join(journal[-8:])
         for attempt in (1, 2):
             reply, _, cost, n = llm.call(llm.STEER, text, ims, system=(R / "prompts" / "steer_system.md").read_text(), max_tokens=32000, stage="pieces_steer", piece=f"steer{step}", role="steer")
             run.add(f"steer{step}", "steer", time.time() - t0, cost, n, usage=usage_of(n))

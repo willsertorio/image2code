@@ -1,3 +1,4 @@
-Feedback from the person who asked for this scene, after looking at the last build (verbatim):
-- "not good enough, the motion axis is super off, check the images" (their two close-up screenshots of the nearest turbine at two moments show: the hub of the rotor is not on the nacelle's axis and moves around as the blades turn; the rotor swings around a point beside the hub instead of turning about the nacelle's own axis.)
-- "and yes, the ground doesn't have any volume" (the heath is a flat painted surface; in the video it is dense low bushes with volume.)
+Feedback from the person who asked for this scene, after looking at the last build:
+- The rotor now turns correctly about its hub and the ground has volume: keep both.
+- The page is far too heavy: about 11.7 million triangles (the bush cover). It must run smoothly on an ordinary laptop: aim for under 1.5 million triangles drawn in any view, with the same look from the photo's viewpoint (instancing, levels of detail by distance, fewer triangles per clump, cover only where the camera can see it at a size that matters, textured ground beyond).
+- The edges of the scene are wrong: the bushes stop around the turbines and beyond them there is bare dark ground; the sea on the left shows as a brown plane and there is no distant headland. From every view the land must stay covered to the horizon or to the coast, and the sea must look like sea.
