@@ -1,0 +1,2 @@
+FEEDBACK from the person who asked for this scene. It has priority over everything else.
+- "auditorium generated pieces should have the same starting point of the reference picture": when the page opens, the camera must stand where the photographer stood and look the same way with the same lens, so the first view lines up with the reference photo (same seats in the foreground, same aisle, same wall, doors and projector positions in the frame). Judge it with the Photo view and the Compare overlay.

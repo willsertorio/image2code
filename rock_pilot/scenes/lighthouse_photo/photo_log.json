@@ -944,5 +944,69 @@
   "cost": 0,
   "turn": null,
   "note": ""
+ },
+ {
+  "step": "behind_band1_s1",
+  "who": "image",
+  "seconds": 24.2,
+  "cost": 0.1391,
+  "turn": 523,
+  "note": ""
+ },
+ {
+  "step": "behind_band2_s1",
+  "who": "image",
+  "seconds": 24.5,
+  "cost": 0.1398,
+  "turn": 524,
+  "note": ""
+ },
+ {
+  "step": "behind_band1_s1_merge",
+  "who": "tool",
+  "seconds": 2.6,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "behind_band2_s1_merge",
+  "who": "tool",
+  "seconds": 2.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "depth_band1_s1",
+  "who": "tool",
+  "seconds": 12.9,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "depth_band2_s1",
+  "who": "tool",
+  "seconds": 10.7,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "pack_s1",
+  "who": "tool",
+  "seconds": 10.0,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "viewer_s1",
+  "who": "tool",
+  "seconds": 0.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
  }
 ]
