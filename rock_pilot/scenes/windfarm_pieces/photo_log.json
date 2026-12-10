@@ -746,5 +746,13 @@
   "cost": 0,
   "turn": null,
   "note": ""
+ },
+ {
+  "step": "shots_s1f",
+  "who": "tool",
+  "seconds": 54.7,
+  "cost": 0,
+  "turn": null,
+  "note": ""
  }
 ]
