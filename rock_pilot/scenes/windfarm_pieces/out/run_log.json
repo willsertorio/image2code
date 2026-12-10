@@ -1,0 +1,118 @@
+{
+  "stages": [
+    {
+      "stage": "plan",
+      "seconds": 237.4,
+      "cost": 0.45834,
+      "tokens_in": 14100,
+      "tokens_out": 27736,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "stage": "pieces_0",
+      "seconds": 755.0,
+      "cost": 9.38,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "stage": "library_0",
+      "seconds": 1.44,
+      "cost": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "stage": "build_0",
+      "seconds": 62.88,
+      "cost": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "stage": "refine_1",
+      "seconds": 277.97,
+      "cost": 0.591684,
+      "tokens_in": 27938,
+      "tokens_out": 33858,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "stage": "pieces_1",
+      "seconds": 0.17,
+      "cost": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "stage": "library_1",
+      "seconds": 0.05,
+      "cost": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "stage": "build_1",
+      "seconds": 231.42,
+      "cost": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "stage": "refine_2",
+      "seconds": 335.91,
+      "cost": 0.684081,
+      "tokens_in": 28027,
+      "tokens_out": 40000,
+      "ok": false,
+      "note": "exit 2"
+    },
+    {
+      "stage": "pieces_2",
+      "seconds": 0.19,
+      "cost": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "stage": "library_2",
+      "seconds": 0.06,
+      "cost": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "stage": "build_2",
+      "seconds": 220.91,
+      "cost": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": true,
+      "note": ""
+    }
+  ],
+  "totals": {
+    "seconds": 2123.4,
+    "cost": 11.114105,
+    "neon_cost": 1.734105,
+    "pieces_cost": 9.38
+  }
+}

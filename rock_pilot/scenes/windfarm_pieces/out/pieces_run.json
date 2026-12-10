@@ -1,0 +1,222 @@
+{
+  "pieces": [
+    {
+      "name": "turbine_body",
+      "kind": "building",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "far": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "turbine_rotor",
+      "kind": "building",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "far": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "heath_clump",
+      "kind": "rock",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "far": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "coastal_headland",
+      "kind": "rock",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "far": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "heath_mound",
+      "kind": "rock",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "far": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "substation_shed",
+      "kind": "building",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "far": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    }
+  ],
+  "totals": {
+    "cutouts_made": 0,
+    "meshes_made": 0,
+    "prepared_made": 0,
+    "far_made": 0,
+    "seconds": 0.0,
+    "cost_usd": 0.0
+  }
+}

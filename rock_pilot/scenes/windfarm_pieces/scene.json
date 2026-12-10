@@ -9,25 +9,25 @@
     "azimuth_deg": -120,
     "elevation_deg": 45
   },
-  "exposure": 1.0,
+  "exposure": 1.05,
   "sky": {
     "mode": "hdri",
     "file": "meshes/sky.jpg",
     "rotation_deg": -60,
-    "intensity": 1.0,
-    "color": "#c8d4df",
-    "density": 0.00028
+    "intensity": 1.1,
+    "color": "#c4d2e0",
+    "density": 0.00038
   },
   "sea": true,
   "sea_level_m": 0,
   "terrain": {
-    "color": "#383f2b",
-    "x": [-1600, 2400],
-    "z": [1400, -2600],
-    "y_at_near": 40,
-    "rise_per_m": 0.012,
-    "cross_rise_per_m": 0.09,
-    "noise_m": 5,
+    "color": "#27331e",
+    "x": [-2400, 3200],
+    "z": [2200, -3600],
+    "y_at_near": 8,
+    "rise_per_m": 0.015,
+    "cross_rise_per_m": 0.065,
+    "noise_m": 8,
     "seed": 7
   },
   "library": [
@@ -93,8 +93,8 @@
       "name": "turbine_12_body",
       "file": "meshes/turbine_body.glb",
       "kind": "building",
-      "height_m": 70.3,
-      "pos": [12.0, 50.5, -222.0],
+      "height_m": 74.5,
+      "pos": [12.5, 45.0, -222.0],
       "yaw_deg": -15,
       "lod": "near"
     },
@@ -102,18 +102,18 @@
       "name": "turbine_12_rotor",
       "file": "meshes/turbine_rotor.glb",
       "kind": "rotor",
-      "diameter_m": 66,
-      "hub": [11.1, 118.3, -218.6],
+      "diameter_m": 64,
+      "hub": [11.9, 123.5, -218.5],
       "axis_yaw_deg": -15,
       "spin_rpm": 14,
-      "phase_deg": 10
+      "phase_deg": -12
     },
     {
       "name": "turbine_1_body",
       "file": "meshes/turbine_body.glb",
       "kind": "building",
-      "height_m": 71.2,
-      "pos": [-134.5, 55.0, -390.0],
+      "height_m": 76.5,
+      "pos": [-133.5, 47.0, -390.0],
       "yaw_deg": 55,
       "lod": "near"
     },
@@ -121,8 +121,8 @@
       "name": "turbine_1_rotor",
       "file": "meshes/turbine_rotor.glb",
       "kind": "rotor",
-      "diameter_m": 66,
-      "hub": [-131.6, 123.7, -388.0],
+      "diameter_m": 64,
+      "hub": [-130.6, 127.0, -388.0],
       "axis_yaw_deg": 55,
       "spin_rpm": 15,
       "phase_deg": 52
@@ -131,16 +131,16 @@
       "name": "turbine_4_body",
       "file": "meshes/turbine_body.glb",
       "kind": "building",
-      "height_m": 70.5,
-      "pos": [-104.6, 63.0, -880.0],
+      "height_m": 78.5,
+      "pos": [-104.6, 54.0, -880.0],
       "yaw_deg": 15
     },
     {
       "name": "turbine_4_rotor",
       "file": "meshes/turbine_rotor.glb",
       "kind": "rotor",
-      "diameter_m": 66,
-      "hub": [-103.7, 131.0, -876.6],
+      "diameter_m": 65,
+      "hub": [-103.7, 136.0, -876.6],
       "axis_yaw_deg": 15,
       "spin_rpm": 13,
       "phase_deg": 65
@@ -149,16 +149,16 @@
       "name": "turbine_13_body",
       "file": "meshes/turbine_body.glb",
       "kind": "building",
-      "height_m": 71.0,
-      "pos": [112.6, 73.5, -910.0],
+      "height_m": 78.0,
+      "pos": [112.6, 65.0, -910.0],
       "yaw_deg": -25
     },
     {
       "name": "turbine_13_rotor",
       "file": "meshes/turbine_rotor.glb",
       "kind": "rotor",
-      "diameter_m": 66,
-      "hub": [111.1, 142.0, -906.8],
+      "diameter_m": 65,
+      "hub": [111.1, 147.0, -906.8],
       "axis_yaw_deg": -25,
       "spin_rpm": 14,
       "phase_deg": 18
@@ -167,8 +167,8 @@
       "name": "turbine_10_body",
       "file": "meshes/turbine_body.glb",
       "kind": "building",
-      "height_m": 70.0,
-      "pos": [-23.5, 67.8, -1200.0],
+      "height_m": 77.0,
+      "pos": [-23.5, 60.0, -1200.0],
       "yaw_deg": -10,
       "lod": "far"
     },
@@ -176,8 +176,8 @@
       "name": "turbine_10_rotor",
       "file": "meshes/turbine_rotor.glb",
       "kind": "rotor",
-      "diameter_m": 66,
-      "hub": [-24.1, 135.3, -1196.6],
+      "diameter_m": 65,
+      "hub": [-24.1, 140.5, -1196.6],
       "axis_yaw_deg": -10,
       "spin_rpm": 15,
       "phase_deg": 5
@@ -186,8 +186,8 @@
       "name": "turbine_6_body",
       "file": "meshes/turbine_body.glb",
       "kind": "building",
-      "height_m": 70.0,
-      "pos": [-138.7, 63.1, -1380.0],
+      "height_m": 76.5,
+      "pos": [-138.7, 56.0, -1380.0],
       "yaw_deg": 25,
       "lod": "far"
     },
@@ -195,8 +195,8 @@
       "name": "turbine_6_rotor",
       "file": "meshes/turbine_rotor.glb",
       "kind": "rotor",
-      "diameter_m": 66,
-      "hub": [-137.2, 130.6, -1376.8],
+      "diameter_m": 65,
+      "hub": [-137.2, 136.0, -1376.8],
       "axis_yaw_deg": 25,
       "spin_rpm": 14,
       "phase_deg": 40
@@ -205,8 +205,8 @@
       "name": "turbine_5_body",
       "file": "meshes/turbine_body.glb",
       "kind": "building",
-      "height_m": 70.0,
-      "pos": [-162.4, 62.6, -1480.0],
+      "height_m": 77.0,
+      "pos": [-162.4, 55.0, -1480.0],
       "yaw_deg": 20,
       "lod": "far"
     },
@@ -214,8 +214,8 @@
       "name": "turbine_5_rotor",
       "file": "meshes/turbine_rotor.glb",
       "kind": "rotor",
-      "diameter_m": 66,
-      "hub": [-161.2, 130.1, -1476.7],
+      "diameter_m": 65,
+      "hub": [-161.2, 135.5, -1476.7],
       "axis_yaw_deg": 20,
       "spin_rpm": 13,
       "phase_deg": 95
@@ -224,8 +224,8 @@
       "name": "turbine_11_body",
       "file": "meshes/turbine_body.glb",
       "kind": "building",
-      "height_m": 70.0,
-      "pos": [58.0, 69.2, -1480.0],
+      "height_m": 75.0,
+      "pos": [58.0, 64.0, -1480.0],
       "yaw_deg": -20,
       "lod": "far"
     },
@@ -233,8 +233,8 @@
       "name": "turbine_11_rotor",
       "file": "meshes/turbine_rotor.glb",
       "kind": "rotor",
-      "diameter_m": 66,
-      "hub": [56.8, 136.7, -1476.7],
+      "diameter_m": 65,
+      "hub": [56.8, 142.0, -1476.7],
       "axis_yaw_deg": -20,
       "spin_rpm": 14,
       "phase_deg": 28
@@ -243,8 +243,8 @@
       "name": "turbine_9_body",
       "file": "meshes/turbine_body.glb",
       "kind": "building",
-      "height_m": 70.0,
-      "pos": [-58.2, 65.5, -1580.0],
+      "height_m": 75.0,
+      "pos": [-58.2, 60.0, -1580.0],
       "yaw_deg": 5,
       "lod": "far"
     },
@@ -252,8 +252,8 @@
       "name": "turbine_9_rotor",
       "file": "meshes/turbine_rotor.glb",
       "kind": "rotor",
-      "diameter_m": 66,
-      "hub": [-57.9, 133.0, -1576.5],
+      "diameter_m": 65,
+      "hub": [-57.9, 138.5, -1576.5],
       "axis_yaw_deg": 5,
       "spin_rpm": 15,
       "phase_deg": 78
@@ -262,8 +262,8 @@
       "name": "turbine_7_body",
       "file": "meshes/turbine_body.glb",
       "kind": "building",
-      "height_m": 70.0,
-      "pos": [-97.0, 72.3, -1620.0],
+      "height_m": 78.0,
+      "pos": [-97.0, 64.0, -1620.0],
       "yaw_deg": 10,
       "lod": "far"
     },
@@ -271,8 +271,8 @@
       "name": "turbine_7_rotor",
       "file": "meshes/turbine_rotor.glb",
       "kind": "rotor",
-      "diameter_m": 66,
-      "hub": [-96.4, 139.8, -1616.6],
+      "diameter_m": 65,
+      "hub": [-96.4, 145.5, -1616.6],
       "axis_yaw_deg": 10,
       "spin_rpm": 13,
       "phase_deg": 55
@@ -281,8 +281,8 @@
       "name": "turbine_3_body",
       "file": "meshes/turbine_body.glb",
       "kind": "building",
-      "height_m": 70.0,
-      "pos": [-216.4, 70.4, -1680.0],
+      "height_m": 78.0,
+      "pos": [-216.4, 62.0, -1680.0],
       "yaw_deg": 25,
       "lod": "far"
     },
@@ -290,8 +290,8 @@
       "name": "turbine_3_rotor",
       "file": "meshes/turbine_rotor.glb",
       "kind": "rotor",
-      "diameter_m": 66,
-      "hub": [-214.9, 137.9, -1676.8],
+      "diameter_m": 65,
+      "hub": [-214.9, 143.5, -1676.8],
       "axis_yaw_deg": 25,
       "spin_rpm": 14,
       "phase_deg": 112
@@ -300,8 +300,8 @@
       "name": "turbine_8_body",
       "file": "meshes/turbine_body.glb",
       "kind": "building",
-      "height_m": 70.0,
-      "pos": [-96.2, 72.0, -1780.0],
+      "height_m": 77.5,
+      "pos": [-96.2, 64.0, -1780.0],
       "yaw_deg": 0,
       "lod": "far"
     },
@@ -309,8 +309,8 @@
       "name": "turbine_8_rotor",
       "file": "meshes/turbine_rotor.glb",
       "kind": "rotor",
-      "diameter_m": 66,
-      "hub": [-96.2, 139.5, -1776.5],
+      "diameter_m": 65,
+      "hub": [-96.2, 145.0, -1776.5],
       "axis_yaw_deg": 0,
       "spin_rpm": 15,
       "phase_deg": 88
@@ -319,8 +319,8 @@
       "name": "turbine_2_body",
       "file": "meshes/turbine_body.glb",
       "kind": "building",
-      "height_m": 70.0,
-      "pos": [-349.0, 68.2, -2200.0],
+      "height_m": 79.5,
+      "pos": [-349.0, 58.0, -2200.0],
       "yaw_deg": 30,
       "lod": "far"
     },
@@ -328,8 +328,8 @@
       "name": "turbine_2_rotor",
       "file": "meshes/turbine_rotor.glb",
       "kind": "rotor",
-      "diameter_m": 66,
-      "hub": [-347.3, 135.7, -2197.0],
+      "diameter_m": 65,
+      "hub": [-347.3, 141.0, -2197.0],
       "axis_yaw_deg": 30,
       "spin_rpm": 13,
       "phase_deg": 33
@@ -338,8 +338,8 @@
       "name": "turbine_rear_1_body",
       "file": "meshes/turbine_body.glb",
       "kind": "building",
-      "height_m": 70.0,
-      "pos": [140.0, 62.0, 290.0],
+      "height_m": 72.0,
+      "pos": [140.0, 44.0, 290.0],
       "yaw_deg": -15,
       "lod": "far"
     },
@@ -347,8 +347,8 @@
       "name": "turbine_rear_1_rotor",
       "file": "meshes/turbine_rotor.glb",
       "kind": "rotor",
-      "diameter_m": 66,
-      "hub": [139.1, 129.5, 293.4],
+      "diameter_m": 65,
+      "hub": [139.1, 119.5, 293.4],
       "axis_yaw_deg": -15,
       "spin_rpm": 14,
       "phase_deg": 42
@@ -357,8 +357,8 @@
       "name": "turbine_rear_2_body",
       "file": "meshes/turbine_body.glb",
       "kind": "building",
-      "height_m": 70.0,
-      "pos": [320.0, 74.0, 560.0],
+      "height_m": 72.0,
+      "pos": [320.0, 51.0, 560.0],
       "yaw_deg": -15,
       "lod": "far"
     },
@@ -366,8 +366,8 @@
       "name": "turbine_rear_2_rotor",
       "file": "meshes/turbine_rotor.glb",
       "kind": "rotor",
-      "diameter_m": 66,
-      "hub": [319.1, 141.5, 563.4],
+      "diameter_m": 65,
+      "hub": [319.1, 126.5, 563.4],
       "axis_yaw_deg": -15,
       "spin_rpm": 13,
       "phase_deg": 104
@@ -376,8 +376,8 @@
       "name": "turbine_rear_3_body",
       "file": "meshes/turbine_body.glb",
       "kind": "building",
-      "height_m": 70.0,
-      "pos": [-40.0, 44.0, 480.0],
+      "height_m": 72.0,
+      "pos": [-40.0, 29.0, 480.0],
       "yaw_deg": -10,
       "lod": "far"
     },
@@ -385,8 +385,8 @@
       "name": "turbine_rear_3_rotor",
       "file": "meshes/turbine_rotor.glb",
       "kind": "rotor",
-      "diameter_m": 66,
-      "hub": [-40.6, 111.5, 483.4],
+      "diameter_m": 65,
+      "hub": [-40.6, 104.5, 483.4],
       "axis_yaw_deg": -10,
       "spin_rpm": 15,
       "phase_deg": 72
@@ -395,135 +395,135 @@
       "name": "fg_heath_1",
       "file": "meshes/heath_clump.glb",
       "kind": "rock",
-      "pos": [-28, 49, -78],
+      "pos": [-28, 39, -78],
       "yaw_deg": 15,
-      "scale": [42, 10, 34]
+      "scale": [46, 11, 38]
     },
     {
       "name": "fg_heath_2",
       "file": "meshes/heath_clump.glb",
       "kind": "rock",
-      "pos": [24, 52, -88],
+      "pos": [24, 42, -88],
       "yaw_deg": 130,
-      "scale": [48, 11, 38]
+      "scale": [52, 12, 42]
     },
     {
       "name": "fg_heath_3",
       "file": "meshes/heath_clump.glb",
       "kind": "rock",
-      "pos": [-70, 46, -135],
+      "pos": [-70, 37, -135],
       "yaw_deg": 245,
-      "scale": [58, 12, 46]
+      "scale": [62, 13, 50]
     },
     {
       "name": "fg_heath_4",
       "file": "meshes/heath_clump.glb",
       "kind": "rock",
-      "pos": [72, 56, -145],
+      "pos": [72, 45, -145],
       "yaw_deg": 65,
-      "scale": [62, 13, 50]
+      "scale": [66, 14, 54]
     },
     {
       "name": "fg_heath_5",
       "file": "meshes/heath_clump.glb",
       "kind": "rock",
-      "pos": [-15, 51, -175],
+      "pos": [-15, 41, -175],
       "yaw_deg": 310,
-      "scale": [65, 11, 52]
+      "scale": [68, 12, 56]
     },
     {
       "name": "fg_heath_6",
       "file": "meshes/heath_clump.glb",
       "kind": "rock",
-      "pos": [55, 56, -230],
+      "pos": [55, 45, -230],
       "yaw_deg": 195,
-      "scale": [75, 13, 58]
+      "scale": [78, 14, 62]
     },
     {
       "name": "fg_heath_7",
       "file": "meshes/heath_clump.glb",
       "kind": "rock",
-      "pos": [-68, 47, -255],
+      "pos": [-68, 38, -255],
       "yaw_deg": 88,
-      "scale": [80, 14, 64]
+      "scale": [84, 15, 68]
     },
     {
       "name": "fg_heath_8",
       "file": "meshes/heath_clump.glb",
       "kind": "rock",
-      "pos": [140, 62, -290],
+      "pos": [140, 51, -290],
       "yaw_deg": 215,
-      "scale": [95, 16, 75]
+      "scale": [98, 17, 78]
     },
     {
       "name": "t1_knoll",
       "file": "meshes/heath_mound.glb",
       "kind": "rock",
-      "pos": [-135, 38, -390],
+      "pos": [-135, 34, -390],
       "yaw_deg": 42,
-      "scale": [165, 24, 145]
+      "scale": [175, 22, 155]
     },
     {
       "name": "mid_ridge_1",
       "file": "meshes/heath_mound.glb",
       "kind": "rock",
-      "pos": [420, 65, -240],
+      "pos": [420, 64, -240],
       "yaw_deg": 25,
-      "scale": [320, 46, 260],
+      "scale": [340, 44, 280],
       "lod": "far"
     },
     {
       "name": "mid_ridge_2",
       "file": "meshes/coastal_headland.glb",
       "kind": "rock",
-      "pos": [560, 75, -680],
+      "pos": [560, 78, -680],
       "yaw_deg": 115,
-      "scale": [380, 58, 300],
+      "scale": [420, 56, 340],
       "lod": "far"
     },
     {
       "name": "mid_ridge_3",
       "file": "meshes/heath_mound.glb",
       "kind": "rock",
-      "pos": [680, 82, -1250],
+      "pos": [680, 92, -1250],
       "yaw_deg": 210,
-      "scale": [440, 64, 340],
+      "scale": [480, 64, 380],
       "lod": "far"
     },
     {
       "name": "mid_ridge_4",
       "file": "meshes/coastal_headland.glb",
       "kind": "rock",
-      "pos": [460, 68, 120],
+      "pos": [460, 62, 120],
       "yaw_deg": 305,
-      "scale": [340, 52, 280],
+      "scale": [360, 50, 300],
       "lod": "far"
     },
     {
       "name": "mid_ridge_5",
       "file": "meshes/heath_mound.glb",
       "kind": "rock",
-      "pos": [180, 48, 220],
+      "pos": [180, 44, 220],
       "yaw_deg": 60,
-      "scale": [260, 34, 220],
+      "scale": [280, 34, 240],
       "lod": "far"
     },
     {
       "name": "mid_ridge_6",
       "file": "meshes/heath_clump.glb",
       "kind": "rock",
-      "pos": [-90, 34, 190],
+      "pos": [-90, 28, 190],
       "yaw_deg": 165,
-      "scale": [220, 28, 190],
+      "scale": [240, 28, 200],
       "lod": "far"
     },
     {
       "name": "mid_ridge_7",
       "file": "meshes/coastal_headland.glb",
       "kind": "rock",
-      "pos": [-360, 12, 160],
+      "pos": [-360, 8, 160],
       "yaw_deg": 240,
-      "scale": [300, 45, 250],
+      "scale": [320, 46, 270],
       "to_sea": true,
       "lod": "far"
     },
@@ -531,9 +531,9 @@
       "name": "mid_ridge_8",
       "file": "meshes/heath_mound.glb",
       "kind": "rock",
-      "pos": [-280, 18, 520],
+      "pos": [-280, 10, 520],
       "yaw_deg": 15,
-      "scale": [340, 48, 280],
+      "scale": [360, 48, 300],
       "to_sea": true,
       "lod": "far"
     },
@@ -541,45 +541,45 @@
       "name": "mid_ridge_9",
       "file": "meshes/coastal_headland.glb",
       "kind": "rock",
-      "pos": [80, 38, 620],
+      "pos": [80, 32, 620],
       "yaw_deg": 140,
-      "scale": [380, 54, 310],
+      "scale": [400, 54, 330],
       "lod": "far"
     },
     {
       "name": "mid_ridge_10",
       "file": "meshes/heath_mound.glb",
       "kind": "rock",
-      "pos": [440, 62, 540],
+      "pos": [440, 56, 540],
       "yaw_deg": 265,
-      "scale": [360, 56, 290],
+      "scale": [380, 56, 310],
       "lod": "far"
     },
     {
       "name": "mid_ridge_11",
       "file": "meshes/coastal_headland.glb",
       "kind": "rock",
-      "pos": [760, 88, 260],
+      "pos": [760, 80, 260],
       "yaw_deg": 80,
-      "scale": [420, 68, 340],
+      "scale": [440, 68, 360],
       "lod": "far"
     },
     {
       "name": "mid_ridge_12",
       "file": "meshes/heath_clump.glb",
       "kind": "rock",
-      "pos": [820, 94, -320],
+      "pos": [820, 90, -320],
       "yaw_deg": 190,
-      "scale": [420, 62, 350],
+      "scale": [440, 62, 370],
       "lod": "far"
     },
     {
       "name": "mid_ridge_13",
       "file": "meshes/heath_mound.glb",
       "kind": "rock",
-      "pos": [-460, 2, -240],
+      "pos": [-520, 2, -240],
       "yaw_deg": 330,
-      "scale": [280, 38, 240],
+      "scale": [300, 40, 260],
       "to_sea": true,
       "lod": "far"
     },
@@ -587,27 +587,27 @@
       "name": "mid_ridge_14",
       "file": "meshes/coastal_headland.glb",
       "kind": "rock",
-      "pos": [260, 64, -2250],
+      "pos": [260, 82, -2250],
       "yaw_deg": 105,
-      "scale": [480, 68, 360],
+      "scale": [520, 72, 400],
       "lod": "far"
     },
     {
       "name": "mid_ridge_15",
       "file": "meshes/heath_mound.glb",
       "kind": "rock",
-      "pos": [-180, 48, -2380],
+      "pos": [-180, 58, -2380],
       "yaw_deg": 225,
-      "scale": [460, 62, 350],
+      "scale": [500, 68, 380],
       "lod": "far"
     },
     {
       "name": "far_bay_headland_1",
       "file": "meshes/coastal_headland.glb",
       "kind": "rock",
-      "pos": [-1450, 0, -3400],
+      "pos": [-1550, 0, -2950],
       "yaw_deg": 35,
-      "scale": [1200, 65, 520],
+      "scale": [1250, 115, 680],
       "to_sea": true,
       "lod": "far"
     },
@@ -615,9 +615,9 @@
       "name": "far_bay_headland_2",
       "file": "meshes/coastal_headland.glb",
       "kind": "rock",
-      "pos": [-2350, 0, -3850],
+      "pos": [-2350, 0, -3350],
       "yaw_deg": 155,
-      "scale": [1150, 58, 480],
+      "scale": [1200, 105, 640],
       "to_sea": true,
       "lod": "far"
     },
@@ -625,9 +625,9 @@
       "name": "far_north_1",
       "file": "meshes/coastal_headland.glb",
       "kind": "rock",
-      "pos": [-420, 32, -3350],
+      "pos": [-520, 42, -3200],
       "yaw_deg": 70,
-      "scale": [920, 110, 620],
+      "scale": [1050, 120, 720],
       "to_sea": true,
       "lod": "far"
     },
@@ -635,54 +635,54 @@
       "name": "far_north_2",
       "file": "meshes/heath_mound.glb",
       "kind": "rock",
-      "pos": [620, 82, -3200],
+      "pos": [620, 115, -3150],
       "yaw_deg": 195,
-      "scale": [1050, 125, 680],
+      "scale": [1150, 135, 760],
       "lod": "far"
     },
     {
       "name": "far_east_1",
       "file": "meshes/coastal_headland.glb",
       "kind": "rock",
-      "pos": [1580, 110, -2100],
+      "pos": [1680, 165, -2100],
       "yaw_deg": 290,
-      "scale": [1100, 145, 760],
+      "scale": [1200, 155, 820],
       "lod": "far"
     },
     {
       "name": "far_east_2",
       "file": "meshes/heath_mound.glb",
       "kind": "rock",
-      "pos": [1720, 115, -850],
+      "pos": [1820, 155, -850],
       "yaw_deg": 45,
-      "scale": [1150, 150, 780],
+      "scale": [1250, 160, 840],
       "lod": "far"
     },
     {
       "name": "far_east_3",
       "file": "meshes/coastal_headland.glb",
       "kind": "rock",
-      "pos": [1640, 108, 420],
+      "pos": [1740, 135, 420],
       "yaw_deg": 135,
-      "scale": [1080, 138, 740],
+      "scale": [1180, 148, 800],
       "lod": "far"
     },
     {
       "name": "far_south_1",
       "file": "meshes/heath_mound.glb",
       "kind": "rock",
-      "pos": [1020, 80, 1450],
+      "pos": [1020, 78, 1550],
       "yaw_deg": 230,
-      "scale": [1050, 125, 700],
+      "scale": [1150, 135, 780],
       "lod": "far"
     },
     {
       "name": "far_south_2",
       "file": "meshes/coastal_headland.glb",
       "kind": "rock",
-      "pos": [80, 32, 1650],
+      "pos": [80, 18, 1750],
       "yaw_deg": 320,
-      "scale": [1100, 115, 720],
+      "scale": [1200, 125, 800],
       "to_sea": true,
       "lod": "far"
     },
@@ -690,9 +690,9 @@
       "name": "far_south_3",
       "file": "meshes/coastal_headland.glb",
       "kind": "rock",
-      "pos": [-880, 0, 1480],
+      "pos": [-880, 0, 1580],
       "yaw_deg": 85,
-      "scale": [960, 85, 620],
+      "scale": [1050, 95, 700],
       "to_sea": true,
       "lod": "far"
     },
@@ -702,7 +702,7 @@
       "kind": "rock",
       "pos": [-1520, 0, 860],
       "yaw_deg": 175,
-      "scale": [880, 68, 540],
+      "scale": [960, 85, 620],
       "to_sea": true,
       "lod": "far"
     },
@@ -710,8 +710,8 @@
       "name": "shed_1",
       "file": "meshes/substation_shed.glb",
       "kind": "building",
-      "height_m": 5.8,
-      "pos": [230, 74, 210],
+      "height_m": 6.8,
+      "pos": [230, 52, 210],
       "yaw_deg": 18,
       "lod": "far"
     },
@@ -719,8 +719,8 @@
       "name": "shed_2",
       "file": "meshes/substation_shed.glb",
       "kind": "building",
-      "height_m": 4.8,
-      "pos": [252, 76, 224],
+      "height_m": 6.2,
+      "pos": [256, 54, 224],
       "yaw_deg": 108,
       "lod": "far"
     },
@@ -728,57 +728,57 @@
       "name": "shed_3",
       "file": "meshes/substation_shed.glb",
       "kind": "building",
-      "height_m": 6.2,
-      "pos": [274, 78, 202],
+      "height_m": 7.2,
+      "pos": [278, 56, 202],
       "yaw_deg": -72,
-      "lod": "far"
-    },
-    {
-      "name": "shed_4",
-      "file": "meshes/substation_shed.glb",
-      "kind": "building",
-      "height_m": 5.0,
-      "pos": [242, 75, 252],
-      "yaw_deg": 20,
-      "lod": "far"
-    },
-    {
-      "name": "shed_5",
-      "file": "meshes/substation_shed.glb",
-      "kind": "building",
-      "height_m": 4.6,
-      "pos": [288, 79, 244],
-      "yaw_deg": 198,
-      "lod": "far"
-    },
-    {
-      "name": "shed_6",
-      "file": "meshes/substation_shed.glb",
-      "kind": "building",
-      "height_m": 5.5,
-      "pos": [310, 81, 222],
-      "yaw_deg": 15,
-      "lod": "far"
-    },
-    {
-      "name": "shed_7",
-      "file": "meshes/substation_shed.glb",
-      "kind": "building",
-      "height_m": 4.9,
-      "pos": [266, 76, 276],
-      "yaw_deg": 110,
-      "lod": "far"
-    },
-    {
-      "name": "shed_8",
-      "file": "meshes/substation_shed.glb",
-      "kind": "building",
-      "height_m": 5.4,
-      "pos": [302, 79, 268],
-      "yaw_deg": -70,
       "lod": "far"
     }
   ],
-  "scatter": [],
+  "scatter": [
+    {
+      "files": ["meshes/heath_clump_far.glb"],
+      "weights": [1],
+      "count": 260,
+      "x": [-220, 260],
+      "z": [-45, -360],
+      "height_m": [6, 12],
+      "min_gap_m": 12,
+      "seed": 11,
+      "tint": "#c8d0b8"
+    },
+    {
+      "files": ["meshes/heath_clump_far.glb", "meshes/heath_mound_far.glb"],
+      "weights": [2, 1],
+      "count": 420,
+      "x": [-520, 750],
+      "z": [-300, -1600],
+      "height_m": [14, 26],
+      "min_gap_m": 30,
+      "seed": 22,
+      "tint": "#c5cdb5"
+    },
+    {
+      "files": ["meshes/heath_clump_far.glb", "meshes/heath_mound_far.glb"],
+      "weights": [1, 2],
+      "count": 350,
+      "x": [-420, 1400],
+      "z": [-350, 1100],
+      "height_m": [16, 32],
+      "min_gap_m": 45,
+      "seed": 33,
+      "tint": "#c2cab2"
+    },
+    {
+      "files": ["meshes/heath_mound_far.glb", "meshes/coastal_headland_far.glb"],
+      "weights": [2, 1],
+      "count": 180,
+      "x": [-750, 1800],
+      "z": [-1500, -3000],
+      "height_m": [25, 48],
+      "min_gap_m": 85,
+      "seed": 44,
+      "tint": "#bcc5b0"
+    }
+  ],
   "assets": null
 }
