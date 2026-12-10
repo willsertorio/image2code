@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import heapq
 import json
 import math
 import time
@@ -12,9 +13,11 @@ from pathlib import Path
 import cv2
 import numpy as np
 from PIL import Image, ImageOps
-from scipy.ndimage import distance_transform_edt, gaussian_filter1d
+from scipy.ndimage import distance_transform_edt, gaussian_filter1d, watershed_ift
 
 _MERGE_FEATHER_DEFAULT = 12.0
+_UPRIGHT_DOWN_FRAC = 0.12
+_UPRIGHT_HORIZ_FRAC = 0.003
 
 
 def _even(val: float) -> int:
@@ -1027,6 +1030,475 @@ def _fit_disparity_affine(
     return p, q, med_res
 
 
+def _norm_conv_rgb(
+    plate_f: np.ndarray, weight_f: np.ndarray, sigma: float
+) -> tuple[np.ndarray, np.ndarray]:
+    h, w = weight_f.shape
+    scale = min(1.0, 12.0 / max(sigma, 1e-6))
+    weighted = plate_f * weight_f[:, :, None]
+    if scale < 0.95:
+        dw = max(8, int(round(w * scale)))
+        dh = max(8, int(round(h * scale)))
+        num_ds = cv2.resize(weighted, (dw, dh), interpolation=cv2.INTER_AREA)
+        den_ds = cv2.resize(weight_f, (dw, dh), interpolation=cv2.INTER_AREA)
+        sx = sigma * (dw / float(w))
+        sy = sigma * (dh / float(h))
+        num_ds = cv2.GaussianBlur(
+            num_ds, (0, 0), sigmaX=sx, sigmaY=sy, borderType=cv2.BORDER_REPLICATE
+        )
+        den_ds = cv2.GaussianBlur(
+            den_ds, (0, 0), sigmaX=sx, sigmaY=sy, borderType=cv2.BORDER_REPLICATE
+        )
+        num = cv2.resize(num_ds, (w, h), interpolation=cv2.INTER_LINEAR)
+        den = cv2.resize(den_ds, (w, h), interpolation=cv2.INTER_LINEAR)
+    else:
+        num = cv2.GaussianBlur(
+            weighted, (0, 0), sigmaX=sigma, sigmaY=sigma, borderType=cv2.BORDER_REPLICATE
+        )
+        den = cv2.GaussianBlur(
+            weight_f, (0, 0), sigmaX=sigma, sigmaY=sigma, borderType=cv2.BORDER_REPLICATE
+        )
+    return num.astype(np.float32), den.astype(np.float32)
+
+
+def _haze_fill_far_plate(
+    plate: np.ndarray,
+    inpaint_mask: np.ndarray,
+    nearer_masks: list[np.ndarray],
+) -> tuple[np.ndarray, float, float]:
+    h, w = inpaint_mask.shape
+    nearer_union = np.zeros((h, w), dtype=bool)
+    for m in nearer_masks:
+        nearer_union |= m
+
+    src_raw = (~inpaint_mask) & (~nearer_union)
+    r_erode = max(3, int(round(0.004 * w)))
+    k_erode_s = cv2.getStructuringElement(
+        cv2.MORPH_ELLIPSE, (2 * r_erode + 1, 2 * r_erode + 1)
+    )
+    src_mask = cv2.erode(src_raw.astype(np.uint8), k_erode_s) > 0
+    src_count = int(src_mask.sum())
+    src_frac = float(src_count) / float(h * w)
+    if src_count < 500:
+        return plate, 0.0, src_frac
+
+    plate_f = plate.astype(np.float32)
+    s_f = src_mask.astype(np.float32)
+    mean_col = plate_f[src_mask].mean(axis=0).astype(np.float32)
+
+    sigma1 = max(2.0, 0.025 * w)
+    num1, den1 = _norm_conv_rgb(plate_f, s_f, sigma1)
+
+    if float(den1.min()) < 1e-2:
+        num2, den2 = _norm_conv_rgb(plate_f, s_f, 4.0 * sigma1)
+        a2 = np.clip((den2 - 1e-3) / 9e-3, 0.0, 1.0)
+        s2 = np.where(
+            den2[:, :, None] > 1e-6,
+            num2 / np.maximum(den2[:, :, None], 1e-6),
+            mean_col[None, None, :],
+        )
+        fallback = a2[:, :, None] * s2 + (1.0 - a2[:, :, None]) * mean_col[None, None, :]
+    else:
+        fallback = np.broadcast_to(mean_col[None, None, :], (h, w, 3))
+
+    a1 = np.clip((den1 - 1e-3) / 9e-3, 0.0, 1.0)
+    s1 = np.where(
+        den1[:, :, None] > 1e-6,
+        num1 / np.maximum(den1[:, :, None], 1e-6),
+        fallback,
+    )
+    smooth = a1[:, :, None] * s1 + (1.0 - a1[:, :, None]) * fallback
+
+    r_dil = max(3, int(round(0.004 * w)))
+    k_dil_r = cv2.getStructuringElement(
+        cv2.MORPH_ELLIPSE, (2 * r_dil + 1, 2 * r_dil + 1)
+    )
+    replace_mask = cv2.dilate(inpaint_mask.astype(np.uint8), k_dil_r) > 0
+
+    sigma_w = max(2.0, 0.003 * w)
+    weight = cv2.GaussianBlur(
+        replace_mask.astype(np.float32), (0, 0), sigmaX=sigma_w, sigmaY=sigma_w
+    )
+    weight = np.clip(weight, 0.0, 1.0)
+    weight[inpaint_mask] = 1.0
+
+    blended = plate_f * (1.0 - weight[:, :, None]) + smooth * weight[:, :, None]
+    new_plate = np.clip(np.round(blended), 0.0, 255.0).astype(np.uint8)
+    replaced_frac = float(np.mean(replace_mask))
+    return new_plate, replaced_frac, src_frac
+
+
+def _merge_small_pieces(
+    labels: np.ndarray, n_seeds: int, min_area: int
+) -> tuple[np.ndarray, int, dict[int, set[int]]]:
+    areas = np.bincount(labels.ravel(), minlength=n_seeds + 1)
+
+    a_h = labels[:, :-1]
+    b_h = labels[:, 1:]
+    m_h = (a_h > 0) & (b_h > 0) & (a_h != b_h)
+
+    a_v = labels[:-1, :]
+    b_v = labels[1:, :]
+    m_v = (a_v > 0) & (b_v > 0) & (a_v != b_v)
+
+    u = np.concatenate([a_h[m_h], a_v[m_v]]).astype(np.int64)
+    v = np.concatenate([b_h[m_h], b_v[m_v]]).astype(np.int64)
+
+    adj: dict[int, dict[int, int]] = {
+        p: {} for p in range(1, n_seeds + 1) if areas[p] > 0
+    }
+    if u.size > 0:
+        lo = np.minimum(u, v)
+        hi = np.maximum(u, v)
+        stride = np.int64(n_seeds + 1)
+        uniq_keys, counts = np.unique(lo * stride + hi, return_counts=True)
+        for key, cnt in zip(uniq_keys.tolist(), counts.tolist()):
+            p = int(key // int(stride))
+            q = int(key % int(stride))
+            adj[p][q] = cnt
+            adj[q][p] = cnt
+
+    area_map = {p: int(areas[p]) for p in adj}
+    active = set(adj.keys())
+    parent = {p: p for p in active}
+
+    heap: list[tuple[int, int]] = [
+        (area_map[p], p) for p in active if area_map[p] < min_area
+    ]
+    heapq.heapify(heap)
+
+    while heap:
+        a_val, p = heapq.heappop(heap)
+        if p not in active or area_map[p] != a_val:
+            continue
+        if a_val >= min_area:
+            break
+        nbs = adj[p]
+        if not nbs:
+            continue
+        q = max(nbs.items(), key=lambda kv: (kv[1], area_map[kv[0]]))[0]
+        parent[p] = q
+        active.remove(p)
+        area_map[q] += a_val
+
+        for r, w_pr in list(nbs.items()):
+            del adj[r][p]
+            if r != q:
+                adj[q][r] = adj[q].get(r, 0) + w_pr
+                adj[r][q] = adj[r].get(q, 0) + w_pr
+        del adj[p]
+
+        if area_map[q] < min_area:
+            heapq.heappush(heap, (area_map[q], q))
+
+    def _find(x: int) -> int:
+        root = x
+        while parent[root] != root:
+            root = parent[root]
+        while parent[x] != root:
+            nxt = parent[x]
+            parent[x] = root
+            x = nxt
+        return root
+
+    sorted_roots = sorted(active)
+    root_to_new = {r: idx + 1 for idx, r in enumerate(sorted_roots)}
+    n_pieces = len(sorted_roots)
+
+    lut = np.zeros(n_seeds + 1, dtype=np.int32)
+    for old_id in parent:
+        lut[old_id] = root_to_new[_find(old_id)]
+
+    new_labels = lut[labels]
+    final_adj: dict[int, set[int]] = {
+        root_to_new[r]: {root_to_new[nb] for nb in adj[r]} for r in sorted_roots
+    }
+    return new_labels, n_pieces, final_adj
+
+
+def _assign_piece_inv_depths(
+    labels: np.ndarray,
+    inv_w: np.ndarray,
+    dist_w: np.ndarray,
+    n_pieces: int,
+    adj: dict[int, set[int]],
+    inv_z_min: float,
+    inv_z_max: float,
+) -> np.ndarray:
+    wh, ww = labels.shape
+    piece_inv = np.zeros(n_pieces + 1, dtype=np.float64)
+    orig_med = np.zeros(n_pieces + 1, dtype=np.float64)
+    piece_area = np.zeros(n_pieces + 1, dtype=np.float64)
+
+    flat_lbl = labels.ravel()
+    nz = flat_lbl > 0
+    nz_lbl = flat_lbl[nz]
+    nz_idx = np.flatnonzero(nz)
+    order = np.argsort(nz_lbl, kind="mergesort")
+    sorted_lbl = nz_lbl[order]
+    sorted_idx = nz_idx[order]
+
+    counts = np.bincount(sorted_lbl, minlength=n_pieces + 1)
+    ends = np.cumsum(counts)
+    starts = ends - counts
+
+    ys_all = (sorted_idx // ww).astype(np.int32)
+    inv_all = inv_w.ravel()[sorted_idx]
+    dist_all = dist_w.ravel()[sorted_idx]
+
+    for p in range(1, n_pieces + 1):
+        s = int(starts[p])
+        e = int(ends[p])
+        if e <= s:
+            piece_inv[p] = inv_z_min
+            orig_med[p] = inv_z_min
+            piece_area[p] = 1.0
+            continue
+        vals = inv_all[s:e]
+        ys = ys_all[s:e]
+        ds = dist_all[s:e]
+
+        piece_area[p] = float(e - s)
+        orig_med[p] = float(np.median(vals))
+
+        y_min = int(ys.min())
+        y_max = int(ys.max())
+        y_cut = y_min + (y_max - y_min) / 3.0
+        lower = ys >= y_cut
+        if np.any(lower):
+            vals_l = vals[lower]
+            ds_l = ds[lower]
+        else:
+            vals_l = vals
+            ds_l = ds
+
+        if ds_l.size >= 16:
+            d_thr = float(np.percentile(ds_l, 25.0))
+            dense = ds_l >= d_thr
+            vals_sub = vals_l[dense] if np.any(dense) else vals_l
+        else:
+            vals_sub = vals_l
+
+        # Median of the nearest 50% of pixels in the lower, denser part = 75th percentile
+        body_val = float(np.percentile(vals_sub, 75.0))
+        piece_inv[p] = float(np.clip(body_val, inv_z_min, inv_z_max))
+
+    # Enforce original median near/far order across all touching piece pairs
+    edges: list[tuple[int, int]] = []
+    outgoing: dict[int, list[int]] = {p: [] for p in range(1, n_pieces + 1)}
+    for p, nbs in adj.items():
+        for q in nbs:
+            if p < q:
+                if orig_med[p] > orig_med[q]:
+                    edges.append((p, q))
+                    outgoing[p].append(q)
+                elif orig_med[q] > orig_med[p]:
+                    edges.append((q, p))
+                    outgoing[q].append(p)
+
+    if edges:
+        for _ in range(60):
+            changed = False
+            for u, v in edges:
+                if piece_inv[u] < piece_inv[v]:
+                    wu = piece_area[u]
+                    wv = piece_area[v]
+                    mid = (wu * piece_inv[u] + wv * piece_inv[v]) / (wu + wv)
+                    piece_inv[u] = mid
+                    piece_inv[v] = mid
+                    changed = True
+            if not changed:
+                break
+
+        desc_order = sorted(
+            range(1, n_pieces + 1), key=lambda p: orig_med[p], reverse=True
+        )
+        for u in desc_order:
+            xu = piece_inv[u]
+            for v in outgoing[u]:
+                if piece_inv[v] > xu:
+                    piece_inv[v] = xu
+
+    piece_inv[1:] = np.clip(piece_inv[1:], inv_z_min, inv_z_max)
+    return piece_inv.astype(np.float32)
+
+
+def _split_band_pieces(
+    visible: np.ndarray,
+    z_pre_flat: np.ndarray,
+    inv_z_min: float,
+    inv_z_max: float,
+    grid_w: int,
+    grid_h: int,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, int]:
+    h, w = visible.shape
+    if not np.any(visible):
+        inv_grid = np.full((grid_h, grid_w), inv_z_min, dtype=np.float32)
+        return (
+            inv_grid,
+            np.zeros((h, w), dtype=np.int32),
+            np.array([0.0], dtype=np.float32),
+            0,
+        )
+
+    scale = min(1.0, 1376.0 / float(max(w, h)))
+    ww = max(32, int(round(w * scale)))
+    wh = max(32, int(round(h * scale)))
+
+    if scale < 0.999:
+        vis_w = (
+            cv2.resize(
+                visible.astype(np.float32), (ww, wh), interpolation=cv2.INTER_AREA
+            )
+            > 0.25
+        )
+        inv_w = cv2.resize(
+            (1.0 / z_pre_flat).astype(np.float32),
+            (ww, wh),
+            interpolation=cv2.INTER_LINEAR,
+        )
+    else:
+        vis_w = visible.copy()
+        inv_w = (1.0 / z_pre_flat).astype(np.float32)
+
+    if not np.any(vis_w):
+        vis_w = (
+            cv2.resize(
+                visible.astype(np.uint8), (ww, wh), interpolation=cv2.INTER_NEAREST
+            )
+            > 0
+        )
+
+    p5, p95 = np.percentile(inv_w[vis_w], [5.0, 95.0])
+    inv_span = max(float(p95 - p5), 1e-6)
+
+    inv_ext = _outward_fill(inv_w, vis_w)
+    inv_med = cv2.medianBlur(inv_ext.astype(np.float32), 5)
+
+    k5 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+    jump_d = (cv2.dilate(inv_med, k5) - cv2.erode(inv_med, k5)) / inv_span
+
+    dist_vis = cv2.distanceTransform(vis_w.astype(np.uint8), cv2.DIST_L2, 5)
+    sigma_d = max(1.5, 0.002 * ww)
+    dist_vis_s = cv2.GaussianBlur(dist_vis, (0, 0), sigmaX=sigma_d, sigmaY=sigma_d)
+
+    # Separate solid object bodies across depth steps and silhouette concavities
+    depth_step_thresh = 0.14
+    body_mask = vis_w & (jump_d <= depth_step_thresh)
+    dist_body = cv2.distanceTransform(body_mask.astype(np.uint8), cv2.DIST_L2, 5)
+    dist_body_s = cv2.GaussianBlur(dist_body, (0, 0), sigmaX=sigma_d, sigmaY=sigma_d)
+
+    r_peak_x = max(5, int(round(0.011 * ww)))
+    r_peak_y = max(7, int(round(0.017 * ww)))
+    k_peak = cv2.getStructuringElement(
+        cv2.MORPH_ELLIPSE, (2 * r_peak_x + 1, 2 * r_peak_y + 1)
+    )
+    max_body = cv2.dilate(dist_body_s, k_peak)
+    r_min_peak = max(2.5, 0.0025 * ww)
+    peaks = body_mask & (dist_body_s >= r_min_peak) & (dist_body_s >= max_body - 1e-6)
+
+    n_peaks, markers = cv2.connectedComponents(peaks.astype(np.uint8), connectivity=8)
+    markers = markers.astype(np.int32)
+    next_id = int(n_peaks)
+
+    # Ensure every connected component of vis_w has at least one seed
+    n_cc, cc_vis = cv2.connectedComponents(vis_w.astype(np.uint8), connectivity=8)
+    has_seed = np.zeros(n_cc, dtype=bool)
+    has_seed[0] = True
+    seed_ccs = np.unique(cc_vis[markers > 0])
+    has_seed[seed_ccs] = True
+    missing_ccs = np.flatnonzero(~has_seed)
+    if missing_ccs.size > 0:
+        miss_mask = ~has_seed[cc_vis]
+        miss_idx = np.flatnonzero(miss_mask)
+        miss_lbl = cc_vis.ravel()[miss_idx]
+        miss_dist = dist_vis.ravel()[miss_idx]
+        order_m = np.argsort(miss_lbl, kind="mergesort")
+        s_lbl = miss_lbl[order_m]
+        s_idx = miss_idx[order_m]
+        s_dist = miss_dist[order_m]
+        splits = np.flatnonzero(np.diff(s_lbl)) + 1
+        starts_m = np.concatenate([[0], splits])
+        ends_m = np.concatenate([splits, [s_lbl.size]])
+        m_flat = markers.ravel()
+        for a_i, b_i in zip(starts_m.tolist(), ends_m.tolist()):
+            best_pos = a_i + int(np.argmax(s_dist[a_i:b_i]))
+            m_flat[s_idx[best_pos]] = next_id
+            next_id += 1
+
+    n_seeds = next_id - 1
+
+    # Watershed topography: depth barriers in solid bodies + silhouette concavities.
+    # Downweight depth barriers inside thin tips so tips attach to the body below them.
+    r_thin = max(4.0, 0.005 * ww)
+    body_weight = np.clip(dist_vis / r_thin, 0.0, 1.0)
+    jump_norm = np.clip(jump_d / 0.35, 0.0, 1.0) * body_weight
+    dist_ref = max(float(np.percentile(dist_vis_s[vis_w], 95.0)), 1.0)
+    concav = 1.0 - np.clip(dist_vis_s / dist_ref, 0.0, 1.0)
+    topo_f = np.clip(0.65 * jump_norm + 0.35 * concav, 0.0, 1.0)
+
+    topo_u16 = np.full((wh, ww), 65535, dtype=np.uint16)
+    topo_u16[vis_w] = np.clip(np.round(topo_f[vis_w] * 60000.0), 0, 60000).astype(
+        np.uint16
+    )
+
+    ws_labels = watershed_ift(
+        np.ascontiguousarray(topo_u16), np.ascontiguousarray(markers)
+    )
+    ws_labels = ws_labels.astype(np.int32)
+    ws_labels[~vis_w] = 0
+
+    min_piece_area = max(16, int(round(0.0005 * wh * ww)))
+    labels_w, n_pieces, adj = _merge_small_pieces(ws_labels, n_seeds, min_piece_area)
+
+    piece_inv = _assign_piece_inv_depths(
+        labels_w, inv_w, dist_vis, n_pieces, adj, inv_z_min, inv_z_max
+    )
+
+    # Outward-fill piece IDs so rims and grid cells keep exact constant piece depth
+    labels_filled = _outward_fill(labels_w, labels_w > 0)
+
+    gy = np.clip(
+        np.round((np.arange(grid_h) + 0.5) * (wh / float(grid_h)) - 0.5).astype(
+            np.int32
+        ),
+        0,
+        wh - 1,
+    )
+    gx = np.clip(
+        np.round((np.arange(grid_w) + 0.5) * (ww / float(grid_w)) - 0.5).astype(
+            np.int32
+        ),
+        0,
+        ww - 1,
+    )
+    grid_labels = labels_filled[gy[:, None], gx[None, :]]
+    inv_z_grid = piece_inv[grid_labels].astype(np.float32)
+
+    # Full-resolution piece labels for preview
+    if scale < 0.999:
+        fy = np.clip(
+            np.round((np.arange(h) + 0.5) * (wh / float(h)) - 0.5).astype(np.int32),
+            0,
+            wh - 1,
+        )
+        fx = np.clip(
+            np.round((np.arange(w) + 0.5) * (ww / float(w)) - 0.5).astype(np.int32),
+            0,
+            ww - 1,
+        )
+        full_labels = labels_filled[fy[:, None], fx[None, :]]
+        full_labels = np.where(visible, full_labels, np.int32(0))
+    else:
+        full_labels = labels_w
+
+    piece_z = np.zeros(n_pieces + 1, dtype=np.float32)
+    if n_pieces > 0:
+        piece_z[1:] = (1.0 / piece_inv[1:]).astype(np.float32)
+
+    return inv_z_grid, full_labels, piece_z, n_pieces
+
+
 def cmd_pack(args: argparse.Namespace) -> None:
     work = Path(args.work)
     canvas_meta = json.loads((work / "canvas.json").read_text(encoding="utf-8"))
@@ -1050,6 +1522,7 @@ def cmd_pack(args: argparse.Namespace) -> None:
     far_solid = bool(args.far_solid)
     flatten_px = float(args.flatten)
     tear_frac = float(args.tear)
+    use_pieces = bool(args.pieces)
 
     if near <= 0 or far <= near:
         raise ValueError(f"Invalid near/far depths: near={near}, far={far}")
@@ -1103,6 +1576,10 @@ def cmd_pack(args: argparse.Namespace) -> None:
     k_sky_near = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13))
     k_alpha_erode2 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
     k_color_erode3 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+    r_rim = max(3, int(round(0.004 * w)))
+    k_rim = cv2.getStructuringElement(
+        cv2.MORPH_ELLIPSE, (2 * r_rim + 1, 2 * r_rim + 1)
+    )
     near_sky = (
         (cv2.dilate(sky_mask.astype(np.uint8), k_sky_near) > 0)
         if np.any(sky_mask)
@@ -1225,9 +1702,12 @@ def cmd_pack(args: argparse.Namespace) -> None:
             )
 
     def _fill_plate_color(
-        plate_rgb: np.ndarray, vis_mask: np.ndarray, thin_mask: np.ndarray
+        plate_rgb: np.ndarray,
+        vis_mask: np.ndarray,
+        thin_mask: np.ndarray,
+        use_near_sky: bool = has_near_sky,
     ) -> np.ndarray:
-        if has_near_sky:
+        if use_near_sky:
             visible_in3 = cv2.erode(vis_mask.astype(np.uint8), k_color_erode3) > 0
             color_src = (
                 np.where(near_sky, visible_in3, vis_mask) & (~sky_mask)
@@ -1239,6 +1719,11 @@ def cmd_pack(args: argparse.Namespace) -> None:
         else:
             color_src = vis_mask | thin_mask
         return _outward_fill(plate_rgb, color_src)
+
+    if use_pieces:
+        pieces_preview = wide.astype(np.float32)
+        preview_claimed = np.zeros((h, w), dtype=bool)
+        pieces_rng = np.random.default_rng(42)
 
     layers_meta: list[dict] = []
 
@@ -1269,9 +1754,29 @@ def cmd_pack(args: argparse.Namespace) -> None:
             )
             d_fitted = (p * d_raw + q).astype(np.float32)
 
+        plate_guide: np.ndarray | None = None
+        if (
+            far_solid
+            and is_farthest
+            and k > 0
+            and inpaint_mask is not None
+            and bool(np.any(inpaint_mask))
+        ):
+            plate_guide = plate
+            plate, replaced_frac, src_frac = _haze_fill_far_plate(
+                plate, inpaint_mask, band_masks[:k]
+            )
+            print(
+                f"[pack] band {k} haze fill: replaced_frac={replaced_frac:.4f} "
+                f"src_frac={src_frac:.4f}"
+            )
+
         if k > 0 and has_thin_k:
             plate = plate.copy()
             plate[thin_k] = wide[thin_k]
+            if plate_guide is not None:
+                plate_guide = plate_guide.copy()
+                plate_guide[thin_k] = wide[thin_k]
 
         # 2. Metric depth (clamp farthest band <= far under --far-solid)
         z_map = _disp_to_z(d_fitted)
@@ -1284,9 +1789,17 @@ def cmd_pack(args: argparse.Namespace) -> None:
         for ys, xs, ly, lx in thin_groups_by_band[k]:
             z_map[ys, xs] = z_map[ly, lx]
 
-        # 3. Alpha mask (with --far-solid rule)
-        if far_solid and is_farthest:
+        # 3. Alpha mask (under --far-solid, keep full canvas only when no sky exists)
+        far_solid_full = far_solid and is_farthest and (not has_sky)
+        layer_near_sky = has_near_sky or (far_solid and is_farthest and has_sky)
+
+        if far_solid_full:
             raw_alpha = np.ones((h, w), dtype=np.float32)
+        elif far_solid and is_farthest:
+            all_land = np.zeros((h, w), dtype=bool)
+            for bm in band_masks:
+                all_land |= bm
+            raw_alpha = (all_land & (~sky_mask)).astype(np.float32)
         elif k == 0:
             raw_alpha = band_masks[0].astype(np.float32)
         else:
@@ -1309,7 +1822,7 @@ def cmd_pack(args: argparse.Namespace) -> None:
             raw_alpha = ((own_alpha | nearer_dilated) & (~plate_sky)).astype(np.float32)
 
         # Erode alpha by 2 px where it borders the sky (within 6 px of masks/sky.png)
-        if has_near_sky:
+        if layer_near_sky:
             raw_bool = raw_alpha > 0.5
             eroded_raw = cv2.erode(raw_bool.astype(np.uint8), k_alpha_erode2) > 0
             raw_alpha = np.where(near_sky, eroded_raw, raw_bool).astype(np.float32)
@@ -1318,7 +1831,7 @@ def cmd_pack(args: argparse.Namespace) -> None:
         if has_thin_k:
             raw_alpha[thin_k] = 1.0
 
-        if far_solid and is_farthest:
+        if far_solid_full:
             alpha_f = raw_alpha
         elif edge_feather > 0.0:
             alpha_f = cv2.GaussianBlur(
@@ -1334,13 +1847,17 @@ def cmd_pack(args: argparse.Namespace) -> None:
         if has_thin_k:
             valid |= thin_k
         z_filled = _outward_fill(z_map, valid)
-        plate_filled = _fill_plate_color(plate, visible, thin_k)
+        z_pre_flat = z_filled if (use_pieces and not is_farthest) else None
+        plate_filled = _fill_plate_color(
+            plate, visible, thin_k, use_near_sky=layer_near_sky
+        )
 
         # 5. Flatten (guided filter on inverse depth + median of PX / 2)
         if flatten_px > 0.0:
             inv_z = (1.0 / z_filled).astype(np.float32)
+            guide_src = plate_guide if plate_guide is not None else plate_filled
             guide = (
-                cv2.cvtColor(plate_filled, cv2.COLOR_RGB2GRAY).astype(np.float32)
+                cv2.cvtColor(guide_src, cv2.COLOR_RGB2GRAY).astype(np.float32)
                 / 255.0
             )
             r_flat = max(1, int(round(flatten_px)))
@@ -1350,6 +1867,73 @@ def cmd_pack(args: argparse.Namespace) -> None:
             if k_med_flat >= 3:
                 inv_z = _median_filter_f32(inv_z, k_med_flat)
             z_filled = (1.0 / inv_z).astype(np.float32)
+
+        # 5b. Upright (propagate nearer inverse depth upward and across silhouettes)
+        if flatten_px > 0.0 and not is_farthest:
+            old_inv = (1.0 / z_filled).astype(np.float32)
+            vis_count = int(visible.sum())
+            if vis_count > 0:
+                m = np.where(visible, old_inv, np.float32(0.0))
+                up_h_rows = max(1, int(round(_UPRIGHT_DOWN_FRAC * h)))
+                k_up = np.ones((up_h_rows + 1, 1), dtype=np.uint8)
+                up = cv2.dilate(
+                    m,
+                    k_up,
+                    anchor=(0, 0),
+                    borderType=cv2.BORDER_CONSTANT,
+                    borderValue=0.0,
+                )
+
+                r_up = max(1, int(round(_UPRIGHT_HORIZ_FRAC * w)))
+                up_vis = np.where(visible, up, np.float32(0.0))
+                k_horiz = np.ones((1, 2 * r_up + 1), dtype=np.uint8)
+                up_h = cv2.dilate(
+                    up_vis,
+                    k_horiz,
+                    borderType=cv2.BORDER_CONSTANT,
+                    borderValue=0.0,
+                )
+
+                vis_f = visible.astype(np.float32)
+                sigma_up = float(r_up)
+                num_up = cv2.GaussianBlur(
+                    up_h * vis_f, (0, 0), sigmaX=sigma_up, sigmaY=sigma_up
+                )
+                den_up = cv2.GaussianBlur(
+                    vis_f, (0, 0), sigmaX=sigma_up, sigmaY=sigma_up
+                )
+                up_smooth = np.where(
+                    den_up > 1e-6,
+                    num_up / np.maximum(den_up, 1e-6),
+                    old_inv,
+                ).astype(np.float32)
+
+                new_inv = np.where(visible, np.maximum(old_inv, up_smooth), old_inv)
+                new_inv = np.clip(new_inv, inv_z_min_layer, inv_z_max).astype(
+                    np.float32
+                )
+
+                z_upright = np.where(
+                    visible, (1.0 / new_inv).astype(np.float32), z_filled
+                )
+                z_filled = _outward_fill(z_upright, visible)
+
+                increased = visible & (new_inv > old_inv * np.float32(1.01))
+                inc_count = int(increased.sum())
+                changed_frac = float(inc_count) / vis_count
+                median_ratio = (
+                    float(np.median(new_inv[increased] / old_inv[increased]))
+                    if inc_count > 0
+                    else 1.0
+                )
+            else:
+                changed_frac = 0.0
+                median_ratio = 1.0
+
+            print(
+                f"[pack] band {k} upright: changed_frac={changed_frac:.4f} "
+                f"median_ratio={median_ratio:.4f}"
+            )
 
         # 6. Tear (cut far side of depth jumps, drop < 60 px islands, refill)
         if tear_frac > 0.0 and not is_farthest:
@@ -1402,25 +1986,103 @@ def cmd_pack(args: argparse.Namespace) -> None:
                 valid |= thin_k
             inv_z = _outward_fill(inv_z, valid)
             z_filled = (1.0 / inv_z).astype(np.float32)
-            plate_filled = _fill_plate_color(plate, visible, thin_k)
+            plate_filled = _fill_plate_color(
+                plate, visible, thin_k, use_near_sky=layer_near_sky
+            )
 
-        # 7. Median, grid downsample, clamp
-        z_med = cv2.medianBlur(z_filled.astype(np.float32), 5)
-        inv_z_full = (1.0 / z_med).astype(np.float32)
-        inv_z_grid = cv2.resize(
-            inv_z_full, (grid_w, grid_h), interpolation=cv2.INTER_AREA
-        )
+        # Final sky clip for farthest layer so sky plate is never occluded
+        if has_sky and is_farthest:
+            land_all = np.zeros((h, w), dtype=bool)
+            for bm in band_masks:
+                land_all |= bm
+            land_all |= thin_all
 
-        alpha_grid = cv2.resize(
-            alpha_u8.astype(np.float32) / 255.0,
-            (grid_w, grid_h),
-            interpolation=cv2.INTER_AREA,
-        )
-        inv_z_dil = cv2.dilate(inv_z_grid, k_dil3)
-        clamp_floor = 0.97 * inv_z_dil
-        clamp_sel = (alpha_grid < 0.98) & (inv_z_grid < clamp_floor)
-        clamped_count = int(clamp_sel.sum())
-        inv_z_grid = np.where(clamp_sel, clamp_floor, inv_z_grid)
+            far_raw = land_all.copy()
+            eroded_far = cv2.erode(far_raw.astype(np.uint8), k_alpha_erode2) > 0
+            far_raw = np.where(near_sky, eroded_far, far_raw)
+            if has_thin_k:
+                far_raw |= thin_k
+
+            far_alpha_f = far_raw.astype(np.float32)
+            if edge_feather > 0.0:
+                far_alpha_f = cv2.GaussianBlur(
+                    far_alpha_f, (0, 0), sigmaX=edge_feather, sigmaY=edge_feather
+                )
+            far_alpha_u8 = np.clip(np.round(far_alpha_f * 255.0), 0, 255).astype(
+                np.uint8
+            )
+            far_alpha_u8[~land_all] = 0
+
+            alpha_u8 = np.minimum(alpha_u8, far_alpha_u8)
+            alpha_u8[~land_all] = 0
+            visible = visible & land_all & (alpha_u8 > 127)
+
+        # 7. Median, rim depth fill, grid downsample (or rigid pieces when --pieces is on)
+        piece_count: int | None = None
+        if use_pieces and not is_farthest:
+            assert z_pre_flat is not None
+            inv_z_grid, full_labels, piece_z, piece_count = _split_band_pieces(
+                visible,
+                z_pre_flat,
+                inv_z_min_layer,
+                inv_z_max,
+                grid_w,
+                grid_h,
+            )
+            clamped_count = 0
+            if piece_count > 0:
+                z_lo_p = float(np.min(piece_z[1:]))
+                z_hi_p = float(np.max(piece_z[1:]))
+            else:
+                z_lo_p = 0.0
+                z_hi_p = 0.0
+            print(
+                f"[pack] band {k}: {piece_count} pieces, "
+                f"z from {z_lo_p:.2f} to {z_hi_p:.2f}"
+            )
+
+            draw_mask = visible & (~preview_claimed) & (full_labels > 0)
+            if piece_count > 0 and np.any(draw_mask):
+                hsv = np.empty((piece_count, 1, 3), dtype=np.uint8)
+                hsv[:, 0, 0] = pieces_rng.integers(0, 180, size=piece_count, dtype=np.uint8)
+                hsv[:, 0, 1] = pieces_rng.integers(165, 256, size=piece_count, dtype=np.uint8)
+                hsv[:, 0, 2] = pieces_rng.integers(180, 256, size=piece_count, dtype=np.uint8)
+                rgb_pal = cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB)[:, 0, :].astype(np.float32)
+                piece_colors = np.zeros((piece_count + 1, 3), dtype=np.float32)
+                piece_colors[1:] = rgb_pal
+                pieces_preview[draw_mask] = (
+                    0.55 * pieces_preview[draw_mask]
+                    + 0.45 * piece_colors[full_labels[draw_mask]]
+                )
+                preview_claimed |= draw_mask
+        else:
+            if use_pieces:
+                piece_count = 1
+            z_med = cv2.medianBlur(z_filled.astype(np.float32), 5)
+            inv_z_full = (1.0 / z_med).astype(np.float32)
+
+            final_mask = alpha_u8 > 127
+            core = cv2.erode(final_mask.astype(np.uint8), k_rim) > 0
+            if np.all(core):
+                rim_valid = core
+            elif np.any(core):
+                dist_from_core = distance_transform_edt(~core)
+                far_from_core = dist_from_core > (2 * r_rim + 1)
+                rim_valid = core | (final_mask & far_from_core)
+            else:
+                rim_valid = final_mask.copy()
+
+            if np.any(rim_valid):
+                rim_filled_px = int((final_mask & (~rim_valid)).sum())
+                inv_z_full = _outward_fill(inv_z_full, rim_valid)
+            else:
+                rim_filled_px = 0
+            print(f"[pack] layer {k}: rim depth filled px={rim_filled_px} r={r_rim}")
+
+            inv_z_grid = cv2.resize(
+                inv_z_full, (grid_w, grid_h), interpolation=cv2.INTER_AREA
+            )
+            clamped_count = 0
 
         depth_u16 = np.clip(
             np.round(65535.0 * inv_z_grid / inv_max), 0, 65535
@@ -1436,20 +2098,25 @@ def cmd_pack(args: argparse.Namespace) -> None:
 
         coverage = float(np.mean(visible))
         z_median = float(np.median(z_map[visible])) if np.any(visible) else float(far)
-        layers_meta.append(
-            {
-                "k": k,
-                "color": color_name,
-                "alpha": alpha_name,
-                "depth": depth_name,
-                "z_median": z_median,
-                "coverage": coverage,
-            }
-        )
+        layer_entry: dict = {
+            "k": k,
+            "color": color_name,
+            "alpha": alpha_name,
+            "depth": depth_name,
+            "z_median": z_median,
+            "coverage": coverage,
+        }
+        if piece_count is not None:
+            layer_entry["pieces"] = piece_count
+        layers_meta.append(layer_entry)
         print(
             f"[pack] layer {k}: coverage={coverage:.4f} z_median={z_median:.2f}m "
             f"clamped={clamped_count}"
         )
+
+    if use_pieces:
+        pieces_preview_u8 = np.clip(np.round(pieces_preview), 0, 255).astype(np.uint8)
+        _save_rgb(work / "pieces_preview.jpg", pieces_preview_u8, quality=88)
 
     # g. Sky plate & background colour (synthesized from cleaned sky and 12 px eroded mask)
     if has_sky:
@@ -1704,7 +2371,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_pack.add_argument(
         "--far-solid",
         action="store_true",
-        help="Keep all pixels in the farthest band (alpha 255, depth <= far) and do not exclude sky in other bands.",
+        help="Keep all land pixels in the farthest band (full canvas only when no sky exists, depth <= far) and do not exclude sky in other bands.",
     )
     p_pack.add_argument(
         "--flatten",
@@ -1717,6 +2384,11 @@ def build_parser() -> argparse.ArgumentParser:
         type=float,
         default=0.0,
         help="Open band alpha where local inverse-depth jump exceeds this fraction of band range (0 = off).",
+    )
+    p_pack.add_argument(
+        "--pieces",
+        action="store_true",
+        help="Split non-farthest bands into rigid constant-depth upright pieces.",
     )
     p_pack.set_defaults(func=cmd_pack)
 
