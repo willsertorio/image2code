@@ -25,7 +25,7 @@ def sh(run, step, cmd):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("scene"); ap.add_argument("--cap", type=float, default=8.0); ap.add_argument("--max-steps", type=int, default=6); a = ap.parse_args()
-    scene = (ROOT / a.scene).resolve(); rel = scene.relative_to(ROOT); W = scene / "steer"; W.mkdir(exist_ok=True); run = Run(scene); out = scene / "out"; sj = scene / "scene.json"
+    scene = (ROOT / a.scene).resolve(); rel = scene.relative_to(ROOT); W = scene / "steer"; W.mkdir(exist_ok=True); run = Run(scene); s0 = run.spent(); sp = lambda: run.spent() - s0; out = scene / "out"; sj = scene / "scene.json"
     stat = {"text": ""}; fb = (scene / "feedback.md").read_text() if (scene / "feedback.md").exists() else ""; best = None; journal = []
     files = {"viewer.py": R / "viewer.py", "pieces.py": R / "pieces.py", "SPEC.md": R / "SPEC.md", "scene.json": sj}
     save = lambda tag: [shutil.copy(p, W / f"{n}.{tag}") for n, p in files.items()]
@@ -47,7 +47,7 @@ def main():
         return [("the photograph", scene / "photo.png")] + [(LABELS[f.stem], f) for k in LABELS for f in [d / f"{k}.jpg"] if f.exists()]
 
     def steer(step, extra):
-        t0 = time.time(); text = f"Step {step} of {a.max_steps}. Spent ${run.spent():.2f} of ${a.cap:.2f}.\n{fb}\n{stat["text"]}\n{extra}\nJournal so far:\n" + "\n".join(journal[-8:])
+        t0 = time.time(); text = f"Step {step} of {a.max_steps}. Spent ${sp():.2f} of ${a.cap:.2f}.\n{fb}\n{stat["text"]}\n{extra}\nJournal so far:\n" + "\n".join(journal[-8:])
         for attempt in (1, 2):
             reply, _, cost, n = llm.call(llm.STEER, text, ims, system=(R / "prompts" / "steer_system.md").read_text(), max_tokens=32000, stage="pieces_steer", piece=f"steer{step}", role="steer")
             run.add(f"steer{step}", "steer", time.time() - t0, cost, n, usage=usage_of(n))
@@ -65,7 +65,7 @@ def main():
         pending = False
         if best is None or score > best["score"]:
             best = {"score": score, "step": step}; save("best"); shutil.copy(out / "viewer.html", W / "viewer.best.html")
-        if act.get("do") == "accept" or step == a.max_steps or run.spent() >= a.cap: break
+        if act.get("do") == "accept" or step == a.max_steps or sp() >= a.cap: break
         save("bak")
         try:
             if act["do"] == "code":
@@ -79,7 +79,7 @@ def main():
         except Exception as e:
             load("bak"); journal.append(f"the action failed and was undone: {str(e)[-600:]}"); print(journal[-1], flush=True); ims = build(f"{step}f"); extra = "Your last action failed and was undone (see journal)."
     load("best"); final = out / f"{scene.name}_{time.strftime('%Y%m%d_%H%M', time.gmtime())}.html"; shutil.copy(W / "viewer.best.html", final)
-    (W / "state.json").write_text(json.dumps({"best": best, "journal": journal, "spent": run.spent(), "page": str(final)}, indent=1)); print("page", final, "best", best, "spent", round(run.spent(), 2))
+    (W / "state.json").write_text(json.dumps({"best": best, "journal": journal, "spent": sp(), "page": str(final)}, indent=1)); print("page", final, "best", best, "spent", round(sp(), 2))
 
 
 if __name__ == "__main__":
