@@ -211,6 +211,7 @@ sample15 = auto_sample("windfarm-manual", "Wind farm (video)", "Wind farm: a vid
       dict(_none, step="3D artist: assets with Tripo AI, images with Nano Banana, assembly in Blender (handling time; tool fees not reported)", cost=0, time="5 h")],
      "total": {"step": "Total", "turns": 0, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 75.00, "time": "5 h"}})
 sample15["name"] = "Built by hand from one video"
+sample15["ref_video"] = "samples/windfarm_original"; sample15["ref_video_page"] = "https://commons.wikimedia.org/wiki/File:Albany_Wind_Farm,_September_2026.webm"
 _TECH = [(sample, "Photo-first", "Lighthouse"), (sample5, "Assets-first", "Lighthouse"), (sample9, "Assets-first", "Pine forest"), (sample10, "Assets-first", "Mountains"),
          (sample13, "Photo layers", "Lighthouse"), (sample11, "Photo layers", "Mountains"), (sample12, "Photo layers", "Pine forest"), (sample14, "Video layers", "River"), (sample15, "Manual build", "Wind farm"),
          (sample6, "Generated pieces", "Lighthouse"), (sample7, "Generated pieces", "Mountains"), (sample8, "Generated pieces", "Pine forest")]
@@ -317,7 +318,7 @@ function renderSample(s) {
   page.className = 'doc wide';
   page.innerHTML = `
     <header class="title-row"><div><div class="label">${esc(s.tech)}</div><h1>${esc(s.label)}</h1><p class="note">${esc(s.sub.replace(/^[^:]+:\s*/, '').replace(/^./, c => c.toUpperCase()))}</p>${s.rubric.length ? `<div class="label">${s.rubric.length} criteria</div>` : ''}</div></header>
-    <section id="compare">${s.model ? `<div class="compare">${pane('Model version', s.model)}${pane('Redesign', s.redesign)}</div>` : pane('3D scene', s.redesign)}</section>
+    <section id="compare">${s.ref_video ? `<div class="compare"><figure class="pane"><div class="pane-head"><span class="label">Original video</span><a href="${esc(s.ref_video_page)}" target="_blank" rel="noopener">Source</a></div><div class="frame"><video controls loop muted playsinline preload="metadata" poster="${esc(s.ref)}" style="position:absolute;inset:0;width:100%;height:100%;background:#000"><source src="${esc(s.ref_video)}.mp4" type="video/mp4"><source src="${esc(s.ref_video)}.webm" type="video/webm"></video></div></figure>${pane('3D scene', s.redesign)}</div>` : s.model ? `<div class="compare">${pane('Model version', s.model)}${pane('Redesign', s.redesign)}</div>` : pane('3D scene', s.redesign)}</section>
     <section>
       <h2>Reference vs render</h2>
       <div class="slider" id="cmp" style="--pos:50%">
