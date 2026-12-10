@@ -754,5 +754,67 @@
   "cost": 0,
   "turn": null,
   "note": ""
+ },
+ {
+  "step": "steer2",
+  "who": "steer",
+  "seconds": 137.4,
+  "cost": 0.5826,
+  "turn": 451,
+  "note": "",
+  "tokens_in": 15244,
+  "tokens_out": 11516
+ },
+ {
+  "step": "code_s2",
+  "who": "neon",
+  "seconds": 416.8,
+  "cost": 1.1737,
+  "turn": 437,
+  "note": "",
+  "tokens_in": 63554,
+  "tokens_out": 65536
+ },
+ {
+  "step": "pieces_s2f",
+  "who": "tool",
+  "seconds": 0.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "pieces_cost_s2f",
+  "who": "generator",
+  "seconds": 0,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "page_s2f",
+  "who": "tool",
+  "seconds": 0.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "shots_s2f",
+  "who": "tool",
+  "seconds": 49.9,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "steer3",
+  "who": "steer",
+  "seconds": 109.3,
+  "cost": 0.489,
+  "turn": 461,
+  "note": "",
+  "tokens_in": 15790,
+  "tokens_out": 9068
  }
 ]

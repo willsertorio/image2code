@@ -1,0 +1,20 @@
+[
+ {
+  "step": "plan",
+  "who": "steer",
+  "seconds": 10.7,
+  "cost": 0.0768,
+  "turn": 464,
+  "note": "",
+  "tokens_in": 5458,
+  "tokens_out": 828
+ },
+ {
+  "step": "canvas",
+  "who": "tool",
+  "seconds": 2.2,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ }
+]

@@ -1,0 +1,29 @@
+{
+ "crop": [
+  0.12,
+  0.1,
+  0.88,
+  0.9
+ ],
+ "subject": [
+  0.5,
+  0.55
+ ],
+ "bands": 3,
+ "style": "solid",
+ "sky": false,
+ "orbit_deg": 8,
+ "up_deg": 2,
+ "note": [
+  "band 0: the large out-of-focus wooden seat backs curving across the bottom and left foreground, plus the grey ledge at bottom-left. Nothing is painted behind this band because it is the nearest.",
+  "band 1: the middle curved rows of blue upholstered seats with wooden armrests and folded writing tablets, the dark tiled floor and the blue-edged steps at right. Behind the foreground seat backs paint a continuation of these curved rows of blue seats and dark floor, with no blurry wood ghosts.",
+  "band 2: the far rows of blue seats, the grey panelled back wall, the glass doors and wooden doors, the ceiling with spotlights and the projector. Behind the middle rows paint more rows of the same blue seats rising to the base of the grey wall, keeping the wall panels and door frames straight and vertical."
+ ],
+ "motion": {
+  "sky_drift": 0,
+  "fog_drift": 0,
+  "sway": 0,
+  "water": 0
+ },
+ "reason": "An indoor auditorium has three clear occlusion groups: the near blurred wooden seat backs, the middle seat rows, and the far rows with the back wall, so each gets its own band so that the big parallax of the foreground uncovers painted seats rather than stretched surface. Nothing in the photograph moves (no sky, water, fog or vegetation), so all motion is zero, and the orbit is slightly narrowed because the foreground is very close to the camera."
+}
