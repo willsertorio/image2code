@@ -140,9 +140,3 @@ Cover clumps must read as soft rounded bushes, never as faceted shingles. The cl
 - Sea: an opaque blue-grey water surface (scene sea colour, default #2f5d78) reaching the horizon, fogged to the sky's horizon colour. It never takes the ground colour.
 - Far land: a ring of low hazy hill silhouettes at the horizon distance all around, tinted towards the fog colour, so open water is closed by a distant headland.
 - The Walk camera's eye sits above the local cover top, never inside a clump.
-
-## Ground cover look and reach (viewer)
-- Cover clumps are low rounded mounds, never cones: height <= 0.55 x radius, smooth normals, radius >= 0.8 x the cell spacing so neighbours overlap and no bare ground shows.
-- LOD is chosen by projected size, not fixed distance: near pool (<= 40 triangles) where a clump's radius projects above ~12 px, mid pool (<= 10 triangles, 2x2 cells merged) down to ~4 px, far pool (<= 4 triangles, 4x4 cells merged) down to ~1.2 px; only below that does the land texture stand alone. Pools are filled nearest-first inside the view frustum up to fixed caps (total cover <= 650k triangles; page <= 1.5M).
-- Clump instance colour and land vertex colour come from the same world-space value noise (periods ~30 m and ~120 m) between the dark and light cover colours. The land texture is seamless, has irregular blobs, and shows no visible grid or seam from any view.
-- Clumps exist only on land more than 0.4 m above sea level. Water never renders white or grey: its colour stays within the sea colour +/- 25% at every view angle, with fog applied only beyond half the far distance. Distant land is tinted with the cover colour mixed 50% with the horizon haze, never neutral grey.

@@ -594,5 +594,81 @@
   "note": "",
   "tokens_in": 16636,
   "tokens_out": 5402
+ },
+ {
+  "step": "code_s5",
+  "who": "neon",
+  "seconds": 478.9,
+  "cost": 0,
+  "turn": 435,
+  "note": "",
+  "tokens_in": 0,
+  "tokens_out": 0
+ },
+ {
+  "step": "pieces_s5f",
+  "who": "tool",
+  "seconds": 0.2,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "pieces_cost_s5f",
+  "who": "generator",
+  "seconds": 0,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "page_s5f",
+  "who": "tool",
+  "seconds": 0.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "shots_s5f",
+  "who": "tool",
+  "seconds": 50.4,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "steer6",
+  "who": "steer",
+  "seconds": 12.1,
+  "cost": 0.1645,
+  "turn": 437,
+  "note": "",
+  "tokens_in": 16729,
+  "tokens_out": 766
+ },
+ {
+  "step": "pieces_s1",
+  "who": "tool",
+  "seconds": 0.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "pieces_cost_s1",
+  "who": "generator",
+  "seconds": 0,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "page_s1",
+  "who": "tool",
+  "seconds": 0.3,
+  "cost": 0,
+  "turn": null,
+  "note": ""
  }
 ]

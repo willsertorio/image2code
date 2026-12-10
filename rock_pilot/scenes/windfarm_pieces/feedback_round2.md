@@ -1,0 +1,4 @@
+Feedback from the person who asked for this scene, after looking at the last build:
+- The rotor now turns correctly about its hub and the ground has volume: keep both.
+- The page is far too heavy: about 11.7 million triangles (the bush cover). It must run smoothly on an ordinary laptop: aim for under 1.5 million triangles drawn in any view, with the same look from the photo's viewpoint (instancing, levels of detail by distance, fewer triangles per clump, cover only where the camera can see it at a size that matters, textured ground beyond).
+- The edges of the scene are wrong: the bushes stop around the turbines and beyond them there is bare dark ground; the sea on the left shows as a brown plane and there is no distant headland. From every view the land must stay covered to the horizon or to the coast, and the sea must look like sea.

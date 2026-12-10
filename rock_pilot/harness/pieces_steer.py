@@ -31,7 +31,7 @@ def main():
     save = lambda tag: [shutil.copy(p, W / f"{n}.{tag}") for n, p in files.items()]
     load = lambda tag: [shutil.copy(W / f"{n}.{tag}", p) for n, p in files.items()]
 
-    def neon(step, file, text, images=(), ctx=("recipe/SPEC.md",), tokens=64000):
+    def neon(step, file, text, images=(), ctx=("recipe/SPEC.md",), tokens=120000):
         tp = ROOT / "turns"; n = max(int(p.stem) for p in tp.glob("[0-9]*.md") if p.stem.isdigit()) + 1; (tp / f"{n}.md").write_text(text); t0 = time.time()
         cmd = ["python3", "harness/neon.py", "--turn", n, "--model", NEON, "--file", file, "--instruction", f"turns/{n}.md", "--context", *ctx, "--stage", "pieces_steer", "--piece", step, "--reasoning", "medium", "--max-tokens", tokens]
         if images: cmd += ["--images", *[i for _, i in images], "--image-labels", *[l.replace(" ", "_") for l, _ in images]]
