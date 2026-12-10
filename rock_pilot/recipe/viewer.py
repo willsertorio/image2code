@@ -572,6 +572,7 @@ const scatterInstances = [];
 const fogPatches = [];
 const blPlantGroups = [];
 const staticTopSlabMeshes = [];
+const rotorEntries = [];
 const lastLodCamPos = new THREE.Vector3(1e9, 1e9, 1e9);
 let lastLodFarM = -1;
 let lastShowTop = null;
@@ -1270,6 +1271,55 @@ const LH = { base: new THREE.Vector3(0, 10, -100), h: 16 };
 let refBuildingSet = false;
 async function addPiece(p, fileToUse, privateGeo = false) {
   const kind = p.kind || 'rock';
+  if (kind === 'rotor') {
+    const g = cloneGLB(await loadGLB(fileToUse || p.file), false);
+    g.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(g);
+    const c = bb.getCenter(new THREE.Vector3());
+    const sz = bb.getSize(new THREE.Vector3());
+    g.position.sub(c);
+
+    const align = new THREE.Group();
+    align.add(g);
+    if (sz.x <= sz.y && sz.x <= sz.z) {
+      align.rotation.y = -Math.PI / 2;
+    } else if (sz.y <= sz.x && sz.y <= sz.z) {
+      align.rotation.x = Math.PI / 2;
+    }
+    const maxDim = Math.max(1e-4, sz.x, sz.y, sz.z);
+    if (p.diameter_m != null) align.scale.setScalar(Number(p.diameter_m) / maxDim);
+
+    const phase = rad(p.phase_deg || 0);
+    const spin = new THREE.Group();
+    spin.rotation.z = phase;
+    spin.add(align);
+
+    const holder = new THREE.Group();
+    holder.name = p.name;
+    holder.position.fromArray(p.hub || p.pos || [0, 0, 0]);
+    holder.rotation.y = rad(p.axis_yaw_deg || 0);
+    holder.add(spin);
+
+    holder.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = o.receiveShadow = true;
+      if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+      if (Array.isArray(o.material)) o.material = o.material.map((m) => styleMaterialForKind(m, 'building'));
+      else if (o.material) o.material = styleMaterialForKind(o.material, 'building');
+    });
+
+    scene.add(holder);
+    holder.updateMatrixWorld(true);
+    const info = { name: p.name, rpm: Number(p.spin_rpm ?? 0) || 0 };
+    rotorEntries.push({ spin, phase, info });
+    V.rotors.push(info);
+    pieces[p.name] = holder;
+    placedPieces.push(holder);
+    sceneBox.expandByObject(holder);
+    piecesBox.expandByObject(holder);
+    return;
+  }
+
   const usedFile = (fileToUse || p.file || '').toLowerCase();
   const isLodMesh = usedFile.endsWith('_near.glb') || usedFile.endsWith('_far.glb');
   const g = cloneGLB(await loadGLB(fileToUse || p.file), privateGeo);
@@ -2071,7 +2121,12 @@ addEventListener('resize', () => {
   }
 });
 
-const V = window.__viewer = { scene, camera, renderer, controls, ready: false, error: null, setView, views, setCompare, grade: null };
+function setRotorRpm(rpm) {
+  const r = Number(rpm) || 0;
+  for (let i = 0; i < rotorEntries.length; i++) rotorEntries[i].info.rpm = r;
+}
+
+const V = window.__viewer = { scene, camera, renderer, controls, ready: false, error: null, setView, views, setCompare, grade: null, rotors: [], setRotorRpm };
 let loaded = false, frames = 0, t0 = performance.now(), fps = 0, lastSceneTris = 0;
 const clock = new THREE.Clock(), stat = document.getElementById('stat');
 const showStat = () => { stat.textContent = lastSceneTris.toLocaleString() + ' triangles · ' + fps.toFixed(0) + ' fps'; };
@@ -2102,6 +2157,13 @@ function updateSceneForCamera() {
       nx = minX + ((((nx - minX) % spanX) + spanX) % spanX);
       fp.sprite.position.x = nx;
       fp.sprite.position.y = (HAS_TERRAIN ? terrainY(nx, fp.z) : 0) + fp.hOff;
+    }
+  }
+  if (rotorEntries.length) {
+    const t = U.uTime.value;
+    for (let i = 0; i < rotorEntries.length; i++) {
+      const r = rotorEntries[i];
+      r.spin.rotation.z = r.phase + t * r.info.rpm * (Math.PI / 30);
     }
   }
   updatePlantLOD(false);
@@ -2249,7 +2311,7 @@ function tick() {
       const candidates = allPieces
         .filter((p) => p.lod !== 'near' && p.lod !== 'far' && D.lod_far && D.lod_far[p.file])
         .map((p) => {
-          const pos = p.pos || [0, 0, 0];
+          const pos = p.hub || p.pos || [0, 0, 0];
           const py = p.y != null ? p.y : (pos[1] || 0);
           return { p, d: Math.hypot(pos[0] - camPos[0], py - camPos[1], pos[2] - camPos[2]) };
         })
@@ -2280,12 +2342,14 @@ function tick() {
       return isToSea || hostNames.has(p.name);
     };
 
-    const rockPieces = allPieces.filter((p) => (p.kind || 'rock') !== 'building' && p.kind !== 'person');
+    const rockPieces = allPieces.filter((p) => (p.kind || 'rock') !== 'building' && p.kind !== 'person' && p.kind !== 'rotor');
     const buildingPieces = allPieces.filter((p) => p.kind === 'building');
     const personPieces = allPieces.filter((p) => p.kind === 'person');
+    const rotorPieces = allPieces.filter((p) => p.kind === 'rotor');
     await Promise.all(rockPieces.map((p) => addPiece(p, pieceFile.get(p), needsPrivateGeo(p))));
     for (const p of buildingPieces) await addPiece(p, pieceFile.get(p), needsPrivateGeo(p));
     for (const p of personPieces) await addPiece(p, pieceFile.get(p), needsPrivateGeo(p));
+    await Promise.all(rotorPieces.map((p) => addPiece(p, pieceFile.get(p), false)));
     if (L.assets) await addAssets(L.assets);
     for (const s of L.scatter || []) await addScatter(s);
   }
