@@ -488,6 +488,9 @@ const HAS_SEA = !ROOM && L.sea !== false;
 const SEA_Y = L.sea_level_m ?? 0;
 const GRADE = L.grade || null;
 const GRADE_ON = !!GRADE;
+const LIGHTING = L.lighting || {};
+const LIGHT_AMB = LIGHTING.ambient != null ? Number(LIGHTING.ambient) : 1.0;
+const LIGHT_EXP = LIGHTING.exposure != null ? Number(LIGHTING.exposure) : 1.0;
 const SUN_CFG = L.sun || { azimuth_deg: -125, elevation_deg: 10 };
 const az = rad(SUN_CFG.azimuth_deg), el = rad(SUN_CFG.elevation_deg);
 const SUN = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
@@ -525,7 +528,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = L.exposure ?? 1.0;
+renderer.toneMappingExposure = (L.exposure ?? 1.0) * LIGHT_EXP;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
@@ -753,9 +756,9 @@ if (ROOM) {
   scene.add(rightWall);
 
   const amb = ROOM.ambient ?? 0.5;
-  hemiIntensity = 1.2 * amb;
+  hemiIntensity = 1.2 * amb * LIGHT_AMB;
   scene.add(new THREE.HemisphereLight('#ffffff', ROOM.floor || '#3a3d42', hemiIntensity));
-  scene.add(new THREE.AmbientLight('#ffffff', 2.4 * amb));
+  scene.add(new THREE.AmbientLight('#ffffff', 2.4 * amb * LIGHT_AMB));
 
   const lights = ROOM.lights || [];
   lights.forEach((lt, idx) => {
@@ -814,16 +817,16 @@ if (ROOM) {
           gl_FragColor = vec4(d.y >= 0.0 ? toLin(skyBase(d)) : low, 1.0); }` })));
     const pm = new THREE.PMREMGenerator(renderer);
     scene.environment = pm.fromScene(es, 0, 1, 500).texture; pm.dispose();
-    scene.environmentIntensity = FOG_MODE ? 0.5 : 0.6;
+    scene.environmentIntensity = (FOG_MODE ? 0.5 : 0.6) * LIGHT_AMB;
   }
   sunLight = new THREE.DirectionalLight(FOG_MODE ? '#F4F6F0' : (SUN_CFG.color || (SUN_CFG.elevation_deg >= 30 ? '#FFF6EC' : '#FFBE8A')), FOG_MODE ? 0.9 : 4.2);
   sunLight.castShadow = true; sunLight.shadow.mapSize.set(4096, 4096);
   sunLight.shadow.bias = -0.0004; sunLight.shadow.normalBias = 0.10; sunLight.shadow.radius = 2.5;
   if (FOG_MODE) sunLight.shadow.intensity = 0.45;
   scene.add(sunLight, sunLight.target);
-  hemiIntensity = HDRI_MODE ? 0.7 * 0.35 : (FOG_MODE ? 2.6 : 0.7);
+  hemiIntensity = (HDRI_MODE ? 0.7 * 0.35 : (FOG_MODE ? 2.6 : 0.7)) * LIGHT_AMB;
   scene.add(new THREE.HemisphereLight(FOG_MODE ? fogColor : '#BFC6DD', FOG_MODE ? '#6b7468' : '#5A5048', hemiIntensity));
-  if (FOG_MODE) scene.add(new THREE.AmbientLight('#ffffff', 0.5));
+  if (FOG_MODE) scene.add(new THREE.AmbientLight('#ffffff', 0.5 * LIGHT_AMB));
 }
 
 // ---------- terrain ----------
@@ -1389,6 +1392,46 @@ function styleMaterialForKind(mat, kind) {
   mat.userData._styledKind = kind;
   return mat;
 }
+function applyPieceGlow(holder, glowCfg) {
+  if (!glowCfg) return;
+  const col = Array.isArray(glowCfg.color) && glowCfg.color.length >= 3 ? glowCfg.color : [1, 1, 1];
+  const r = Number(col[0] ?? 1), g = Number(col[1] ?? 1), b = Number(col[2] ?? 1);
+  const intensity = glowCfg.intensity != null ? Number(glowCfg.intensity) : 2;
+  const threshold = glowCfg.threshold != null ? Number(glowCfg.threshold) : 0.35;
+  const wrapMat = (srcMat) => {
+    if (!srcMat) return srcMat;
+    const isPbr = !!(srcMat.isMeshStandardMaterial || srcMat.isMeshPhysicalMaterial);
+    const mat = isPbr
+      ? srcMat.clone()
+      : new THREE.MeshStandardMaterial({
+          map: srcMat.map || null,
+          color: srcMat.color ? srcMat.color.clone() : new THREE.Color(1, 1, 1),
+          side: srcMat.side ?? THREE.FrontSide,
+          transparent: !!srcMat.transparent,
+          opacity: srcMat.opacity ?? 1,
+          alphaTest: srcMat.alphaTest ?? 0,
+        });
+    const prevCompile = isPbr && srcMat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile ? srcMat.onBeforeCompile : null;
+    const prevKey = isPbr && srcMat.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey ? srcMat.customProgramCacheKey : null;
+    mat.onBeforeCompile = (shader, rdr) => {
+      if (prevCompile) prevCompile.call(mat, shader, rdr);
+      shader.uniforms.uGlowColor = { value: new THREE.Color(r, g, b) };
+      shader.uniforms.uGlowIntensity = { value: intensity };
+      shader.uniforms.uGlowThreshold = { value: threshold };
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uGlowColor;\nuniform float uGlowIntensity;\nuniform float uGlowThreshold;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  float glowLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));\n  totalEmissiveRadiance += uGlowColor * uGlowIntensity * smoothstep(uGlowThreshold, uGlowThreshold + 0.2, glowLum);');
+    };
+    mat.customProgramCacheKey = () => (prevKey ? prevKey.call(mat) + '|' : '') + 'glow-' + threshold;
+    mat.needsUpdate = true;
+    return mat;
+  };
+  holder.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    if (Array.isArray(o.material)) o.material = o.material.map(wrapMat);
+    else o.material = wrapMat(o.material);
+  });
+}
 const rocks = [], pieces = {}, piecePlannedPos = {}, placedPieces = [], buildings = [];
 function editWorld(holder, fn) {
   holder.traverse((o) => {
@@ -1725,6 +1768,7 @@ async function addPiece(p, fileToUse, privateGeo = false) {
       if (Array.isArray(o.material)) o.material = o.material.map((m) => styleMaterialForKind(m, 'building'));
       else if (o.material) o.material = styleMaterialForKind(o.material, 'building');
     });
+    if (p.glow) applyPieceGlow(holder, p.glow);
     scene.add(holder); holder.updateMatrixWorld(true);
     const sceneAxis = new THREE.Vector3(Math.sin(axisYaw), 0, Math.cos(axisYaw)).normalize();
     const { pivot, q0, dLocal, h, d } = setupSpinningPart(p, holder, sceneAxis);
@@ -1797,6 +1841,7 @@ async function addPiece(p, fileToUse, privateGeo = false) {
       if (kind === 'rock') rocks.push(o);
     }
   });
+  if (p.glow) applyPieceGlow(holder, p.glow);
   scene.add(holder); holder.updateMatrixWorld(true);
   if (!ROOM && privateGeo && kind === 'rock' && (p.to_sea === true || (p.to_sea !== false && HAS_SEA))) groundPiece(holder, p.sea_depth ?? 2.5);
   if (!ROOM && kind === 'building') {
@@ -2615,7 +2660,7 @@ function tick() {
     if (scene.backgroundRotation) scene.backgroundRotation.y = rotY;
     const pm = new THREE.PMREMGenerator(renderer);
     scene.environment = pm.fromEquirectangular(tex).texture; pm.dispose();
-    scene.environmentIntensity = 0.7 * skyIntensity;
+    scene.environmentIntensity = 0.7 * skyIntensity * LIGHT_AMB;
     if (scene.environmentRotation) scene.environmentRotation.y = rotY;
   }
 

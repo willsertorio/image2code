@@ -1,22 +1,26 @@
 {
   "photo": "photo.png",
   "camera": {
-    "position": [0.0, 1.55, -2.25],
-    "target": [0.0, 0.8, -4.4],
-    "fov": 62
+    "position": [0.0, 1.35, -1.85],
+    "target": [0.0, 0.85, -5.85],
+    "fov": 75
   },
   "sun": {
     "azimuth_deg": -20,
     "elevation_deg": 27,
-    "color": "#ffd9a8"
+    "color": "#ffd99e"
   },
-  "exposure": 0.85,
+  "exposure": 1.0,
+  "lighting": {
+    "ambient": 0.4,
+    "exposure": 1.0
+  },
   "sea": false,
   "terrain": {
     "pattern": {
       "type": "checker",
       "tile": 0.24,
-      "colors": ["#2e3138", "#cfc8b8"],
+      "colors": ["#23262b", "#cfc8b8"],
       "rotation_deg": 45,
       "roughness": 0.82
     }
@@ -124,7 +128,12 @@
       "height_m": 3.05,
       "pos": [0.0, 0.0, -8.12],
       "y": 1.0,
-      "yaw_deg": 0
+      "yaw_deg": 0,
+      "glow": {
+        "color": [1.0, 0.98, 0.92],
+        "intensity": 3,
+        "threshold": 0.35
+      }
     },
     {
       "name": "radiator_back",
