@@ -1106,5 +1106,21 @@
   "cost": 0,
   "turn": null,
   "note": ""
+ },
+ {
+  "step": "pack_s2",
+  "who": "tool",
+  "seconds": 15.9,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "viewer_s2",
+  "who": "tool",
+  "seconds": 0.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
  }
 ]

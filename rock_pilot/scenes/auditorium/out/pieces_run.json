@@ -4,6 +4,8 @@
       "name": "seat",
       "kind": "building",
       "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
       "steps": {
         "cutout": {
           "status": "ok",
@@ -22,15 +24,23 @@
           "made": false,
           "seconds": 0.0,
           "cost_usd": 0.0
+        },
+        "far": {
+          "status": "ok",
+          "made": true,
+          "seconds": 18.0,
+          "cost_usd": 0.0
         }
       },
-      "seconds": 0.0,
+      "seconds": 18.0,
       "cost_usd": 0.0
     },
     {
       "name": "projector",
       "kind": "building",
       "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": true,
       "steps": {
         "cutout": {
           "status": "ok",
@@ -49,15 +59,23 @@
           "made": false,
           "seconds": 0.0,
           "cost_usd": 0.0
+        },
+        "far": {
+          "status": "ok",
+          "made": true,
+          "seconds": 17.22,
+          "cost_usd": 0.0
         }
       },
-      "seconds": 0.0,
+      "seconds": 17.22,
       "cost_usd": 0.0
     },
     {
       "name": "door",
       "kind": "building",
       "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
       "steps": {
         "cutout": {
           "status": "ok",
@@ -76,15 +94,23 @@
           "made": false,
           "seconds": 0.0,
           "cost_usd": 0.0
+        },
+        "far": {
+          "status": "ok",
+          "made": true,
+          "seconds": 17.12,
+          "cost_usd": 0.0
         }
       },
-      "seconds": 0.0,
+      "seconds": 17.12,
       "cost_usd": 0.0
     },
     {
       "name": "lectern",
       "kind": "building",
       "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
       "steps": {
         "cutout": {
           "status": "ok",
@@ -103,9 +129,15 @@
           "made": false,
           "seconds": 0.0,
           "cost_usd": 0.0
+        },
+        "far": {
+          "status": "ok",
+          "made": true,
+          "seconds": 17.19,
+          "cost_usd": 0.0
         }
       },
-      "seconds": 0.0,
+      "seconds": 17.19,
       "cost_usd": 0.0
     }
   ],
@@ -113,7 +145,8 @@
     "cutouts_made": 0,
     "meshes_made": 0,
     "prepared_made": 0,
-    "seconds": 0.0,
+    "far_made": 4,
+    "seconds": 69.53,
     "cost_usd": 0.0
   }
 }
