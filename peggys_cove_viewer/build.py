@@ -196,9 +196,9 @@ sample14 = auto_sample("river-video", "River (video)", "River: a 10 second drone
       dict(_none, step="Steering model: 5 reviews of paused frames against the clip", turns=5, cost=1.16, time="2 min 08 s"),
       dict(_none, step="Coder: 4 fixes asked for by the steering model (colour, frame edges, depth edges; two were undone because the score did not rise)", turns=4, cost=2.20, time="18 min 54 s"),
       dict(_none, step="Rebuilds, pages and screenshots during the review loop (no paid calls)", cost=0, time="6 min 58 s"),
-      dict(_none, step="Coder: play and pause bar, free orbit while playing, track fix (3 turns, requested after the first result)", turns=3, cost=1.26, time="about 12 min"),
-      dict(_none, step="Lead director: the session choosing the clip, writing the briefs and the harness, checking results. Estimate from its token log at list price", cost=11.00, time="included above")],
-     "total": {"step": "Total", "turns": 14, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 16.44, "time": "50 min"}})
+      dict(_none, step="Coder: play and pause bar, free orbit while playing, track fix, fixed framing (4 turns, requested after the first result)", turns=4, cost=1.63, time="about 16 min"),
+      dict(_none, step="Lead director: the session choosing the clip, writing the briefs and the harness, checking results. Estimate from its token log at list price", cost=11.50, time="included above")],
+     "total": {"step": "Total", "turns": 15, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 17.31, "time": "55 min"}})
 _TECH = [(sample, "Photo-first", "Lighthouse"), (sample5, "Assets-first", "Lighthouse"), (sample9, "Assets-first", "Pine forest"), (sample10, "Assets-first", "Mountains"),
          (sample13, "Photo layers", "Lighthouse"), (sample11, "Photo layers", "Mountains"), (sample12, "Photo layers", "Pine forest"), (sample14, "Video layers", "River"),
          (sample6, "Generated pieces", "Lighthouse"), (sample7, "Generated pieces", "Mountains"), (sample8, "Generated pieces", "Pine forest")]

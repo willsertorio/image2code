@@ -325,6 +325,8 @@ camera.position.set(0, 0, 0);
 camera.up.set(0, 1, 0);
 
 let baseTanHalfY = halfH / focalPx;
+let fixedTanHalfY = baseTanHalfY;
+window.__fovInfo = { base: baseTanHalfY, fixed: fixedTanHalfY };
 
 function setCameraTanHalfY(tanHalfY) {
   const newFov = 2 * Math.atan(tanHalfY) * (180 / Math.PI);
@@ -340,24 +342,23 @@ function updateCameraProjection() {
   const aspect = w / h;
   baseTanHalfY = Math.min(halfH / focalPx, (halfW / focalPx) / aspect);
   camera.aspect = aspect;
-  camera.fov = 2 * Math.atan(baseTanHalfY) * (180 / Math.PI);
+  if (borderVerts && borderDepthU16 && borderFarU16) {
+    fixedTanHalfY = computeFixedTanHalfY();
+  } else {
+    fixedTanHalfY = baseTanHalfY;
+  }
+  window.__fovInfo = { base: baseTanHalfY, fixed: fixedTanHalfY };
+  camera.fov = 2 * Math.atan(fixedTanHalfY) * (180 / Math.PI);
   camera.updateProjectionMatrix();
   renderer.setSize(w, h);
-  if (borderVerts) {
-    updateOrbitZoom(
-      commonUniforms.uLayer0.value,
-      commonUniforms.uLayer1.value,
-      commonUniforms.uLayerFrac.value,
-    );
-  }
 }
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enablePan = false;
+controls.enableZoom = false;
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.rotateSpeed = 0.35;
-controls.zoomSpeed = 0.3;
 controls.minAzimuthAngle = -orbitRad;
 controls.maxAzimuthAngle = orbitRad;
 controls.minPolarAngle = Math.PI * 0.5 - upRad;
@@ -631,7 +632,7 @@ void main() {
 }
 `;
 
-// Border ring smoothing and dynamic orbit-zoom framing
+// Border ring smoothing and constant worst-case orbit framing
 let borderVerts = null;
 let borderDepthU16 = null;
 let borderFarU16 = null;
@@ -719,100 +720,116 @@ const _camFwd = new THREE.Vector3();
 const _camRight = new THREE.Vector3();
 const _camUp = new THREE.Vector3();
 const _worldUp = new THREE.Vector3(0, 1, 0);
-const _camOff = new THREE.Vector3();
 
-function updateOrbitZoom(layer0, layer1, frac) {
-  if (!borderVerts || !borderDepthU16 || !borderFarU16) return;
-
-  _camOff.copy(camera.position).sub(controls.target);
-  const radius = _camOff.length();
-  if (radius < 1e-6) {
-    setCameraTanHalfY(baseTanHalfY);
-    return;
-  }
-  const theta = Math.atan2(_camOff.x, _camOff.z);
-  const phi = Math.acos(Math.max(-1, Math.min(1, _camOff.y / radius)));
-  const elev = Math.PI * 0.5 - phi;
-  const orbitAngle = Math.hypot(theta, elev);
-  const radiusRatio = Math.abs(radius - currentPivotZ) / Math.max(currentPivotZ, 1e-6);
-
-  if (orbitAngle < 1e-5 && radiusRatio < 1e-5) {
-    setCameraTanHalfY(baseTanHalfY);
-    return;
+function computeFixedTanHalfY() {
+  if (!borderVerts || !borderDepthU16 || !borderFarU16) {
+    return baseTanHalfY;
   }
 
-  _camFwd.copy(controls.target).sub(camera.position).normalize();
-  _camRight.crossVectors(_camFwd, _worldUp).normalize();
-  _camUp.crossVectors(_camRight, _camFwd);
+  const phiUp = Math.PI * 0.5 - upRad;
+  const phiMid = Math.PI * 0.5;
+  const phiDown = Math.PI * 0.5 + downRad;
 
-  const px = camera.position.x;
-  const py = camera.position.y;
-  const pz = camera.position.z;
-  const fx = _camFwd.x, fy = _camFwd.y, fz = _camFwd.z;
-  const rxC = _camRight.x, ryC = _camRight.y, rzC = _camRight.z;
-  const uxC = _camUp.x, uyC = _camUp.y, uzC = _camUp.z;
+  const poseAngles = [
+    [-orbitRad, phiUp],
+    [orbitRad, phiUp],
+    [-orbitRad, phiDown],
+    [orbitRad, phiDown],
+    [0, phiUp],
+    [0, phiDown],
+    [-orbitRad, phiMid],
+    [orbitRad, phiMid],
+  ];
 
-  const base0 = layer0 * frameStride;
-  const base1 = layer1 * frameStride;
-  const invScale = META.inv_max / 65535.0;
-  const invFloor = 1.0 / commonUniforms.uZSky.value;
-
-  let minLeft = Infinity;
-  let minRight = Infinity;
-  let minTop = Infinity;
-  let minBottom = Infinity;
+  const poses = poseAngles.map(([theta, phi]) => {
+    const sinPhi = Math.sin(phi);
+    const ox = sinPhi * Math.sin(theta);
+    const oy = Math.cos(phi);
+    const oz = sinPhi * Math.cos(theta);
+    _camFwd.set(-ox, -oy, -oz).normalize();
+    _camRight.crossVectors(_camFwd, _worldUp).normalize();
+    _camUp.crossVectors(_camRight, _camFwd);
+    return {
+      ox, oy, oz,
+      fx: _camFwd.x, fy: _camFwd.y, fz: _camFwd.z,
+      rxC: _camRight.x, ryC: _camRight.y, rzC: _camRight.z,
+      uxC: _camUp.x, uyC: _camUp.y, uzC: _camUp.z,
+    };
+  });
 
   const verts = borderVerts;
-  for (let k = 0; k < verts.length; k++) {
-    const bv = verts[k];
-    const idx0 = base0 + bv.idx;
-    const idx1 = base1 + bv.idx;
-    const dInv = (borderDepthU16[idx0] * (1 - frac) + borderDepthU16[idx1] * frac) * invScale;
-    const fInv = (borderFarU16[idx0] * (1 - frac) + borderFarU16[idx1] * frac) * invScale;
+  const nFrames = META.n_frames;
+  const step = (verts.length * nFrames * poses.length > 500000) ? 2 : 1;
+  const invScale = META.inv_max / 65535.0;
+  const invFloor = 1.0 / commonUniforms.uZSky.value;
+  const margin = 1.015;
+  const aspect = camera.aspect;
 
-    const zFront = 1.0 / Math.max(dInv, invFloor);
-    const zBack = 1.002 / Math.max(fInv, invFloor);
-    const side = bv.side;
+  let worstTanHalfY = baseTanHalfY;
 
-    for (let pass = 0; pass < 2; pass++) {
-      const z = pass === 0 ? zFront : zBack;
-      const vx = bv.rx * z - px;
-      const vy = bv.ry * z - py;
-      const vz = -z - pz;
-      const d = vx * fx + vy * fy + vz * fz;
-      if (d <= 1e-4) continue;
-      const nx = (vx * rxC + vy * ryC + vz * rzC) / d;
-      const ny = (vx * uxC + vy * uyC + vz * uzC) / d;
-      if (side & 1) {
-        if (-nx < minLeft) minLeft = -nx;
+  for (let f = 0; f < nFrames; f++) {
+    const pivotZ = getPivotZ(f, f, 0);
+    const base = f * frameStride;
+
+    for (let p = 0; p < poses.length; p++) {
+      const pose = poses[p];
+      const px = pose.ox * pivotZ;
+      const py = pose.oy * pivotZ;
+      const pz = -pivotZ + pose.oz * pivotZ;
+      const fx = pose.fx, fy = pose.fy, fz = pose.fz;
+      const rxC = pose.rxC, ryC = pose.ryC, rzC = pose.rzC;
+      const uxC = pose.uxC, uyC = pose.uyC, uzC = pose.uzC;
+
+      let minLeft = Infinity;
+      let minRight = Infinity;
+      let minTop = Infinity;
+      let minBottom = Infinity;
+
+      for (let k = 0; k < verts.length; k += step) {
+        const bv = verts[k];
+        const idx = base + bv.idx;
+        const dInv = borderDepthU16[idx] * invScale;
+        const fInv = borderFarU16[idx] * invScale;
+        const zFront = 1.0 / Math.max(dInv, invFloor);
+        const zBack = 1.002 / Math.max(fInv, invFloor);
+        const side = bv.side;
+
+        for (let pass = 0; pass < 2; pass++) {
+          const z = pass === 0 ? zFront : zBack;
+          const vx = bv.rx * z - px;
+          const vy = bv.ry * z - py;
+          const vz = -z - pz;
+          const d = vx * fx + vy * fy + vz * fz;
+          if (d <= 1e-4) continue;
+          const nx = (vx * rxC + vy * ryC + vz * rzC) / d;
+          const ny = (vx * uxC + vy * uyC + vz * uzC) / d;
+          if (side & 1) {
+            if (-nx < minLeft) minLeft = -nx;
+          }
+          if (side & 2) {
+            if (nx < minRight) minRight = nx;
+          }
+          if (side & 4) {
+            if (ny < minTop) minTop = ny;
+          }
+          if (side & 8) {
+            if (-ny < minBottom) minBottom = -ny;
+          }
+        }
       }
-      if (side & 2) {
-        if (nx < minRight) minRight = nx;
+
+      const availX = Math.min(minLeft, minRight);
+      const availY = Math.min(minTop, minBottom);
+      if (Number.isFinite(availX) && availX > 0) {
+        worstTanHalfY = Math.min(worstTanHalfY, (availX / margin) / aspect);
       }
-      if (side & 4) {
-        if (ny < minTop) minTop = ny;
-      }
-      if (side & 8) {
-        if (-ny < minBottom) minBottom = -ny;
+      if (Number.isFinite(availY) && availY > 0) {
+        worstTanHalfY = Math.min(worstTanHalfY, availY / margin);
       }
     }
   }
 
-  const availX = Math.min(minLeft, minRight);
-  const availY = Math.min(minTop, minBottom);
-  const ramp = Math.min(1.0, (orbitAngle + radiusRatio) / (0.5 * DEG2RAD));
-  const smoothRamp = ramp * ramp * (3 - 2 * ramp);
-  const margin = 1.0 + 0.015 * smoothRamp;
-
-  let targetTanHalfY = baseTanHalfY;
-  if (Number.isFinite(availX) && availX > 0) {
-    targetTanHalfY = Math.min(targetTanHalfY, (availX / margin) / camera.aspect);
-  }
-  if (Number.isFinite(availY) && availY > 0) {
-    targetTanHalfY = Math.min(targetTanHalfY, availY / margin);
-  }
-  targetTanHalfY = Math.max(baseTanHalfY * 0.45, Math.min(baseTanHalfY, targetTanHalfY));
-  setCameraTanHalfY(targetTanHalfY);
+  return Math.max(baseTanHalfY * 0.45, Math.min(baseTanHalfY, worstTanHalfY));
 }
 
 updateCameraProjection();
@@ -982,18 +999,17 @@ const _pivotOffset = new THREE.Vector3();
 function setClipViewPose(pivotZ) {
   currentPivotZ = Math.max(0.1, pivotZ);
   controls.target.set(0, 0, -currentPivotZ);
-  controls.minDistance = 0.9 * currentPivotZ;
-  controls.maxDistance = 1.1 * currentPivotZ;
+  controls.minDistance = currentPivotZ;
+  controls.maxDistance = currentPivotZ;
   camera.position.set(0, 0, 0);
   camera.lookAt(0, 0, -currentPivotZ);
-  setCameraTanHalfY(baseTanHalfY);
 }
 
 function setSphericalPose(theta, phi, radius, pivotZ) {
   currentPivotZ = Math.max(0.1, pivotZ);
   controls.target.set(0, 0, -currentPivotZ);
-  controls.minDistance = 0.9 * currentPivotZ;
-  controls.maxDistance = 1.1 * currentPivotZ;
+  controls.minDistance = currentPivotZ;
+  controls.maxDistance = currentPivotZ;
   const sph = new THREE.Spherical(radius, phi, theta);
   const offset = new THREE.Vector3().setFromSpherical(sph);
   camera.position.copy(controls.target).add(offset);
@@ -1012,8 +1028,8 @@ function updatePivot(newPz) {
     controls.target.set(0, 0, -safeNew);
     currentPivotZ = safeNew;
   }
-  controls.minDistance = 0.9 * safeNew;
-  controls.maxDistance = 1.1 * safeNew;
+  controls.minDistance = safeNew;
+  controls.maxDistance = safeNew;
 }
 
 function getCurrentSpherical() {
@@ -1167,7 +1183,6 @@ function applyScrubSeek(t) {
   controls.enableDamping = false;
   controls.update();
   controls.enableDamping = true;
-  updateOrbitZoom(sample.layer0, sample.layer1, sample.frac);
   updateProgressUI(clamped);
 
   if (video.seeking) {
@@ -1442,11 +1457,6 @@ function renderOnce() {
     controls.update();
   }
 
-  updateOrbitZoom(
-    commonUniforms.uLayer0.value,
-    commonUniforms.uLayer1.value,
-    commonUniforms.uLayerFrac.value,
-  );
   renderer.render(scene, camera);
 }
 
@@ -1496,6 +1506,9 @@ async function init() {
   commonUniforms.uZSky.value = zSky;
 
   camera.far = Math.max(1000.0, zSky * 2.5);
+  fixedTanHalfY = computeFixedTanHalfY();
+  window.__fovInfo = { base: baseTanHalfY, fixed: fixedTanHalfY };
+  camera.fov = 2 * Math.atan(fixedTanHalfY) * (180 / Math.PI);
   camera.updateProjectionMatrix();
 
   const invLut = new Uint16Array(65536);
@@ -1565,7 +1578,6 @@ async function init() {
     const pz = getPivotZ(sample.layer0, sample.layer1, sample.frac);
     controls.enabled = true;
     applyViewPreset(viewParam, pz);
-    updateOrbitZoom(sample.layer0, sample.layer1, sample.frac);
     syncHudLabel();
     updateProgressUI(targetTime);
     showHintOnce();

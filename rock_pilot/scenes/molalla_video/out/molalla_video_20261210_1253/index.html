@@ -1,0 +1,1604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>molalla</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #000;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  #hud {
+    position: fixed;
+    left: 50%;
+    bottom: 20px;
+    transform: translateX(-50%);
+    display: none;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: rgba(15, 18, 22, 0.72);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+    z-index: 10;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  #hud.visible {
+    display: flex;
+    align-items: center;
+  }
+  #hud button {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.08);
+    color: #f2f4f8;
+    font-size: 13px;
+    line-height: 1;
+    padding: 8px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  #hud button:hover {
+    background: rgba(255, 255, 255, 0.18);
+  }
+  #hud button:active {
+    background: rgba(255, 255, 255, 0.26);
+  }
+  #playerBar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 8;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 44px;
+    padding: 0 12px env(safe-area-inset-bottom, 0px);
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.58) 0%, rgba(0, 0, 0, 0.22) 65%, rgba(0, 0, 0, 0) 100%);
+    color: #fff;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    box-sizing: content-box;
+    touch-action: none;
+  }
+  #playerBar.hidden {
+    display: none;
+  }
+  #barPlayBtn {
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #barPlayBtn:hover {
+    background: rgba(255, 255, 255, 0.24);
+  }
+  #barPlayBtn:active {
+    background: rgba(255, 255, 255, 0.34);
+  }
+  #barPlayBtn svg {
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
+    display: block;
+    pointer-events: none;
+  }
+  #scrubTrack {
+    flex: 1 1 auto;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    touch-action: none;
+    position: relative;
+  }
+  #scrubRail {
+    position: relative;
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.28);
+    overflow: visible;
+    pointer-events: none;
+  }
+  #scrubFill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    border-radius: 999px;
+    background: #fff;
+  }
+  #scrubThumb {
+    position: absolute;
+    top: 50%;
+    left: 0%;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  }
+  #timeLabel {
+    flex: 0 0 auto;
+    font-size: 12px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.01em;
+    color: rgba(255, 255, 255, 0.92);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    white-space: nowrap;
+    min-width: 68px;
+    text-align: right;
+  }
+  #pauseHint {
+    position: fixed;
+    left: 50%;
+    bottom: calc(54px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    z-index: 8;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.48);
+    color: rgba(255, 255, 255, 0.94);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    font-size: 13px;
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  #pauseHint.visible {
+    opacity: 1;
+  }
+  #pauseHint.hidden {
+    display: none;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<video id="clipVideo" muted loop playsinline preload="auto" crossorigin="anonymous" style="display:none">
+  <source src="clip.mp4" type="video/mp4">
+  <source src="clip.webm" type="video/webm">
+</video>
+<div id="hud" role="toolbar" aria-label="Viewer controls">
+  <button id="btnPlayPause" type="button">Pause</button>
+  <button id="btnLeft" type="button">Left</button>
+  <button id="btnRight" type="button">Right</button>
+  <button id="btnClip" type="button">Clip view</button>
+</div>
+<div id="pauseHint" aria-live="polite">Drag to look around</div>
+<div id="playerBar" role="region" aria-label="Playback controls">
+  <button id="barPlayBtn" type="button" aria-label="Pause">
+    <svg id="iconPlay" viewBox="0 0 24 24" aria-hidden="true" style="display:none"><polygon points="7,4 20,12 7,20"/></svg>
+    <svg id="iconPause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+  </button>
+  <div id="scrubTrack" role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <div id="scrubRail">
+      <div id="scrubFill"></div>
+      <div id="scrubThumb"></div>
+    </div>
+  </div>
+  <div id="timeLabel">0:00 / 0:00</div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const META = {"width":1280,"height":720,"fps":30.0,"duration":10.0,"n_frames":60,"depth_fps":6.0,"times":[0.0,0.16666666666666666,0.3333333333333333,0.5,0.6666666666666666,0.8333333333333334,1.0,1.1666666666666667,1.3333333333333333,1.5,1.6666666666666667,1.8333333333333333,2.0,2.1666666666666665,2.3333333333333335,2.5,2.6666666666666665,2.8333333333333335,3.0,3.1666666666666665,3.3333333333333335,3.5,3.6666666666666665,3.8333333333333335,4.0,4.166666666666667,4.333333333333333,4.5,4.666666666666667,4.833333333333333,5.0,5.166666666666667,5.333333333333333,5.5,5.666666666666667,5.833333333333333,6.0,6.166666666666667,6.333333333333333,6.5,6.666666666666667,6.833333333333333,7.0,7.166666666666667,7.333333333333333,7.5,7.666666666666667,7.833333333333333,8.0,8.166666666666666,8.333333333333334,8.5,8.666666666666666,8.833333333333334,9.0,9.166666666666666,9.333333333333334,9.5,9.666666666666666,9.833333333333334],"grid_w":224,"grid_h":126,"inv_max":0.06989592500030994,"f_px":830.242769950096,"fov_x_deg":75.25430255571459,"pivot_z":[27.567140828062218,27.55505535829909,27.536999164581786,27.51188262931431,27.479155579778755,27.438817666861283,27.391115409723163,27.33601771520928,27.272804063042486,27.200170312656066,27.117027472235375,27.023808402888186,26.92370127469207,26.82307966483152,26.730629275373598,26.655187688908285,26.602959741078536,26.57514866109618,26.566954933001202,26.56833333152561,26.566170265707036,26.547063867786566,26.49989697471179,26.417673249670855,26.298425988765985,26.145253021638283,25.96564786514627,25.77027538395356,25.57133311034377,25.380699544025354,25.208186606309948,25.06030469763868,24.939827776716964,24.84607102324662,24.775542156746358,24.72272836552079,24.68103804971087,24.644042738098925,24.60689400817802,24.567425352577203,24.526402605032278,24.48674134080626,24.451989700999953,24.42461407844216,24.40465801416405,24.38919389286641,24.372780256743244,24.34882213457913,24.31138956948775,24.25684966246319,24.184756476182272,24.09781000837228,24.001122245698586,23.901168963862666,23.804706573206264,23.71776939173193,23.64480227128865,23.588054955496467,23.547425153441303,23.520848792644145],"background":[90,99,83]};
+const CONFIG = {"orbitDeg":5.0,"upDeg":2.0,"downDeg":1.0};
+
+window.__ready = false;
+
+function fail(err) {
+  const msg = err && err.message ? err.message : String(err);
+  if (!window.__error) {
+    window.__error = msg;
+  }
+  console.error('[vl_viewer]', msg);
+}
+
+window.addEventListener('error', (ev) => {
+  fail(ev.error || ev.message || 'Unhandled error');
+});
+window.addEventListener('unhandledrejection', (ev) => {
+  fail(ev.reason || 'Unhandled promise rejection');
+});
+
+const params = new URLSearchParams(window.location.search);
+const tParam = params.get('t');
+const hasTargetTime = tParam !== null && tParam !== '';
+const targetTime = hasTargetTime ? Number(tParam) : null;
+const viewParam = (params.get('view') || 'clip').toLowerCase();
+const hideUi = params.get('ui') === '0';
+
+const DEG2RAD = Math.PI / 180;
+const orbitRad = CONFIG.orbitDeg * DEG2RAD;
+const upRad = CONFIG.upDeg * DEG2RAD;
+const downRad = CONFIG.downDeg * DEG2RAD;
+
+const video = document.getElementById('clipVideo');
+const hud = document.getElementById('hud');
+const btnPlayPause = document.getElementById('btnPlayPause');
+const btnLeft = document.getElementById('btnLeft');
+const btnRight = document.getElementById('btnRight');
+const btnClip = document.getElementById('btnClip');
+const playerBar = document.getElementById('playerBar');
+const barPlayBtn = document.getElementById('barPlayBtn');
+const iconPlay = document.getElementById('iconPlay');
+const iconPause = document.getElementById('iconPause');
+const scrubTrack = document.getElementById('scrubTrack');
+const scrubFill = document.getElementById('scrubFill');
+const scrubThumb = document.getElementById('scrubThumb');
+const timeLabel = document.getElementById('timeLabel');
+const pauseHint = document.getElementById('pauseHint');
+
+if (hideUi) {
+  playerBar.classList.add('hidden');
+  pauseHint.classList.add('hidden');
+}
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  preserveDrawingBuffer: hasTargetTime,
+  powerPreference: 'high-performance',
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+renderer.toneMapping = THREE.NoToneMapping;
+renderer.toneMappingExposure = 1.0;
+
+const bg = Array.isArray(META.background) && META.background.length >= 3
+  ? META.background
+  : [0, 0, 0];
+const bgScale = Math.max(bg[0], bg[1], bg[2]) > 1 ? 1 / 255 : 1;
+const bgColor = new THREE.Color(
+  bg[0] * bgScale,
+  bg[1] * bgScale,
+  bg[2] * bgScale,
+);
+renderer.setClearColor(bgColor, 1);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+
+const clipW = META.width;
+const clipH = META.height;
+const halfW = (clipW - 1) * 0.5;
+const halfH = (clipH - 1) * 0.5;
+const focalPx = META.f_px;
+
+const nearPlane = Math.max(0.01, Math.min(0.1, 0.2 / Math.max(META.inv_max, 0.01)));
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, nearPlane, 2000);
+camera.position.set(0, 0, 0);
+camera.up.set(0, 1, 0);
+
+let baseTanHalfY = halfH / focalPx;
+let fixedTanHalfY = baseTanHalfY;
+window.__fovInfo = { base: baseTanHalfY, fixed: fixedTanHalfY };
+
+function setCameraTanHalfY(tanHalfY) {
+  const newFov = 2 * Math.atan(tanHalfY) * (180 / Math.PI);
+  if (Math.abs(newFov - camera.fov) > 1e-6) {
+    camera.fov = newFov;
+    camera.updateProjectionMatrix();
+  }
+}
+
+function updateCameraProjection() {
+  const w = Math.max(1, window.innerWidth);
+  const h = Math.max(1, window.innerHeight);
+  const aspect = w / h;
+  baseTanHalfY = Math.min(halfH / focalPx, (halfW / focalPx) / aspect);
+  camera.aspect = aspect;
+  if (borderVerts && borderDepthU16 && borderFarU16) {
+    fixedTanHalfY = computeFixedTanHalfY();
+  } else {
+    fixedTanHalfY = baseTanHalfY;
+  }
+  window.__fovInfo = { base: baseTanHalfY, fixed: fixedTanHalfY };
+  camera.fov = 2 * Math.atan(fixedTanHalfY) * (180 / Math.PI);
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+}
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enablePan = false;
+controls.enableZoom = false;
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.rotateSpeed = 0.35;
+controls.minAzimuthAngle = -orbitRad;
+controls.maxAzimuthAngle = orbitRad;
+controls.minPolarAngle = Math.PI * 0.5 - upRad;
+controls.maxPolarAngle = Math.PI * 0.5 + downRad;
+controls.enabled = true;
+
+const videoTex = new THREE.VideoTexture(video);
+videoTex.colorSpace = THREE.NoColorSpace;
+videoTex.minFilter = THREE.LinearFilter;
+videoTex.magFilter = THREE.LinearFilter;
+videoTex.generateMipmaps = false;
+
+let mediaTime = 0;
+let hasMediaTime = false;
+if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
+  const onVideoFrame = (_now, metadata) => {
+    mediaTime = metadata.mediaTime;
+    hasMediaTime = true;
+    video.requestVideoFrameCallback(onVideoFrame);
+  };
+  video.requestVideoFrameCallback(onVideoFrame);
+}
+video.addEventListener('seeking', () => {
+  hasMediaTime = false;
+});
+
+function getClipDuration() {
+  if (Number.isFinite(META.duration) && META.duration > 0) return META.duration;
+  if (Number.isFinite(video.duration) && video.duration > 0) return video.duration;
+  return 0;
+}
+
+function formatTime(sec) {
+  const s = Math.max(0, Math.floor(Number.isFinite(sec) ? sec : 0));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}:${rem < 10 ? '0' : ''}${rem}`;
+}
+
+let lastTimeText = '';
+function updateProgressUI(t) {
+  if (hideUi) return;
+  const dur = getClipDuration();
+  const clamped = dur > 0 ? Math.max(0, Math.min(dur, t)) : 0;
+  const pct = dur > 0 ? (clamped / dur) * 100 : 0;
+  const pctStr = `${pct.toFixed(3)}%`;
+  scrubFill.style.width = pctStr;
+  scrubThumb.style.left = pctStr;
+  scrubTrack.setAttribute('aria-valuenow', String(Math.round(pct)));
+  const totalSec = Math.round(dur);
+  const curSec = Math.min(totalSec, Math.floor(clamped));
+  const text = `${formatTime(curSec)} / ${formatTime(totalSec)}`;
+  if (text !== lastTimeText) {
+    lastTimeText = text;
+    timeLabel.textContent = text;
+  }
+}
+
+let hintShown = false;
+let pauseHintTimer = null;
+function showHintOnce() {
+  if (hideUi || hintShown) return;
+  hintShown = true;
+  if (pauseHintTimer !== null) {
+    clearTimeout(pauseHintTimer);
+    pauseHintTimer = null;
+  }
+  pauseHint.classList.add('visible');
+  pauseHintTimer = window.setTimeout(() => {
+    pauseHint.classList.remove('visible');
+    pauseHintTimer = null;
+  }, 3000);
+}
+
+function getClipTime() {
+  if (hasTargetTime && Number.isFinite(targetTime) && video.paused) {
+    return hasMediaTime ? mediaTime : video.currentTime;
+  }
+  return hasMediaTime ? mediaTime : video.currentTime;
+}
+
+function getFrameSample(t) {
+  const maxFrame = Math.max(0, META.n_frames - 1);
+  const p = Math.max(0, Math.min(maxFrame, t * META.depth_fps));
+  const layer0 = Math.floor(p);
+  const layer1 = Math.min(maxFrame, layer0 + 1);
+  const frac = p - layer0;
+  return { layer0, layer1, frac };
+}
+
+let fallbackPivotZ = null;
+
+function getPivotZ(layer0, layer1, frac) {
+  const arr = META.pivot_z;
+  if (Array.isArray(arr) && arr.length > 0) {
+    const p0 = Number(arr[Math.min(layer0, arr.length - 1)]);
+    const p1 = Number(arr[Math.min(layer1, arr.length - 1)]);
+    if (Number.isFinite(p0) && Number.isFinite(p1) && p0 > 0 && p1 > 0) {
+      return Math.max(0.1, p0 * (1 - frac) + p1 * frac);
+    }
+  }
+  if (fallbackPivotZ && fallbackPivotZ.length > 0) {
+    const p0 = fallbackPivotZ[Math.min(layer0, fallbackPivotZ.length - 1)];
+    const p1 = fallbackPivotZ[Math.min(layer1, fallbackPivotZ.length - 1)];
+    return Math.max(0.1, p0 * (1 - frac) + p1 * frac);
+  }
+  return Math.max(0.1, Number(arr) || 5.0);
+}
+
+const commonUniforms = {
+  uVideo: { value: videoTex },
+  uDepthTex: { value: null },
+  uFarTex: { value: null },
+  uFillTex: { value: null },
+  uLayer0: { value: 0 },
+  uLayer1: { value: 0 },
+  uLayerFrac: { value: 0 },
+  uGridW: { value: META.grid_w },
+  uGridH: { value: META.grid_h },
+  uClipW: { value: clipW },
+  uClipH: { value: clipH },
+  uFocalPx: { value: focalPx },
+  uZSky: { value: 1000.0 },
+};
+
+const FRAG_SHADER = `
+uniform sampler2D uVideo;
+in vec2 vUv;
+void main() {
+  gl_FragColor = vec4(texture(uVideo, vUv).rgb, 1.0);
+}
+`;
+
+const VERT_COMMON = `
+precision highp sampler2DArray;
+uniform sampler2DArray uDepthTex;
+uniform int uLayer0;
+uniform int uLayer1;
+uniform float uLayerFrac;
+uniform float uGridW;
+uniform float uGridH;
+uniform float uClipW;
+uniform float uClipH;
+uniform float uFocalPx;
+uniform float uZSky;
+
+float sampleArray(sampler2DArray tex, vec2 g) {
+  vec2 uv = (g + 0.5) / vec2(uGridW, uGridH);
+  float d0 = texture(tex, vec3(uv, float(uLayer0))).r;
+  float d1 = texture(tex, vec3(uv, float(uLayer1))).r;
+  return mix(d0, d1, uLayerFrac);
+}
+
+vec3 rayPos(vec2 g, float inv) {
+  float z = 1.0 / max(inv, 1.0 / uZSky);
+  vec2 uv01 = g / vec2(uGridW - 1.0, uGridH - 1.0);
+  float u = uv01.x * (uClipW - 1.0);
+  float v = uv01.y * (uClipH - 1.0);
+  float cx = (uClipW - 1.0) * 0.5;
+  float cy = (uClipH - 1.0) * 0.5;
+  return vec3(
+    (u - cx) / uFocalPx * z,
+    -(v - cy) / uFocalPx * z,
+    -z
+  );
+}
+`;
+
+const VERT_FRONT = VERT_COMMON + `
+in vec2 aGrid;
+in vec2 aCell;
+out vec2 vUv;
+
+void main() {
+  float invFloor = 1.0 / uZSky;
+  float e00 = max(sampleArray(uDepthTex, aCell + vec2(0.0, 0.0)), invFloor);
+  float e10 = max(sampleArray(uDepthTex, aCell + vec2(1.0, 0.0)), invFloor);
+  float e01 = max(sampleArray(uDepthTex, aCell + vec2(0.0, 1.0)), invFloor);
+  float e11 = max(sampleArray(uDepthTex, aCell + vec2(1.0, 1.0)), invFloor);
+
+  float eMax = max(max(e00, e10), max(e01, e11));
+  float eMin = min(min(e00, e10), min(e01, e11));
+
+  float useInv = (eMax <= eMin * 1.06)
+    ? max(sampleArray(uDepthTex, aGrid), invFloor)
+    : eMax;
+
+  vec3 pos = rayPos(aGrid, useInv);
+  vUv = vec2(aGrid.x / (uGridW - 1.0), 1.0 - aGrid.y / (uGridH - 1.0));
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+}
+`;
+
+const VERT_FAR_SEAM = VERT_COMMON + `
+in vec2 aGrid;
+in vec2 aCell;
+out vec2 vUv;
+
+void main() {
+  float invFloor = 1.0 / uZSky;
+  float e00 = max(sampleArray(uDepthTex, aCell + vec2(0.0, 0.0)), invFloor);
+  float e10 = max(sampleArray(uDepthTex, aCell + vec2(1.0, 0.0)), invFloor);
+  float e01 = max(sampleArray(uDepthTex, aCell + vec2(0.0, 1.0)), invFloor);
+  float e11 = max(sampleArray(uDepthTex, aCell + vec2(1.0, 1.0)), invFloor);
+
+  float eMax = max(max(e00, e10), max(e01, e11));
+  float eMin = min(min(e00, e10), min(e01, e11));
+
+  vUv = vec2(aGrid.x / (uGridW - 1.0), 1.0 - aGrid.y / (uGridH - 1.0));
+  if (eMax <= eMin * 1.06) {
+    gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+    return;
+  }
+
+  vec3 pos = rayPos(aGrid, eMin);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+}
+`;
+
+const VERT_BACKING = `
+precision highp sampler2DArray;
+uniform sampler2DArray uFarTex;
+uniform sampler2DArray uFillTex;
+uniform int uLayer0;
+uniform int uLayer1;
+uniform float uLayerFrac;
+uniform float uGridW;
+uniform float uGridH;
+uniform float uClipW;
+uniform float uClipH;
+uniform float uFocalPx;
+uniform float uZSky;
+
+in vec2 aGrid;
+out vec2 vUv;
+
+float sampleArray(sampler2DArray tex, vec2 g) {
+  vec2 uv = (g + 0.5) / vec2(uGridW, uGridH);
+  float d0 = texture(tex, vec3(uv, float(uLayer0))).r;
+  float d1 = texture(tex, vec3(uv, float(uLayer1))).r;
+  return mix(d0, d1, uLayerFrac);
+}
+
+vec3 rayPos(vec2 g, float inv) {
+  float z = 1.0 / max(inv, 1.0 / uZSky);
+  vec2 uv01 = g / vec2(uGridW - 1.0, uGridH - 1.0);
+  float u = uv01.x * (uClipW - 1.0);
+  float v = uv01.y * (uClipH - 1.0);
+  float cx = (uClipW - 1.0) * 0.5;
+  float cy = (uClipH - 1.0) * 0.5;
+  return vec3(
+    (u - cx) / uFocalPx * z,
+    -(v - cy) / uFocalPx * z,
+    -z
+  );
+}
+
+void main() {
+  float farInv = sampleArray(uFarTex, aGrid);
+  vec3 pos = rayPos(aGrid, farInv) * 1.002;
+
+  int fillLayer = (uLayerFrac < 0.5) ? uLayer0 : uLayer1;
+  vec2 texUv = (aGrid + 0.5) / vec2(uGridW, uGridH);
+  vec2 fillOff = texture(uFillTex, vec3(texUv, float(fillLayer))).rg;
+  vec2 sampleGrid = aGrid + fillOff;
+  vUv = vec2(
+    clamp(sampleGrid.x / (uGridW - 1.0), 0.0, 1.0),
+    clamp(1.0 - sampleGrid.y / (uGridH - 1.0), 0.0, 1.0)
+  );
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+}
+`;
+
+// Border ring smoothing and constant worst-case orbit framing
+let borderVerts = null;
+let borderDepthU16 = null;
+let borderFarU16 = null;
+let frameStride = META.grid_w * META.grid_h;
+
+function buildBorderRing(gridW, gridH) {
+  const verts = [];
+  const pushVert = (i, j) => {
+    const u = (i / (gridW - 1)) * (clipW - 1);
+    const v = (j / (gridH - 1)) * (clipH - 1);
+    const side =
+      (i === 0 ? 1 : 0) |
+      (i === gridW - 1 ? 2 : 0) |
+      (j === 0 ? 4 : 0) |
+      (j === gridH - 1 ? 8 : 0);
+    verts.push({
+      idx: j * gridW + i,
+      rx: (u - halfW) / focalPx,
+      ry: -(v - halfH) / focalPx,
+      side,
+    });
+  };
+  for (let i = 0; i < gridW; i++) pushVert(i, 0);
+  for (let j = 1; j < gridH; j++) pushVert(gridW - 1, j);
+  for (let i = gridW - 2; i >= 0; i--) pushVert(i, gridH - 1);
+  for (let j = gridH - 2; j >= 1; j--) pushVert(0, j);
+  return verts;
+}
+
+function smoothClosedArray(src, radius, passes) {
+  const n = src.length;
+  let cur = Float64Array.from(src);
+  let nxt = new Float64Array(n);
+  const win = 2 * radius + 1;
+  for (let p = 0; p < passes; p++) {
+    let sum = 0;
+    for (let k = -radius; k <= radius; k++) {
+      sum += cur[((k % n) + n) % n];
+    }
+    for (let i = 0; i < n; i++) {
+      nxt[i] = sum / win;
+      const outIdx = (((i - radius) % n) + n) % n;
+      const inIdx = (i + radius + 1) % n;
+      sum += cur[inIdx] - cur[outIdx];
+    }
+    const tmp = cur;
+    cur = nxt;
+    nxt = tmp;
+  }
+  return cur;
+}
+
+function smoothBorderDepths(depthU16, farU16, verts, nFrames, gridW, gridH) {
+  const ringLen = verts.length;
+  const radius = Math.max(4, Math.min(12, Math.round(Math.min(gridW, gridH) * 0.08)));
+  const dRing = new Float64Array(ringLen);
+  const fRing = new Float64Array(ringLen);
+  const stride = gridW * gridH;
+
+  for (let f = 0; f < nFrames; f++) {
+    const base = f * stride;
+    const pz = getPivotZ(f, f, 0);
+    const maxBorderU16 = META.inv_max > 0
+      ? Math.min(65535, Math.round((3.0 / Math.max(pz, 0.1)) / META.inv_max * 65535))
+      : 65535;
+
+    for (let k = 0; k < ringLen; k++) {
+      const idx = base + verts[k].idx;
+      dRing[k] = depthU16[idx];
+      fRing[k] = farU16[idx];
+    }
+    const dSmooth = smoothClosedArray(dRing, radius, 3);
+    const fSmooth = smoothClosedArray(fRing, radius, 3);
+    for (let k = 0; k < ringLen; k++) {
+      const idx = base + verts[k].idx;
+      const dVal = Math.max(0, Math.min(maxBorderU16, Math.round(dSmooth[k])));
+      const fVal = Math.max(0, Math.min(dVal, Math.round(fSmooth[k])));
+      depthU16[idx] = dVal;
+      farU16[idx] = fVal;
+    }
+  }
+}
+
+const _camFwd = new THREE.Vector3();
+const _camRight = new THREE.Vector3();
+const _camUp = new THREE.Vector3();
+const _worldUp = new THREE.Vector3(0, 1, 0);
+
+function computeFixedTanHalfY() {
+  if (!borderVerts || !borderDepthU16 || !borderFarU16) {
+    return baseTanHalfY;
+  }
+
+  const phiUp = Math.PI * 0.5 - upRad;
+  const phiMid = Math.PI * 0.5;
+  const phiDown = Math.PI * 0.5 + downRad;
+
+  const poseAngles = [
+    [-orbitRad, phiUp],
+    [orbitRad, phiUp],
+    [-orbitRad, phiDown],
+    [orbitRad, phiDown],
+    [0, phiUp],
+    [0, phiDown],
+    [-orbitRad, phiMid],
+    [orbitRad, phiMid],
+  ];
+
+  const poses = poseAngles.map(([theta, phi]) => {
+    const sinPhi = Math.sin(phi);
+    const ox = sinPhi * Math.sin(theta);
+    const oy = Math.cos(phi);
+    const oz = sinPhi * Math.cos(theta);
+    _camFwd.set(-ox, -oy, -oz).normalize();
+    _camRight.crossVectors(_camFwd, _worldUp).normalize();
+    _camUp.crossVectors(_camRight, _camFwd);
+    return {
+      ox, oy, oz,
+      fx: _camFwd.x, fy: _camFwd.y, fz: _camFwd.z,
+      rxC: _camRight.x, ryC: _camRight.y, rzC: _camRight.z,
+      uxC: _camUp.x, uyC: _camUp.y, uzC: _camUp.z,
+    };
+  });
+
+  const verts = borderVerts;
+  const nFrames = META.n_frames;
+  const step = (verts.length * nFrames * poses.length > 500000) ? 2 : 1;
+  const invScale = META.inv_max / 65535.0;
+  const invFloor = 1.0 / commonUniforms.uZSky.value;
+  const margin = 1.015;
+  const aspect = camera.aspect;
+
+  let worstTanHalfY = baseTanHalfY;
+
+  for (let f = 0; f < nFrames; f++) {
+    const pivotZ = getPivotZ(f, f, 0);
+    const base = f * frameStride;
+
+    for (let p = 0; p < poses.length; p++) {
+      const pose = poses[p];
+      const px = pose.ox * pivotZ;
+      const py = pose.oy * pivotZ;
+      const pz = -pivotZ + pose.oz * pivotZ;
+      const fx = pose.fx, fy = pose.fy, fz = pose.fz;
+      const rxC = pose.rxC, ryC = pose.ryC, rzC = pose.rzC;
+      const uxC = pose.uxC, uyC = pose.uyC, uzC = pose.uzC;
+
+      let minLeft = Infinity;
+      let minRight = Infinity;
+      let minTop = Infinity;
+      let minBottom = Infinity;
+
+      for (let k = 0; k < verts.length; k += step) {
+        const bv = verts[k];
+        const idx = base + bv.idx;
+        const dInv = borderDepthU16[idx] * invScale;
+        const fInv = borderFarU16[idx] * invScale;
+        const zFront = 1.0 / Math.max(dInv, invFloor);
+        const zBack = 1.002 / Math.max(fInv, invFloor);
+        const side = bv.side;
+
+        for (let pass = 0; pass < 2; pass++) {
+          const z = pass === 0 ? zFront : zBack;
+          const vx = bv.rx * z - px;
+          const vy = bv.ry * z - py;
+          const vz = -z - pz;
+          const d = vx * fx + vy * fy + vz * fz;
+          if (d <= 1e-4) continue;
+          const nx = (vx * rxC + vy * ryC + vz * rzC) / d;
+          const ny = (vx * uxC + vy * uyC + vz * uzC) / d;
+          if (side & 1) {
+            if (-nx < minLeft) minLeft = -nx;
+          }
+          if (side & 2) {
+            if (nx < minRight) minRight = nx;
+          }
+          if (side & 4) {
+            if (ny < minTop) minTop = ny;
+          }
+          if (side & 8) {
+            if (-ny < minBottom) minBottom = -ny;
+          }
+        }
+      }
+
+      const availX = Math.min(minLeft, minRight);
+      const availY = Math.min(minTop, minBottom);
+      if (Number.isFinite(availX) && availX > 0) {
+        worstTanHalfY = Math.min(worstTanHalfY, (availX / margin) / aspect);
+      }
+      if (Number.isFinite(availY) && availY > 0) {
+        worstTanHalfY = Math.min(worstTanHalfY, availY / margin);
+      }
+    }
+  }
+
+  return Math.max(baseTanHalfY * 0.45, Math.min(baseTanHalfY, worstTanHalfY));
+}
+
+updateCameraProjection();
+
+function buildCellGeometry(gridW, gridH) {
+  const cellsX = gridW - 1;
+  const cellsY = gridH - 1;
+  const nVerts = cellsX * cellsY * 6;
+  const positions = new Float32Array(nVerts * 3);
+  const aGrid = new Float32Array(nVerts * 2);
+  const aCell = new Float32Array(nVerts * 2);
+
+  let p = 0;
+  let g = 0;
+  let c = 0;
+  for (let cj = 0; cj < cellsY; cj++) {
+    for (let ci = 0; ci < cellsX; ci++) {
+      const verts = [
+        [ci, cj],
+        [ci, cj + 1],
+        [ci + 1, cj],
+        [ci + 1, cj],
+        [ci, cj + 1],
+        [ci + 1, cj + 1],
+      ];
+      for (let k = 0; k < 6; k++) {
+        const vx = verts[k][0];
+        const vy = verts[k][1];
+        positions[p++] = vx;
+        positions[p++] = vy;
+        positions[p++] = 0;
+        aGrid[g++] = vx;
+        aGrid[g++] = vy;
+        aCell[c++] = ci;
+        aCell[c++] = cj;
+      }
+    }
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geom.setAttribute('aGrid', new THREE.BufferAttribute(aGrid, 2));
+  geom.setAttribute('aCell', new THREE.BufferAttribute(aCell, 2));
+  return geom;
+}
+
+function buildBackingGeometry(gridW, gridH) {
+  const nVerts = gridW * gridH;
+  const positions = new Float32Array(nVerts * 3);
+  const aGrid = new Float32Array(nVerts * 2);
+
+  let p = 0;
+  let g = 0;
+  for (let j = 0; j < gridH; j++) {
+    for (let i = 0; i < gridW; i++) {
+      positions[p++] = i;
+      positions[p++] = j;
+      positions[p++] = 0;
+      aGrid[g++] = i;
+      aGrid[g++] = j;
+    }
+  }
+
+  const cellsX = gridW - 1;
+  const cellsY = gridH - 1;
+  const indices = nVerts > 65535
+    ? new Uint32Array(cellsX * cellsY * 6)
+    : new Uint16Array(cellsX * cellsY * 6);
+
+  let idx = 0;
+  for (let j = 0; j < cellsY; j++) {
+    for (let i = 0; i < cellsX; i++) {
+      const v00 = j * gridW + i;
+      const v10 = v00 + 1;
+      const v01 = v00 + gridW;
+      const v11 = v01 + 1;
+      indices[idx++] = v00;
+      indices[idx++] = v01;
+      indices[idx++] = v10;
+      indices[idx++] = v10;
+      indices[idx++] = v01;
+      indices[idx++] = v11;
+    }
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geom.setAttribute('aGrid', new THREE.BufferAttribute(aGrid, 2));
+  geom.setIndex(new THREE.BufferAttribute(indices, 1));
+  return geom;
+}
+
+async function fetchBinary(url) {
+  const resp = await fetch(url);
+  if (!resp.ok) {
+    throw new Error(`Failed to fetch ${url}: HTTP ${resp.status}`);
+  }
+  return resp.arrayBuffer();
+}
+
+function makeDepthArrayTexture(uint16Arr, lut, gridW, gridH, nFrames) {
+  const halfArr = new Uint16Array(uint16Arr.length);
+  for (let i = 0; i < uint16Arr.length; i++) {
+    halfArr[i] = lut[uint16Arr[i]];
+  }
+  const tex = new THREE.DataArrayTexture(halfArr, gridW, gridH, nFrames);
+  tex.format = THREE.RedFormat;
+  tex.type = THREE.HalfFloatType;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function makeFillArrayTexture(int8Arr, gridW, gridH, nFrames) {
+  const halfLut = new Uint16Array(256);
+  for (let i = -128; i <= 127; i++) {
+    halfLut[i + 128] = THREE.DataUtils.toHalfFloat(i);
+  }
+  const halfArr = new Uint16Array(int8Arr.length);
+  for (let i = 0; i < int8Arr.length; i++) {
+    halfArr[i] = halfLut[int8Arr[i] + 128];
+  }
+  const tex = new THREE.DataArrayTexture(halfArr, gridW, gridH, nFrames);
+  tex.format = THREE.RGFormat;
+  tex.type = THREE.HalfFloatType;
+  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.NearestFilter;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function computeMedianPivotZ(depthU16, nFrames, stride) {
+  const pivots = new Float64Array(nFrames);
+  const invScale = META.inv_max / 65535.0;
+  for (let f = 0; f < nFrames; f++) {
+    const base = f * stride;
+    const vals = [];
+    for (let i = 0; i < stride; i++) {
+      const v = depthU16[base + i];
+      if (v > 0) vals.push(v);
+    }
+    if (vals.length === 0) {
+      pivots[f] = 5.0;
+    } else {
+      vals.sort((a, b) => a - b);
+      const medInv = vals[vals.length >> 1] * invScale;
+      pivots[f] = medInv > 1e-6 ? 1.0 / medInv : 5.0;
+    }
+  }
+  return pivots;
+}
+
+// Playback, camera, and ease state
+let isPlaying = false;
+let currentPivotZ = getPivotZ(0, 0, 0);
+let easeState = null;
+
+const _pivotOffset = new THREE.Vector3();
+
+function setClipViewPose(pivotZ) {
+  currentPivotZ = Math.max(0.1, pivotZ);
+  controls.target.set(0, 0, -currentPivotZ);
+  controls.minDistance = currentPivotZ;
+  controls.maxDistance = currentPivotZ;
+  camera.position.set(0, 0, 0);
+  camera.lookAt(0, 0, -currentPivotZ);
+}
+
+function setSphericalPose(theta, phi, radius, pivotZ) {
+  currentPivotZ = Math.max(0.1, pivotZ);
+  controls.target.set(0, 0, -currentPivotZ);
+  controls.minDistance = currentPivotZ;
+  controls.maxDistance = currentPivotZ;
+  const sph = new THREE.Spherical(radius, phi, theta);
+  const offset = new THREE.Vector3().setFromSpherical(sph);
+  camera.position.copy(controls.target).add(offset);
+  camera.lookAt(controls.target);
+}
+
+function updatePivot(newPz) {
+  const safeNew = Math.max(0.1, newPz);
+  if (Math.abs(safeNew - currentPivotZ) > 1e-7) {
+    const scale = currentPivotZ > 1e-6 ? safeNew / currentPivotZ : 1.0;
+    _pivotOffset.copy(camera.position).sub(controls.target).multiplyScalar(scale);
+    controls.target.set(0, 0, -safeNew);
+    camera.position.copy(controls.target).add(_pivotOffset);
+    currentPivotZ = safeNew;
+  } else {
+    controls.target.set(0, 0, -safeNew);
+    currentPivotZ = safeNew;
+  }
+  controls.minDistance = safeNew;
+  controls.maxDistance = safeNew;
+}
+
+function getCurrentSpherical() {
+  const offset = camera.position.clone().sub(controls.target);
+  return new THREE.Spherical().setFromVector3(offset);
+}
+
+function easeInOutCubic(x) {
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
+
+function startEase(toTheta, toPhi, toRelRadius, durationSec, onComplete = null) {
+  controls.enableDamping = false;
+  controls.update();
+  controls.enableDamping = true;
+  const from = getCurrentSpherical();
+  const fromRelRadius = currentPivotZ > 1e-6 ? from.radius / currentPivotZ : 1.0;
+  easeState = {
+    startTime: performance.now(),
+    durationMs: durationSec * 1000,
+    fromTheta: from.theta,
+    fromPhi: from.phi,
+    fromRelRadius,
+    toTheta,
+    toPhi,
+    toRelRadius,
+    onComplete,
+  };
+}
+
+function easeToClipView(durationSec = 0.6) {
+  startEase(0, Math.PI * 0.5, 1.0, durationSec);
+}
+
+function syncHudLabel() {
+  btnPlayPause.textContent = isPlaying ? 'Pause' : 'Play';
+  iconPlay.style.display = isPlaying ? 'none' : 'block';
+  iconPause.style.display = isPlaying ? 'block' : 'none';
+  barPlayBtn.setAttribute('aria-label', isPlaying ? 'Pause' : 'Play');
+}
+
+function pausePlayback() {
+  if (!isPlaying) return;
+  video.pause();
+  isPlaying = false;
+  syncHudLabel();
+}
+
+function resumePlayback() {
+  if (isPlaying) return;
+  pendingScrubTime = null;
+  isPlaying = true;
+  syncHudLabel();
+  video.play().catch((err) => fail(err));
+}
+
+function togglePlayPause() {
+  if (isPlaying) {
+    pausePlayback();
+  } else {
+    resumePlayback();
+  }
+}
+
+function applyViewPreset(name, pivotZ) {
+  let theta = 0;
+  let phi = Math.PI * 0.5;
+  switch (name) {
+    case 'halfleft':
+      theta = -0.5 * orbitRad;
+      break;
+    case 'left':
+      theta = -orbitRad;
+      break;
+    case 'halfright':
+      theta = 0.5 * orbitRad;
+      break;
+    case 'right':
+      theta = orbitRad;
+      break;
+    case 'high':
+      phi = Math.PI * 0.5 - upRad;
+      break;
+    case 'clip':
+    default:
+      theta = 0;
+      phi = Math.PI * 0.5;
+      break;
+  }
+  setSphericalPose(theta, phi, pivotZ, pivotZ);
+  controls.enableDamping = false;
+  controls.update();
+  controls.enableDamping = true;
+}
+
+controls.addEventListener('start', () => {
+  if (easeState) {
+    easeState = null;
+  }
+});
+
+// Prevent bar interactions from bubbling to the scene or starting an orbit
+for (const evName of [
+  'pointerdown', 'pointermove', 'pointerup', 'pointercancel',
+  'mousedown', 'mousemove', 'mouseup',
+  'touchstart', 'touchmove', 'touchend', 'touchcancel',
+  'click', 'wheel',
+]) {
+  playerBar.addEventListener(evName, (ev) => {
+    ev.stopPropagation();
+  });
+}
+
+barPlayBtn.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  togglePlayPause();
+});
+
+let isScrubbing = false;
+let scrubPointerId = null;
+let scrubDisplayTime = null;
+let pendingScrubTime = null;
+
+video.addEventListener('seeked', () => {
+  videoTex.needsUpdate = true;
+  if (pendingScrubTime !== null) {
+    const nextT = pendingScrubTime;
+    pendingScrubTime = null;
+    if (Math.abs(video.currentTime - nextT) > 1e-4) {
+      hasMediaTime = false;
+      video.currentTime = nextT;
+    }
+  }
+});
+
+function scrubTimeFromClientX(clientX) {
+  const rect = scrubTrack.getBoundingClientRect();
+  const dur = getClipDuration();
+  if (rect.width <= 0 || dur <= 0) return 0;
+  const frac = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+  return frac * dur;
+}
+
+function applyScrubSeek(t) {
+  const dur = getClipDuration();
+  const clamped = Math.max(0, Math.min(dur, t));
+  scrubDisplayTime = clamped;
+  const sample = updateDepthUniforms(clamped);
+  const pz = getPivotZ(sample.layer0, sample.layer1, sample.frac);
+  updatePivot(pz);
+  controls.enableDamping = false;
+  controls.update();
+  controls.enableDamping = true;
+  updateProgressUI(clamped);
+
+  if (video.seeking) {
+    pendingScrubTime = clamped;
+  } else {
+    pendingScrubTime = null;
+    hasMediaTime = false;
+    if (Math.abs(video.currentTime - clamped) > 1e-4) {
+      video.currentTime = clamped;
+    }
+  }
+}
+
+scrubTrack.addEventListener('pointerdown', (ev) => {
+  if (ev.button !== 0 && ev.pointerType === 'mouse') return;
+  if (isScrubbing) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  isScrubbing = true;
+  scrubPointerId = ev.pointerId;
+  try {
+    scrubTrack.setPointerCapture(ev.pointerId);
+  } catch (_) {}
+  if (isPlaying) {
+    pausePlayback();
+  }
+  applyScrubSeek(scrubTimeFromClientX(ev.clientX));
+});
+
+scrubTrack.addEventListener('pointermove', (ev) => {
+  if (!isScrubbing || ev.pointerId !== scrubPointerId) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  applyScrubSeek(scrubTimeFromClientX(ev.clientX));
+});
+
+function endScrub(ev) {
+  if (!isScrubbing || ev.pointerId !== scrubPointerId) return;
+  ev.stopPropagation();
+  isScrubbing = false;
+  scrubPointerId = null;
+  if (scrubTrack.hasPointerCapture && scrubTrack.hasPointerCapture(ev.pointerId)) {
+    try {
+      scrubTrack.releasePointerCapture(ev.pointerId);
+    } catch (_) {}
+  }
+  if (ev.type === 'pointerup') {
+    applyScrubSeek(scrubTimeFromClientX(ev.clientX));
+  }
+  scrubDisplayTime = null;
+}
+
+scrubTrack.addEventListener('pointerup', endScrub);
+scrubTrack.addEventListener('pointercancel', endScrub);
+scrubTrack.addEventListener('lostpointercapture', endScrub);
+
+// Single tap/click (< 6px, < 300ms) toggles play/pause; double tap/click eases to clip view
+const TAP_MAX_DIST = 6;
+const TAP_MAX_MS = 300;
+const DOUBLE_TAP_MS = 280;
+const DOUBLE_TAP_DIST = 30;
+
+const activePointers = new Set();
+let pointerDownInfo = null;
+let lastTapInfo = null;
+let singleTapTimer = null;
+
+function cancelPendingTap() {
+  if (singleTapTimer !== null) {
+    clearTimeout(singleTapTimer);
+    singleTapTimer = null;
+  }
+  lastTapInfo = null;
+}
+
+renderer.domElement.addEventListener('pointerdown', (ev) => {
+  if (isScrubbing) return;
+  if (ev.button !== 0 && ev.pointerType === 'mouse') return;
+  activePointers.add(ev.pointerId);
+  if (activePointers.size > 1) {
+    pointerDownInfo = null;
+    cancelPendingTap();
+    return;
+  }
+  pointerDownInfo = {
+    pointerId: ev.pointerId,
+    x: ev.clientX,
+    y: ev.clientY,
+    time: performance.now(),
+  };
+});
+
+renderer.domElement.addEventListener('pointermove', (ev) => {
+  if (!pointerDownInfo || ev.pointerId !== pointerDownInfo.pointerId) return;
+  if (Math.hypot(ev.clientX - pointerDownInfo.x, ev.clientY - pointerDownInfo.y) >= TAP_MAX_DIST) {
+    pointerDownInfo = null;
+    cancelPendingTap();
+  }
+});
+
+renderer.domElement.addEventListener('pointerup', (ev) => {
+  activePointers.delete(ev.pointerId);
+  if (!pointerDownInfo || ev.pointerId !== pointerDownInfo.pointerId) return;
+  const info = pointerDownInfo;
+  pointerDownInfo = null;
+
+  const now = performance.now();
+  const dist = Math.hypot(ev.clientX - info.x, ev.clientY - info.y);
+  const elapsed = now - info.time;
+  if (dist >= TAP_MAX_DIST || elapsed >= TAP_MAX_MS) {
+    cancelPendingTap();
+    return;
+  }
+
+  if (
+    lastTapInfo &&
+    (now - lastTapInfo.time) <= DOUBLE_TAP_MS &&
+    Math.hypot(ev.clientX - lastTapInfo.x, ev.clientY - lastTapInfo.y) <= DOUBLE_TAP_DIST
+  ) {
+    cancelPendingTap();
+    easeToClipView(0.6);
+    return;
+  }
+
+  cancelPendingTap();
+  lastTapInfo = { x: ev.clientX, y: ev.clientY, time: now };
+  singleTapTimer = window.setTimeout(() => {
+    singleTapTimer = null;
+    lastTapInfo = null;
+    togglePlayPause();
+  }, DOUBLE_TAP_MS);
+});
+
+renderer.domElement.addEventListener('pointercancel', (ev) => {
+  activePointers.delete(ev.pointerId);
+  if (pointerDownInfo && ev.pointerId === pointerDownInfo.pointerId) {
+    pointerDownInfo = null;
+  }
+  cancelPendingTap();
+});
+
+window.addEventListener('keydown', (ev) => {
+  if (ev.code === 'Space') {
+    ev.preventDefault();
+    togglePlayPause();
+  } else if (ev.key === 'h' || ev.key === 'H') {
+    hud.classList.toggle('visible');
+  }
+});
+
+btnPlayPause.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  togglePlayPause();
+});
+btnLeft.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  startEase(-orbitRad, Math.PI * 0.5, 1.0, 0.8);
+});
+btnRight.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  startEase(orbitRad, Math.PI * 0.5, 1.0, 0.8);
+});
+btnClip.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  easeToClipView(0.6);
+});
+
+window.addEventListener('resize', updateCameraProjection);
+
+function waitForVideoLoaded(videoEl) {
+  return new Promise((resolve, reject) => {
+    if (videoEl.readyState >= 2) {
+      resolve();
+      return;
+    }
+    const sources = videoEl.querySelectorAll('source');
+    const lastSource = sources.length > 0 ? sources[sources.length - 1] : null;
+    const cleanup = () => {
+      videoEl.removeEventListener('loadeddata', onLoaded);
+      videoEl.removeEventListener('canplay', onLoaded);
+      videoEl.removeEventListener('error', onErr);
+      if (lastSource) lastSource.removeEventListener('error', onErr);
+    };
+    const onLoaded = () => {
+      if (videoEl.readyState >= 2) {
+        cleanup();
+        resolve();
+      }
+    };
+    const onErr = () => {
+      cleanup();
+      const code = videoEl.error ? videoEl.error.code : 'unknown';
+      reject(new Error(`Video failed to load (code ${code})`));
+    };
+    videoEl.addEventListener('loadeddata', onLoaded);
+    videoEl.addEventListener('canplay', onLoaded);
+    videoEl.addEventListener('error', onErr);
+    if (lastSource) lastSource.addEventListener('error', onErr);
+    videoEl.load();
+  });
+}
+
+function seekVideo(videoEl, sec) {
+  return new Promise((resolve, reject) => {
+    const clamped = Math.max(0, Math.min(META.duration || videoEl.duration || sec, sec));
+    if (Math.abs(videoEl.currentTime - clamped) < 1e-4 && videoEl.readyState >= 2) {
+      resolve();
+      return;
+    }
+    const onSeeked = () => {
+      cleanup();
+      resolve();
+    };
+    const onErr = () => {
+      cleanup();
+      reject(new Error('Video seek failed'));
+    };
+    const cleanup = () => {
+      videoEl.removeEventListener('seeked', onSeeked);
+      videoEl.removeEventListener('error', onErr);
+    };
+    videoEl.addEventListener('seeked', onSeeked);
+    videoEl.addEventListener('error', onErr);
+    videoEl.currentTime = clamped;
+  });
+}
+
+function nextFrame() {
+  return new Promise((resolve) => requestAnimationFrame(resolve));
+}
+
+function updateDepthUniforms(t) {
+  const sample = getFrameSample(t);
+  commonUniforms.uLayer0.value = sample.layer0;
+  commonUniforms.uLayer1.value = sample.layer1;
+  commonUniforms.uLayerFrac.value = sample.frac;
+  return sample;
+}
+
+function renderOnce() {
+  const now = performance.now();
+
+  if (isPlaying) {
+    const clipT = getClipTime();
+    const sample = updateDepthUniforms(clipT);
+    const pz = getPivotZ(sample.layer0, sample.layer1, sample.frac);
+    updatePivot(pz);
+    updateProgressUI(clipT);
+  } else if (!isScrubbing && pendingScrubTime === null) {
+    updateProgressUI(getClipTime());
+  }
+
+  if (easeState) {
+    const raw = (now - easeState.startTime) / Math.max(1, easeState.durationMs);
+    const t = Math.min(1, Math.max(0, raw));
+    const k = easeInOutCubic(t);
+    const theta = easeState.fromTheta + (easeState.toTheta - easeState.fromTheta) * k;
+    const phi = easeState.fromPhi + (easeState.toPhi - easeState.fromPhi) * k;
+    const relRadius = easeState.fromRelRadius + (easeState.toRelRadius - easeState.fromRelRadius) * k;
+    setSphericalPose(theta, phi, relRadius * currentPivotZ, currentPivotZ);
+    if (t >= 1) {
+      const done = easeState.onComplete;
+      easeState = null;
+      controls.enableDamping = false;
+      controls.update();
+      controls.enableDamping = true;
+      if (done) {
+        done();
+      }
+    }
+  } else {
+    controls.update();
+  }
+
+  renderer.render(scene, camera);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  renderOnce();
+}
+
+async function init() {
+  const [depthBuf, farBuf, fillBuf] = await Promise.all([
+    fetchBinary('depth.bin'),
+    fetchBinary('far.bin'),
+    fetchBinary('fill.bin'),
+  ]);
+
+  const expectedCount = META.n_frames * META.grid_h * META.grid_w;
+  if (depthBuf.byteLength !== expectedCount * 2) {
+    throw new Error(`depth.bin size mismatch: got ${depthBuf.byteLength}, expected ${expectedCount * 2}`);
+  }
+  if (farBuf.byteLength !== expectedCount * 2) {
+    throw new Error(`far.bin size mismatch: got ${farBuf.byteLength}, expected ${expectedCount * 2}`);
+  }
+  if (fillBuf.byteLength !== expectedCount * 2) {
+    throw new Error(`fill.bin size mismatch: got ${fillBuf.byteLength}, expected ${expectedCount * 2}`);
+  }
+
+  const depthU16 = new Uint16Array(depthBuf);
+  const farU16 = new Uint16Array(farBuf);
+  const fillI8 = new Int8Array(fillBuf);
+
+  fallbackPivotZ = computeMedianPivotZ(depthU16, META.n_frames, frameStride);
+
+  borderVerts = buildBorderRing(META.grid_w, META.grid_h);
+  smoothBorderDepths(depthU16, farU16, borderVerts, META.n_frames, META.grid_w, META.grid_h);
+  borderDepthU16 = depthU16;
+  borderFarU16 = farU16;
+
+  let minNonZero = 65536;
+  for (let i = 0; i < depthU16.length; i++) {
+    const v = depthU16[i];
+    if (v > 0 && v < minNonZero) {
+      minNonZero = v;
+    }
+  }
+  const minInv = minNonZero < 65536 ? (minNonZero / 65535.0) * META.inv_max : 0;
+  const zSky = minInv > 0 ? 4.0 / minInv : 1000.0;
+  commonUniforms.uZSky.value = zSky;
+
+  camera.far = Math.max(1000.0, zSky * 2.5);
+  fixedTanHalfY = computeFixedTanHalfY();
+  window.__fovInfo = { base: baseTanHalfY, fixed: fixedTanHalfY };
+  camera.fov = 2 * Math.atan(fixedTanHalfY) * (180 / Math.PI);
+  camera.updateProjectionMatrix();
+
+  const invLut = new Uint16Array(65536);
+  for (let v = 0; v < 65536; v++) {
+    invLut[v] = THREE.DataUtils.toHalfFloat((v / 65535.0) * META.inv_max);
+  }
+
+  commonUniforms.uDepthTex.value = makeDepthArrayTexture(depthU16, invLut, META.grid_w, META.grid_h, META.n_frames);
+  commonUniforms.uFarTex.value = makeDepthArrayTexture(farU16, invLut, META.grid_w, META.grid_h, META.n_frames);
+  commonUniforms.uFillTex.value = makeFillArrayTexture(fillI8, META.grid_w, META.grid_h, META.n_frames);
+
+  const cellGeom = buildCellGeometry(META.grid_w, META.grid_h);
+  const backingGeom = buildBackingGeometry(META.grid_w, META.grid_h);
+
+  const frontMat = new THREE.ShaderMaterial({
+    uniforms: commonUniforms,
+    vertexShader: VERT_FRONT,
+    fragmentShader: FRAG_SHADER,
+    depthTest: true,
+    depthWrite: true,
+    transparent: false,
+    toneMapped: false,
+    side: THREE.DoubleSide,
+  });
+  const farSeamMat = new THREE.ShaderMaterial({
+    uniforms: commonUniforms,
+    vertexShader: VERT_FAR_SEAM,
+    fragmentShader: FRAG_SHADER,
+    depthTest: true,
+    depthWrite: true,
+    transparent: false,
+    toneMapped: false,
+    side: THREE.DoubleSide,
+  });
+  const backingMat = new THREE.ShaderMaterial({
+    uniforms: commonUniforms,
+    vertexShader: VERT_BACKING,
+    fragmentShader: FRAG_SHADER,
+    depthTest: true,
+    depthWrite: true,
+    transparent: false,
+    toneMapped: false,
+    side: THREE.DoubleSide,
+  });
+
+  const meshA = new THREE.Mesh(cellGeom, frontMat);
+  const meshB = new THREE.Mesh(cellGeom, farSeamMat);
+  const meshC = new THREE.Mesh(backingGeom, backingMat);
+  meshA.frustumCulled = false;
+  meshB.frustumCulled = false;
+  meshC.frustumCulled = false;
+  scene.add(meshA, meshB, meshC);
+
+  await waitForVideoLoaded(video);
+
+  if (hasTargetTime) {
+    if (!Number.isFinite(targetTime)) {
+      throw new Error(`Invalid t parameter: ${tParam}`);
+    }
+    video.pause();
+    isPlaying = false;
+    await seekVideo(video, targetTime);
+    if (video.readyState < 2) {
+      await waitForVideoLoaded(video);
+    }
+    const sample = updateDepthUniforms(targetTime);
+    const pz = getPivotZ(sample.layer0, sample.layer1, sample.frac);
+    controls.enabled = true;
+    applyViewPreset(viewParam, pz);
+    syncHudLabel();
+    updateProgressUI(targetTime);
+    showHintOnce();
+
+    videoTex.needsUpdate = true;
+    renderer.render(scene, camera);
+    await nextFrame();
+    videoTex.needsUpdate = true;
+    renderer.render(scene, camera);
+    window.__ready = true;
+    animate();
+  } else {
+    isPlaying = true;
+    controls.enabled = true;
+    syncHudLabel();
+    await video.play();
+    const clipT = getClipTime();
+    const sample = updateDepthUniforms(clipT);
+    const pz = getPivotZ(sample.layer0, sample.layer1, sample.frac);
+    setClipViewPose(pz);
+    controls.enableDamping = false;
+    controls.update();
+    controls.enableDamping = true;
+    updateProgressUI(clipT);
+
+    videoTex.needsUpdate = true;
+    renderer.render(scene, camera);
+    await nextFrame();
+    renderer.render(scene, camera);
+    window.__ready = true;
+    showHintOnce();
+    animate();
+  }
+}
+
+init().catch(fail);
+</script>
+</body>
+</html>
