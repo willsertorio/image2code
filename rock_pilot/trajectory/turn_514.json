@@ -1,0 +1,93 @@
+{
+ "n": 514,
+ "role": "steer",
+ "stage": "pieces_steer",
+ "piece": "steer1",
+ "started_at": "2026-12-10T22:34:19Z",
+ "ended_at": "2026-12-10T22:39:19Z",
+ "seconds": 300.1,
+ "model": "anthropic/claude-fable-5.2",
+ "prompt": "Step 1 of 7. Spent $0.00 of $12.00.\nFeedback from the person who asked for this scene, for this round (sea and vegetation realism). Keep what already works: rotors turning about their hubs, ground cover with volume, the triangle budget (under 1.5 million drawn in any view), land covered to the horizon or the coast.\nVegetation:\n- Use generated bush meshes instead of procedural domes: have the 3D generator make three or four real heath shrubs from cutouts of the photo (about $1.50 each) and instance those, so there are real leaves and branch texture close up.\n- Colour from the photo: tint each bush from the painted ground texture so the grey-green and yellowish patches of the video appear, not one green.\n- Three distance bands: real bush meshes near, cheap low-detail bushes in the middle, textured terrain far.\n- A slight wind sway of the bushes (vertex shader), since the scene will be animated next to spinning turbines.\nSea:\n- Real water shading that suits a high daytime sun (the current sea shader was tuned for sunset and reads brown): sky reflection stronger at grazing angles, moving wave normals, a sun glint, deep blue far out and green-grey near the shore.\n- Sea colour and haze sampled from the photograph so it matches the footage.\n- A coastline: a foam line and lighter shallow water where land meets sea, and a distant headland on the horizon as in the photo.\n\nPage statistics (software renderer, fps not meaningful): 543,818 triangles · 3 fps\nThis is the current build.\nJournal so far:\n",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "the photograph",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_pieces/photo.png"
+  },
+  {
+   "type": "image",
+   "label": "the page from the photo's viewpoint",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_pieces/steer/s1/v_Photo.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page, Orbit view",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_pieces/steer/s1/v_Orbit.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page, Drone view",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_pieces/steer/s1/v_Drone.jpg"
+  },
+  {
+   "type": "image",
+   "label": "the page, Walk view",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_pieces/steer/s1/v_Walk.jpg"
+  },
+  {
+   "type": "image",
+   "label": "close-up: nearest spinning part from the front",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_pieces/steer/s1/c_rotor_front.jpg"
+  },
+  {
+   "type": "image",
+   "label": "close-up: the same from the side, moment A",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_pieces/steer/s1/c_rotor_side_a.jpg"
+  },
+  {
+   "type": "image",
+   "label": "close-up: the same from the side, 0.7 s later",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_pieces/steer/s1/c_rotor_side_b.jpg"
+  },
+  {
+   "type": "image",
+   "label": "close-up of the hub and housing, moment A",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_pieces/steer/s1/c_hub_near_a.jpg"
+  },
+  {
+   "type": "image",
+   "label": "close-up of the hub and housing, 0.7 s later",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_pieces/steer/s1/c_hub_near_b.jpg"
+  },
+  {
+   "type": "image",
+   "label": "low-angle view of the ground near the nearest object",
+   "file": "/home/user/image2code/rock_pilot/scenes/windfarm_pieces/steer/s1/c_ground_low.jpg"
+  }
+ ],
+ "model_reply": "```json\n{\"score\": 4, \"seen\": \"Photo view: the turbines are placed roughly right and the rotors are fine, but the ground is a flat sheet with a visible repeating tile grid, and only a thin strip of spiky low-poly cone bushes sits at the bottom edge. The land is flat where the photo shows rolling heath mounds. Orbit and Drone: the land is an obvious regular dot-grid texture to the horizon, the coast is jagged with a thin sand rim, and the headland is a flat grey band. Walk and low-angle: the cover is faceted single-colour green pyramids with no leaf or branch texture, with light smooth ground showing between them. Rotor close-ups: the rotor turns about a fixed hub on the nacelle axis and the hub does not move between the two moments. Sea: blue from above, but washed-out white with no waves, glint or foam in the low views.\", \"worst\": \"Vegetation: single-colour faceted cones near the camera and a visibly tiled flat sheet everywhere else, where the photo shows a closed canopy of textured grey-green and yellowish heath shrubs. This is also the first item of the requester's feedback.\", \"action\": {\"do\": \"code\", \"file\": \"viewer.py\", \"spec\": \"## Ground cover scattered from generated meshes (`scatter`)\\nscene.json may contain a top-level `scatter` object. It replaces the procedural ground-cover domes with instances of real generated plant meshes.\\n- `meshes`: list of 3-4 ids of `generate` mesh entries (small plants cut out of the photo: shrubs, tussocks, boulders...). These entries are NOT listed as pieces; they exist only to be instanced.\\n- `size`: [min, max] horizontal diameter of one instance in metres (the mesh keeps its own height/width proportion).\\n- `spacing`: distance between neighbours as a fraction of the mean diameter (default 0.62; below 1 means crowns interlock into a closed canopy).\\n- `sink`: fraction of the plant height buried in the terrain (default 0.15).\\n- `tint`: 0..1, how strongly each instance takes its colour from the ground colour field (default 1).\\n- `sway`: wind sway amplitude as a fraction of plant height (default 0.03, 0 = rigid).\\n- `exclude`: optional list of {x, z, r} circles kept clear.\\nThe viewer never places instances under water, on the shore/sand strip, or inside a piece's footprint. It draws three distance bands chosen per frame from the instances inside the camera frustum, nearest first: (1) real meshes (a few 'hero' instances at full detail, then a decimated version), (2) cheap low-poly domes of about 30 triangles, (3) beyond that only the textured terrain. Vegetation never draws more than 700k triangles and the whole page stays under 1.4M in any view. Instance colour and far-terrain colour come from one shared 'ground colour field' derived from the painted ground texture (a blurred macro copy stretched over about 180 m), so patches of colour continue from bushes into the far terrain and the far terrain shows no tile grid. If `scatter` is absent or its meshes fail to load, the procedural cover is used as before.\", \"scene_brief\": \"Add three generate mesh entries for ground-cover plants cut from the photograph, using the same kind of cutout -> 3D mesh entry as the turbine. Do NOT list them as pieces. (1) `bush_dark`: one dark grey-green rounded coastal heath shrub mound from the lower-left foreground. (2) `bush_yellow`: one yellowish-olive shrub clump from just right of the base of the big turbine. (3) `bush_pale`: one pale grey-green bushy shrub from the lower-right foreground. In each prompt/cutout description ask for a single complete isolated dense small-leaved heath shrub, dome-shaped, wider than tall, with visible leaves and twigs, no ground, no sky. Then add a top-level block: \\\"scatter\\\": {\\\"meshes\\\": [\\\"bush_dark\\\", \\\"bush_yellow\\\", \\\"bush_pale\\\"], \\\"size\\\": [2.6, 4.8], \\\"spacing\\\": 0.62, \\\"sink\\\": 0.15, \\\"tint\\\": 1.0, \\\"sway\\\": 0.03}. Keep all turbines, rotors, camera, sky and sea exactly as they are. Do not add anything else.\", \"brief\": \"WHAT IS WRONG (all views): ground cover is procedural faceted cones/domes of one green, present only in a small ring round the camera (Walk and low-angle views show flat-shaded pyramids with light smooth ground between them). Everywhere else the terrain is the painted ground texture repeated so that a regular tile grid is visible (Orbit and Drone views show a dot lattice to the horizon). The requester wants real generated shrub meshes instanced, coloured from the ground texture, in three distance bands, with wind sway.\\n\\nBUILD: support for the new top-level `scatter` block of scene.json (see the SPEC section appended). When `scatter` is absent, or none of its meshes load, keep today's procedural cover exactly as is.\\n\\n1. Loading. For each id in scatter.meshes, load the generated mesh file with the same loader and path resolution used for piece meshes. Merge all its sub-meshes into one geometry with world transforms applied, and keep the first base-colour texture. Normalise: centre the bounding box on x and z, put min y at 0, and scale uniformly so the larger horizontal extent is 1. Do not add these meshes to the scene as pieces.\\n\\n2. Baked colours. Draw the mesh's base-colour texture to a canvas, read it with getImageData, and give every vertex a colour sampled at its uv (convert sRGB to linear if the rest of the page works in linear). Compute the variant's mean colour. If there is no texture, use a grey-green default.\\n\\n3. Three levels of detail per variant.\\n(a) HERO: the original geometry with its own texture, if its triangle count T allows floor(200000 / T) >= 6 instances. Otherwise use a vertex-clustered copy of at most 6000 triangles with the baked vertex colours and no texture.\\n(b) NEAR: a vertex-clustered copy of at most 350 triangles with baked vertex colours.\\nVertex clustering: quantise positions to a cubic grid, one output vertex per occupied cell (average position, average colour, average normal renormalised), remap indices, drop triangles with two equal indices, and binary-search the cell size until the triangle count is at or below the target. Never interpolate uvs on clustered levels (atlas charts would smear), which is why they use vertex colours.\\n(c) MID: one shared procedural low-poly dome of about 30 triangles (upper half of an icosphere, squashed to height 0.45, vertices jittered by a fixed hash so it is lumpy, not a cone, smooth normals), with vertex colours from 0.6 at the base to 1.15 at the top.\\nMaterials: Lambert or Standard with roughness 1, vertexColors on, receiving shadows but not casting them. In the fragment colour multiply by mix(0.4, 1.0, smoothstep(0.0, 0.7, h)), where h is the local height before instancing, so crown bases are dark and the canopy reads as volume.\\n\\n4. Ground colour field (shared by bushes and terrain). From the painted ground texture image build a 32x32 blurred copy on a canvas and compute its mean. Define M(x,z) = clamp(mean + 1.6*(bilinear sample of the 32x32 copy at (x/180, z/180) with mirrored repeat - mean), 0, 1) / mean, per channel, and G(x,z) = mean * M(x,z). Upload the 32x32 copy as a small texture with MirroredRepeatWrapping and linear filtering. In the terrain material (onBeforeCompile, right after the map sample) multiply the diffuse colour by the same M computed from world xz. To remove the tile grid, replace the single map sample by a blend of two samples: the existing uv, and the uv rotated 37 degrees and scaled by 0.31, mixed 50/50 with the mix weight varied between 0.3 and 0.7 by a low-frequency value noise of world xz (period about 60 m). Sand, shore and underwater colouring of the terrain must stay as they are.\\n\\n5. Candidate positions. Use a deterministic jittered grid in world xz with cell = spacing * mean(size). Each cell's jitter, yaw, diameter (within size), variant index and brightness jitter (0.85 to 1.15) come from an integer hash of the cell coordinates, so a bush never moves when the camera does. Reject a candidate if: terrain height is below sea level + 0.4 m; it is in the shore/sand strip (use the same test the terrain colouring or the present cover uses); it is within (piece footprint radius + 0.6 m) of any piece base; it is inside a scatter.exclude circle; or it is outside the land the terrain covers. Place it at terrain height minus sink * height.\\n\\n6. Per-frame band selection (this guarantees the triangle budget). Rebuild only when the camera has moved more than 1.5 m or turned more than 3 degrees since the last build, and on first frame. Centre a disc of radius 330 m on the point where the view centre ray meets the terrain, clamped to at most 230 m of horizontal distance from the camera (if the ray misses, use the point 60 m ahead on the ground). Take the candidates in the disc, keep those whose bounding sphere (radius = diameter) intersects the camera frustum, and sort by 3D distance to the camera. Budgets: vegetation total V = min(700000, 1350000 - trianglesOfEverythingElse). Hero gets up to 0.28 V and only instances closer than 14 m. Near gets up to 0.40 V. Mid gets the rest, capped at 9000 instances. Walk the sorted list: fill hero while distance < 14 m and budget remains, then near, then mid. Everything further gets no instance. Scale the last 20% (by distance) of mid instances smoothly down to 0 so the band edge is not a line. Use one InstancedMesh per variant per level, preallocated to its maximum count; set .count, instanceMatrix and instanceColor, with frustumCulled = false. Non-uniform scale: xz = diameter, y = diameter * (0.85 to 1.15).\\n\\n7. Tint. Instance colour = lerp(white, G(x,z) / variantMean, scatter.tint) * brightness jitter for hero and near (so the bush's average colour becomes the ground colour at that spot while its own leaf detail stays). For mid, instance colour = G(x,z) * jitter. Clamp each channel to 0..2.\\n\\n8. Wind sway. Add a uTime uniform, shared and updated every frame, to all three bush materials via onBeforeCompile. After begin_vertex: vec4 wp = modelMatrix * instanceMatrix * vec4(transformed, 1.0); float k = uSway * transformed.y * transformed.y; transformed.x += k * (sin(uTime*1.7 + wp.x*0.35 + wp.z*0.27) + 0.3*sin(uTime*4.3 + wp.x*1.9)); transformed.z += k * (cos(uTime*1.3 + wp.x*0.22 - wp.z*0.31) + 0.3*sin(uTime*3.7 + wp.z*2.3)); uSway comes from scatter.sway (transformed.y is 0 to about 1 in the normalised mesh, so this is a fraction of height).\\n\\n9. When scatter is active do not build the procedural domes.\\n\\nMUST STAY UNCHANGED: rotor and spin animation and its pivot logic, piece loading and grounding, camera views and the screenshot/statistics hooks, sky, the sea (it will be reworked in a later step), sun and shadows, terrain geometry. Total drawn triangles must stay under 1.4M in every view. No scene-specific constants: everything comes from scene.json or the defaults above.\"}}\n```",
+ "usage": {
+  "prompt_tokens": 14691,
+  "completion_tokens": 15494,
+  "total_tokens": 30185,
+  "cost": 0.737288,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.737288,
+   "upstream_inference_prompt_cost": 0.117528,
+   "upstream_inference_completions_cost": 0.61976
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 11408,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.737288
+}

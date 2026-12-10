@@ -848,5 +848,15 @@
   "cost": 0,
   "turn": null,
   "note": ""
+ },
+ {
+  "step": "steer1",
+  "who": "steer",
+  "seconds": 300.1,
+  "cost": 0.7373,
+  "turn": 514,
+  "note": "",
+  "tokens_in": 14691,
+  "tokens_out": 15494
  }
 ]
