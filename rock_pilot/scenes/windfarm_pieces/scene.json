@@ -41,13 +41,7 @@
   "rise_per_m": 0.009,
   "cross_rise_per_m": 0.036,
   "noise_m": 11,
-  "seed": 7,
-  "relief": {
-   "amp_m": 2.4,
-   "wavelength_m": 9,
-   "radius_m": 900,
-   "cell_m": 2.0
-  }
+  "seed": 7
  },
  "library": [
   {
