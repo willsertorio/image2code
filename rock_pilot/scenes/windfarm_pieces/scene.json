@@ -27,7 +27,7 @@
  "terrain": {
   "color": "#27331e",
   "texture": "meshes/heath.jpg",
-  "tile_m": 55,
+  "tile_m": 90,
   "bump": 1.0,
   "x": [
    -3500,
@@ -41,7 +41,13 @@
   "rise_per_m": 0.009,
   "cross_rise_per_m": 0.036,
   "noise_m": 11,
-  "seed": 7
+  "seed": 7,
+  "relief": {
+   "amp_m": 2.4,
+   "wavelength_m": 9,
+   "radius_m": 900,
+   "cell_m": 2.0
+  }
  },
  "library": [
   {
