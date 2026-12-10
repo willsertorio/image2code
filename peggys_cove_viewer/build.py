@@ -212,35 +212,35 @@ sample15 = auto_sample("windfarm-manual", "Wind farm (video)", "Wind farm: a vid
      "total": {"step": "Total", "turns": 0, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 75.00, "time": "5 h"}})
 sample15["name"] = "Built by hand from one video"
 sample15["ref_video"] = "samples/windfarm_original"; sample15["ref_video_page"] = "https://commons.wikimedia.org/wiki/File:Albany_Wind_Farm,_September_2026.webm"
+sample13["model"] = "samples/model.html"
+sample14["ref_video"] = "samples/molalla_video/clip"; sample14["ref_video_page"] = "https://archive.org/details/Flickr-43416061480"
 _TECH = [(sample, "Photo-first", "Lighthouse"), (sample5, "Assets-first", "Lighthouse"), (sample9, "Assets-first", "Pine forest"), (sample10, "Assets-first", "Mountains"),
          (sample13, "Photo layers", "Lighthouse"), (sample11, "Photo layers", "Mountains"), (sample12, "Photo layers", "Pine forest"), (sample14, "Video layers", "River"), (sample15, "Manual build", "Wind farm"),
          (sample6, "Generated pieces", "Lighthouse"), (sample7, "Generated pieces", "Mountains"), (sample8, "Generated pieces", "Pine forest")]
-for _s, _t, _l in _TECH: _s["tech"] = _t; _s["label"] = _l
+_CAT = {"Video layers": "Video2Code", "Manual build": "Video2Code"}
+for _s, _t, _l in _TECH: _s["tech"] = _t; _s["label"] = _l; _s["cat"] = _CAT.get(_t, "Image2Code")
 _ALL = [x[0] for x in _TECH]
 
-overview = {"flows": [
-  {"id": "photo-first", "name": "Photo-first", "lead": "The photo is turned into the scene: its depth gives the terrain, its pixels give the colour.", "steps": [
-    {"t": "Photo", "d": "One reference photo."},
-    {"t": "Widen the photo and estimate depth", "d": "The photo is extended sideways and a depth map is estimated from it."},
-    {"t": "Model in Blender", "d": "Terrain raised from the depth map; the other objects built from code.", "row": 0},
-    {"t": "Bake", "d": "The photo is projected onto the model and baked into one colour texture."},
-    {"t": "Build the three.js scene", "d": "Sky, water, light and camera around the baked model.", "row": 1},
-    {"t": "Adjustments", "d": "Changes requested after looking at the result.", "row": 2}]},
-  {"id": "assets-first", "name": "Assets-first", "lead": "The photo is only a guide: every asset is modelled on its own, then put together.", "steps": [
-    {"t": "Photo", "d": "One reference photo, plus a sheet of crops for each asset."},
-    {"t": "Asset library", "d": "Each asset built from code, one at a time, and reviewed alone.", "row": 0},
-    {"t": "Terrain, grey model", "d": "The terrain sculpted from code and judged without colour from the photo's viewpoint.", "row": 1},
-    {"t": "Material", "d": "Textures from a free library, surface detail traced from the photo.", "row": 2},
-    {"t": "Export and three.js scene", "d": "Textures baked, then sky, water and light.", "row": 3}]},
-  {"id": "generated-pieces", "name": "Generated pieces", "lead": "One automatic run: the scene is planned from the photo, a 3D generator makes each asset, and the layout is corrected against the photo.", "steps": [
-    {"t": "Photo", "d": "One reference photo. Nothing else is given."},
-    {"t": "Plan", "d": "Camera, list of assets and their placement decided from the photo.", "row": 0},
-    {"t": "Cut out and generate each asset", "d": "An image model isolates each asset; a 3D generator turns each cutout into a textured model.", "row": 1},
-    {"t": "Prepare in Blender", "d": "Each model is reduced and its textures adjusted to match the others."},
-    {"t": "Build the three.js scene", "d": "Models placed and grounded; sky, water and light.", "row": 2},
-    {"t": "Correct against the photo", "d": "Screenshots are compared with the photo and the layout corrected over several rounds.", "row": 3},
-    {"t": "Fixes after review", "d": "Changes requested after looking at the result.", "row": 4}]}],
-  "notes": ["Photo layers (Mountains and Pine forest only so far) is the cheapest and fastest of all: about 7 minutes and $1 per photo once the pipeline exists, with no modelling; building it cost about $15 for the first photo and $6 for the second, steering included. It gives the closest match to the photo, at the price of a small orbit (about 15 degrees) and flaws at its limits.",
+overview = {"techs": [
+  {"cat": "Image2Code", "id": "photo-first", "name": "Photo-first", "input": "One photo", "who": "A person steering each turn",
+   "steps": ["Widen the photo and estimate a depth map", "Raise the terrain from the depth map in Blender; build the other objects from code", "Project the photo onto the model and bake one colour texture", "Build the three.js scene: sky, water, light, camera", "Adjust after looking at the result"],
+   "software": ["Blender", "Depth model", "Image model", "three.js"], "view": "Full orbit, but the rock is a relief and breaks far from the photo's viewpoint"},
+  {"cat": "Image2Code", "id": "assets-first", "name": "Assets-first", "input": "One photo and a sheet of crops per asset", "who": "A person steering each turn",
+   "steps": ["Build each asset from code, one at a time, and review it alone", "Sculpt the terrain from code and judge it in grey from the photo's viewpoint", "Materials: library textures, surface detail traced from the photo", "Bake textures and export", "Build the three.js scene: sky, water, light"],
+   "software": ["Blender", "Free texture library", "three.js"], "view": "Full orbit; the scene holds up from other angles"},
+  {"cat": "Image2Code", "id": "lighthouse-layers", "name": "Photo layers", "input": "One photo", "who": "Automatic, with a steering model",
+   "steps": ["Crop the photo to the comparison area and place it on a wide canvas", "Measure real distances and the lens with a geometry model", "Split into sky and depth layers; trees can become separate pieces", "An image model paints what each layer hides", "Pack colour, cut-out and depth per layer", "Write one three.js page; add motion (clouds, water, fog)", "Screenshots are scored against the photo and settings or code corrected"],
+   "software": ["MoGe-2", "Image model", "Python (OpenCV, NumPy)", "three.js", "Playwright"], "view": "Small orbit, 6 to 12 degrees; closest match to the photo"},
+  {"cat": "Image2Code", "id": "generated-pieces", "name": "Generated pieces", "input": "One photo", "who": "Automatic",
+   "steps": ["Plan camera, assets and placement from the photo", "An image model cuts out each asset; a 3D generator turns each cutout into a textured model", "Reduce each model and match textures in Blender", "Build the three.js scene: place and ground the models; sky, water, light", "Compare screenshots with the photo and correct the layout over several rounds"],
+   "software": ["Image model", "3D generator", "Blender", "three.js", "Playwright"], "view": "Full orbit; placement matches the photo less closely"},
+  {"cat": "Video2Code", "id": "river-video", "name": "Video layers", "input": "One video clip (10 seconds)", "who": "Automatic, with a steering model",
+   "steps": ["Cut the clip to 10 seconds at 1280 by 720", "Measure distances on six frames per second with a geometry model", "Make lens, scale and sky consistent over time", "Pack the clip and depth files, with fills for what nearer objects uncover", "Write a three.js page that plays the clip on a depth surface", "Paused frames are scored against the clip and the code corrected"],
+   "software": ["ffmpeg", "MoGe-2", "Python (OpenCV, NumPy)", "three.js", "Playwright"], "view": "Plays the clip; orbit of 5 degrees at any moment"},
+  {"cat": "Video2Code", "id": "windfarm-manual", "name": "Manual build", "input": "One video clip", "who": "A 3D artist working with Claude Fable 5.2",
+   "steps": ["Generate extra reference images of the scene", "Generate the 3D assets", "Assemble terrain, assets and camera move in Blender", "Export to one three.js page"],
+   "software": ["Tripo AI", "Nano Banana", "Blender", "three.js"], "view": "A full 3D scene with its own camera move"}],
+  "notes": ["Photo layers is the cheapest and fastest of all: about 7 minutes and $1 per photo once the pipeline exists, with no modelling; building it cost about $15 for the first photo and $6 for the second, steering included. It gives the closest match to the photo, at the price of a small orbit (about 15 degrees) and flaws at its limits.",
             "Photo-first is quicker and cheaper and matches the photo closely from the original viewpoint, but the rock is a relief: it falls apart when the camera moves far.",
             "Assets-first costs about twice as much, most of it on the rock, and gives a full island that holds up from other angles; the lighthouse and people are cleaner.",
             "In the first two, the rock took most of the effort. The lighthouse and people needed far fewer turns.",
@@ -266,6 +266,17 @@ table.rubric tr.total td { border-top: 1px solid #4A4A4A; color: var(--ink); }
 .flow li + li::before { content: ""; position: absolute; left: 50%; top: -23px; height: 22px; border-left: 1px solid #4A4A4A; }
 .flow li + li::after { content: ""; position: absolute; left: 50%; top: -8px; width: 7px; height: 7px; margin-left: -4px; border-right: 1px solid #4A4A4A; border-bottom: 1px solid #4A4A4A; transform: rotate(45deg); }
 .flow li span { color: var(--ink-2); font-size: 14px; } .flow li em { font-style: normal; margin-top: 4px; }
+.side details > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; user-select: none; }
+.side details > summary::-webkit-details-marker { display: none; }
+.side details > summary::before { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .15s; flex: none; }
+.side details[open] > summary::before { transform: rotate(45deg); }
+.side details.cat > summary { padding: 16px 10px 8px; font: 600 12px/1.4 var(--mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink); }
+.side details.tech > summary { padding: 7px 10px 7px 18px; font: 400 11px/1.4 var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-2); }
+.side details > summary:hover { color: var(--ink); }
+.side details.tech > a { margin-left: 16px; }
+table.tech td { vertical-align: top; } table.tech td ol { margin: 0; padding-left: 18px; } table.tech td ol li { margin: 0 0 4px; }
+table.tech { table-layout: fixed; min-width: 1040px; width: 100%; } table.tech td.t { } table.tech td.t a { color: var(--ink); font-weight: 600; text-decoration: none; } table.tech td.t img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); margin-top: 8px; }
+ table.tech tr.cat td { font: 600 12px/1.4 var(--mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink); background: var(--side); }
 ul.learn { margin: 12px 0 0; padding-left: 18px; max-width: 72ch; color: var(--ink-2); } ul.learn li { margin: 6px 0; }
 </style>
 </head>
@@ -282,7 +293,8 @@ const OVERVIEW = __OVERVIEW__;
 const ICON_BOX = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>';
 const ARROWS = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18-6-6 6-6"/><path d="m15 6 6 6-6 6"/></svg>';
 const menu = document.getElementById('menu'), page = document.getElementById('page');
-menu.innerHTML = [...new Set(SAMPLES.map(s => s.tech))].map(t => `<span class="group">${t}</span>` + SAMPLES.filter(s => s.tech === t).map(s => `<a href="#${s.id}" data-id="${s.id}" title="${t}: ${s.label}">${ICON_BOX}<span>${s.label}</span></a>`).join('')).join('');
+const uniq = a => [...new Set(a)];
+menu.innerHTML = uniq(SAMPLES.map(s => s.cat)).map(c => `<details class="cat" data-cat="${c}"><summary>${c}</summary>` + uniq(SAMPLES.filter(s => s.cat === c).map(s => s.tech)).map(t => `<details class="tech" data-tech="${t}"><summary>${t}</summary>` + SAMPLES.filter(s => s.cat === c && s.tech === t).map(s => `<a href="#${s.id}" data-id="${s.id}" title="${t}: ${s.label}">${ICON_BOX}<span>${s.label}</span></a>`).join('') + `</details>`).join('') + `</details>`).join('');
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const host = u => u.replace(/^https?:\/\//, '').replace(/\/$/, '');
 const na = '<span class="na">–</span>';
@@ -317,7 +329,7 @@ function renderSample(s) {
   const total = s.files.filter(f => !f.nocount).reduce((a, f) => a + f.bytes, 0);
   page.className = 'doc wide';
   page.innerHTML = `
-    <header class="title-row"><div><div class="label">${esc(s.tech)}</div><h1>${esc(s.label)}</h1><p class="note">${esc(s.sub.replace(/^[^:]+:\s*/, '').replace(/^./, c => c.toUpperCase()))}</p>${s.rubric.length ? `<div class="label">${s.rubric.length} criteria</div>` : ''}</div></header>
+    <header class="title-row"><div><div class="label">${esc(s.tech)}</div><h1>${esc(s.label)}</h1>${s.rubric.length ? `<div class="label">${s.rubric.length} criteria</div>` : ''}</div></header>
     <section id="compare">${s.ref_video ? `<div class="compare"><figure class="pane"><div class="pane-head"><span class="label">Original video</span><a href="${esc(s.ref_video_page)}" target="_blank" rel="noopener">Source</a></div><div class="frame"><video controls loop muted playsinline preload="metadata" poster="${esc(s.ref)}" style="position:absolute;inset:0;width:100%;height:100%;background:#000"><source src="${esc(s.ref_video)}.mp4" type="video/mp4"><source src="${esc(s.ref_video)}.webm" type="video/webm"></video></div></figure>${pane('3D scene', s.redesign)}</div>` : s.model ? `<div class="compare">${pane('Model version', s.model)}${pane('Redesign', s.redesign)}</div>` : pane('3D scene', s.redesign)}</section>
     <section>
       <h2>Reference vs render</h2>
@@ -325,7 +337,7 @@ function renderSample(s) {
         <img src="${esc(s.ref)}" alt="Reference photo">
         <div class="top"><img src="${esc(s.render)}" alt="3D render"></div>
         <div class="bar"></div><div class="knob">${ARROWS}</div>
-        <span class="tag l label">Photo</span><span class="tag r label">${esc(s.render_label)}</span>
+        <span class="tag l label">${s.ref_video ? "Video frame" : "Photo"}</span><span class="tag r label">${esc(s.render_label)}</span>
       </div>
     </section>
     <section><h2>Cost and tokens</h2>${costTable(s.costs)}</section>
@@ -353,27 +365,16 @@ function wireSlider(el) {
 }
 function renderOverview() {
   const money = n => '$' + Number(n).toFixed(2);
-  const col = f => { const s = SAMPLES.find(x => x.id === f.id), c = s.costs;
-    const steps = f.steps.map(st => { const r = st.row == null ? null : c.rows[st.row];
-      return `<li class="${r ? 'paid' : ''}"><strong>${esc(st.t)}</strong><span>${esc(st.d)}</span>${r ? `<em class="label">${fmt(r.turns)} turns &middot; ${esc(r.time)} &middot; ${money(r.cost)}</em>` : ''}</li>`; }).join('');
-    return `<div class="flow"><h2><a href="#${f.id}">${esc(f.name)}</a></h2><p class="note">${esc(f.lead)}</p><a href="#${f.id}"><img src="${esc(s.render)}" alt="${esc(f.name)} render"></a><ol>${steps}</ol></div>`; };
-  const S = OVERVIEW.flows.map(f => SAMPLES.find(x => x.id === f.id));
-  const line = (label, fn) => `<tr><td>${label}</td>${S.map(s => `<td class="num">${fn(s)}</td>`).join('')}</tr>`;
-  const extra = s => s.costs.rows.find(r => r.turns == null);
-  const size = s => (s.files.filter(f => !f.nocount).reduce((a, f) => a + f.bytes, 0) / 1048576).toFixed(1) + ' MB';
+  const rowT = t => { const s = SAMPLES.find(x => x.id === t.id);
+    return `<tr><td class="t"><a href="#${t.id}">${esc(t.name)}</a><a href="#${t.id}"><img src="${esc(s.render)}" alt="${esc(t.name)} render"></a></td><td>${esc(t.input)}</td><td class="st"><ol>${t.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol></td><td class="sw">${t.software.map(esc).join('<br>')}</td><td>${esc(t.who)}</td><td>${esc(t.view)}</td><td class="num">${esc(s.costs.total.time)}</td><td class="num">${money(s.costs.total.cost)}</td></tr>`; };
+  const cats = [...new Set(OVERVIEW.techs.map(t => t.cat))];
   page.className = 'doc wide';
   page.innerHTML = `
-    <header class="title-row"><div><h1>Three ways to build the same scene</h1><p class="note">The same photo of Peggy's Cove Lighthouse, turned into a 3D scene by three different processes.</p></div></header>
-    <section><div class="flows">${OVERVIEW.flows.map(col).join('')}</div></section>
-    <section><h2>Time and cost</h2>
-      <div class="table-wrap"><table class="rubric plain"><thead><tr><th></th>${OVERVIEW.flows.map(f => `<th class="num">${esc(f.name)}</th>`).join('')}</tr></thead><tbody>
-      ${line('Turns', s => fmt(s.costs.total.turns))}
-      ${line('Working time', s => esc(s.costs.total.time))}
-      ${line('Total tokens', s => fmt(s.costs.total.tokens))}
-      ${line('Retries and replaced calls', s => extra(s) ? money(extra(s).cost) : na)}
-      ${line('Scene file', s => size(s))}
-      <tr class="total"><td>Total cost</td>${S.map(s => `<td class="num">${money(s.costs.total.cost)}</td>`).join('')}</tr>
+    <header class="title-row"><div><h1>From a photo or a video to a coded 3D scene</h1></div></header>
+    <section><div class="table-wrap"><table class="rubric plain tech"><colgroup><col style="width:13%"><col style="width:9%"><col style="width:27%"><col style="width:13%"><col style="width:10%"><col style="width:13%"><col style="width:8%"><col style="width:7%"></colgroup><thead><tr><th>Technique</th><th>Input</th><th>Steps</th><th>Software</th><th>Who drives</th><th>Result</th><th class="num">Time</th><th class="num">Cost</th></tr></thead><tbody>
+      ${cats.map(c => `<tr class="cat"><td colspan="8">${esc(c)}</td></tr>` + OVERVIEW.techs.filter(t => t.cat === c).map(rowT).join('')).join('')}
       </tbody></table></div>
+      <p class="note">Time and cost are those of the sample shown in each row (the lighthouse for the photo techniques).</p>
     </section>
     <section><h2>What we learned</h2><ul class="learn">${OVERVIEW.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></section>`;
 }
@@ -381,6 +382,7 @@ function route() {
   const id = location.hash.slice(1) || 'overview';
   const s = SAMPLES.find(x => x.id === id);
   document.querySelectorAll('nav.side a').forEach(a => a.dataset.id === (s ? s.id : 'overview') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  if (s) document.querySelectorAll('nav.side details').forEach(d => { if (d.dataset.cat === s.cat || d.dataset.tech === s.tech) d.open = true; });
   document.title = 'Image2Code: ' + (s ? s.tech + ', ' + s.label : 'Overview');
   s ? renderSample(s) : renderOverview(); scrollTo(0, 0);
 }
