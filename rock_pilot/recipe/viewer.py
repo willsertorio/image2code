@@ -351,6 +351,36 @@ def main():
             print(f"  WARNING: sky file missing ({sky_file!r}); falling back to fog mode")
             sky_cfg["mode"] = "fog"
 
+    terrain_tex = ""
+    terrain_tex_mean = None
+    terrain_cfg = layout.get("terrain")
+    if isinstance(terrain_cfg, dict) and terrain_cfg.get("texture") and not layout.get("room") and not bl_cfg:
+        tex_file = terrain_cfg["texture"]
+        tex_path = os.path.join(root, tex_file)
+        if not os.path.isfile(tex_path):
+            raise FileNotFoundError(f"terrain texture missing: {tex_file}")
+        raw_tex = open(tex_path, "rb").read()
+        terrain_tex = b64(raw_tex)
+        total_raw += len(raw_tex)
+        with Image.open(io.BytesIO(raw_tex)) as im:
+            rgb_im = im.convert("RGB")
+            if np is not None:
+                arr = np.asarray(rgb_im, dtype=np.uint8)
+                lut = np.asarray(_SRGB_TO_LIN, dtype=np.float64)
+                lin = lut[arr]
+                terrain_tex_mean = [round(float(lin[:, :, c].mean()), 6) for c in range(3)]
+            else:
+                raw_rgb = rgb_im.tobytes()
+                lut = _SRGB_TO_LIN
+                n_px = max(1, len(raw_rgb) // 3)
+                sr = sg = sb = 0.0
+                for i in range(0, len(raw_rgb), 3):
+                    sr += lut[raw_rgb[i]]
+                    sg += lut[raw_rgb[i + 1]]
+                    sb += lut[raw_rgb[i + 2]]
+                terrain_tex_mean = [round(sr / n_px, 6), round(sg / n_px, 6), round(sb / n_px, 6)]
+        print(f"  gtex  {tex_file:28s} {len(raw_tex) / 1e6:6.2f} MB mean={terrain_tex_mean}")
+
     photo = {"data": "", "w": 3, "h": 2}
     photo_cdf = None
     want_sky_from_photo = isinstance(sky_cfg, dict) and sky_cfg.get("mode") == "fog" and bool(sky_cfg.get("from_photo"))
@@ -409,6 +439,8 @@ def main():
         "photo": photo,
         "lod_far": lod_far,
         "sky_jpg": sky_jpg,
+        "terrain_tex": terrain_tex,
+        "terrain_tex_mean": terrain_tex_mean,
         "foliage_mean": foliage_mean,
         "blender_layout": blender_data,
         "photo_cdf": photo_cdf,
@@ -796,7 +828,7 @@ if (ROOM) {
     scene.environment = pm.fromScene(es, 0, 1, 500).texture; pm.dispose();
     scene.environmentIntensity = FOG_MODE ? 0.5 : 0.6;
   }
-  sunLight = new THREE.DirectionalLight(FOG_MODE ? '#F4F6F0' : '#FFBE8A', FOG_MODE ? 0.9 : 4.2);
+  sunLight = new THREE.DirectionalLight(FOG_MODE ? '#F4F6F0' : (SUN_CFG.color || (SUN_CFG.elevation_deg >= 30 ? '#FFF6EC' : '#FFBE8A')), FOG_MODE ? 0.9 : 4.2);
   sunLight.castShadow = true; sunLight.shadow.mapSize.set(4096, 4096);
   sunLight.shadow.bias = -0.0004; sunLight.shadow.normalBias = 0.10; sunLight.shadow.radius = 2.5;
   if (FOG_MODE) sunLight.shadow.intensity = 0.45;
@@ -828,6 +860,8 @@ if (BL && BL.terrain) {
   blHeights = new Float32Array(hBytes.buffer, hBytes.byteOffset, hBytes.byteLength / 4);
 }
 const HAS_TERRAIN = !!(T || blTerrain);
+const HAS_GROUND_TEX = !!(T && T.texture && D.terrain_tex);
+let groundTexUniform = null;
 
 function terrainY(x, z) {
   if (blTerrain && blHeights) {
@@ -874,22 +908,98 @@ if (blTerrain && blHeights) {
 } else if (T) {
   const x0 = Math.min(T.x[0], T.x[1]), x1 = Math.max(T.x[0], T.x[1]);
   const z0 = Math.min(T.z[0], T.z[1]), z1 = Math.max(T.z[0], T.z[1]);
-  const nx = Math.min(256, Math.max(2, Math.round((x1 - x0) / 3)));
-  const nz = Math.min(256, Math.max(2, Math.round((z1 - z0) / 3)));
+  const maxSeg = HAS_GROUND_TEX ? 384 : 256;
+  const nx = Math.min(maxSeg, Math.max(2, Math.round((x1 - x0) / 3)));
+  const nz = Math.min(maxSeg, Math.max(2, Math.round((z1 - z0) / 3)));
   const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0, nx, nz);
   geo.rotateX(-Math.PI / 2);
   geo.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
-  const pos = geo.attributes.position, cols = new Float32Array(pos.count * 3);
-  const base = new THREE.Color(T.color || '#27352a'), seed = (T.seed || 1) + 37;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), z = pos.getZ(i), y = terrainY(x, z);
-    pos.setY(i, y);
-    const v = 0.85 + 0.30 * vnoise(x / 18, z / 18, seed);
-    cols[i * 3] = base.r * v; cols[i * 3 + 1] = base.g * v; cols[i * 3 + 2] = base.b * v;
+  const pos = geo.attributes.position;
+  let terrainMat;
+  if (HAS_GROUND_TEX) {
+    for (let i = 0; i < pos.count; i++) {
+      pos.setY(i, terrainY(pos.getX(i), pos.getZ(i)));
+    }
+    geo.computeVertexNormals();
+    const meanArr = D.terrain_tex_mean || [0.25, 0.25, 0.25];
+    const tileM = Math.max(0.1, Number(T.tile_m ?? 14) || 14);
+    const bumpStr = Math.min(1, Math.max(0, Number(T.bump ?? 0.7)));
+    const dummyData = new Uint8Array([128, 128, 128, 255]);
+    const dummyTex = new THREE.DataTexture(dummyData, 1, 1, THREE.RGBAFormat);
+    dummyTex.needsUpdate = true;
+    groundTexUniform = { value: dummyTex };
+    terrainMat = new THREE.MeshStandardMaterial({
+      color: T.tint_texture ? (T.color || '#ffffff') : '#ffffff',
+      roughness: 0.95,
+      metalness: 0,
+    });
+    terrainMat.customProgramCacheKey = () => 'ground-tex-v1';
+    terrainMat.onBeforeCompile = (sh) => {
+      sh.uniforms.uGroundTex = groundTexUniform;
+      sh.uniforms.uTileM = { value: tileM };
+      sh.uniforms.uBump = { value: bumpStr };
+      sh.uniforms.uMeanCol = { value: new THREE.Vector3(meanArr[0], meanArr[1], meanArr[2]) };
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vGroundWorldPos;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvGroundWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          uniform sampler2D uGroundTex;
+          uniform float uTileM;
+          uniform float uBump;
+          uniform vec3 uMeanCol;
+          varying vec3 vGroundWorldPos;
+          float gHash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+          float gNoise(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+            return mix(mix(gHash(i), gHash(i + vec2(1.0, 0.0)), u.x), mix(gHash(i + vec2(0.0, 1.0)), gHash(i + vec2(1.0, 1.0)), u.x), u.y); }`
+        )
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          vec2 gUv1 = vGroundWorldPos.xz / uTileM;
+          vec2 gUv2 = (mat2(0.7986355, -0.6018150, 0.6018150, 0.7986355) * vGroundWorldPos.xz) / (uTileM * 3.7);
+          vec3 gTex = mix(texture2D(uGroundTex, gUv1).rgb, texture2D(uGroundTex, gUv2).rgb, 0.45);
+          float gDist = length(vGroundWorldPos - cameraPosition);
+          float gFade = smoothstep(280.0, 420.0, gDist);
+          float gBright = 0.8 + 0.35 * gNoise(vGroundWorldPos.xz / 60.0);
+          diffuseColor.rgb *= mix(gTex, uMeanCol, gFade) * gBright;`
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+          if (uBump > 0.001 && gFade < 0.999) {
+            float gLum = dot(gTex, vec3(0.2126, 0.7152, 0.0722));
+            vec3 gSurfPos = -vViewPosition;
+            vec3 gDPosX = dFdx(gSurfPos);
+            vec3 gDPosY = dFdy(gSurfPos);
+            float gDHdx = dFdx(gLum);
+            float gDHdy = dFdy(gLum);
+            vec3 gR1 = cross(gDPosY, normal);
+            vec3 gR2 = cross(normal, gDPosX);
+            float gDet = dot(gDPosX, gR1);
+            if (abs(gDet) > 1e-8) {
+              vec3 gGrad = sign(gDet) * (gDHdx * gR1 + gDHdy * gR2);
+              normal = normalize(abs(gDet) * normal - uBump * (1.0 - gFade) * 1.5 * gGrad);
+            }
+          }`
+        );
+    };
+  } else {
+    const cols = new Float32Array(pos.count * 3);
+    const base = new THREE.Color(T.color || '#27352a'), seed = (T.seed || 1) + 37;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i), y = terrainY(x, z);
+      pos.setY(i, y);
+      const v = 0.85 + 0.30 * vnoise(x / 18, z / 18, seed);
+      cols[i * 3] = base.r * v; cols[i * 3 + 1] = base.g * v; cols[i * 3 + 2] = base.b * v;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    geo.computeVertexNormals();
+    terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-  geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }));
+  const mesh = new THREE.Mesh(geo, terrainMat);
   mesh.receiveShadow = true;
   scene.add(mesh);
   sceneBox.expandByObject(mesh);
@@ -1199,7 +1309,7 @@ function styleMaterialForKind(mat, kind) {
   mat.userData._styledKind = kind;
   return mat;
 }
-const rocks = [], pieces = {}, placedPieces = [], buildings = [];
+const rocks = [], pieces = {}, piecePlannedPos = {}, placedPieces = [], buildings = [];
 function editWorld(holder, fn) {
   holder.traverse((o) => {
     if (!o.isMesh) return;
@@ -1296,7 +1406,11 @@ async function addPiece(p, fileToUse, privateGeo = false) {
 
     const holder = new THREE.Group();
     holder.name = p.name;
-    holder.position.fromArray(p.hub || p.pos || [0, 0, 0]);
+    const hubPos = new THREE.Vector3().fromArray(p.hub || p.pos || [0, 0, 0]);
+    if (p.on && pieces[p.on] && piecePlannedPos[p.on]) {
+      hubPos.add(pieces[p.on].position).sub(piecePlannedPos[p.on]);
+    }
+    holder.position.copy(hubPos);
     holder.rotation.y = rad(p.axis_yaw_deg || 0);
     holder.add(spin);
 
@@ -1336,6 +1450,7 @@ async function addPiece(p, fileToUse, privateGeo = false) {
   }
   holder.rotation.y = rad(p.yaw_deg || 0);
   const pos = p.pos || [0, 0, 0];
+  piecePlannedPos[p.name] = new THREE.Vector3(pos[0], p.y != null ? p.y : (pos[1] || 0), pos[2]);
   if (ROOM) {
     const py = floorY(pos[0], pos[2]) + (p.y != null ? p.y : (pos[1] || 0));
     holder.position.set(pos[0], py, pos[2]);
@@ -2267,6 +2382,26 @@ function tick() {
 }
 (async () => {
   setView('Photo'); tick();
+  if (HAS_GROUND_TEX && groundTexUniform) {
+    const gtex = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const t = new THREE.Texture(img);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.wrapS = THREE.RepeatWrapping;
+        t.wrapT = THREE.RepeatWrapping;
+        t.generateMipmaps = true;
+        t.minFilter = THREE.LinearMipmapLinearFilter;
+        t.magFilter = THREE.LinearFilter;
+        t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+        t.needsUpdate = true;
+        resolve(t);
+      };
+      img.onerror = () => reject(new Error('terrain texture load failed'));
+      img.src = 'data:image/jpeg;base64,' + D.terrain_tex;
+    });
+    groundTexUniform.value = gtex;
+  }
   if (HDRI_MODE) {
     const tex = await new Promise((resolve, reject) => {
       const img = new Image();
@@ -2349,8 +2484,8 @@ function tick() {
     await Promise.all(rockPieces.map((p) => addPiece(p, pieceFile.get(p), needsPrivateGeo(p))));
     for (const p of buildingPieces) await addPiece(p, pieceFile.get(p), needsPrivateGeo(p));
     for (const p of personPieces) await addPiece(p, pieceFile.get(p), needsPrivateGeo(p));
-    await Promise.all(rotorPieces.map((p) => addPiece(p, pieceFile.get(p), false)));
     if (L.assets) await addAssets(L.assets);
+    await Promise.all(rotorPieces.map((p) => addPiece(p, pieceFile.get(p), false)));
     for (const s of L.scatter || []) await addScatter(s);
   }
 

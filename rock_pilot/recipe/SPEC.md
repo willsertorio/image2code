@@ -120,3 +120,6 @@ Low vegetation (heath, scrub, grass, moss), sand, gravel and similar ground cove
  terrain: {..., "texture": "meshes/heath.jpg", "tile_m": 14, "bump": 0.7}
    The viewer embeds the image and draws the terrain with it: world-space UV (x, z) / tile_m; to hide repetition the shader mixes two samples (tile_m and tile_m * 3.7 rotated by 37 degrees) and multiplies by a low-frequency brightness noise (0.8..1.15, period about 60 m); beyond 400 m from the camera the texture fades to its mean colour (the fog/haze then takes over). The texture's luminance is also the bump map (strength `bump`, 0..1) so the sun gives the cover relief. `color` stays as fallback and as multiply tint when both are given only if "tint_texture": true.
  With a textured terrain, do not place mesh clumps or mounds for the same ground cover; relief comes from `noise_m` (4 to 10 for rolling heath) and the terrain's slopes. Terrain mesh may use up to 384 x 384 segments when textured.
+
+## Addition: sun colour
+ "sun": {..., "color": "#FFF6EC"} optional. Default: warm orange (#FFBE8A) when elevation_deg < 30 (low sun), near white (#FFF6EC) otherwise.
