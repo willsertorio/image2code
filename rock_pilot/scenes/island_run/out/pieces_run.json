@@ -1,0 +1,327 @@
+{
+  "pieces": [
+    {
+      "name": "main_island",
+      "kind": "rock",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "far": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "tower",
+      "kind": "building",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "far": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "gnarled_tree",
+      "kind": "building",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "far": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "bridge",
+      "kind": "building",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "far": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "front_island",
+      "kind": "rock",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "far": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "back_island",
+      "kind": "rock",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "far": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "floating_crag",
+      "kind": "rock",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "far": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "floating_mesa",
+      "kind": "rock",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "far": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "floating_shrine",
+      "kind": "building",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "far": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    }
+  ],
+  "totals": {
+    "cutouts_made": 0,
+    "meshes_made": 0,
+    "prepared_made": 0,
+    "far_made": 0,
+    "seconds": 0.0,
+    "cost_usd": 0.0
+  }
+}

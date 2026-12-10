@@ -227,11 +227,55 @@ sample16 = auto_sample("windfarm-video", "Wind farm (video)", "Wind farm: the sa
       dict(_none, step="Lead director: the session starting the run, checking the result and publishing. Estimate from its token log at list price", cost=2.00, time="included above")],
      "total": {"step": "Total", "turns": 9, "tokens_in": None, "tokens_out": None, "tokens": None, "cost": 6.61, "time": "47 min"}})
 sample16["ref_video"] = "samples/windfarm_video/clip"; sample16["ref_video_page"] = "https://commons.wikimedia.org/wiki/File:Albany_Wind_Farm,_September_2026.webm"
+_src_moge = {"name": "Geometry (distances and lens): MoGe-2, run locally", "source": "https://github.com/microsoft/MoGe", "licence": "MIT"}
+_src_three = {"name": "three.js r170 (loaded from jsDelivr)", "source": "https://threejs.org", "licence": "MIT"}
+_src_aud = {"name": "Source photo: An empty auditorium in a university, by Blazej Zablotny", "source": "https://wordpress.org/photos/photo/570645e40a/", "licence": "CC0"}
+_src_gen = {"name": "Source image: generated from the text prompt by an image model", "source": "", "licence": "Generated for this sample"}
+_src_mesh = {"name": "Meshes and textures: generated from cutouts of the source image by a 3D generator", "source": "", "licence": "Generated for this sample"}
+def _tot(rows, time): return {"step": "Total", "turns": sum(r["turns"] or 0 for r in rows), "tokens_in": None, "tokens_out": None, "tokens": None, "cost": round(sum(r["cost"] for r in rows), 2), "time": time}
+def _layers(sid, html, files, srcs, rows, time):
+    return auto_sample(sid, "", "", html, files, srcs, {"rows": rows, "total": _tot(rows, time)})
+_dir = lambda c: dict(_none, step="Lead director: the session starting the run, checking the result and publishing. Estimate from its token log at list price", cost=c, time="included above")
+_img = lambda n, c: dict(_none, step="Image model: the source image from the text prompt" + (" (made twice; the first had people in it)" if n > 1 else ""), turns=n, cost=c, time="about 1 min")
+_img0 = dict(_none, step="Source image from the text prompt: counted on the Photo layers page of this scene", cost=0, time="")
+sample17 = _layers("auditorium-layers", "auditorium_layers.html", "The whole scene in one file: player code, four layers (picture, depth grid and mask each)", [_src_aud, _src_moge, _src_three], [
+    dict(_none, step="Steering model: plan with crop, 6 reviews (final score 6 out of 10)", turns=7, cost=1.75, time="4 min 41 s"),
+    dict(_none, step="Image model: hidden areas behind the near seats, 6 pictures", turns=6, cost=0.84, time="2 min 48 s"),
+    dict(_none, step="Coder: one fix asked for by the steering model", turns=1, cost=0.44, time="3 min 19 s"),
+    dict(_none, step="Geometry, layer building, pages and screenshots (no paid calls)", cost=0, time="6 min 16 s"), _dir(1.50)], "17 min")
+sample18 = auto_sample("auditorium-pieces", "", "", "auditorium_pieces.html", "The whole scene in one file: player code, one seat model repeated about 700 times, projector, doors, desk (17 million triangles: heavy on phones)", [_src_aud, _src_mesh, _src_three], None)
+_r = [dict(_none, step="Coder: the scene plan from the photo", turns=1, cost=0.34, time="3 min 39 s"),
+    dict(_none, step="Cutouts and 3D generator: 4 pieces", turns=4, cost=6.16, time="5 min 28 s"),
+    dict(_none, step="Coder: 3 correction rounds against the photo", turns=3, cost=1.13, time="10 min 31 s"),
+    dict(_none, step="Pages and screenshots, 4 builds (no paid calls)", cost=0, time="38 min 11 s"), _dir(1.50)]
+sample18["costs"] = {"rows": _r, "total": _tot(_r, "58 min")}
+sample19 = _layers("library-layers", "library_layers.html", "The whole scene in one file: player code, four layers (picture, depth grid and mask each)", [_src_gen, _src_moge, _src_three], [
+    _img(2, 0.28),
+    dict(_none, step="Steering model: plan with crop, 8 reviews (final score 6.5 out of 10)", turns=9, cost=2.71, time="7 min 22 s"),
+    dict(_none, step="Image model: margin and hidden areas, 9 pictures", turns=9, cost=1.26, time="4 min 00 s"),
+    dict(_none, step="Coder: one fix asked for by the steering model", turns=1, cost=0.66, time="5 min 09 s"),
+    dict(_none, step="Geometry, layer building, pages and screenshots (no paid calls)", cost=0, time="6 min 48 s"), _dir(1.50)], "24 min")
+sample20 = _layers("island-layers", "island_layers.html", "The whole scene in one file: player code, three layers (picture, depth grid and mask each) and the sky", [_src_gen, _src_moge, _src_three], [
+    _img(1, 0.14),
+    dict(_none, step="Steering model: plan with crop, 8 reviews, motion check (final score 5 out of 10)", turns=10, cost=2.89, time="7 min 27 s"),
+    dict(_none, step="Image model: margin and motion mask, 2 pictures", turns=2, cost=0.28, time="55 s"),
+    dict(_none, step="Coder: 3 fixes asked for by the steering model (thin branches and ropes; two were undone because the score did not rise)", turns=3, cost=1.69, time="14 min 27 s"),
+    dict(_none, step="Geometry, layer building, pages and screenshots (no paid calls)", cost=0, time="4 min 20 s"), _dir(1.50)], "28 min")
+sample21 = auto_sample("island-pieces", "", "", "island_pieces.html", "The whole scene in one file: player code, meshes and textures for the islands, tower, tree, bridge and sky", [_src_gen, _src_mesh, _src_three], None)
+_r = [_img0, dict(_none, step="Coder: the scene plan from the image", turns=1, cost=0.79, time="3 min 01 s"),
+    dict(_none, step="Cutouts and 3D generator: 10 pieces", turns=10, cost=14.28, time="18 min 34 s"),
+    dict(_none, step="Coder: 2 correction rounds against the image", turns=2, cost=1.65, time="6 min 29 s"),
+    dict(_none, step="Pages and screenshots, 3 builds (no paid calls)", cost=0, time="3 min"), _dir(1.50)]
+sample21["costs"] = {"rows": _r, "total": _tot(_r, "31 min")}
+_P_LIB = "A library reading room in daytime with two rows of tall dark-wood bookshelves filled with coloured book spines, a long oak table between them with four green-shaded brass lamps, wooden chairs, and a tall arched window at the far end sending a beam of sunlight onto the chequered floor."
+_P_ISL = "A floating island in a sunset sky with a grassy top, a small stone tower with a conical purple roof, a twisted tree, and a waterfall pouring off the edge into the clouds below; two smaller rock fragments float nearby, linked to it by a rope bridge. Warm light from the low sun on the right."
+sample19["prompt"] = _P_LIB; sample20["prompt"] = sample21["prompt"] = _P_ISL
 _TECH = [(sample, "Photo-first", "Lighthouse"), (sample5, "Assets-first", "Lighthouse"), (sample9, "Assets-first", "Pine forest"), (sample10, "Assets-first", "Mountains"),
-         (sample13, "Photo layers", "Lighthouse"), (sample11, "Photo layers", "Mountains"), (sample12, "Photo layers", "Pine forest"), (sample14, "Video layers", "River"), (sample16, "Video layers", "Wind farm"), (sample15, "Manual build", "Wind farm"),
-         (sample6, "Generated pieces", "Lighthouse"), (sample7, "Generated pieces", "Mountains"), (sample8, "Generated pieces", "Pine forest")]
+         (sample13, "Photo layers", "Lighthouse"), (sample11, "Photo layers", "Mountains"), (sample12, "Photo layers", "Pine forest"), (sample17, "Photo layers", "Auditorium"), (sample14, "Video layers", "River"), (sample16, "Video layers", "Wind farm"), (sample15, "Manual build", "Wind farm"),
+         (sample6, "Generated pieces", "Lighthouse"), (sample7, "Generated pieces", "Mountains"), (sample8, "Generated pieces", "Pine forest"), (sample18, "Generated pieces", "Auditorium"),
+         (sample19, "Photo layers", "Library"), (sample20, "Photo layers", "Floating island"), (sample21, "Generated pieces", "Floating island")]
 _CAT = {"Video layers": "Video2Code", "Manual build": "Video2Code"}
-for _s, _t, _l in _TECH: _s["tech"] = _t; _s["label"] = _l; _s["cat"] = _CAT.get(_t, "Image2Code")
+for _s, _t, _l in _TECH: _s["tech"] = _t; _s["label"] = _l; _s["cat"] = "Text2Code" if _s.get("prompt") else _CAT.get(_t, "Image2Code")
 _ALL = [x[0] for x in _TECH]
 
 overview = {"techs": [
@@ -252,7 +296,13 @@ overview = {"techs": [
    "software": ["ffmpeg", "MoGe-2", "Python (OpenCV, NumPy)", "three.js", "Playwright"], "view": "Plays the clip; orbit of 5 degrees at any moment"},
   {"cat": "Video2Code", "id": "windfarm-manual", "name": "Manual build", "input": "One video clip", "who": "A 3D artist working with Claude Fable 5.2",
    "steps": ["Generate extra reference images of the scene", "Generate the 3D assets", "Assemble terrain, assets and camera move in Blender", "Export to one three.js page"],
-   "software": ["Tripo AI", "Nano Banana", "Blender", "three.js"], "view": "A full 3D scene with its own camera move"}],
+   "software": ["Tripo AI", "Nano Banana", "Blender", "three.js"], "view": "A full 3D scene with its own camera move"},
+  {"cat": "Text2Code", "id": "library-layers", "name": "Photo layers", "input": "One text prompt", "who": "Automatic, with a steering model",
+   "steps": ["An image model turns the prompt into one picture", "The picture goes through the Photo layers process unchanged"],
+   "software": ["Image model", "MoGe-2", "Python (OpenCV, NumPy)", "three.js", "Playwright"], "view": "Small orbit (6 to 10 degrees each side); closest to the picture"},
+  {"cat": "Text2Code", "id": "island-pieces", "name": "Generated pieces", "input": "One text prompt", "who": "Automatic",
+   "steps": ["An image model turns the prompt into one picture", "The picture goes through the Generated pieces process unchanged"],
+   "software": ["Image model", "3D generator", "Blender", "three.js", "Playwright"], "view": "Full orbit; works best when the scene is a few separate objects"}],
   "notes": ["Photo layers is the cheapest and fastest of all: about 7 minutes and $1 per photo once the pipeline exists, with no modelling; building it cost about $15 for the first photo and $6 for the second, steering included. It gives the closest match to the photo, at the price of a small orbit (about 15 degrees) and flaws at its limits.",
             "Photo-first is quicker and cheaper and matches the photo closely from the original viewpoint, but the rock is a relief: it falls apart when the camera moves far.",
             "Assets-first costs about twice as much, most of it on the rock, and gives a full island that holds up from other angles; the lighthouse and people are cleaner.",
@@ -289,6 +339,7 @@ table.rubric tr.total td { border-top: 1px solid #4A4A4A; color: var(--ink); }
 .side details.tech > a { margin-left: 16px; }
 table.tech td { vertical-align: top; } table.tech td ol { margin: 0; padding-left: 18px; } table.tech td ol li { margin: 0 0 4px; }
 table.tech { table-layout: fixed; min-width: 1040px; width: 100%; } table.tech td.t { } table.tech td.t a { color: var(--ink); font-weight: 600; text-decoration: none; } table.tech td.t img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); margin-top: 8px; }
+ p.prompt { margin: 0; padding: 14px 16px; border: 1px solid var(--line, #ddd); border-radius: 8px; font-size: 15px; line-height: 1.55; }
  table.tech tr.cat td { font: 600 12px/1.4 var(--mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink); background: var(--side); }
 ul.learn { margin: 12px 0 0; padding-left: 18px; max-width: 72ch; color: var(--ink-2); } ul.learn li { margin: 6px 0; }
 </style>
@@ -343,6 +394,7 @@ function renderSample(s) {
   page.className = 'doc wide';
   page.innerHTML = `
     <header class="title-row"><div><div class="label">${esc(s.tech)}</div><h1>${esc(s.label)}</h1>${s.rubric.length ? `<div class="label">${s.rubric.length} criteria</div>` : ''}</div></header>
+    ${s.prompt ? `<section><h2>Prompt</h2><p class="prompt">${esc(s.prompt)}</p></section>` : ''}
     <section id="compare">${s.ref_video ? `<div class="compare"><figure class="pane"><div class="pane-head"><span class="label">Original video</span><a href="${esc(s.ref_video_page)}" target="_blank" rel="noopener">Source</a></div><div class="frame"><video controls loop muted playsinline preload="metadata" poster="${esc(s.ref)}" style="position:absolute;inset:0;width:100%;height:100%;background:#000"><source src="${esc(s.ref_video)}.mp4" type="video/mp4"><source src="${esc(s.ref_video)}.webm" type="video/webm"></video></div></figure>${pane('3D scene', s.redesign)}</div>` : s.model ? `<div class="compare">${pane('Model version', s.model)}${pane('Redesign', s.redesign)}</div>` : pane('3D scene', s.redesign)}</section>
     <section>
       <h2>Reference vs render</h2>
@@ -350,7 +402,7 @@ function renderSample(s) {
         <img src="${esc(s.ref)}" alt="Reference photo">
         <div class="top"><img src="${esc(s.render)}" alt="3D render"></div>
         <div class="bar"></div><div class="knob">${ARROWS}</div>
-        <span class="tag l label">${s.ref_video ? "Video frame" : "Photo"}</span><span class="tag r label">${esc(s.render_label)}</span>
+        <span class="tag l label">${s.ref_video ? "Video frame" : s.prompt ? "Generated image" : "Photo"}</span><span class="tag r label">${esc(s.render_label)}</span>
       </div>
     </section>
     <section><h2>Cost and tokens</h2>${costTable(s.costs)}</section>

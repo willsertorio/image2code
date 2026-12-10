@@ -1,0 +1,29 @@
+{
+ "crop": [
+  0.07,
+  0.08,
+  0.88,
+  0.89
+ ],
+ "subject": [
+  0.44,
+  0.47
+ ],
+ "bands": 3,
+ "style": "solid",
+ "sky": true,
+ "orbit_deg": 10,
+ "up_deg": 3,
+ "note": [
+  "band 0: the small near floating rock at lower left with its grass top, the rope posts and the near half of the rope bridge. Behind it paint soft sunset cloud sea and the continuation of the main island's brown cliff face where the bridge crosses it; no bridge, ropes or posts repeated.",
+  "band 1: the main floating island: grass plateau, stone tower with purple cone roof, twisted bare tree, stream and waterfall, hanging rock underside. Behind it paint only warm orange and purple sunset clouds and sun haze; no tower, tree, branches, rock or waterfall ghosts.",
+  "band 2: the small distant floating rock at far left and the cloud sea below the islands. Behind it paint soft glowing cloud tops and haze continuing smoothly; no rock shapes."
+ ],
+ "motion": {
+  "sky_drift": 0.4,
+  "fog_drift": 0.3,
+  "sway": 0.2,
+  "water": 0.5
+ },
+ "reason": "The crop keeps both satellite rocks, the bridge, the tower, the tree and most of the waterfall, so the left margin is only 7% because the islands sit close to that border, and the hazy bottom tip of the main rock is slightly cut. Three bands separate the near bridge rock, the main island and the far rock or cloud sea, so the large parallax between the floating masses uncovers painted cloud instead of stretched surface."
+}

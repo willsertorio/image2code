@@ -1,0 +1,11 @@
+Problem (pack step): thin structures in front of the sky that the split correctly assigned to a LAND band (twigs, ropes, rails, poles only a few pixels wide) vanish or are chopped into disconnected bits, already in the unrotated photo view. Thick parts of the same object survive, so a branch shows as separate fragments.
+
+Cause: in the per-layer loop the sky-border erosion `eroded_raw = cv2.erode(raw_bool.astype(np.uint8), k_alpha_erode2)` (5x5), applied where `near_sky`, deletes every land structure narrower than the kernel. The same happens with `eroded_far` for the farthest layer. `visible_in3` (erosion with k_color_erode3, 7x7) in `_fill_plate_color` also discards their colour. The existing thin-part mechanism (`thin_masks`, `thin_all`) only rescues pixels that lie INSIDE `sky_mask`, never narrow pixels that are already in `band_masks`.
+
+Change (additive, in pack only): directly after the existing thin-part reassignment block and before the loop that prints `[pack] thin parts band ...`, if `np.any(near_sky)`:
+- for each band k in range(n): `core = cv2.morphologyEx(band_masks[k].astype(np.uint8), cv2.MORPH_OPEN, k_color_erode3) > 0`; `thin_land = band_masks[k] & near_sky & (~core)`; then `thin_masks[k] |= thin_land` and `thin_all |= thin_land`.
+- do NOT append anything to `thin_groups_by_band` for these pixels.
+- print one extra line per band: `[pack] thin land band {k}: px=<count>`.
+Make sure `thin_masks` and `thin_all` exist and this block also runs when the existing reassignment found nothing (as long as the sky exists and near_sky is non-empty). All later code already treats `thin_masks[k]` correctly: alpha is set to 1 after the sky-border erosion, the pixels are kept as colour source and as valid depth, and they are kept in the farthest layer's final sky clip. So these narrow land pixels will now survive with their own colour and depth.
+
+Must stay unchanged: the sky mask, the split, the band masks themselves, the erosion of wide silhouettes (anything wider than the 7x7 opening must be eroded exactly as before), depth fitting, rim fill, flatten, tear, feathering, file formats, and all existing print lines. No other function may change. The fix must be general (no assumptions about image content or size beyond the existing kernels).

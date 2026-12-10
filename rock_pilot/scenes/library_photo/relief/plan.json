@@ -1,0 +1,29 @@
+{
+ "crop": [
+  0.12,
+  0.1,
+  0.88,
+  0.9
+ ],
+ "subject": [
+  0.5,
+  0.74
+ ],
+ "bands": 3,
+ "style": "solid",
+ "sky": false,
+ "orbit_deg": 10,
+ "up_deg": 3,
+ "note": [
+  "band 0: the near end of the wooden table with its front legs, the two front chairs, the cable and the foreground checkered floor and nearest bookshelf sections. BEHIND it paint the continuing black-and-white checkered floor under and beyond the table, with more chair legs and the lower bookshelf rows running on in straight perspective; no table, no chairs in the painted area.",
+  "band 1: the middle and far part of the table with the green banker's lamps, the rows of chairs along both sides and the mid-distance bookshelves and floor. BEHIND it paint the back wall of the room: the lower part of the tall window with its sill and the radiator beneath, plain cream plaster wall, the back bookcases filled with books and the checkered floor reaching the wall; no lamps, no chairs, no table.",
+  "band 2: the far wall with the tall arched window, the cream plaster, the radiator and the two back bookcases flanking the window. Nothing is behind it; keep the window frame and bookcase edges straight and continue plain wall and shelving."
+ ],
+ "motion": {
+  "sky_drift": 0,
+  "fog_drift": 0,
+  "sway": 0,
+  "water": 0
+ },
+ "reason": "This is a still interior with deep one-point perspective: the table, chairs and lamps strongly occlude the floor and the back wall, so three depth bands (near table end, mid table with lamps, far wall with window) let the painted layers fill what is uncovered while the shelves stay rigid. There is no sky, water or fog and the trees through the window are too small to animate safely, so all motion is off."
+}

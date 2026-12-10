@@ -1,0 +1,11 @@
+{
+  "bands": 1,
+  "thresholds": [],
+  "sky_threshold": 0.02,
+  "band_fracs": [
+    0.24145254003665645
+  ],
+  "sky_frac": 0.7585474599633435,
+  "disp_lo": 0.0,
+  "disp_hi": 0.06860360503196716
+}

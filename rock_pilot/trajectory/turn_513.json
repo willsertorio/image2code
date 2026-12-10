@@ -1,0 +1,53 @@
+{
+ "n": 513,
+ "role": "steer",
+ "stage": "photo_steer",
+ "piece": "motion1",
+ "started_at": "2026-12-10T22:35:45Z",
+ "ended_at": "2026-12-10T22:35:59Z",
+ "seconds": 13.9,
+ "model": "anthropic/claude-fable-5.2",
+ "prompt": "The still scene is accepted. Now the soft motion. You see the photo view at two moments 2.5 seconds apart, and a picture of where they differ (difference amplified 8 times; black = nothing moved).\n\nMotion strengths used: {\"sky_drift\": 0.4, \"fog_drift\": 0.3, \"sway\": 0.2, \"water\": 0.5}\nMask fractions: [motionmask] water=0.0214 veg=0.0650 sky=0.7585\n\nJudge: does only the right material move (sky, fog, vegetation, water), is anything solid moving that should not (rock, buildings, people), and is the amount subtle (visible on a second look, never wobbling)? You may adjust the strengths once.\n\n```json\n{\"ok\": true, \"seen\": \"what moves and where\", \"motion\": {\"sky_drift\": 0, \"fog_drift\": 0, \"sway\": 0, \"water\": 0}}\n```\n",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "photo view at t = 0",
+   "file": "/home/user/image2code/rock_pilot/scenes/island_photo/relief/shots/motion1/photo_t0.jpg"
+  },
+  {
+   "type": "image",
+   "label": "photo view at t = 2.5 s",
+   "file": "/home/user/image2code/rock_pilot/scenes/island_photo/relief/shots/motion1/photo_t1.jpg"
+  },
+  {
+   "type": "image",
+   "label": "difference, amplified 8 times",
+   "file": "/home/user/image2code/rock_pilot/scenes/island_photo/relief/shots/motion1/diff.jpg"
+  }
+ ],
+ "model_reply": "```json\n{\"ok\": true, \"seen\": \"Sky and the lower cloud bank drift gently across the whole backdrop (orange clouds on the left, sun-ray area on the right, clouds under the islands). The grass on the island top shows a fine low-amplitude shimmer. The stream on the plateau ripples, but the falling sheet of the waterfall barely changes. Tower, roof, rock cliffs, bridge, dead tree and the small floating islands are black in the difference, so they stay rigid; the fringes around the roof edge and branches are only sky moving behind them. Nothing wobbles. Water is raised slightly so the fall itself reads on a second look.\", \"motion\": {\"sky_drift\": 0.4, \"fog_drift\": 0.3, \"sway\": 0.2, \"water\": 0.6}}\n```",
+ "usage": {
+  "prompt_tokens": 5445,
+  "completion_tokens": 893,
+  "total_tokens": 6338,
+  "cost": 0.07928,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.07928,
+   "upstream_inference_prompt_cost": 0.04356,
+   "upstream_inference_completions_cost": 0.03572
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 624,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.07928
+}

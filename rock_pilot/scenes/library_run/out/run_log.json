@@ -1,0 +1,91 @@
+{
+  "stages": [
+    {
+      "stage": "plan",
+      "seconds": 111.53,
+      "cost": 0.243873,
+      "tokens_in": 15716,
+      "tokens_out": 13115,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "stage": "pieces_0",
+      "seconds": 579.76,
+      "cost": 9.24,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "stage": "build_0",
+      "seconds": 119.2,
+      "cost": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "stage": "refine_1",
+      "seconds": 344.02,
+      "cost": 1.802467,
+      "tokens_in": 49074,
+      "tokens_out": 51870,
+      "ok": false,
+      "note": "exit 2"
+    },
+    {
+      "stage": "pieces_1",
+      "seconds": 0.17,
+      "cost": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "stage": "build_1",
+      "seconds": 124.52,
+      "cost": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "stage": "refine_2",
+      "seconds": 325.83,
+      "cost": 1.621441,
+      "tokens_in": 67487,
+      "tokens_out": 55057,
+      "ok": false,
+      "note": "exit 2"
+    },
+    {
+      "stage": "pieces_2",
+      "seconds": 0.17,
+      "cost": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "stage": "build_2",
+      "seconds": 123.83,
+      "cost": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "ok": true,
+      "note": ""
+    }
+  ],
+  "totals": {
+    "seconds": 1729.03,
+    "cost": 12.907781,
+    "neon_cost": 3.667781,
+    "pieces_cost": 9.24
+  }
+}

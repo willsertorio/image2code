@@ -765,6 +765,14 @@ def build_html(
       return swayHeight;
     }}
 
+    const LAYER_STATIC_VERTEX_SHADER = `
+      varying vec2 vUv;
+      void main() {{
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }}
+    `;
+
     const LAYER_VERTEX_SHADER = `
       attribute float aSwayHeight;
 
@@ -807,6 +815,9 @@ def build_html(
     `;
 
     const LAYER_FRAGMENT_SHADER = `
+      const float STRETCH_FADE_START = 6.0;
+      const float STRETCH_FADE_END = 10.0;
+
       uniform sampler2D uMap;
       uniform sampler2D uAlphaMap;
       uniform sampler2D uMotionMask;
@@ -819,6 +830,7 @@ def build_html(
       uniform float uHasMotionMask;
       uniform float uCanvasW;
       uniform float uCanvasH;
+      uniform vec2 uTexSize;
 
       varying vec2 vUv;
 
@@ -840,7 +852,21 @@ def build_html(
       }}
 
       void main() {{
-        float alpha = texture2D(uAlphaMap, vUv).g;
+        vec2 uvTexel = vUv * uTexSize;
+        vec2 dx = dFdx(uvTexel);
+        vec2 dy = dFdy(uvTexel);
+        float a = dot(dx, dx);
+        float b = dot(dy, dy);
+        float c = dot(dx, dy);
+        float diff = a - b;
+        float disc = sqrt(max(0.0, 0.25 * diff * diff + c * c));
+        float halfSum = 0.5 * (a + b);
+        float sMaxSq = halfSum + disc;
+        float sMinSq = max(0.0, halfSum - disc);
+        float stretch = sqrt(sMaxSq / max(sMinSq, 1e-12));
+        float stretchFade = 1.0 - smoothstep(STRETCH_FADE_START, STRETCH_FADE_END, stretch);
+
+        float alpha = texture2D(uAlphaMap, vUv).g * stretchFade;
         if (alpha < 0.5) discard;
 
         vec2 sampleUv = vUv;
@@ -1158,8 +1184,11 @@ def build_html(
       alphaTex.wrapS = THREE.MirroredRepeatWrapping;
       alphaTex.wrapT = THREE.MirroredRepeatWrapping;
 
-      let mat;
-      if (motionCtx && motionCtx.enabled) {{
+      const texW = colorImg.naturalWidth || colorImg.width || canvasW;
+      const texH = colorImg.naturalHeight || colorImg.height || canvasH;
+      const useMotion = Boolean(motionCtx && motionCtx.enabled);
+
+      if (useMotion) {{
         function extendScalarAttr(baseArr) {{
           if (nExtraQuads === 0) return baseArr;
           const out = new Float32Array(totalVerts);
@@ -1187,41 +1216,38 @@ def build_html(
             )
           : new Float32Array(totalVerts);
         geom.setAttribute("aSwayHeight", new THREE.BufferAttribute(swayHeight, 1));
-
-        mat = new THREE.ShaderMaterial({{
-          uniforms: {{
-            uMap: {{ value: colorTex }},
-            uAlphaMap: {{ value: alphaTex }},
-            uMotionMask: {{ value: motionCtx.motionMaskTex }},
-            uTime: motionCtx.timeUniform,
-            uMotionGain: motionCtx.gainUniform,
-            uFogDrift: {{ value: MOTION_CFG.fog_drift }},
-            uIsFarthest: {{ value: isFarthest ? 1.0 : 0.0 }},
-            uFogColorSrgb: {{ value: motionCtx.fogColorSrgb }},
-            uSway: {{ value: motionCtx.hasMask ? MOTION_CFG.sway : 0.0 }},
-            uWater: {{ value: motionCtx.hasMask ? MOTION_CFG.water : 0.0 }},
-            uHasMotionMask: {{ value: motionCtx.hasMask ? 1.0 : 0.0 }},
-            uCanvasW: {{ value: canvasW }},
-            uCanvasH: {{ value: canvasH }},
-            uFocal: {{ value: f }},
-            uPivotZ: {{ value: PACK.pivot_z }},
-          }},
-          vertexShader: LAYER_VERTEX_SHADER,
-          fragmentShader: LAYER_FRAGMENT_SHADER,
-          side: THREE.DoubleSide,
-          depthTest: true,
-          depthWrite: true,
-        }});
-      }} else {{
-        mat = new THREE.MeshBasicMaterial({{
-          map: colorTex,
-          alphaMap: alphaTex,
-          alphaTest: 0.5,
-          side: THREE.DoubleSide,
-          depthTest: true,
-          depthWrite: true,
-        }});
       }}
+
+      const uniforms = {{
+        uMap: {{ value: colorTex }},
+        uAlphaMap: {{ value: alphaTex }},
+        uMotionMask: {{ value: motionCtx.motionMaskTex }},
+        uTime: motionCtx.timeUniform,
+        uMotionGain: motionCtx.gainUniform,
+        uFogDrift: {{ value: useMotion ? MOTION_CFG.fog_drift : 0.0 }},
+        uIsFarthest: {{ value: isFarthest ? 1.0 : 0.0 }},
+        uFogColorSrgb: {{ value: motionCtx.fogColorSrgb }},
+        uWater: {{ value: useMotion && motionCtx.hasMask ? MOTION_CFG.water : 0.0 }},
+        uHasMotionMask: {{ value: useMotion && motionCtx.hasMask ? 1.0 : 0.0 }},
+        uCanvasW: {{ value: canvasW }},
+        uCanvasH: {{ value: canvasH }},
+        uTexSize: {{ value: new THREE.Vector2(texW, texH) }},
+      }};
+      if (useMotion) {{
+        uniforms.uSway = {{ value: motionCtx.hasMask ? MOTION_CFG.sway : 0.0 }};
+        uniforms.uFocal = {{ value: f }};
+        uniforms.uPivotZ = {{ value: PACK.pivot_z }};
+      }}
+
+      const mat = new THREE.ShaderMaterial({{
+        uniforms,
+        vertexShader: useMotion ? LAYER_VERTEX_SHADER : LAYER_STATIC_VERTEX_SHADER,
+        fragmentShader: LAYER_FRAGMENT_SHADER,
+        side: THREE.DoubleSide,
+        depthTest: true,
+        depthWrite: true,
+      }});
+      mat.extensions.derivatives = true;
 
       const mesh = new THREE.Mesh(geom, mat);
       mesh.renderOrder = renderOrder;
@@ -1561,9 +1587,45 @@ def build_html(
       // OrbitControls around pivot (0, 0, -pivot_z).
       const pivotZ = PACK.pivot_z;
       const pivot = new THREE.Vector3(0, 0, -pivotZ);
-      const orbitRad = degToRad(CFG.orbitDeg);
-      const upRad = degToRad(CFG.upDeg);
-      const downRad = degToRad(CFG.downDeg);
+      const reqOrbitDeg = CFG.orbitDeg;
+      const reqUpDeg = CFG.upDeg;
+      const reqDownDeg = CFG.downDeg;
+      let orbitRad = degToRad(reqOrbitDeg);
+      let upRad = degToRad(reqUpDeg);
+      let downRad = degToRad(reqDownDeg);
+
+      let zNear = Infinity;
+      for (let i = 0; i < PACK.layers.length; i++) {{
+        const zm = Number(PACK.layers[i].z_median);
+        if (Number.isFinite(zm) && zm > 0 && zm < zNear) {{
+          zNear = zm;
+        }}
+      }}
+      if (!Number.isFinite(zNear)) {{
+        const pn = Number(PACK.near);
+        zNear = Number.isFinite(pn) && pn > 0 ? pn : 0;
+      }}
+
+      if (zNear > 0 && pivotZ > 0) {{
+        const MAX_NEAR_PARALLAX_TAN = 0.12;
+        const maxTravel = MAX_NEAR_PARALLAX_TAN * zNear;
+        const capRad = Math.asin(Math.min(1, maxTravel / pivotZ));
+        orbitRad = Math.min(orbitRad, capRad);
+        upRad = Math.min(upRad, capRad);
+        downRad = Math.min(downRad, capRad);
+        CFG.orbitDeg = orbitRad * (180 / Math.PI);
+        CFG.upDeg = upRad * (180 / Math.PI);
+        CFG.downDeg = downRad * (180 / Math.PI);
+      }}
+
+      console.log(
+        "[relief-viewer] near-parallax cap: zNear=" + zNear.toFixed(3) +
+        " pivotZ=" + pivotZ.toFixed(3) +
+        " orbit=" + reqOrbitDeg.toFixed(2) + "->" + CFG.orbitDeg.toFixed(2) + "deg" +
+        " up=" + reqUpDeg.toFixed(2) + "->" + CFG.upDeg.toFixed(2) + "deg" +
+        " down=" + reqDownDeg.toFixed(2) + "->" + CFG.downDeg.toFixed(2) + "deg"
+      );
+
       const photoPolar = Math.PI * 0.5;
 
       camera.position.set(0, 0, 0);
@@ -1580,7 +1642,9 @@ def build_html(
       controls.maxAzimuthAngle = orbitRad;
       controls.minPolarAngle = Math.max(0.001, photoPolar - upRad);
       controls.maxPolarAngle = Math.min(Math.PI - 0.001, photoPolar + downRad);
-      controls.minDistance = pivotZ * 0.85;
+      controls.minDistance = zNear > 0
+        ? Math.max(pivotZ * 0.85, pivotZ - 0.3 * zNear)
+        : pivotZ * 0.85;
       controls.maxDistance = pivotZ * 1.1;
 
       const _spherical = new THREE.Spherical();
