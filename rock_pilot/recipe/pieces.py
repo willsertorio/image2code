@@ -199,6 +199,68 @@ def make_cutout(
     raise RuntimeError(f"cutout failed after {MAX_RETRIES} attempts: {last_err}")
 
 
+def make_ground_tex(photo_uri: str, desc: str, out_path: Path) -> None:
+    prompt = (
+        "Using this photograph as a reference for colour, plant type, density and "
+        "texture, paint a seamless, tileable, straight-down top-view picture (like an "
+        "aerial orthophoto from 30 m) of this ground cover: "
+        + desc
+        + ". Fill the whole square frame edge to edge with the ground cover. Even flat "
+        "light, no horizon, no sky, no objects, no shadows of tall objects, no borders, "
+        "no text."
+    )
+
+    body = {
+        "model": "google/gemini-3-pro-image",
+        "modalities": ["image", "text"],
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt},
+                    {"type": "image_url", "image_url": {"url": photo_uri}},
+                ],
+            }
+        ],
+    }
+    payload = json.dumps(body).encode("utf-8")
+    headers = {
+        "Authorization": "Bearer sk-or-v1-proxy",
+        "Content-Type": "application/json",
+    }
+
+    last_err = None
+    for attempt in range(1, MAX_RETRIES + 1):
+        try:
+            req = urllib.request.Request(OPENROUTER_URL, data=payload, headers=headers)
+            with urllib.request.urlopen(req, timeout=300) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            images = data["choices"][0]["message"].get("images") or []
+            if not images:
+                raise RuntimeError("No image returned in response")
+            img_url = images[0]["image_url"]["url"]
+            if "," not in img_url:
+                raise RuntimeError("Unexpected image_url format")
+            img_bytes = base64.b64decode(img_url.split(",", 1)[1])
+            tmp_path = out_path.with_suffix(".tmp.jpg")
+            with Image.open(io.BytesIO(img_bytes)) as im:
+                rgb = im.convert("RGB")
+                w, h = rgb.size
+                side = min(w, h)
+                left = (w - side) // 2
+                top = (h - side) // 2
+                sq = rgb.crop((left, top, left + side, top + side))
+                sq = sq.resize((1024, 1024), Image.Resampling.LANCZOS)
+                sq.save(tmp_path, format="JPEG", quality=90)
+            os.replace(tmp_path, out_path)
+            return
+        except Exception as exc:
+            last_err = exc
+            if attempt < MAX_RETRIES:
+                time.sleep(2 * attempt)
+    raise RuntimeError(f"ground_tex failed after {MAX_RETRIES} attempts: {last_err}")
+
+
 def make_tree_card(cutout_path: Path, out_path: Path) -> None:
     with Image.open(cutout_path) as im:
         rgb = im.convert("RGB")
@@ -386,6 +448,7 @@ def process_piece(
     mesh_path = scene_dir / "meshes" / f"{name}.glb"
     far_path = scene_dir / "meshes" / f"{name}_far.glb"
     card_path = scene_dir / "meshes" / f"{name}.png"
+    ground_tex_path = scene_dir / "meshes" / f"{name}.jpg"
 
     result = {
         "name": name,
@@ -406,6 +469,32 @@ def process_piece(
         "far_s": 0.0,
         "failed": False,
     }
+
+    if kind == "ground_tex":
+        result["mesh"] = "-"
+        result["prepared"] = "-"
+        result["far"] = "-"
+        if force or not ground_tex_path.exists():
+            t0 = time.time()
+            try:
+                make_ground_tex(photo_uri, desc, ground_tex_path)
+                elapsed = time.time() - t0
+                result["cutout"] = "ok"
+                result["cutout_made"] = True
+                result["cutout_attempts"] = 1
+                result["cutout_s"] = elapsed
+                log(f"[{name}] ground_tex ok ({elapsed:.1f}s)")
+            except Exception as exc:
+                elapsed = time.time() - t0
+                result["cutout"] = str(exc)
+                result["cutout_s"] = elapsed
+                result["failed"] = True
+                log(f"[{name}] ground_tex FAILED ({elapsed:.1f}s): {exc}")
+                return result
+        else:
+            result["cutout"] = "ok"
+            log(f"[{name}] ground_tex skipped (exists, 0.0s)")
+        return result
 
     # Step 1: Cutout
     if force or not cutout_path.exists():
