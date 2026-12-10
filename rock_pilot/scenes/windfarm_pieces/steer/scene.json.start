@@ -1,0 +1,572 @@
+{
+ "photo": "photo.png",
+ "camera": {
+  "pos": [
+   0,
+   72,
+   0
+  ],
+  "pitch_up_deg": 8.0,
+  "vfov_deg": 36
+ },
+ "sun": {
+  "azimuth_deg": -120,
+  "elevation_deg": 45
+ },
+ "exposure": 0.9,
+ "sky": {
+  "mode": "hdri",
+  "file": "meshes/sky.jpg",
+  "rotation_deg": -60,
+  "intensity": 1.1,
+  "color": "#c4d2e0",
+  "density": 0.00038
+ },
+ "sea": true,
+ "sea_level_m": 0,
+ "terrain": {
+  "color": "#27331e",
+  "texture": "meshes/heath.jpg",
+  "tile_m": 90,
+  "bump": 1.0,
+  "x": [
+   -3500,
+   3500
+  ],
+  "z": [
+   3600,
+   -5400
+  ],
+  "y_at_near": 15,
+  "rise_per_m": 0.009,
+  "cross_rise_per_m": 0.036,
+  "noise_m": 11,
+  "seed": 7
+ },
+ "library": [
+  {
+   "name": "sky",
+   "source": "polyhaven",
+   "asset": "kloofendal_48d_partly_cloudy_puresky",
+   "as": "sky"
+  }
+ ],
+ "generate": [
+  {
+   "name": "heath",
+   "kind": "ground_tex",
+   "desc": "Dense low dark olive-green and sage coastal heathland shrubs, small rounded bushes packed tightly together across the ground, with occasional lighter grey-green, muted sage and warm yellowish-olive patches."
+  },
+  {
+   "name": "turbine_body",
+   "kind": "building",
+   "desc": "The tall white wind turbine tower and its rounded egg-shaped white nacelle housing on top, standing just right of centre in the foreground. Smooth tapered white tubular steel mast rising vertically to the rounded white nacelle at the top. Omit the front nose cone hub, omit all three rotor blades, and omit the green bushes at the base.",
+   "faces": 400000,
+   "tris": 40000
+  },
+  {
+   "name": "turbine_rotor",
+   "kind": "building",
+   "desc": "Only the three-bladed white wind turbine rotor and its central rounded white nose-cone hub from the large foreground wind turbine just right of centre, shown straight face-on with the hub axis pointing directly at the viewer and the three slender tapered white blades radiating evenly at 120 degrees. Omit the vertical tower, omit the nacelle behind the hub, and omit all background.",
+   "faces": 300000,
+   "tris": 20000
+  },
+  {
+   "name": "substation_shed",
+   "source": "invented",
+   "kind": "building",
+   "desc": "A small modern utility maintenance and electrical substation building for a coastal wind farm, with pale grey corrugated steel walls, a low-pitched metal roof, a steel service door, and small ventilation louvres, shown whole on a flat base.",
+   "faces": 400000,
+   "tris": 40000
+  }
+ ],
+ "pieces": [
+  {
+   "name": "turbine_12_body",
+   "file": "meshes/turbine_body.glb",
+   "kind": "building",
+   "height_m": 74.5,
+   "pos": [
+    12.5,
+    45.0,
+    -222.0
+   ],
+   "yaw_deg": -15,
+   "lod": "near"
+  },
+  {
+   "name": "turbine_12_rotor",
+   "file": "meshes/turbine_rotor.glb",
+   "kind": "rotor",
+   "on": "turbine_12_body",
+   "diameter_m": 64,
+   "hub": [
+    11.6,
+    117.5,
+    -218.6
+   ],
+   "axis_yaw_deg": -15,
+   "spin_rpm": 14,
+   "phase_deg": -12
+  },
+  {
+   "name": "turbine_1_body",
+   "file": "meshes/turbine_body.glb",
+   "kind": "building",
+   "height_m": 76.5,
+   "pos": [
+    -133.5,
+    47.0,
+    -390.0
+   ],
+   "yaw_deg": 55,
+   "lod": "near"
+  },
+  {
+   "name": "turbine_1_rotor",
+   "file": "meshes/turbine_rotor.glb",
+   "kind": "rotor",
+   "on": "turbine_1_body",
+   "diameter_m": 64,
+   "hub": [
+    -130.6,
+    121.5,
+    -388.0
+   ],
+   "axis_yaw_deg": 55,
+   "spin_rpm": 15,
+   "phase_deg": 52
+  },
+  {
+   "name": "turbine_4_body",
+   "file": "meshes/turbine_body.glb",
+   "kind": "building",
+   "height_m": 78.5,
+   "pos": [
+    -104.6,
+    54.0,
+    -880.0
+   ],
+   "yaw_deg": 15
+  },
+  {
+   "name": "turbine_4_rotor",
+   "file": "meshes/turbine_rotor.glb",
+   "kind": "rotor",
+   "on": "turbine_4_body",
+   "diameter_m": 65,
+   "hub": [
+    -103.7,
+    130.5,
+    -876.6
+   ],
+   "axis_yaw_deg": 15,
+   "spin_rpm": 13,
+   "phase_deg": 65
+  },
+  {
+   "name": "turbine_13_body",
+   "file": "meshes/turbine_body.glb",
+   "kind": "building",
+   "height_m": 78.0,
+   "pos": [
+    112.6,
+    65.0,
+    -910.0
+   ],
+   "yaw_deg": -25
+  },
+  {
+   "name": "turbine_13_rotor",
+   "file": "meshes/turbine_rotor.glb",
+   "kind": "rotor",
+   "on": "turbine_13_body",
+   "diameter_m": 65,
+   "hub": [
+    111.1,
+    141.0,
+    -906.8
+   ],
+   "axis_yaw_deg": -25,
+   "spin_rpm": 14,
+   "phase_deg": 18
+  },
+  {
+   "name": "turbine_10_body",
+   "file": "meshes/turbine_body.glb",
+   "kind": "building",
+   "height_m": 77.0,
+   "pos": [
+    -23.5,
+    60.0,
+    -1200.0
+   ],
+   "yaw_deg": -10,
+   "lod": "far"
+  },
+  {
+   "name": "turbine_10_rotor",
+   "file": "meshes/turbine_rotor.glb",
+   "kind": "rotor",
+   "on": "turbine_10_body",
+   "diameter_m": 65,
+   "hub": [
+    -24.1,
+    135.0,
+    -1196.6
+   ],
+   "axis_yaw_deg": -10,
+   "spin_rpm": 15,
+   "phase_deg": 5
+  },
+  {
+   "name": "turbine_6_body",
+   "file": "meshes/turbine_body.glb",
+   "kind": "building",
+   "height_m": 76.5,
+   "pos": [
+    -138.7,
+    56.0,
+    -1380.0
+   ],
+   "yaw_deg": 25,
+   "lod": "far"
+  },
+  {
+   "name": "turbine_6_rotor",
+   "file": "meshes/turbine_rotor.glb",
+   "kind": "rotor",
+   "on": "turbine_6_body",
+   "diameter_m": 65,
+   "hub": [
+    -137.2,
+    130.5,
+    -1376.8
+   ],
+   "axis_yaw_deg": 25,
+   "spin_rpm": 14,
+   "phase_deg": 40
+  },
+  {
+   "name": "turbine_5_body",
+   "file": "meshes/turbine_body.glb",
+   "kind": "building",
+   "height_m": 77.0,
+   "pos": [
+    -162.4,
+    55.0,
+    -1480.0
+   ],
+   "yaw_deg": 20,
+   "lod": "far"
+  },
+  {
+   "name": "turbine_5_rotor",
+   "file": "meshes/turbine_rotor.glb",
+   "kind": "rotor",
+   "on": "turbine_5_body",
+   "diameter_m": 65,
+   "hub": [
+    -161.2,
+    130.0,
+    -1476.7
+   ],
+   "axis_yaw_deg": 20,
+   "spin_rpm": 13,
+   "phase_deg": 95
+  },
+  {
+   "name": "turbine_11_body",
+   "file": "meshes/turbine_body.glb",
+   "kind": "building",
+   "height_m": 75.0,
+   "pos": [
+    58.0,
+    64.0,
+    -1480.0
+   ],
+   "yaw_deg": -20,
+   "lod": "far"
+  },
+  {
+   "name": "turbine_11_rotor",
+   "file": "meshes/turbine_rotor.glb",
+   "kind": "rotor",
+   "on": "turbine_11_body",
+   "diameter_m": 65,
+   "hub": [
+    56.8,
+    137.0,
+    -1476.7
+   ],
+   "axis_yaw_deg": -20,
+   "spin_rpm": 14,
+   "phase_deg": 28
+  },
+  {
+   "name": "turbine_9_body",
+   "file": "meshes/turbine_body.glb",
+   "kind": "building",
+   "height_m": 75.0,
+   "pos": [
+    -58.2,
+    60.0,
+    -1580.0
+   ],
+   "yaw_deg": 5,
+   "lod": "far"
+  },
+  {
+   "name": "turbine_9_rotor",
+   "file": "meshes/turbine_rotor.glb",
+   "kind": "rotor",
+   "on": "turbine_9_body",
+   "diameter_m": 65,
+   "hub": [
+    -57.9,
+    133.0,
+    -1576.5
+   ],
+   "axis_yaw_deg": 5,
+   "spin_rpm": 15,
+   "phase_deg": 78
+  },
+  {
+   "name": "turbine_7_body",
+   "file": "meshes/turbine_body.glb",
+   "kind": "building",
+   "height_m": 78.0,
+   "pos": [
+    -97.0,
+    64.0,
+    -1620.0
+   ],
+   "yaw_deg": 10,
+   "lod": "far"
+  },
+  {
+   "name": "turbine_7_rotor",
+   "file": "meshes/turbine_rotor.glb",
+   "kind": "rotor",
+   "on": "turbine_7_body",
+   "diameter_m": 65,
+   "hub": [
+    -96.4,
+    140.0,
+    -1616.6
+   ],
+   "axis_yaw_deg": 10,
+   "spin_rpm": 13,
+   "phase_deg": 55
+  },
+  {
+   "name": "turbine_3_body",
+   "file": "meshes/turbine_body.glb",
+   "kind": "building",
+   "height_m": 78.0,
+   "pos": [
+    -216.4,
+    62.0,
+    -1680.0
+   ],
+   "yaw_deg": 25,
+   "lod": "far"
+  },
+  {
+   "name": "turbine_3_rotor",
+   "file": "meshes/turbine_rotor.glb",
+   "kind": "rotor",
+   "on": "turbine_3_body",
+   "diameter_m": 65,
+   "hub": [
+    -214.9,
+    138.0,
+    -1676.8
+   ],
+   "axis_yaw_deg": 25,
+   "spin_rpm": 14,
+   "phase_deg": 112
+  },
+  {
+   "name": "turbine_8_body",
+   "file": "meshes/turbine_body.glb",
+   "kind": "building",
+   "height_m": 77.5,
+   "pos": [
+    -96.2,
+    64.0,
+    -1780.0
+   ],
+   "yaw_deg": 0,
+   "lod": "far"
+  },
+  {
+   "name": "turbine_8_rotor",
+   "file": "meshes/turbine_rotor.glb",
+   "kind": "rotor",
+   "on": "turbine_8_body",
+   "diameter_m": 65,
+   "hub": [
+    -96.2,
+    139.5,
+    -1776.5
+   ],
+   "axis_yaw_deg": 0,
+   "spin_rpm": 15,
+   "phase_deg": 88
+  },
+  {
+   "name": "turbine_2_body",
+   "file": "meshes/turbine_body.glb",
+   "kind": "building",
+   "height_m": 79.5,
+   "pos": [
+    -349.0,
+    58.0,
+    -2200.0
+   ],
+   "yaw_deg": 30,
+   "lod": "far"
+  },
+  {
+   "name": "turbine_2_rotor",
+   "file": "meshes/turbine_rotor.glb",
+   "kind": "rotor",
+   "on": "turbine_2_body",
+   "diameter_m": 65,
+   "hub": [
+    -347.3,
+    135.5,
+    -2197.0
+   ],
+   "axis_yaw_deg": 30,
+   "spin_rpm": 13,
+   "phase_deg": 33
+  },
+  {
+   "name": "turbine_rear_1_body",
+   "file": "meshes/turbine_body.glb",
+   "kind": "building",
+   "height_m": 72.0,
+   "pos": [
+    140.0,
+    44.0,
+    290.0
+   ],
+   "yaw_deg": -15,
+   "lod": "far"
+  },
+  {
+   "name": "turbine_rear_1_rotor",
+   "file": "meshes/turbine_rotor.glb",
+   "kind": "rotor",
+   "on": "turbine_rear_1_body",
+   "diameter_m": 65,
+   "hub": [
+    139.1,
+    114.0,
+    293.4
+   ],
+   "axis_yaw_deg": -15,
+   "spin_rpm": 14,
+   "phase_deg": 42
+  },
+  {
+   "name": "turbine_rear_2_body",
+   "file": "meshes/turbine_body.glb",
+   "kind": "building",
+   "height_m": 72.0,
+   "pos": [
+    320.0,
+    51.0,
+    560.0
+   ],
+   "yaw_deg": -15,
+   "lod": "far"
+  },
+  {
+   "name": "turbine_rear_2_rotor",
+   "file": "meshes/turbine_rotor.glb",
+   "kind": "rotor",
+   "on": "turbine_rear_2_body",
+   "diameter_m": 65,
+   "hub": [
+    319.1,
+    121.0,
+    563.4
+   ],
+   "axis_yaw_deg": -15,
+   "spin_rpm": 13,
+   "phase_deg": 104
+  },
+  {
+   "name": "turbine_rear_3_body",
+   "file": "meshes/turbine_body.glb",
+   "kind": "building",
+   "height_m": 72.0,
+   "pos": [
+    -40.0,
+    29.0,
+    480.0
+   ],
+   "yaw_deg": -10,
+   "lod": "far"
+  },
+  {
+   "name": "turbine_rear_3_rotor",
+   "file": "meshes/turbine_rotor.glb",
+   "kind": "rotor",
+   "on": "turbine_rear_3_body",
+   "diameter_m": 65,
+   "hub": [
+    -40.6,
+    99.0,
+    483.4
+   ],
+   "axis_yaw_deg": -10,
+   "spin_rpm": 15,
+   "phase_deg": 72
+  },
+  {
+   "name": "shed_1",
+   "file": "meshes/substation_shed.glb",
+   "kind": "building",
+   "height_m": 6.8,
+   "pos": [
+    230,
+    52,
+    210
+   ],
+   "yaw_deg": 18,
+   "lod": "far"
+  },
+  {
+   "name": "shed_2",
+   "file": "meshes/substation_shed.glb",
+   "kind": "building",
+   "height_m": 6.2,
+   "pos": [
+    256,
+    54,
+    224
+   ],
+   "yaw_deg": 108,
+   "lod": "far"
+  },
+  {
+   "name": "shed_3",
+   "file": "meshes/substation_shed.glb",
+   "kind": "building",
+   "height_m": 7.2,
+   "pos": [
+    278,
+    56,
+    202
+   ],
+   "yaw_deg": -72,
+   "lod": "far"
+  }
+ ],
+ "scatter": [],
+ "assets": null
+}

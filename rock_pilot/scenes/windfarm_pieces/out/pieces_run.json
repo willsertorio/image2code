@@ -4,14 +4,14 @@
       "name": "heath",
       "kind": "ground_tex",
       "failed": false,
-      "cutout_attempts": 1,
+      "cutout_attempts": 0,
       "cutout_cropped": false,
       "steps": {
         "cutout": {
           "status": "ok",
-          "made": true,
-          "seconds": 17.69,
-          "cost_usd": 0.14
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
         },
         "mesh": {
           "status": "-",
@@ -32,8 +32,8 @@
           "cost_usd": 0.0
         }
       },
-      "seconds": 17.69,
-      "cost_usd": 0.14
+      "seconds": 0.0,
+      "cost_usd": 0.0
     },
     {
       "name": "turbine_body",
@@ -142,11 +142,11 @@
     }
   ],
   "totals": {
-    "cutouts_made": 1,
+    "cutouts_made": 0,
     "meshes_made": 0,
     "prepared_made": 0,
     "far_made": 0,
-    "seconds": 17.69,
-    "cost_usd": 0.14
+    "seconds": 0.0,
+    "cost_usd": 0.0
   }
 }
