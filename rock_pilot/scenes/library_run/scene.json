@@ -27,21 +27,26 @@
   "ibl_intensity": 0.6
  },
  "light_tweaks": {
-  "exposure": 1,
-  "contrast": 0.92,
+  "exposure": 0.9,
+  "contrast": 1.0,
   "saturation": 1,
   "temperature": 0,
-  "ambient": 2.5,
-  "window_daylight": 264,
-  "window_light_dir_deg": 18.9,
+  "ambient": 0.9,
+  "window_daylight": 280,
+  "window_light_dir_deg": 14,
   "window_light_angle_deg": 38.4,
-  "window_light_width_deg": 15,
+  "window_light_width_deg": 22,
   "window_light_edge_softness": 0.47,
   "window_glow": 0.55,
+  "window_outer_glow": 0.3,
   "lamp_light": 0.35,
   "shadow_strength": 1,
-  "table_reflection": 0,
-  "chair_reflection": 0
+  "lamp_shadow_strength": 0.6,
+  "lamp_shadow_dir_deg": -6,
+  "table_reflection": 0.22,
+  "chair_reflection": 0,
+  "wood_grain": 1.65,
+  "film_grain": 0.05
  },
  "sea": false,
  "terrain": null,
@@ -55,19 +60,19 @@
    -8.2
   ],
   "height_m": 5.5,
-  "floor": "#ffffff",
+  "floor": "#8f8a80",
   "floor_texture": "meshes/floor_tiles.jpg",
-  "floor_tile_m": 2.6,
+  "floor_tile_m": 1.7,
   "floor_roughness": 0.55,
   "floor_bump": 0.02,
-  "walls": "#baa487",
+  "walls": "#a08a68",
   "wall_plaster": true,
   "wall_tile_m": 2.2,
   "wall_mottle": 0.16,
   "wall_bump": 0.05,
   "wall_ao": 0.45,
   "wall_roughness": 0.96,
-  "ceiling": "#9c8870",
+  "ceiling": "#8a7860",
   "ceiling_roughness": 0.97,
   "ambient": 0.3,
   "floor_rise_per_m": 0.0,
@@ -112,7 +117,8 @@
     "range_m": 15,
     "cast_shadow": false
    }
-  ]
+  ],
+  "floor_tint": "#9a958c"
  },
  "generate": [
   {
@@ -179,7 +185,12 @@
     0.0,
     -4.95
    ],
-   "yaw_deg": 0
+   "yaw_deg": 0,
+   "tint": [
+    0.66,
+    0.6,
+    0.54
+   ]
   },
   {
    "name": "window_back",
@@ -248,79 +259,109 @@
    "name": "lamp_l1",
    "file": "meshes/lamp.glb",
    "kind": "building",
-   "height_m": 0.42,
+   "height_m": 0.5,
    "pos": [
     -0.15,
     0.0,
     -3.85
    ],
    "y": 0.76,
-   "yaw_deg": 270
+   "yaw_deg": 270,
+   "tint": [
+    2.4,
+    2.1,
+    1.5
+   ]
   },
   {
    "name": "lamp_r1",
    "file": "meshes/lamp.glb",
    "kind": "building",
-   "height_m": 0.42,
+   "height_m": 0.5,
    "pos": [
     0.15,
     0.0,
     -3.85
    ],
    "y": 0.76,
-   "yaw_deg": 90
+   "yaw_deg": 90,
+   "tint": [
+    2.4,
+    2.1,
+    1.5
+   ]
   },
   {
    "name": "lamp_l2",
    "file": "meshes/lamp.glb",
    "kind": "building",
-   "height_m": 0.42,
+   "height_m": 0.5,
    "pos": [
     -0.15,
     0.0,
     -4.95
    ],
    "y": 0.76,
-   "yaw_deg": 270
+   "yaw_deg": 270,
+   "tint": [
+    2.4,
+    2.1,
+    1.5
+   ]
   },
   {
    "name": "lamp_r2",
    "file": "meshes/lamp.glb",
    "kind": "building",
-   "height_m": 0.42,
+   "height_m": 0.5,
    "pos": [
     0.15,
     0.0,
     -4.95
    ],
    "y": 0.76,
-   "yaw_deg": 90
+   "yaw_deg": 90,
+   "tint": [
+    2.4,
+    2.1,
+    1.5
+   ]
   },
   {
    "name": "lamp_l3",
    "file": "meshes/lamp.glb",
    "kind": "building",
-   "height_m": 0.42,
+   "height_m": 0.5,
    "pos": [
     -0.15,
     0.0,
     -6.05
    ],
    "y": 0.76,
-   "yaw_deg": 270
+   "yaw_deg": 270,
+   "tint": [
+    2.4,
+    2.1,
+    1.5
+   ]
   },
   {
    "name": "lamp_r3",
    "file": "meshes/lamp.glb",
    "kind": "building",
-   "height_m": 0.42,
+   "height_m": 0.5,
    "pos": [
     0.15,
     0.0,
     -6.05
    ],
    "y": 0.76,
-   "yaw_deg": 90
+   "yaw_deg": 90,
+   "tint": [
+    2.4,
+    2.1,
+    1.5
+   ]
   },
   {
    "name": "bookcase_back_left",
@@ -337,7 +378,12 @@
     0.0,
     -8.02
    ],
-   "yaw_deg": 0
+   "yaw_deg": 0,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_back_right",
@@ -354,7 +400,12 @@
     0.0,
     -8.02
    ],
-   "yaw_deg": 0
+   "yaw_deg": 0,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_left_01",
@@ -371,7 +422,12 @@
     0.0,
     -7.8
    ],
-   "yaw_deg": 90
+   "yaw_deg": 90,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_left_02",
@@ -388,7 +444,12 @@
     0.0,
     -7.0
    ],
-   "yaw_deg": 90
+   "yaw_deg": 90,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_left_03",
@@ -405,7 +466,12 @@
     0.0,
     -6.2
    ],
-   "yaw_deg": 90
+   "yaw_deg": 90,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_left_04",
@@ -422,7 +488,12 @@
     0.0,
     -5.4
    ],
-   "yaw_deg": 90
+   "yaw_deg": 90,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_left_05",
@@ -439,7 +510,12 @@
     0.0,
     -4.6
    ],
-   "yaw_deg": 90
+   "yaw_deg": 90,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_left_06",
@@ -456,7 +532,12 @@
     0.0,
     -3.8
    ],
-   "yaw_deg": 90
+   "yaw_deg": 90,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_left_07",
@@ -473,7 +554,12 @@
     0.0,
     -3.0
    ],
-   "yaw_deg": 90
+   "yaw_deg": 90,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_left_08",
@@ -490,7 +576,12 @@
     0.0,
     -2.2
    ],
-   "yaw_deg": 90
+   "yaw_deg": 90,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_left_09",
@@ -507,7 +598,12 @@
     0.0,
     -1.4
    ],
-   "yaw_deg": 90
+   "yaw_deg": 90,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_left_10",
@@ -524,7 +620,12 @@
     0.0,
     -0.6
    ],
-   "yaw_deg": 90
+   "yaw_deg": 90,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_left_11",
@@ -541,7 +642,12 @@
     0.0,
     0.2
    ],
-   "yaw_deg": 90
+   "yaw_deg": 90,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_left_12",
@@ -558,7 +664,12 @@
     0.0,
     1.0
    ],
-   "yaw_deg": 90
+   "yaw_deg": 90,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_left_13",
@@ -575,7 +686,12 @@
     0.0,
     1.8
    ],
-   "yaw_deg": 90
+   "yaw_deg": 90,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_right_01",
@@ -592,7 +708,12 @@
     0.0,
     -7.8
    ],
-   "yaw_deg": 270
+   "yaw_deg": 270,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_right_02",
@@ -609,7 +730,12 @@
     0.0,
     -7.0
    ],
-   "yaw_deg": 270
+   "yaw_deg": 270,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_right_03",
@@ -626,7 +752,12 @@
     0.0,
     -6.2
    ],
-   "yaw_deg": 270
+   "yaw_deg": 270,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_right_04",
@@ -643,7 +774,12 @@
     0.0,
     -5.4
    ],
-   "yaw_deg": 270
+   "yaw_deg": 270,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_right_05",
@@ -660,7 +796,12 @@
     0.0,
     -4.6
    ],
-   "yaw_deg": 270
+   "yaw_deg": 270,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_right_06",
@@ -677,7 +818,12 @@
     0.0,
     -3.8
    ],
-   "yaw_deg": 270
+   "yaw_deg": 270,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_right_07",
@@ -694,7 +840,12 @@
     0.0,
     -3.0
    ],
-   "yaw_deg": 270
+   "yaw_deg": 270,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_right_08",
@@ -711,7 +862,12 @@
     0.0,
     -2.2
    ],
-   "yaw_deg": 270
+   "yaw_deg": 270,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_right_09",
@@ -728,7 +884,12 @@
     0.0,
     -1.4
    ],
-   "yaw_deg": 270
+   "yaw_deg": 270,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_right_10",
@@ -745,7 +906,12 @@
     0.0,
     -0.6
    ],
-   "yaw_deg": 270
+   "yaw_deg": 270,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_right_11",
@@ -762,7 +928,12 @@
     0.0,
     0.2
    ],
-   "yaw_deg": 270
+   "yaw_deg": 270,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_right_12",
@@ -779,7 +950,12 @@
     0.0,
     1.0
    ],
-   "yaw_deg": 270
+   "yaw_deg": 270,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   },
   {
    "name": "bookcase_right_13",
@@ -796,7 +972,12 @@
     0.0,
     1.8
    ],
-   "yaw_deg": 270
+   "yaw_deg": 270,
+   "tint": [
+    2.3,
+    2.1,
+    1.9
+   ]
   }
  ],
  "scatter": [
@@ -826,7 +1007,7 @@
     0.83
    ],
    "seed": 1,
-   "tint": "#ffffff"
+   "tint": "#b8a898"
   },
   {
    "files": [
@@ -854,7 +1035,7 @@
     0.83
    ],
    "seed": 2,
-   "tint": "#ffffff"
+   "tint": "#b8a898"
   }
  ],
  "cables": [

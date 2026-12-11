@@ -806,6 +806,7 @@ let hemiIntensity = 0.7;
 const ambientLights = [], secondaryLights = [], shadowLights = [], glowControls = [], lampEmissives = [];
 const tableReflMats = [], chairReflMats = [], tableReflObjs = [];
 const lampHolders = [], woodRoots = [];
+const pieceTintCache = new WeakMap();
 const uWoodGrain = { value: 1.0 };
 const WOOD_RE = /table|chair|bookcase|shelf|shelves|window|door|desk|bench|cabinet|wood/i;
 function registerWoodGrain(root, fine = false) {
@@ -1035,7 +1036,7 @@ if (ROOM) {
     const floorRough = ROOM.floor_roughness != null ? Math.min(1, Math.max(0.05, Number(ROOM.floor_roughness))) : 0.55;
     const floorBump = ROOM.floor_bump != null ? Number(ROOM.floor_bump) : 0.02;
     floorMat = new THREE.MeshStandardMaterial({
-      color: '#ffffff',
+      color: ROOM.floor_tint || '#ffffff',
       roughness: floorRough,
       metalness: 0.0,
       bumpScale: floorBump,
@@ -4550,6 +4551,17 @@ async function addPiece(p, fileToUse, privateGeo = false) {
     if (ROOM && o.material) {
       const mList = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of mList) if (m && !isAlphaMasked(m)) m.shadowSide = THREE.DoubleSide;
+    }
+    if (p.tint != null && o.material) {
+      const tc = Array.isArray(p.tint) ? p.tint.map(Number) : new THREE.Color(p.tint).toArray();
+      const key = tc.join(',');
+      const tintOne = (m) => {
+        if (!m || !m.color) return m;
+        let byKey = pieceTintCache.get(m); if (!byKey) { byKey = new Map(); pieceTintCache.set(m, byKey); }
+        if (!byKey.has(key)) { const c = m.clone(); c.color.setRGB(m.color.r * tc[0], m.color.g * tc[1], m.color.b * tc[2]); byKey.set(key, c); }
+        return byKey.get(key);
+      };
+      o.material = Array.isArray(o.material) ? o.material.map(tintOne) : tintOne(o.material);
     }
     if (p.name && p.name.toLowerCase().includes('lamp') && o.material) {
       const mList = Array.isArray(o.material) ? o.material : [o.material];
