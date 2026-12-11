@@ -68,9 +68,9 @@
       "tris": 40000
     },
     {
-      "name": "chair",
+      "name": "chair_oak",
       "kind": "building",
-      "desc": "One single classic brown wooden library chair like the chairs lined up along both sides of the central table in the photograph, with four straight wooden legs, solid wood seat, and vertical-slat wooden backrest; show one whole chair alone, leaving out the table, other chairs, and floor.",
+      "desc": "One single simple European honey-brown oak library reading chair matching the exact warm medium golden-brown oak wood colour, subtle grain, and satin finish of the central reading table in the photograph (NOT reddish, NOT mahogany or cherry), with four straight square-section wooden legs joined by straight horizontal perimeter stretchers (side, front, and back) and a plain wooden seat apron, a flat solid rectangular wooden seat with a softly rounded front edge, and a modest-height straight open backrest made of two straight square side stiles continuing from the rear legs (no flared shoulders or ornate finials), a clean straight-topped horizontal crest rail, a lower horizontal rail with an open gap above the seat, and 3 slender flat vertical wooden slats evenly spaced between the stiles; show one whole isolated chair alone, leaving out the table, other chairs, cords, and floor.",
       "faces": 400000,
       "tris": 30000
     },
@@ -373,7 +373,7 @@
   ],
   "scatter": [
     {
-      "files": ["meshes/chair.glb"],
+      "files": ["meshes/chair_oak.glb"],
       "weights": [1],
       "layout": "rows",
       "rows": 1,
@@ -388,10 +388,10 @@
       "curve_m": 0.0,
       "height_m": [0.88, 0.88],
       "seed": 1,
-      "tint": "#e0b882"
+      "tint": "#ffffff"
     },
     {
-      "files": ["meshes/chair.glb"],
+      "files": ["meshes/chair_oak.glb"],
       "weights": [1],
       "layout": "rows",
       "rows": 1,
@@ -406,7 +406,7 @@
       "curve_m": 0.0,
       "height_m": [0.88, 0.88],
       "seed": 2,
-      "tint": "#e0b882"
+      "tint": "#ffffff"
     }
   ],
   "assets": null

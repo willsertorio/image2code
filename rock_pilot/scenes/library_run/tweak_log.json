@@ -177,5 +177,57 @@
   "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak04.html",
   "seconds": 455.7,
   "cost": 0.9222
+ },
+ {
+  "n": 5,
+  "tweak": "The chairs do not match the reference in shape or colour. Regenerate the chair piece from the reference image: same back design, same leg and seat shape, same wood colour and finish as the reference chairs (they should match the table's wood family, not red). Keep the same number of chairs and their positions around the table.",
+  "started": "2026-12-11T13:47:34Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 108.4,
+    "cost": 0.2282,
+    "turn": 629
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 17.9,
+    "cost": 0.0763,
+    "turn": 462
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 257.4,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 1.54,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.5,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 64.1,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak05.html",
+  "seconds": 448.3,
+  "cost": 1.8445
  }
 ]
