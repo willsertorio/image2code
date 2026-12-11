@@ -77,7 +77,11 @@ def main():
             t0 = time.time(); r = subprocess.run(list(map(str, cmd)), capture_output=True, text=True, cwd=ROOT); add(step, "tool", time.time() - t0)
             if r.returncode: raise RuntimeError(f"{step} failed:\n{r.stdout[-800:]}\n{r.stderr[-1500:]}")
             return r.stdout
-        o = sh("pieces", ["python3", "recipe/pieces.py", rel])
+        gen = lambda txt: {g.get("name"): json.dumps(g, sort_keys=True) for g in json.loads(txt).get("generate", [])}
+        g0, g1 = gen((d / "scene.json.before").read_text()), gen(sj.read_text()); changed = [n for n in g1 if n in g0 and g0[n] != g1[n]]
+        if changed: print("regenerating changed pieces:", changed, flush=True); o0 = sh("pieces (changed)", ["python3", "recipe/pieces.py", rel, "--only", *changed, "--force"])
+        else: o0 = ""
+        o = o0 + sh("pieces", ["python3", "recipe/pieces.py", rel])
         for line in o.splitlines():
             if line.startswith("List-price cost"): add("pieces cost", "generator", 0, float(line.rsplit("$", 1)[1]))
         page = out / f"{scene.name}_tweak{k:02d}.html"

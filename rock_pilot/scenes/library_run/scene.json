@@ -84,7 +84,7 @@
     {
       "name": "window",
       "kind": "building",
-      "desc": "The tall arched wooden-framed window centred on the far back wall of the photograph, with a semicircular arched top fanlight, six rectangular lower glass panes divided by brown wooden muntins, deep wooden casing, and bright daylight glowing through the glass; show the whole window unit alone, leaving out the plaster wall, radiator, and bookcases.",
+      "desc": "The tall, slim dark chestnut-walnut brown wooden window unit centred on the far back wall of the photograph, with a clean rectangular outer casing (straight vertical sides, flat horizontal top, and flat bottom sill) whose solid dark brown upper corner spandrels frame a semicircular arched top fanlight; the arched fanlight is a single plain undivided glass pane with no radial spokes or sunburst bars; below a horizontal wooden transom bar, the lower section has exactly 6 rectangular glass panes arranged in 2 columns by 3 rows, divided by one central vertical wooden mullion and two thin horizontal wooden glazing bars (the top row of panes slightly taller than the lower two rows); slim clean dark brown wooden frame and bars with no thick ornate arched surround, bright white daylight filling all the glass panes; show the whole isolated window unit alone, leaving out the plaster wall, bookcases, and radiator.",
       "faces": 400000,
       "tris": 30000
     },
@@ -123,12 +123,12 @@
       "kind": "building",
       "height_m": 3.05,
       "pos": [0.0, 0.0, -8.12],
-      "y": 1.0,
+      "y": 1.10,
       "yaw_deg": 0,
       "glow": {
         "color": [1.0, 0.98, 0.92],
         "intensity": 10.0,
-        "threshold": 0.3
+        "threshold": 0.25
       }
     },
     {

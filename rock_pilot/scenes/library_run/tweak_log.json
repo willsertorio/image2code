@@ -57,5 +57,57 @@
   "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak01.html",
   "seconds": 701.5,
   "cost": 0.8704
+ },
+ {
+  "n": 2,
+  "tweak": "The window does not match the reference. Look at the reference image and regenerate the window piece from it: same arch shape, same number and arrangement of panes and glazing bars, same frame colour and thickness, same radiator under it if the reference shows one. Place it at the same position and size on the far wall as in the reference. Change nothing else.",
+  "started": "2026-12-11T11:55:59Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 139.3,
+    "cost": 0.2852,
+    "turn": 627
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 20.6,
+    "cost": 0.0737,
+    "turn": 459
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.2,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.5,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 66.8,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak02.html",
+  "seconds": 227.4,
+  "cost": 0.3589
  }
 ]
