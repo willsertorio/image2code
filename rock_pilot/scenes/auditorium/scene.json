@@ -14,6 +14,15 @@
     "back_arc": {"center": [0.0, 0.0], "radius": 14.3, "segments": 72},
     "height_m": 6.0,
     "floor": "#3a3d48",
+    "floor_material": {
+      "texture": "carpet_beige",
+      "desaturate": 1.0,
+      "color": "#5c606a",
+      "tile_m": 0.9,
+      "roughness": 0.95,
+      "normal_scale": 0.85,
+      "metalness": 0.0
+    },
     "walls": "#94908a",
     "wall_panels": {
       "texture": "metal_brushed",
@@ -142,6 +151,15 @@
         ],
         "face": "center",
         "step_color": "#3a3d48",
+        "step_material": {
+          "texture": "carpet_beige",
+          "desaturate": 1.0,
+          "color": "#5c606a",
+          "tile_m": 0.9,
+          "roughness": 0.95,
+          "normal_scale": 0.85,
+          "metalness": 0.0
+        },
         "outer_radius": 14.3
       }
     },

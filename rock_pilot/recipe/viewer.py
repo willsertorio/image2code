@@ -413,12 +413,14 @@ def main():
         wp_tex_name = (wp_cfg.get("texture") if isinstance(wp_cfg, dict) else None) or "metal_brushed"
         glazed_cfg = room_cfg.get("glazed_entrances")
         has_glazed = isinstance(glazed_cfg, list) and len(glazed_cfg) > 0
+        has_floor_mat = isinstance(room_cfg.get("floor_material"), dict) and bool(room_cfg["floor_material"].get("texture"))
         if isinstance(room_cfg.get("back_arc"), dict) or has_wall_panels or has_glazed:
             tex_root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "textures")
             pbr_sets = {}
             if isinstance(room_cfg.get("back_arc"), dict):
                 pbr_sets["walls"] = wp_tex_name if has_wall_panels else room_cfg.get("wall_pbr", "concrete")
-                pbr_sets["floor"] = room_cfg.get("floor_pbr", "fabric_weave_grey")
+                if not has_floor_mat:
+                    pbr_sets["floor"] = room_cfg.get("floor_pbr", "fabric_weave_grey")
                 pbr_sets["ceiling"] = room_cfg.get("ceiling_pbr", "plaster")
             elif has_wall_panels:
                 pbr_sets["walls"] = wp_tex_name
@@ -444,6 +446,59 @@ def main():
                     room_pbr[slot] = entry
                     total_raw += slot_bytes
                     print(f"  rpbr  {slot}:{set_name:22s} {slot_bytes / 1e6:6.2f} MB")
+
+    surface_pbr = None
+    if not bl_cfg:
+        surf_requests = {}
+
+        def _req_surf_pbr(cfg):
+            if not isinstance(cfg, dict):
+                return
+            tname = cfg.get("texture")
+            if not tname:
+                return
+            desat = max(0.0, min(1.0, float(cfg.get("desaturate", 0.0) or 0.0)))
+            surf_requests[f"{tname}|{desat:.3f}"] = (tname, desat)
+
+        room_fm = room_cfg.get("floor_material") if isinstance(room_cfg, dict) else None
+        _req_surf_pbr(room_fm)
+        for p in layout.get("pieces", []) or []:
+            aa = p.get("arc_array")
+            if isinstance(aa, dict) and isinstance(aa.get("step_material"), dict):
+                merged = dict(room_fm) if isinstance(room_fm, dict) else {}
+                merged.update(aa["step_material"])
+                _req_surf_pbr(merged)
+
+        if surf_requests:
+            tex_root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "textures")
+            surface_pbr = {}
+            for key, (set_name, desat) in sorted(surf_requests.items()):
+                set_dir = os.path.join(tex_root, set_name)
+                if not os.path.isdir(set_dir):
+                    print(f"  WARNING: surface PBR texture set missing ({set_name!r})")
+                    continue
+                entry = {}
+                slot_bytes = 0
+                for map_key in ("color", "normal", "roughness"):
+                    mp = os.path.join(set_dir, f"{map_key}.jpg")
+                    if not os.path.isfile(mp):
+                        continue
+                    if map_key == "color" and desat > 1e-4:
+                        with Image.open(mp) as im_c:
+                            rgb_im = im_c.convert("RGB")
+                            gray_im = rgb_im.convert("L").convert("RGB")
+                            out_im = gray_im if desat >= 0.9999 else Image.blend(rgb_im, gray_im, desat)
+                            buf = io.BytesIO()
+                            out_im.save(buf, "JPEG", quality=90)
+                            raw_m = buf.getvalue()
+                    else:
+                        raw_m = open(mp, "rb").read()
+                    entry[map_key] = f"data:image/jpeg;base64,{b64(raw_m)}"
+                    slot_bytes += len(raw_m)
+                if entry:
+                    surface_pbr[key] = entry
+                    total_raw += slot_bytes
+                    print(f"  spbr  {key:28s} {slot_bytes / 1e6:6.2f} MB")
 
     piece_pbr = None
     if not bl_cfg:
@@ -560,6 +615,7 @@ def main():
         "room_floor_tex": room_floor_tex,
         "room_wall_tex": room_wall_tex,
         "room_pbr": room_pbr,
+        "surface_pbr": surface_pbr,
         "piece_pbr": piece_pbr,
         "foliage_mean": foliage_mean,
         "blender_layout": blender_data,
@@ -892,7 +948,10 @@ if (ROOM) {
   };
 
   const hasRoomFloorTex = !!D.room_floor_tex;
-  const roomPat = (!hasRoomFloorTex && L.terrain && L.terrain.pattern && L.terrain.pattern.type === 'checker') ? L.terrain.pattern : null;
+  const roomFloorMatCfg = (!hasRoomFloorTex && ROOM.floor_material && typeof ROOM.floor_material === 'object' && ROOM.floor_material.texture)
+    ? ROOM.floor_material
+    : null;
+  const roomPat = (!hasRoomFloorTex && !roomFloorMatCfg && L.terrain && L.terrain.pattern && L.terrain.pattern.type === 'checker') ? L.terrain.pattern : null;
   let floorMat;
   if (hasRoomFloorTex) {
     const floorRough = ROOM.floor_roughness != null ? Math.min(1, Math.max(0.05, Number(ROOM.floor_roughness))) : 0.55;
@@ -923,6 +982,16 @@ if (ROOM) {
           roughnessFactor = clamp(roughnessFactor + flRVar * 0.14, 0.25, 0.98);`);
     };
     roomFloorMatRef = floorMat;
+  } else if (roomFloorMatCfg) {
+    const fRough = roomFloorMatCfg.roughness != null ? Math.min(1, Math.max(0.05, Number(roomFloorMatCfg.roughness))) : 0.95;
+    const fMetal = roomFloorMatCfg.metalness != null ? Math.min(1, Math.max(0, Number(roomFloorMatCfg.metalness))) : 0.0;
+    const fNorm = roomFloorMatCfg.normal_scale != null ? Number(roomFloorMatCfg.normal_scale) : 0.6;
+    floorMat = new THREE.MeshStandardMaterial({
+      color: roomFloorMatCfg.color || ROOM.floor || '#3a3d42',
+      roughness: fRough,
+      metalness: fMetal,
+      normalScale: new THREE.Vector2(fNorm, fNorm),
+    });
   } else if (roomPat) {
     floorMat = new THREE.MeshStandardMaterial({
       map: buildCheckerPatternTex(roomPat),
@@ -1149,7 +1218,9 @@ if (ROOM) {
       ring.push([baCx + baR, zFront]);
     }
     const fanCx = baCx, fanCz = 0.5 * (Math.min(zFront, baCz) + baCz + baR);
-    const fTile = hasRoomFloorTex ? Math.max(0.01, Number(ROOM.floor_tile_m) || 1.0) : 1.0;
+    const fTile = roomFloorMatCfg
+      ? Math.max(0.01, Number(roomFloorMatCfg.tile_m) || 1.5)
+      : (hasRoomFloorTex ? Math.max(0.01, Number(ROOM.floor_tile_m) || 1.0) : 1.0);
 
     // Floor (+Y normal) and Ceiling (-Y normal)
     const buildCapGeo = (isCeil) => {
@@ -1750,8 +1821,10 @@ if (ROOM) {
     floorGeo.translate(rcx, 0, rcz);
     const fpos = floorGeo.attributes.position;
     for (let i = 0; i < fpos.count; i++) fpos.setY(i, floorY(fpos.getX(i), fpos.getZ(i)));
-    if (hasRoomFloorTex) {
-      const fTile = Math.max(0.01, Number(ROOM.floor_tile_m) || 1.0);
+    if (hasRoomFloorTex || roomFloorMatCfg) {
+      const fTile = roomFloorMatCfg
+        ? Math.max(0.01, Number(roomFloorMatCfg.tile_m) || 1.5)
+        : Math.max(0.01, Number(ROOM.floor_tile_m) || 1.0);
       const fuv = floorGeo.attributes.uv;
       for (let i = 0; i < fpos.count; i++) fuv.setXY(i, fpos.getX(i) / fTile, fpos.getZ(i) / fTile);
       fuv.needsUpdate = true;
@@ -2719,6 +2792,46 @@ function styleMaterialForKind(mat, kind) {
   else if (kind === 'building') { mat.metalness = 0; mat.roughness = Math.max(mat.roughness ?? 0.6, 0.6); mat.needsUpdate = true; }
   mat.userData._styledKind = kind;
   return mat;
+}
+
+const surfacePbrCache = new Map();
+function surfacePbrKey(cfg) {
+  if (!cfg || typeof cfg !== 'object' || !cfg.texture) return null;
+  const desat = Math.min(1, Math.max(0, Number(cfg.desaturate ?? 0) || 0));
+  return `${cfg.texture}|${desat.toFixed(3)}`;
+}
+function loadSurfacePbrMaps(cfg) {
+  const key = surfacePbrKey(cfg);
+  if (!key || !D.surface_pbr || !D.surface_pbr[key]) return Promise.resolve(null);
+  if (!surfacePbrCache.has(key)) {
+    surfacePbrCache.set(key, (async () => {
+      const pbr = D.surface_pbr[key];
+      const maxAniso = renderer.capabilities.getMaxAnisotropy();
+      const loadMap = (src, srgb) => new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const t = new THREE.Texture(img);
+          t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+          t.wrapS = t.wrapT = THREE.RepeatWrapping;
+          t.generateMipmaps = true;
+          t.minFilter = THREE.LinearMipmapLinearFilter;
+          t.magFilter = THREE.LinearFilter;
+          t.anisotropy = maxAniso;
+          t.needsUpdate = true;
+          resolve(t);
+        };
+        img.onerror = () => reject(new Error('surface PBR texture load failed: ' + key));
+        img.src = src;
+      });
+      const [map, normalMap, roughnessMap] = await Promise.all([
+        pbr.color ? loadMap(pbr.color, true) : Promise.resolve(null),
+        pbr.normal ? loadMap(pbr.normal, false) : Promise.resolve(null),
+        pbr.roughness ? loadMap(pbr.roughness, false) : Promise.resolve(null),
+      ]);
+      return { map, normalMap, roughnessMap };
+    })());
+  }
+  return surfacePbrCache.get(key);
 }
 
 const piecePbrCache = new Map();
@@ -3711,11 +3824,15 @@ function arcArrayCount(aa) {
   return total;
 }
 
-function buildArcStepGeometry(cx, cz, rIn, rOut, a0, a1, yTop, groundFn) {
+function buildArcStepGeometry(cx, cz, rIn, rOut, a0, a1, yTop, groundFn, tileM = 1.0) {
   const angMin = Math.min(a0, a1), angMax = Math.max(a0, a1), span = angMax - angMin;
   const segs = Math.max(1, Math.ceil(span / rad(2)));
-  const pos = [];
-  const pushTri = (a, b, c) => { pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); };
+  const invTile = 1 / Math.max(0.01, Number(tileM) || 1.0);
+  const pos = [], uvs = [];
+  const pushTri = (a, b, c, ua, ub, uc) => {
+    pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+    uvs.push(ua[0], ua[1], ub[0], ub[1], uc[0], uc[1]);
+  };
   const pts = [];
   for (let j = 0; j <= segs; j++) {
     const a = angMin + (span * j) / segs, ca = Math.cos(a), sa = Math.sin(a);
@@ -3724,19 +3841,45 @@ function buildArcStepGeometry(cx, cz, rIn, rOut, a0, a1, yTop, groundFn) {
       it: [ix, yTop, iz], ot: [ox, yTop, oz],
       ib: [ix, Math.min(yTop - 0.01, groundFn(ix, iz) - 0.02), iz],
       ob: [ox, Math.min(yTop - 0.01, groundFn(ox, oz) - 0.02), oz],
+      arcIn: rIn * a * invTile,
+      arcOut: rOut * a * invTile,
     });
   }
   for (let j = 0; j < segs; j++) {
     const p0 = pts[j], p1 = pts[j + 1];
-    pushTri(p0.it, p1.it, p0.ot); pushTri(p1.it, p1.ot, p0.ot);
-    pushTri(p0.ot, p1.ot, p0.ob); pushTri(p1.ot, p1.ob, p0.ob);
-    pushTri(p0.it, p0.ib, p1.it); pushTri(p0.ib, p1.ib, p1.it);
+    // Horizontal tread: world XZ / tile_m
+    const uIt0 = [p0.it[0] * invTile, p0.it[2] * invTile];
+    const uIt1 = [p1.it[0] * invTile, p1.it[2] * invTile];
+    const uOt0 = [p0.ot[0] * invTile, p0.ot[2] * invTile];
+    const uOt1 = [p1.ot[0] * invTile, p1.ot[2] * invTile];
+    pushTri(p0.it, p1.it, p0.ot, uIt0, uIt1, uOt0);
+    pushTri(p1.it, p1.ot, p0.ot, uIt1, uOt1, uOt0);
+    // Outer vertical riser: arc distance & Y / tile_m
+    const uRo0 = [p0.arcOut, p0.ot[1] * invTile];
+    const uRo1 = [p1.arcOut, p1.ot[1] * invTile];
+    const uRb0 = [p0.arcOut, p0.ob[1] * invTile];
+    const uRb1 = [p1.arcOut, p1.ob[1] * invTile];
+    pushTri(p0.ot, p1.ot, p0.ob, uRo0, uRo1, uRb0);
+    pushTri(p1.ot, p1.ob, p0.ob, uRo1, uRb1, uRb0);
+    // Inner vertical riser: arc distance & Y / tile_m
+    const uRi0 = [p0.arcIn, p0.it[1] * invTile];
+    const uRi1 = [p1.arcIn, p1.it[1] * invTile];
+    const uRbi0 = [p0.arcIn, p0.ib[1] * invTile];
+    const uRbi1 = [p1.arcIn, p1.ib[1] * invTile];
+    pushTri(p0.it, p0.ib, p1.it, uRi0, uRbi0, uRi1);
+    pushTri(p0.ib, p1.ib, p1.it, uRbi0, uRbi1, uRi1);
   }
-  pushTri(pts[0].it, pts[0].ot, pts[0].ib); pushTri(pts[0].ot, pts[0].ob, pts[0].ib);
+  // End caps: radial distance & Y / tile_m
+  const uIn = rIn * invTile, uOut = rOut * invTile;
+  const pS = pts[0];
+  pushTri(pS.it, pS.ot, pS.ib, [uIn, pS.it[1] * invTile], [uOut, pS.ot[1] * invTile], [uIn, pS.ib[1] * invTile]);
+  pushTri(pS.ot, pS.ob, pS.ib, [uOut, pS.ot[1] * invTile], [uOut, pS.ob[1] * invTile], [uIn, pS.ib[1] * invTile]);
   const pe = pts[segs];
-  pushTri(pe.it, pe.ib, pe.ot); pushTri(pe.ib, pe.ob, pe.ot);
+  pushTri(pe.it, pe.ib, pe.ot, [uIn, pe.it[1] * invTile], [uIn, pe.ib[1] * invTile], [uOut, pe.ot[1] * invTile]);
+  pushTri(pe.ib, pe.ob, pe.ot, [uIn, pe.ib[1] * invTile], [uOut, pe.ob[1] * invTile], [uOut, pe.ot[1] * invTile]);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.computeVertexNormals();
   return geo;
 }
@@ -3756,9 +3899,34 @@ async function addArcArrayPiece(p, fileToUse) {
   const instances = [];
   const holder = new THREE.Group();
   holder.name = p.name || 'arc_array';
-  const stepMat = rowRise > 0
-    ? new THREE.MeshStandardMaterial({ color: aa.step_color || '#2b2f3a', roughness: 0.9, metalness: 0 })
-    : null;
+  const roomFmCfg = (ROOM && ROOM.floor_material && typeof ROOM.floor_material === 'object') ? ROOM.floor_material : null;
+  let stepMatCfg = null;
+  if (aa.step_material && typeof aa.step_material === 'object') {
+    stepMatCfg = roomFmCfg ? { ...roomFmCfg, ...aa.step_material } : aa.step_material;
+  } else if (roomFmCfg && roomFmCfg.texture) {
+    stepMatCfg = roomFmCfg;
+  }
+  const stepTileM = stepMatCfg ? Math.max(0.01, Number(stepMatCfg.tile_m) || 1.5) : 1.0;
+  let stepMat = null;
+  if (rowRise > 0) {
+    if (stepMatCfg && stepMatCfg.texture) {
+      const sRough = stepMatCfg.roughness != null ? Math.min(1, Math.max(0.05, Number(stepMatCfg.roughness))) : 0.95;
+      const sMetal = stepMatCfg.metalness != null ? Math.min(1, Math.max(0, Number(stepMatCfg.metalness))) : 0.0;
+      const sNorm = stepMatCfg.normal_scale != null ? Number(stepMatCfg.normal_scale) : 0.6;
+      const sMaps = await loadSurfacePbrMaps(stepMatCfg);
+      stepMat = new THREE.MeshStandardMaterial({
+        color: stepMatCfg.color || aa.step_color || '#2b2f3a',
+        map: (sMaps && sMaps.map) || null,
+        normalMap: (sMaps && sMaps.normalMap) || null,
+        normalScale: new THREE.Vector2(sNorm, sNorm),
+        roughnessMap: (sMaps && sMaps.roughnessMap) || null,
+        roughness: sRough,
+        metalness: sMetal,
+      });
+    } else {
+      stepMat = new THREE.MeshStandardMaterial({ color: aa.step_color || '#2b2f3a', roughness: 0.9, metalness: 0 });
+    }
+  }
 
   const backArcR = (ROOM && ROOM.back_arc && typeof ROOM.back_arc === 'object' && Number(ROOM.back_arc.radius) > 0)
     ? Number(ROOM.back_arc.radius)
@@ -3781,7 +3949,7 @@ async function addArcArrayPiece(p, fileToUse) {
           rOut = backArcR + 0.02;
         }
       }
-      const sMesh = new THREE.Mesh(buildArcStepGeometry(cx, cz, rIn, rOut, a0, a1, yTop, groundFn), stepMat);
+      const sMesh = new THREE.Mesh(buildArcStepGeometry(cx, cz, rIn, rOut, a0, a1, yTop, groundFn, stepTileM), stepMat);
       sMesh.receiveShadow = true; sMesh.castShadow = true;
       holder.add(sMesh);
     }
@@ -5216,6 +5384,15 @@ function tick() {
     roomWallMatRef.color.set('#ffffff');
     roomWallMatRef.needsUpdate = true;
   }
+  if (ROOM && !D.room_floor_tex && ROOM.floor_material && typeof ROOM.floor_material === 'object' && ROOM.floor_material.texture && roomFloorMatRef) {
+    const fMaps = await loadSurfacePbrMaps(ROOM.floor_material);
+    if (fMaps) {
+      if (fMaps.map) roomFloorMatRef.map = fMaps.map;
+      if (fMaps.normalMap) roomFloorMatRef.normalMap = fMaps.normalMap;
+      if (fMaps.roughnessMap) roomFloorMatRef.roughnessMap = fMaps.roughnessMap;
+      roomFloorMatRef.needsUpdate = true;
+    }
+  }
   if (ROOM && D.room_pbr) {
     const loadPbrTex = (src, srgb, tileM) => new Promise((resolve, reject) => {
       const img = new Image();
@@ -5255,7 +5432,7 @@ function tick() {
       (!D.room_wall_tex && D.room_pbr.walls)
         ? applyPbrToMat(roomWallMatRef, D.room_pbr.walls, Math.max(0.1, wpTileM), ROOM.wall_panels ? 0.35 : 0.45)
         : Promise.resolve(),
-      (!D.room_floor_tex && !hasRoomPat && D.room_pbr.floor)
+      (!D.room_floor_tex && !hasRoomPat && !(ROOM.floor_material && ROOM.floor_material.texture) && D.room_pbr.floor)
         ? applyPbrToMat(roomFloorMatRef, D.room_pbr.floor, Math.max(0.2, Number(ROOM.floor_tile_m) || 1.5), 0.35)
         : Promise.resolve(),
       (D.room_pbr.ceiling)
