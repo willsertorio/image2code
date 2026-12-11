@@ -31,7 +31,9 @@
     "window_light_edge_softness": 0.47,
     "window_glow": 0.55,
     "lamp_light": 0.35,
-    "shadow_strength": 1
+    "shadow_strength": 1,
+    "table_reflection": 0,
+    "chair_reflection": 0
   },
   "sea": false,
   "terrain": null,

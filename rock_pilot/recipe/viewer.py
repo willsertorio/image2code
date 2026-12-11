@@ -803,7 +803,9 @@ const U = {
 let dome = null, seaMesh = null, seaNormTex = null, farLandMesh = null, sunLight = null;
 let hemiIntensity = 0.7;
 const ambientLights = [], secondaryLights = [], shadowLights = [], glowControls = [], lampEmissives = [];
+const tableReflMats = [], chairReflMats = [], tableReflObjs = [];
 let primaryLight = null, primaryLightBase = 0, baseEnvIntensity = null;
+let reflCubeRT = null, reflCubeCam = null, reflPmremGen = null, reflPmremRT = null;
 const sceneBox = new THREE.Box3();
 const piecesBox = new THREE.Box3();
 const scatterBox = new THREE.Box3();
@@ -4243,6 +4245,10 @@ async function addArcArrayPiece(p, fileToUse) {
     }
     if (p.glow) applyPieceGlow(seatGroup, p.glow);
     holder.add(seatGroup);
+    const isTableArc = /table/i.test(p.name || '') || /table/i.test(p.file || '');
+    const isChairArc = /chair/i.test(p.name || '') || /chair/i.test(p.file || '');
+    if (isTableArc) { tableReflObjs.push(seatGroup); registerReflMaterials(seatGroup, tableReflMats); }
+    if (isChairArc) registerReflMaterials(seatGroup, chairReflMats);
   }
 
   scene.add(holder); holder.updateMatrixWorld(true);
@@ -4378,6 +4384,10 @@ async function addPiece(p, fileToUse, privateGeo = false) {
   }
   if (p.glow) applyPieceGlow(holder, p.glow);
   scene.add(holder); holder.updateMatrixWorld(true);
+  const isTablePiece = /table/i.test(p.name || '') || /table/i.test(p.file || '');
+  const isChairPiece = /chair/i.test(p.name || '') || /chair/i.test(p.file || '');
+  if (isTablePiece) { tableReflObjs.push(holder); registerReflMaterials(holder, tableReflMats); }
+  if (isChairPiece) registerReflMaterials(holder, chairReflMats);
   if (ROOM && p.ceiling_pole) {
     const cpCfg = (typeof p.ceiling_pole === 'object' && p.ceiling_pole !== null) ? p.ceiling_pole : {};
     const poleR = Math.max(0.002, Number(cpCfg.radius_m ?? 0.014));
@@ -4807,6 +4817,8 @@ async function addScatter(S) {
       }
       im.instanceMatrix.needsUpdate = true;
       if (isTop) { im.visible = false; staticTopSlabMeshes.push(im); }
+      if (/table/i.test(glbFile || '')) { tableReflObjs.push(im); registerReflMaterials(im, tableReflMats); }
+      if (/chair/i.test(glbFile || '')) registerReflMaterials(im, chairReflMats);
       scene.add(im);
     }
     return;
@@ -4865,6 +4877,8 @@ async function addScatter(S) {
       }
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
       if (isTop) { im.visible = false; staticTopSlabMeshes.push(im); }
+      if (/table/i.test(glbFile || '')) { tableReflObjs.push(im); registerReflMaterials(im, tableReflMats); }
+      if (/chair/i.test(glbFile || '')) registerReflMaterials(im, chairReflMats);
       scene.add(im);
     }
   }
@@ -5428,6 +5442,94 @@ function measureGradeFromPhotoView() {
   V.grade = { lut_ready: true, strength };
 }
 
+function registerReflMaterials(root, targetList) {
+  const cloned = new Map();
+  const wrap = (src) => {
+    if (!src || !(src.isMeshStandardMaterial || src.isMeshPhysicalMaterial)) return src;
+    if (cloned.has(src)) return cloned.get(src);
+    const m = src.clone();
+    cloned.set(src, m);
+    targetList.push({
+      mat: m,
+      roughness: m.roughness,
+      roughnessMap: m.roughnessMap || null,
+      envMap: m.envMap || null,
+      envMapIntensity: m.envMapIntensity ?? 1.0,
+    });
+    return m;
+  };
+  root.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    if (Array.isArray(o.material)) o.material = o.material.map(wrap);
+    else o.material = wrap(o.material);
+  });
+}
+
+function captureSceneReflection() {
+  if (!tableReflMats.length && !chairReflMats.length) return null;
+  if (!reflCubeRT) {
+    reflCubeRT = new THREE.WebGLCubeRenderTarget(256, {
+      type: THREE.HalfFloatType,
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+    });
+    const farDist = roomBounds ? Math.max(40, Math.hypot(roomBounds.w, roomBounds.h, roomBounds.d) * 2.5) : 500;
+    reflCubeCam = new THREE.CubeCamera(0.05, farDist, reflCubeRT);
+    reflPmremGen = new THREE.PMREMGenerator(renderer);
+    reflPmremGen.compileCubemapShader();
+  }
+  const pos = new THREE.Vector3();
+  const tBox = new THREE.Box3();
+  for (const obj of tableReflObjs) tBox.expandByObject(obj);
+  if (!tBox.isEmpty()) {
+    tBox.getCenter(pos);
+    pos.y = tBox.max.y + 0.08;
+  } else if (roomBounds) {
+    pos.set(roomBounds.cx, floorY(roomBounds.cx, roomBounds.cz) + 1.0, roomBounds.cz);
+  } else if (!sceneBox.isEmpty()) {
+    sceneBox.getCenter(pos);
+  }
+  reflCubeCam.position.copy(pos);
+
+  const prevVis = tableReflObjs.map((o) => o.visible);
+  for (const o of tableReflObjs) o.visible = false;
+  const prevLin = U.uLinearOut.value;
+  U.uLinearOut.value = 1;
+  reflCubeCam.update(renderer, scene);
+  U.uLinearOut.value = prevLin;
+  for (let i = 0; i < tableReflObjs.length; i++) tableReflObjs[i].visible = prevVis[i];
+
+  const oldRT = reflPmremRT;
+  reflPmremRT = reflPmremGen.fromCubemap(reflCubeRT.texture);
+  if (oldRT) oldRT.dispose();
+  return reflPmremRT.texture;
+}
+
+function applyReflectionToList(list, val, reflTex) {
+  const v = Math.min(1, Math.max(0, Number(val) || 0));
+  const curSceneEnvInt = scene.environment ? (scene.environmentIntensity ?? 1.0) : 0.5;
+  for (let i = 0; i < list.length; i++) {
+    const rec = list[i], m = rec.mat;
+    const prevEnv = m.envMap;
+    const prevRMap = m.roughnessMap;
+    if (v <= 0) {
+      m.roughness = rec.roughness;
+      m.roughnessMap = rec.roughnessMap;
+      m.envMap = rec.envMap;
+      m.envMapIntensity = rec.envMapIntensity;
+    } else {
+      const origR = Math.max(0.04, rec.roughness);
+      const targetR = 0.035;
+      m.roughness = origR * Math.pow(targetR / origR, v);
+      m.roughnessMap = rec.roughnessMap;
+      if (reflTex) m.envMap = reflTex;
+      const baseEnv = Math.max(0.35, rec.envMapIntensity * curSceneEnvInt);
+      m.envMapIntensity = baseEnv + (2.8 - baseEnv) * v;
+    }
+    if (m.envMap !== prevEnv || m.roughnessMap !== prevRMap) m.needsUpdate = true;
+  }
+}
+
 function initLightTweaks() {
   const wrap = document.getElementById('lightWrap');
   const toggleBtn = document.getElementById('lightToggle');
@@ -5483,6 +5585,8 @@ function initLightTweaks() {
     window_glow: pickNum('window_glow', 1.0, true),
     lamp_light: pickNum('lamp_light', 1.0, true),
     shadow_strength: pickNum('shadow_strength', 1.0, true),
+    table_reflection: pickNum('table_reflection', 0.0, true),
+    chair_reflection: pickNum('chair_reflection', 0.0, true),
   };
   if (aimLight) {
     defaults.window_light_dir_deg = pickNum('window_light_dir_deg', initAzDeg, true);
@@ -5509,6 +5613,8 @@ function initLightTweaks() {
     { key: 'window_glow', label: 'Window glow', min: 0.0, max: 3.0, step: 0.05, dec: 2 },
     { key: 'lamp_light', label: 'Lamp light', min: 0.0, max: 3.0, step: 0.05, dec: 2 },
     { key: 'shadow_strength', label: 'Shadow strength', min: 0.0, max: 1.0, step: 0.02, dec: 2 },
+    { key: 'table_reflection', label: 'Table reflection', min: 0.0, max: 1.0, step: 0.01, dec: 2 },
+    { key: 'chair_reflection', label: 'Chair reflection', min: 0.0, max: 1.0, step: 0.01, dec: 2 },
   ];
   let insertIdx = 6;
   if (aimLight) {
@@ -5533,6 +5639,12 @@ function initLightTweaks() {
 
   const state = { ...defaults };
   const controlsMap = {};
+  let lastReflLightKey = null;
+  const makeLightEnvKey = () => [
+    state.ambient, state.window_daylight, state.window_glow, state.lamp_light, state.shadow_strength,
+    state.window_light_dir_deg ?? '', state.window_light_angle_deg ?? '',
+    state.window_light_width_deg ?? '', state.window_light_edge_softness ?? '',
+  ].join('|');
 
   function applyTweaks() {
     renderer.toneMappingExposure = state.exposure;
@@ -5590,6 +5702,17 @@ function initLightTweaks() {
     for (const sl of secondaryLights) sl.light.intensity = sl.base * state.lamp_light;
     for (const le of lampEmissives) le.mat.emissiveIntensity = le.base * state.lamp_light;
     for (const sh of shadowLights) sh.light.shadow.intensity = Math.min(1.0, Math.max(0.0, sh.base * state.shadow_strength));
+    const curLightKey = makeLightEnvKey();
+    const hasReflTargets = tableReflMats.length > 0 || chairReflMats.length > 0;
+    if (hasReflTargets && curLightKey !== lastReflLightKey) {
+      if (!reflPmremRT || state.table_reflection > 0 || state.chair_reflection > 0) {
+        captureSceneReflection();
+        lastReflLightKey = curLightKey;
+      }
+    }
+    const reflTex = reflPmremRT ? reflPmremRT.texture : null;
+    applyReflectionToList(tableReflMats, state.table_reflection, reflTex);
+    applyReflectionToList(chairReflMats, state.chair_reflection, reflTex);
     if (loaded) renderFrame();
   }
 
