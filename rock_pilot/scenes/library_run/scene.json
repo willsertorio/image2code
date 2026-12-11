@@ -27,11 +27,11 @@
   "ibl_intensity": 0.6
  },
  "light_tweaks": {
-  "exposure": 0.9,
+  "exposure": 1.0,
   "contrast": 1.0,
   "saturation": 1,
   "temperature": 0,
-  "ambient": 0.9,
+  "ambient": 1.5,
   "window_daylight": 280,
   "window_light_dir_deg": 17,
   "window_light_angle_deg": 38.4,
@@ -65,14 +65,14 @@
   "floor_tile_m": 1.7,
   "floor_roughness": 0.55,
   "floor_bump": 0.02,
-  "walls": "#a08a68",
+  "walls": "#d4c19e",
   "wall_plaster": true,
   "wall_tile_m": 2.2,
-  "wall_mottle": 0.16,
-  "wall_bump": 0.05,
-  "wall_ao": 0.45,
+  "wall_mottle": 0.04,
+  "wall_bump": 0.02,
+  "wall_ao": 0.18,
   "wall_roughness": 0.96,
-  "ceiling": "#8a7860",
+  "ceiling": "#d0bf9f",
   "ceiling_roughness": 0.97,
   "ambient": 0.3,
   "floor_rise_per_m": 0.0,
@@ -80,10 +80,10 @@
    {
     "wall": "back",
     "x": 0.0,
-    "y": 1.06,
-    "width": 1.48,
-    "height": 3.0,
-    "depth": 0.36
+    "y": 0.9,
+    "width": 1.8,
+    "height": 3.45,
+    "depth": 0.42
    }
   ],
   "lights": [
@@ -131,7 +131,7 @@
   {
    "name": "chair_oak",
    "kind": "building",
-   "desc": "One single simple European honey-brown oak library reading chair matching the exact warm medium golden-brown oak wood colour, subtle grain, and satin finish of the central reading table in the photograph (NOT reddish, NOT mahogany or cherry), with four straight square-section wooden legs joined by straight horizontal perimeter stretchers (side, front, and back) and a plain wooden seat apron, a flat solid rectangular wooden seat with a softly rounded front edge, and a modest-height straight open backrest made of two straight square side stiles continuing from the rear legs (no flared shoulders or ornate finials), a clean straight-topped horizontal crest rail, a lower horizontal rail with an open gap above the seat, and 3 slender flat vertical wooden slats evenly spaced between the stiles; show one whole isolated chair alone, leaving out the table, other chairs, cords, and floor.",
+   "desc": "One single classic oak library / schoolhouse chair exactly like the chairs tucked under the reading table in the photograph, in the same warm medium honey-brown oak as the table with a satin finish: a wide, thick, solid wooden saddle-shaped seat about 46 cm wide and 44 cm deep with softly rounded edges; four sturdy square-section legs that taper slightly and splay outward a little, joined low down by plain straight box stretchers (one each side, front and back); a backrest that leans back slightly, made of two rear posts continuing up from the back legs, a broad gently curved horizontal top rail about 9 cm tall, a thinner lower rail just above the seat, and four flat vertical slats between them. No arms, no upholstery, no carving. Total height about 86 cm, seat height about 45 cm. Show one whole isolated chair alone in a three-quarter front view, leaving out the table, other chairs, cable and floor.",
    "faces": 400000,
    "tris": 30000
   },
@@ -196,18 +196,18 @@
    "name": "window_back",
    "file": "meshes/window.glb",
    "kind": "building",
-   "height_m": 3.02,
+   "height_m": 3.3,
    "size_m": [
     1.5,
-    3.02,
+    3.3,
     null
    ],
    "pos": [
     0.0,
     0.0,
-    -8.56
+    -8.62
    ],
-   "y": 1.05,
+   "y": 0.9,
    "yaw_deg": 0,
    "glow": {
     "color": [
@@ -228,12 +228,13 @@
       "#e3d25a"
      ],
      "foliage_height": 0.66,
-     "brightness": 1.5,
-     "sky_brightness": 2.8,
-     "haze": 0.12,
-     "blur_px": 5,
-     "parallax": 0.06,
-     "seed": 7
+     "brightness": 3.2,
+     "sky_brightness": 3.6,
+     "haze": 0.22,
+     "blur_px": 2.5,
+     "parallax": 0.14,
+     "seed": 7,
+     "image": "meshes/outside_view.png"
     }
    },
    "tint": [
@@ -385,9 +386,9 @@
    ],
    "yaw_deg": 0,
    "tint": [
-    0.82,
-    0.7,
-    0.6
+    0.72,
+    0.6,
+    0.5
    ]
   },
   {
@@ -407,9 +408,9 @@
    ],
    "yaw_deg": 0,
    "tint": [
-    0.82,
-    0.7,
-    0.6
+    0.72,
+    0.6,
+    0.5
    ]
   },
   {
@@ -429,9 +430,9 @@
    ],
    "yaw_deg": 90,
    "tint": [
-    0.82,
-    0.7,
-    0.6
+    0.72,
+    0.6,
+    0.5
    ]
   },
   {
@@ -451,9 +452,9 @@
    ],
    "yaw_deg": 90,
    "tint": [
-    0.82,
-    0.7,
-    0.6
+    0.72,
+    0.6,
+    0.5
    ]
   },
   {
@@ -473,9 +474,9 @@
    ],
    "yaw_deg": 90,
    "tint": [
-    0.82,
-    0.7,
-    0.6
+    0.72,
+    0.6,
+    0.5
    ]
   },
   {
@@ -495,9 +496,9 @@
    ],
    "yaw_deg": 90,
    "tint": [
-    0.82,
-    0.7,
-    0.6
+    0.72,
+    0.6,
+    0.5
    ]
   },
   {
@@ -517,9 +518,9 @@
    ],
    "yaw_deg": 90,
    "tint": [
-    0.82,
-    0.7,
-    0.6
+    0.72,
+    0.6,
+    0.5
    ]
   },
   {
@@ -539,9 +540,9 @@
    ],
    "yaw_deg": 90,
    "tint": [
-    0.82,
-    0.7,
-    0.6
+    0.72,
+    0.6,
+    0.5
    ]
   },
   {
@@ -561,9 +562,9 @@
    ],
    "yaw_deg": 90,
    "tint": [
-    0.82,
-    0.7,
-    0.6
+    0.72,
+    0.6,
+    0.5
    ]
   },
   {
@@ -583,9 +584,9 @@
    ],
    "yaw_deg": 90,
    "tint": [
-    0.82,
-    0.7,
-    0.6
+    0.72,
+    0.6,
+    0.5
    ]
   },
   {
@@ -605,9 +606,9 @@
    ],
    "yaw_deg": 270,
    "tint": [
-    0.82,
-    0.7,
-    0.6
+    0.72,
+    0.6,
+    0.5
    ]
   },
   {
@@ -627,9 +628,9 @@
    ],
    "yaw_deg": 270,
    "tint": [
-    0.82,
-    0.7,
-    0.6
+    0.72,
+    0.6,
+    0.5
    ]
   },
   {
@@ -649,9 +650,9 @@
    ],
    "yaw_deg": 270,
    "tint": [
-    0.82,
-    0.7,
-    0.6
+    0.72,
+    0.6,
+    0.5
    ]
   },
   {
@@ -671,9 +672,9 @@
    ],
    "yaw_deg": 270,
    "tint": [
-    0.82,
-    0.7,
-    0.6
+    0.72,
+    0.6,
+    0.5
    ]
   },
   {
@@ -693,9 +694,9 @@
    ],
    "yaw_deg": 270,
    "tint": [
-    0.82,
-    0.7,
-    0.6
+    0.72,
+    0.6,
+    0.5
    ]
   },
   {
@@ -715,9 +716,9 @@
    ],
    "yaw_deg": 270,
    "tint": [
-    0.82,
-    0.7,
-    0.6
+    0.72,
+    0.6,
+    0.5
    ]
   },
   {
@@ -737,9 +738,9 @@
    ],
    "yaw_deg": 270,
    "tint": [
-    0.82,
-    0.7,
-    0.6
+    0.72,
+    0.6,
+    0.5
    ]
   },
   {
@@ -759,9 +760,9 @@
    ],
    "yaw_deg": 270,
    "tint": [
-    0.82,
-    0.7,
-    0.6
+    0.72,
+    0.6,
+    0.5
    ]
   }
  ],
@@ -779,7 +780,7 @@
    "row_gap_m": 1.0,
    "seat_gap_m": 0.53,
    "origin": [
-    -0.72,
+    -0.6,
     -4.95
    ],
    "row_dir_deg": 90,
@@ -788,11 +789,11 @@
    "aisle_m": 0.0,
    "curve_m": 0.0,
    "height_m": [
-    0.83,
-    0.83
+    0.86,
+    0.86
    ],
    "seed": 1,
-   "tint": "#b8a898"
+   "tint": "#d9cdbf"
   },
   {
    "files": [
@@ -807,7 +808,7 @@
    "row_gap_m": 1.0,
    "seat_gap_m": 0.53,
    "origin": [
-    0.72,
+    0.6,
     -4.95
    ],
    "row_dir_deg": 90,
@@ -816,11 +817,11 @@
    "aisle_m": 0.0,
    "curve_m": 0.0,
    "height_m": [
-    0.83,
-    0.83
+    0.86,
+    0.86
    ],
    "seed": 2,
-   "tint": "#b8a898"
+   "tint": "#d9cdbf"
   }
  ],
  "cables": [
@@ -1061,5 +1062,250 @@
    }
   }
  ],
- "assets": null
+ "assets": null,
+ "boxes": [
+  {
+   "pos": [
+    -2.06,
+    2.56,
+    -2.9999999999999996
+   ],
+   "size": [
+    0.38,
+    0.08,
+    10.399999999999999
+   ],
+   "color": "#6b4526",
+   "roughness": 0.55
+  },
+  {
+   "pos": [
+    -2.04,
+    2.63,
+    -2.9999999999999996
+   ],
+   "size": [
+    0.42,
+    0.06,
+    10.399999999999999
+   ],
+   "color": "#6b4526",
+   "roughness": 0.55
+  },
+  {
+   "pos": [
+    -2.0650000000000004,
+    0.08,
+    -2.9999999999999996
+   ],
+   "size": [
+    0.37,
+    0.16,
+    10.399999999999999
+   ],
+   "color": "#6b4526",
+   "roughness": 0.55
+  },
+  {
+   "pos": [
+    -1.44,
+    2.56,
+    -8.01
+   ],
+   "size": [
+    0.92,
+    0.08,
+    0.38
+   ],
+   "color": "#6b4526",
+   "roughness": 0.55
+  },
+  {
+   "pos": [
+    -1.42,
+    2.63,
+    -7.989999999999999
+   ],
+   "size": [
+    0.96,
+    0.06,
+    0.42
+   ],
+   "color": "#6b4526",
+   "roughness": 0.55
+  },
+  {
+   "pos": [
+    -1.44,
+    0.08,
+    -8.014999999999999
+   ],
+   "size": [
+    0.92,
+    0.16,
+    0.37
+   ],
+   "color": "#6b4526",
+   "roughness": 0.55
+  },
+  {
+   "pos": [
+    -0.825,
+    2.625,
+    -8.41
+   ],
+   "size": [
+    0.04,
+    3.45,
+    0.45
+   ],
+   "rot_deg": [
+    0,
+    -19.65,
+    0
+   ],
+   "color": "#d4c19e",
+   "roughness": 0.95,
+   "cast_shadow": false
+  },
+  {
+   "pos": [
+    2.06,
+    2.56,
+    -2.9999999999999996
+   ],
+   "size": [
+    0.38,
+    0.08,
+    10.399999999999999
+   ],
+   "color": "#6b4526",
+   "roughness": 0.55
+  },
+  {
+   "pos": [
+    2.04,
+    2.63,
+    -2.9999999999999996
+   ],
+   "size": [
+    0.42,
+    0.06,
+    10.399999999999999
+   ],
+   "color": "#6b4526",
+   "roughness": 0.55
+  },
+  {
+   "pos": [
+    2.0650000000000004,
+    0.08,
+    -2.9999999999999996
+   ],
+   "size": [
+    0.37,
+    0.16,
+    10.399999999999999
+   ],
+   "color": "#6b4526",
+   "roughness": 0.55
+  },
+  {
+   "pos": [
+    1.44,
+    2.56,
+    -8.01
+   ],
+   "size": [
+    0.92,
+    0.08,
+    0.38
+   ],
+   "color": "#6b4526",
+   "roughness": 0.55
+  },
+  {
+   "pos": [
+    1.42,
+    2.63,
+    -7.989999999999999
+   ],
+   "size": [
+    0.96,
+    0.06,
+    0.42
+   ],
+   "color": "#6b4526",
+   "roughness": 0.55
+  },
+  {
+   "pos": [
+    1.44,
+    0.08,
+    -8.014999999999999
+   ],
+   "size": [
+    0.92,
+    0.16,
+    0.37
+   ],
+   "color": "#6b4526",
+   "roughness": 0.55
+  },
+  {
+   "pos": [
+    0.825,
+    2.625,
+    -8.41
+   ],
+   "size": [
+    0.04,
+    3.45,
+    0.45
+   ],
+   "rot_deg": [
+    0,
+    19.65,
+    0
+   ],
+   "color": "#d4c19e",
+   "roughness": 0.95,
+   "cast_shadow": false
+  },
+  {
+   "pos": [
+    0,
+    4.275,
+    -8.41
+   ],
+   "size": [
+    1.8,
+    0.04,
+    0.45
+   ],
+   "rot_deg": [
+    -19.65,
+    0,
+    0
+   ],
+   "color": "#d4c19e",
+   "roughness": 0.95,
+   "cast_shadow": false
+  },
+  {
+   "pos": [
+    0,
+    0.88,
+    -8.41
+   ],
+   "size": [
+    1.8,
+    0.05,
+    0.44
+   ],
+   "color": "#d4c19e",
+   "roughness": 0.9,
+   "cast_shadow": false
+  }
+ ]
 }

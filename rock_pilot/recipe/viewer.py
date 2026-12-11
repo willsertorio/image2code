@@ -208,6 +208,20 @@ def resample_heights_256(arr):
     return out.astype(np.float32)
 
 
+def _outside_imgs(layout, root):
+    """Embed photos used as the view outside a glowing piece (glow.outside_view.image), as JPEG."""
+    import io
+    from PIL import Image
+    out = {}
+    for pc in layout.get("pieces", []):
+        ov = (pc.get("glow") or {}).get("outside_view") or {}
+        f = ov.get("image")
+        if f and f not in out and os.path.exists(os.path.join(root, f)):
+            im = Image.open(os.path.join(root, f)).convert("RGB"); im.thumbnail((1024, 1536))
+            buf = io.BytesIO(); im.save(buf, "JPEG", quality=88); out[f] = b64(buf.getvalue())
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("scene_dir")
@@ -643,6 +657,7 @@ def main():
         "foliage_mean": foliage_mean,
         "blender_layout": blender_data,
         "photo_cdf": photo_cdf,
+        "outside_imgs": _outside_imgs(layout, root),
     }).replace("</", "<\\/")
     html = TEMPLATE.replace("/*__DATA__*/null", data)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
@@ -3659,6 +3674,19 @@ function buildOutsideViewTexture(cfg) {
   tex.magFilter = THREE.LinearFilter;
   tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   tex.needsUpdate = true;
+  const outImgData = cfg.image && D.outside_imgs ? D.outside_imgs[cfg.image] : null;
+  if (outImgData) {
+    const im = new Image();
+    im.onload = () => {
+      const sc = Math.max(W / im.width, H / im.height), dw = im.width * sc, dh = im.height * sc;
+      ctxOut.filter = blurPx > 0.05 ? `blur(${blurPx}px)` : 'none';
+      ctxOut.drawImage(im, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      ctxOut.filter = 'none';
+      if (haze > 0.001) { ctxOut.fillStyle = rgba(skyRgb, Math.min(0.6, haze)); ctxOut.fillRect(0, 0, W, H); }
+      tex.needsUpdate = true;
+    };
+    im.src = 'data:image/jpeg;base64,' + outImgData;
+  }
   return tex;
 }
 
@@ -6488,6 +6516,15 @@ function tick() {
       const sph = sceneBox.getBoundingSphere(new THREE.Sphere()), R = sph.radius * 1.05;
       sunLight.target.position.copy(sph.center); sunLight.position.copy(sph.center).addScaledVector(SUN, R * 2);
       sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 0.5; sc.far = R * 4; sc.updateProjectionMatrix();
+    }
+  }
+  if (Array.isArray(L.boxes)) {
+    for (const bx of L.boxes) {
+      const sz = bx.size || [1, 1, 1], ps = bx.pos || [0, 0, 0], rt = bx.rot_deg || [0, 0, 0];
+      const mat = new THREE.MeshStandardMaterial({ color: bx.color || '#888888', roughness: bx.roughness ?? 0.7, metalness: bx.metalness ?? 0 });
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(sz[0], sz[1], sz[2]), mat);
+      mesh.position.set(ps[0], ps[1], ps[2]); mesh.rotation.set(rad(rt[0]), rad(rt[1]), rad(rt[2]));
+      mesh.castShadow = bx.cast_shadow !== false; mesh.receiveShadow = true; scene.add(mesh);
     }
   }
   if (GRADE_ON) measureGradeFromPhotoView();
