@@ -347,5 +347,64 @@
   "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak07.html",
   "seconds": 301.3,
   "cost": 0.7176
+ },
+ {
+  "n": 8,
+  "tweak": "The walls are still plain: flat, uniform cream paint with no texture, which looks like painted plastic. The previous materials tweak changed the floor but had no visible effect on the walls. Give the walls (and ceiling, if visible) a real plaster material like the reference image: subtle surface unevenness (bump/normal), slight tonal variation and mottling, a matte rough finish, and soft darkening toward corners and where walls meet the floor and bookcases. Make sure the change is actually applied to the wall surfaces drawn in this scene and is visible from the opening view. Do not change the floor, furniture, window or lighting.",
+  "started": "2026-12-11T15:10:53Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 58.3,
+    "cost": 0.1398,
+    "turn": 632
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 162.5,
+    "cost": 0.5566,
+    "turn": 467
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 13.5,
+    "cost": 0.0639,
+    "turn": 468
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.2,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.5,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 74.9,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak08.html",
+  "seconds": 310.0,
+  "cost": 0.7603
  }
 ]
