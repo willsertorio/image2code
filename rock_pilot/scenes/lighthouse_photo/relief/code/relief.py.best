@@ -1560,6 +1560,9 @@ def cmd_pack(args: argparse.Namespace) -> None:
         inv_z = np.clip(a * d + b, inv_z_min, inv_z_max)
         return (1.0 / inv_z).astype(np.float32)
 
+    z_photo = _disp_to_z(disp_norm)
+    inv_ref = (1.0 / z_photo).astype(np.float32)
+
     pack_dir = work / "pack"
     pack_dir.mkdir(parents=True, exist_ok=True)
 
@@ -2079,10 +2082,42 @@ def cmd_pack(args: argparse.Namespace) -> None:
                 rim_filled_px = 0
             print(f"[pack] layer {k}: rim depth filled px={rim_filled_px} r={r_rim}")
 
+            if k > 0:
+                nearer = np.zeros((h, w), dtype=bool)
+                for j in range(k):
+                    nearer |= band_masks[j]
+                ring = (
+                    inpaint_mask & (~nearer) & (~sky_mask)
+                    if inpaint_mask is not None
+                    else np.zeros((h, w), dtype=bool)
+                )
+                inv_before = inv_z_full.copy()
+                if np.any(nearer):
+                    limit_nearer = np.clip(
+                        inv_ref * np.float32(0.94), inv_z_min, inv_max
+                    ).astype(np.float32)
+                    inv_z_full = np.where(
+                        nearer, np.minimum(inv_z_full, limit_nearer), inv_z_full
+                    )
+                if np.any(ring):
+                    limit_ring = np.clip(inv_ref, inv_z_min, inv_max).astype(
+                        np.float32
+                    )
+                    inv_z_full = np.where(
+                        ring, np.minimum(inv_z_full, limit_ring), inv_z_full
+                    )
+                inv_z_full = np.clip(inv_z_full, inv_z_min, inv_max).astype(
+                    np.float32
+                )
+                clamped_count = int(
+                    np.sum((nearer | ring) & (inv_z_full < inv_before))
+                )
+            else:
+                clamped_count = 0
+
             inv_z_grid = cv2.resize(
                 inv_z_full, (grid_w, grid_h), interpolation=cv2.INTER_AREA
             )
-            clamped_count = 0
 
         depth_u16 = np.clip(
             np.round(65535.0 * inv_z_grid / inv_max), 0, 65535
