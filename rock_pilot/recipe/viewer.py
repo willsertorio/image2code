@@ -381,6 +381,33 @@ def main():
                 terrain_tex_mean = [round(sr / n_px, 6), round(sg / n_px, 6), round(sb / n_px, 6)]
         print(f"  gtex  {tex_file:28s} {len(raw_tex) / 1e6:6.2f} MB mean={terrain_tex_mean}")
 
+    room_floor_tex = ""
+    room_wall_tex = ""
+    room_cfg = layout.get("room")
+    if isinstance(room_cfg, dict) and not bl_cfg:
+        ft = room_cfg.get("floor_texture")
+        if ft:
+            ft_path = os.path.join(root, ft)
+            if os.path.isfile(ft_path):
+                raw_ft = open(ft_path, "rb").read()
+                mime = "image/png" if ft.lower().endswith(".png") else "image/jpeg"
+                room_floor_tex = f"data:{mime};base64,{b64(raw_ft)}"
+                total_raw += len(raw_ft)
+                print(f"  rflor {ft:28s} {len(raw_ft) / 1e6:6.2f} MB")
+            else:
+                print(f"  WARNING: room floor_texture missing ({ft!r})")
+        wt = room_cfg.get("wall_texture")
+        if wt:
+            wt_path = os.path.join(root, wt)
+            if os.path.isfile(wt_path):
+                raw_wt = open(wt_path, "rb").read()
+                mime = "image/png" if wt.lower().endswith(".png") else "image/jpeg"
+                room_wall_tex = f"data:{mime};base64,{b64(raw_wt)}"
+                total_raw += len(raw_wt)
+                print(f"  rwall {wt:28s} {len(raw_wt) / 1e6:6.2f} MB")
+            else:
+                print(f"  WARNING: room wall_texture missing ({wt!r})")
+
     photo = {"data": "", "w": 3, "h": 2}
     photo_cdf = None
     want_sky_from_photo = isinstance(sky_cfg, dict) and sky_cfg.get("mode") == "fog" and bool(sky_cfg.get("from_photo"))
@@ -441,6 +468,8 @@ def main():
         "sky_jpg": sky_jpg,
         "terrain_tex": terrain_tex,
         "terrain_tex_mean": terrain_tex_mean,
+        "room_floor_tex": room_floor_tex,
+        "room_wall_tex": room_wall_tex,
         "foliage_mean": foliage_mean,
         "blender_layout": blender_data,
         "photo_cdf": photo_cdf,
@@ -682,7 +711,7 @@ if (GRADE_ON) {
 }
 
 // ---------- room vs outdoors ----------
-let roomBounds = null;
+let roomBounds = null, roomFloorMatRef = null, roomWallMatRef = null;
 function floorY(x, z) {
   if (!ROOM) return 0;
   const z0 = ROOM.z[0], z1 = ROOM.z[1];
@@ -702,54 +731,131 @@ if (ROOM) {
   const wallH = rh - minFloorY, wallMidY = minFloorY + wallH * 0.5;
   roomBounds = { x0: rx0, x1: rx1, z0: rz0, z1: rz1, w: rw, d: rd, h: rh, cx: rcx, cz: rcz };
 
-  const roomPat = L.terrain && L.terrain.pattern && L.terrain.pattern.type === 'checker' ? L.terrain.pattern : null;
-  const floorMat = roomPat
-    ? new THREE.MeshStandardMaterial({
-        map: buildCheckerPatternTex(roomPat),
-        color: '#ffffff',
-        roughness: roomPat.roughness != null ? Math.min(1, Math.max(0, Number(roomPat.roughness))) : 0.5,
-        metalness: 0,
-      })
-    : new THREE.MeshStandardMaterial({ color: ROOM.floor || '#3a3d42', roughness: 0.85, metalness: 0 });
-  const wallMat = new THREE.MeshStandardMaterial({ color: ROOM.walls || '#1b1c20', roughness: 0.85, metalness: 0 });
-  const ceilMat = new THREE.MeshStandardMaterial({ color: ceilCol, roughness: 0.85, metalness: 0 });
+  const hasRoomFloorTex = !!D.room_floor_tex;
+  const roomPat = (!hasRoomFloorTex && L.terrain && L.terrain.pattern && L.terrain.pattern.type === 'checker') ? L.terrain.pattern : null;
+  let floorMat;
+  if (hasRoomFloorTex) {
+    const floorRough = ROOM.floor_roughness != null ? Math.min(1, Math.max(0.05, Number(ROOM.floor_roughness))) : 0.55;
+    const floorBump = ROOM.floor_bump != null ? Number(ROOM.floor_bump) : 0.02;
+    floorMat = new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      roughness: floorRough,
+      metalness: 0.0,
+      bumpScale: floorBump,
+      envMapIntensity: 0.85,
+    });
+    floorMat.customProgramCacheKey = () => 'room-stone-floor-v1';
+    floorMat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vFloorWorldPos;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvFloorWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', `#include <common>
+          varying vec3 vFloorWorldPos;
+          float flHash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+          float flNoise(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+            return mix(mix(flHash(i), flHash(i + vec2(1.0, 0.0)), u.x), mix(flHash(i + vec2(0.0, 1.0)), flHash(i + vec2(1.0, 1.0)), u.x), u.y); }`)
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          float flVar = 0.65 * flNoise(vFloorWorldPos.xz * 0.55) + 0.35 * flNoise(vFloorWorldPos.xz * 2.1 + 7.3);
+          diffuseColor.rgb *= (0.93 + 0.14 * flVar);`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          float flRVar = flNoise(vFloorWorldPos.xz * 0.85 + 19.1) - 0.5;
+          roughnessFactor = clamp(roughnessFactor + flRVar * 0.14, 0.25, 0.98);`);
+    };
+    roomFloorMatRef = floorMat;
+  } else if (roomPat) {
+    floorMat = new THREE.MeshStandardMaterial({
+      map: buildCheckerPatternTex(roomPat),
+      color: '#ffffff',
+      roughness: roomPat.roughness != null ? Math.min(1, Math.max(0, Number(roomPat.roughness))) : 0.5,
+      metalness: 0,
+    });
+  } else {
+    floorMat = new THREE.MeshStandardMaterial({ color: ROOM.floor || '#3a3d42', roughness: 0.85, metalness: 0 });
+  }
+
+  const plasterTex = buildPlasterTextures();
+  const wallRough = ROOM.wall_roughness != null ? Math.min(1, Math.max(0.1, Number(ROOM.wall_roughness))) : 0.97;
+  const wallBump = ROOM.wall_bump != null ? Number(ROOM.wall_bump) : 0.01;
+  const wallTileM = Math.max(0.05, Number(ROOM.wall_tile_m) || 2.5);
+  const wallMat = new THREE.MeshStandardMaterial({
+    color: ROOM.walls || '#1b1c20',
+    map: plasterTex.colorTex,
+    bumpMap: plasterTex.bumpTex,
+    bumpScale: wallBump,
+    roughness: wallRough,
+    metalness: 0.0,
+    envMapIntensity: 0.15,
+  });
+  roomWallMatRef = wallMat;
+  const ceilMat = new THREE.MeshStandardMaterial({
+    color: ceilCol,
+    map: plasterTex.colorTex,
+    bumpMap: plasterTex.bumpTex,
+    bumpScale: wallBump,
+    roughness: wallRough,
+    metalness: 0.0,
+    envMapIntensity: 0.15,
+  });
 
   const floorGeo = new THREE.PlaneGeometry(rw, rd, 1, 1);
   floorGeo.rotateX(-Math.PI / 2);
   floorGeo.translate(rcx, 0, rcz);
   const fpos = floorGeo.attributes.position;
   for (let i = 0; i < fpos.count; i++) fpos.setY(i, floorY(fpos.getX(i), fpos.getZ(i)));
-  if (roomPat) applyPatternUVs(floorGeo, roomPat);
+  if (hasRoomFloorTex) {
+    const fTile = Math.max(0.01, Number(ROOM.floor_tile_m) || 1.0);
+    const fuv = floorGeo.attributes.uv;
+    for (let i = 0; i < fpos.count; i++) fuv.setXY(i, fpos.getX(i) / fTile, fpos.getZ(i) / fTile);
+    fuv.needsUpdate = true;
+  } else if (roomPat) {
+    applyPatternUVs(floorGeo, roomPat);
+  }
   floorGeo.computeVertexNormals();
   const floorMesh = new THREE.Mesh(floorGeo, floorMat);
   floorMesh.receiveShadow = true;
   scene.add(floorMesh);
 
+  const scalePlaneUVs = (geo, w, h) => {
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / wallTileM, (uv.getY(i) * h) / wallTileM);
+    uv.needsUpdate = true;
+  };
+
   const ceilGeo = new THREE.PlaneGeometry(rw, rd);
+  scalePlaneUVs(ceilGeo, rw, rd);
   ceilGeo.rotateX(Math.PI / 2);
   const ceilMesh = new THREE.Mesh(ceilGeo, ceilMat);
   ceilMesh.position.set(rcx, rh, rcz);
   ceilMesh.receiveShadow = true;
   scene.add(ceilMesh);
 
-  const backWall = new THREE.Mesh(new THREE.PlaneGeometry(rw, wallH), wallMat);
+  const backGeo = new THREE.PlaneGeometry(rw, wallH);
+  scalePlaneUVs(backGeo, rw, wallH);
+  const backWall = new THREE.Mesh(backGeo, wallMat);
   backWall.position.set(rcx, wallMidY, rz0);
   backWall.receiveShadow = true;
   scene.add(backWall);
 
-  const frontWall = new THREE.Mesh(new THREE.PlaneGeometry(rw, wallH), wallMat);
+  const frontGeo = new THREE.PlaneGeometry(rw, wallH);
+  scalePlaneUVs(frontGeo, rw, wallH);
+  const frontWall = new THREE.Mesh(frontGeo, wallMat);
   frontWall.rotation.y = Math.PI;
   frontWall.position.set(rcx, wallMidY, rz1);
   frontWall.receiveShadow = true;
   scene.add(frontWall);
 
-  const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(rd, wallH), wallMat);
+  const leftGeo = new THREE.PlaneGeometry(rd, wallH);
+  scalePlaneUVs(leftGeo, rd, wallH);
+  const leftWall = new THREE.Mesh(leftGeo, wallMat);
   leftWall.rotation.y = Math.PI / 2;
   leftWall.position.set(rx0, wallMidY, rcz);
   leftWall.receiveShadow = true;
   scene.add(leftWall);
 
-  const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(rd, wallH), wallMat);
+  const rightGeo = new THREE.PlaneGeometry(rd, wallH);
+  scalePlaneUVs(rightGeo, rd, wallH);
+  const rightWall = new THREE.Mesh(rightGeo, wallMat);
   rightWall.rotation.y = -Math.PI / 2;
   rightWall.position.set(rx1, wallMidY, rcz);
   rightWall.receiveShadow = true;
@@ -1010,6 +1116,135 @@ function applyPatternUVs(geo, pat) {
     uv.setXY(i, rx / span, rz / span);
   }
   uv.needsUpdate = true;
+}
+function buildPlasterTextures() {
+  const sz = 512;
+  const cCol = document.createElement('canvas'), cBmp = document.createElement('canvas');
+  cCol.width = cCol.height = cBmp.width = cBmp.height = sz;
+  const ctxC = cCol.getContext('2d'), ctxB = cBmp.getContext('2d');
+  const imgC = ctxC.createImageData(sz, sz), imgB = ctxB.createImageData(sz, sz);
+  const dC = imgC.data, dB = imgB.data;
+  for (let y = 0; y < sz; y++) {
+    for (let x = 0; x < sz; x++) {
+      const n1 = pnoise(x / 64, y / 64, 8, 311);
+      const n2 = pnoise(x / 32, y / 32, 16, 419);
+      const n3 = pnoise(x / 8, y / 8, 64, 541);
+      const n4 = pnoise(x / 2, y / 2, 256, 677);
+      const mottle = 0.55 * n1 + 0.25 * n2 + 0.14 * n3 + 0.06 * n4;
+      const base = 242 * (0.94 + 0.12 * mottle);
+      const warm = (n1 - 0.5) * 4.5;
+      const o = (y * sz + x) * 4;
+      dC[o] = Math.min(255, Math.max(0, Math.round(base + warm)));
+      dC[o + 1] = Math.min(255, Math.max(0, Math.round(base)));
+      dC[o + 2] = Math.min(255, Math.max(0, Math.round(base - warm)));
+      dC[o + 3] = 255;
+      const bh = Math.min(255, Math.max(0, Math.round((0.40 * n2 + 0.38 * n3 + 0.22 * n4) * 255)));
+      dB[o] = dB[o + 1] = dB[o + 2] = bh;
+      dB[o + 3] = 255;
+    }
+  }
+  ctxC.putImageData(imgC, 0, 0);
+  ctxB.putImageData(imgB, 0, 0);
+  const aniso = renderer.capabilities.getMaxAnisotropy();
+  const colorTex = new THREE.CanvasTexture(cCol);
+  colorTex.wrapS = colorTex.wrapT = THREE.RepeatWrapping;
+  colorTex.colorSpace = THREE.SRGBColorSpace;
+  colorTex.anisotropy = aniso;
+  colorTex.generateMipmaps = true;
+  colorTex.minFilter = THREE.LinearMipmapLinearFilter;
+  colorTex.magFilter = THREE.LinearFilter;
+  colorTex.needsUpdate = true;
+
+  const bumpTex = new THREE.CanvasTexture(cBmp);
+  bumpTex.wrapS = bumpTex.wrapT = THREE.RepeatWrapping;
+  bumpTex.colorSpace = THREE.NoColorSpace;
+  bumpTex.anisotropy = aniso;
+  bumpTex.generateMipmaps = true;
+  bumpTex.minFilter = THREE.LinearMipmapLinearFilter;
+  bumpTex.magFilter = THREE.LinearFilter;
+  bumpTex.needsUpdate = true;
+  return { colorTex, bumpTex };
+}
+function buildStoneFloorMaps(img, floorRough) {
+  const maxDim = 1024;
+  const sc = Math.min(1, maxDim / Math.max(1, img.naturalWidth, img.naturalHeight));
+  const w = Math.max(16, Math.round(img.naturalWidth * sc));
+  const h = Math.max(16, Math.round(img.naturalHeight * sc));
+  const cAlb = document.createElement('canvas'), cBmp = document.createElement('canvas'), cRgh = document.createElement('canvas');
+  cAlb.width = cBmp.width = cRgh.width = w;
+  cAlb.height = cBmp.height = cRgh.height = h;
+  const ctxA = cAlb.getContext('2d'), ctxB = cBmp.getContext('2d'), ctxR = cRgh.getContext('2d');
+  ctxA.drawImage(img, 0, 0, w, h);
+  const imgA = ctxA.getImageData(0, 0, w, h), dA = imgA.data;
+  const nPx = w * h;
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < dA.length; i += 4) {
+    const y = Math.min(255, Math.max(0, Math.round(0.2126 * dA[i] + 0.7152 * dA[i + 1] + 0.0722 * dA[i + 2])));
+    hist[y]++;
+  }
+  let p2 = 0, p98 = 255, acc = 0;
+  for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc >= nPx * 0.02) { p2 = i; break; } }
+  acc = 0;
+  for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc >= nPx * 0.98) { p98 = i; break; } }
+  if ((p2 < 28 || p98 > 235) && p98 > p2 + 20) {
+    const tLo = Math.max(p2, 32), tHi = Math.min(p98, 228);
+    const k = (tHi - tLo) / (p98 - p2);
+    for (let i = 0; i < dA.length; i += 4) {
+      dA[i] = Math.min(255, Math.max(0, Math.round(tLo + (dA[i] - p2) * k)));
+      dA[i + 1] = Math.min(255, Math.max(0, Math.round(tLo + (dA[i + 1] - p2) * k)));
+      dA[i + 2] = Math.min(255, Math.max(0, Math.round(tLo + (dA[i + 2] - p2) * k)));
+    }
+    ctxA.putImageData(imgA, 0, 0);
+  }
+  const lum = new Float32Array(nPx);
+  for (let i = 0, p = 0; i < nPx; i++, p += 4) {
+    lum[i] = (0.2126 * dA[p] + 0.7152 * dA[p + 1] + 0.0722 * dA[p + 2]) / 255;
+  }
+  const imgB = ctxB.createImageData(w, h), imgR = ctxR.createImageData(w, h);
+  const dB = imgB.data, dR = imgR.data;
+  const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let y = 0; y < h; y++) {
+    const ym = (y - 1 + h) % h, yp = (y + 1) % h;
+    const rowM = ym * w, row0 = y * w, rowP = yp * w;
+    for (let x = 0; x < w; x++) {
+      const xm = (x - 1 + w) % w, xp = (x + 1) % w;
+      const l00 = lum[rowM + xm], l10 = lum[rowM + x], l20 = lum[rowM + xp];
+      const l01 = lum[row0 + xm], l11 = lum[row0 + x], l21 = lum[row0 + xp];
+      const l02 = lum[rowP + xm], l12 = lum[rowP + x], l22 = lum[rowP + xp];
+      const gx = -l00 + l20 - 2 * l01 + 2 * l21 - l02 + l22;
+      const gy = -l00 - 2 * l10 - l20 + l02 + 2 * l12 + l22;
+      const grad = Math.hypot(gx, gy) * 0.25;
+      const avg = (l00 + l10 + l20 + l01 + l11 + l21 + l02 + l12 + l22) / 9;
+      const grain = l11 - avg;
+      const joint = sstep(0.08, 0.28, grad);
+      const bVal = Math.min(255, Math.max(0, Math.round((0.62 + grain * 1.4 - joint * 0.55) * 255)));
+      let rVal = Math.min(0.90, Math.max(0.25, floorRough + (0.5 - l11) * 0.08 - grain * 0.35));
+      rVal = rVal + (0.92 - rVal) * joint;
+      const rByte = Math.min(255, Math.max(0, Math.round(rVal * 255)));
+      const o = (row0 + x) * 4;
+      dB[o] = dB[o + 1] = dB[o + 2] = bVal; dB[o + 3] = 255;
+      dR[o] = dR[o + 1] = dR[o + 2] = rByte; dR[o + 3] = 255;
+    }
+  }
+  ctxB.putImageData(imgB, 0, 0);
+  ctxR.putImageData(imgR, 0, 0);
+  const aniso = renderer.capabilities.getMaxAnisotropy();
+  const wrapTex = (canvas, cs) => {
+    const t = new THREE.CanvasTexture(canvas);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = cs;
+    t.anisotropy = aniso;
+    t.generateMipmaps = true;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    t.needsUpdate = true;
+    return t;
+  };
+  return {
+    map: wrapTex(cAlb, THREE.SRGBColorSpace),
+    bumpMap: wrapTex(cBmp, THREE.NoColorSpace),
+    roughnessMap: wrapTex(cRgh, THREE.NoColorSpace),
+  };
 }
 
 const HAS_TERRAIN = !!(T || blTerrain);
@@ -2920,6 +3155,37 @@ function tick() {
       img.src = 'data:image/jpeg;base64,' + D.terrain_tex;
     });
     groundTexUniform.value = gtex;
+  }
+  if (ROOM && D.room_floor_tex && roomFloorMatRef) {
+    const floorRough = ROOM.floor_roughness != null ? Math.min(1, Math.max(0.05, Number(ROOM.floor_roughness))) : 0.55;
+    const fMaps = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(buildStoneFloorMaps(img, floorRough));
+      img.onerror = () => reject(new Error('room floor texture load failed'));
+      img.src = D.room_floor_tex;
+    });
+    roomFloorMatRef.map = fMaps.map;
+    roomFloorMatRef.bumpMap = fMaps.bumpMap;
+    roomFloorMatRef.roughnessMap = fMaps.roughnessMap;
+    roomFloorMatRef.roughness = 1.0;
+    roomFloorMatRef.needsUpdate = true;
+  }
+  if (ROOM && D.room_wall_tex && roomWallMatRef) {
+    const wTex = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const t = new THREE.Texture(img);
+        t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+        t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.needsUpdate = true;
+        resolve(t);
+      };
+      img.onerror = () => reject(new Error('room wall texture load failed'));
+      img.src = D.room_wall_tex;
+    });
+    roomWallMatRef.map = wTex;
+    roomWallMatRef.color.set('#ffffff');
+    roomWallMatRef.needsUpdate = true;
   }
   if (HDRI_MODE) {
     const tex = await new Promise((resolve, reject) => {

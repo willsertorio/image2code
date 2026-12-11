@@ -39,36 +39,36 @@
       "name": "chair_oak",
       "kind": "building",
       "failed": false,
-      "cutout_attempts": 1,
+      "cutout_attempts": 0,
       "cutout_cropped": false,
       "steps": {
         "cutout": {
           "status": "ok",
-          "made": true,
-          "seconds": 18.79,
-          "cost_usd": 0.14
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
         },
         "mesh": {
           "status": "ok",
-          "made": true,
-          "seconds": 223.25,
-          "cost_usd": 1.4
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
         },
         "prepared": {
           "status": "ok",
-          "made": true,
-          "seconds": 8.85,
+          "made": false,
+          "seconds": 0.0,
           "cost_usd": 0.0
         },
         "far": {
           "status": "ok",
-          "made": true,
-          "seconds": 6.38,
+          "made": false,
+          "seconds": 0.0,
           "cost_usd": 0.0
         }
       },
-      "seconds": 257.26,
-      "cost_usd": 1.54
+      "seconds": 0.0,
+      "cost_usd": 0.0
     },
     {
       "name": "lamp",
@@ -247,11 +247,11 @@
     }
   ],
   "totals": {
-    "cutouts_made": 1,
-    "meshes_made": 1,
-    "prepared_made": 1,
-    "far_made": 1,
-    "seconds": 257.26,
-    "cost_usd": 1.54
+    "cutouts_made": 0,
+    "meshes_made": 0,
+    "prepared_made": 0,
+    "far_made": 0,
+    "seconds": 0.0,
+    "cost_usd": 0.0
   }
 }

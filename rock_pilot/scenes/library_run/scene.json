@@ -18,24 +18,19 @@
     "ibl_intensity": 0.60
   },
   "sea": false,
-  "terrain": {
-    "pattern": {
-      "type": "checker",
-      "tile": 0.14,
-      "colors": ["#30343e", "#b3ab99"],
-      "rotation_deg": 45,
-      "roughness": 0.82
-    }
-  },
+  "terrain": null,
   "room": {
     "x": [-2.55, 2.55],
     "z": [2.2, -8.2],
     "height_m": 5.5,
-    "floor": "#5a5852",
+    "floor": "#ffffff",
     "floor_texture": "meshes/floor_tiles.jpg",
-    "floor_tile_m": 0.64,
-    "walls": "#7c6852",
-    "ceiling": "#665643",
+    "floor_tile_m": 1.65,
+    "floor_roughness": 0.55,
+    "floor_bump": 0.02,
+    "walls": "#baa487",
+    "wall_roughness": 0.98,
+    "ceiling": "#9c8870",
     "ambient": 0.30,
     "floor_rise_per_m": 0.0,
     "lights": [
