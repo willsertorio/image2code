@@ -1,0 +1,207 @@
+{
+  "photo": "photo.png",
+  "camera": {
+    "position": [18.4, 3.78, 4.8],
+    "target": [-0.42, 1.62, 11.21],
+    "fov": 30
+  },
+  "exposure": 0.80,
+  "sea": false,
+  "terrain": null,
+  "room": {
+    "x": [-20.5, 20.5],
+    "z": [-5.0, 20.5],
+    "back_arc": {"center": [0.0, 0.0], "radius": 20.5, "segments": 96},
+    "height_m": 7.5,
+    "floor": "#4c5059",
+    "floor_material": {
+      "texture": "carpet_beige",
+      "desaturate": 1.0,
+      "color": "#525660",
+      "tile_m": 0.9,
+      "roughness": 0.95,
+      "normal_scale": 0.85,
+      "metalness": 0.0
+    },
+    "walls": "#6e6d69",
+    "wall_panels": {
+      "texture": "metal_brushed",
+      "color": "#787773",
+      "panel_width_m": 0.60,
+      "seam_width_m": 0.014,
+      "metalness": 0.82,
+      "roughness": 0.36,
+      "tile_m": 1.2,
+      "panel_variation": 0.07,
+      "normal_scale": 0.65,
+      "env_map_intensity": 1.3
+    },
+    "glazed_entrances": [
+      {
+        "a0_deg": 108.0,
+        "a1_deg": 127.0,
+        "door_angle_deg": 117.5,
+        "y_bottom": 2.73,
+        "y_top": 5.73,
+        "door_width_m": 0.9,
+        "door_height_m": 2.1,
+        "left_bays": 2,
+        "right_bays": 2,
+        "frame_color": "#b4b7b5",
+        "wood_texture": "wood_caramel",
+        "foyer_depth_m": 8.0
+      },
+      {
+        "a0_deg": 165.9,
+        "a1_deg": 170.1,
+        "door_angle_deg": 168.0,
+        "y_bottom": 2.73,
+        "y_top": 5.73,
+        "door_width_m": 0.9,
+        "door_height_m": 2.1,
+        "left_bays": 0,
+        "right_bays": 0,
+        "frame_color": "#b4b7b5",
+        "wood_texture": "wood_caramel",
+        "foyer_depth_m": 4.0
+      }
+    ],
+    "ceiling": "#f2f1ee",
+    "ambient": 0.36,
+    "floor_rise_per_m": 0.0,
+    "lights": [
+      {
+        "pos": [0.0, 7.0, 7.0],
+        "color": "#fbfaf8",
+        "intensity": 0.85,
+        "range_m": 48.0
+      },
+      {
+        "pos": [-11.5, 7.0, 12.0],
+        "color": "#fbfaf8",
+        "intensity": 0.78,
+        "range_m": 48.0
+      },
+      {
+        "pos": [11.5, 7.0, 12.0],
+        "color": "#fbfaf8",
+        "intensity": 0.70,
+        "range_m": 48.0
+      },
+      {
+        "pos": [0.0, 7.0, 17.0],
+        "color": "#fbfaf8",
+        "intensity": 0.70,
+        "range_m": 48.0
+      },
+      {
+        "pos": [-15.0, 7.0, 5.0],
+        "color": "#fbfaf8",
+        "intensity": 0.62,
+        "range_m": 48.0
+      },
+      {
+        "pos": [15.0, 7.0, 5.0],
+        "color": "#fbfaf8",
+        "intensity": 0.62,
+        "range_m": 48.0
+      }
+    ]
+  },
+  "generate": [
+    {
+      "name": "seat",
+      "kind": "building",
+      "desc": "One single modern auditorium chair from the middle rows near the center aisle: royal-blue upholstered seat cushion and rounded backrest, light natural oak-wood outer back panel and wooden side armrests, on a dark grey metal pedestal base. Leave out all neighbouring seats, the floor, and the background.",
+      "faces": 400000,
+      "tris": 40000
+    },
+    {
+      "name": "projector",
+      "kind": "building",
+      "desc": "The white rectangular ceiling-mounted video projector hanging on a vertical white metal ceiling pole in the upper-right of the photo. Leave out the ceiling, walls, and seats.",
+      "faces": 400000,
+      "tris": 40000
+    },
+    {
+      "name": "door",
+      "kind": "building",
+      "desc": "The light brown wooden auditorium exit door with horizontal glass strips and its surrounding frame on the upper-left back wall. Leave out the adjacent glass windows, grey wall panels, and seats.",
+      "faces": 400000,
+      "tris": 40000
+    }
+  ],
+  "pieces": [
+    {
+      "name": "seat",
+      "file": "meshes/seat.glb",
+      "kind": "building",
+      "height_m": 0.88,
+      "pos": [0.0, 0.0, 0.0],
+      "yaw_deg": 0,
+      "pbr_zones": {
+        "wood": {
+          "texture": "wood_caramel",
+          "color": "#b87942",
+          "tile_m": 0.45,
+          "roughness_range": [0.46, 0.68],
+          "normal_scale": 0.35,
+          "metalness": 0.02
+        },
+        "fabric": {
+          "texture": "fabric_weave_grey",
+          "color": "#1c46a8",
+          "tile_m": 0.14,
+          "roughness_range": [0.88, 0.98],
+          "normal_scale": 0.65,
+          "sheen": 0.12,
+          "metalness": 0.0
+        },
+        "metal": {
+          "y_max_frac": 0.30,
+          "color": "#2c2e34",
+          "roughness": 0.45,
+          "metalness": 0.5
+        }
+      },
+      "arc_array": {
+        "center": [0.0, 0.0],
+        "r0": 5.0,
+        "rows": 14,
+        "row_spacing": 1.0,
+        "row_rise": 0.21,
+        "a0": 5,
+        "a1": 175,
+        "spacing": 0.58,
+        "aisles": [
+          {"angle": 62, "width": 1.25},
+          {"angle": 118, "width": 1.25}
+        ],
+        "face": "center",
+        "step_color": "#4c5059",
+        "step_material": {
+          "texture": "carpet_beige",
+          "desaturate": 1.0,
+          "color": "#525660",
+          "tile_m": 0.9,
+          "roughness": 0.95,
+          "normal_scale": 0.85,
+          "metalness": 0.0
+        },
+        "outer_radius": 20.5
+      }
+    },
+    {
+      "name": "projector",
+      "file": "meshes/projector.glb",
+      "kind": "building",
+      "height_m": 0.62,
+      "pos": [-12.2, 5.6, 7.6],
+      "y": 5.6,
+      "yaw_deg": 120,
+      "ceiling_pole": {"radius_m": 0.014, "color": "#e8e8e8", "flange_radius_m": 0.05}
+    }
+  ],
+  "scatter": [],
+  "assets": null
+}

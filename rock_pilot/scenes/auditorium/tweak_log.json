@@ -626,5 +626,206 @@
   "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak11.html",
   "seconds": 453.1,
   "cost": 0.4611
+ },
+ {
+  "n": 12,
+  "tweak": "Door proportions. The doors are too tall. In the reference image each door is a normal single wooden door, about 2.1 m high and 0.9 m wide, with three small horizontal glass slots, set in a frame with glazed panels beside and above it. Fix the height and width of both doors (the one in the glazed section behind the seats on the left, and the one on the right wall) so they match the reference relative to the seats and the wall height. The right-hand door should be the same door design as the left one.",
+  "started": "2026-12-11T18:10:45Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 241.6,
+    "cost": 0.4346,
+    "turn": 655
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 177.3,
+    "cost": 0.6821,
+    "turn": 505
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 13.8,
+    "cost": 0.0633,
+    "turn": 506
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.4,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 229.7,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak12.html",
+  "seconds": 662.9,
+  "cost": 1.18
+ },
+ {
+  "n": 13,
+  "tweak": "Wall panels. The wall panels are too wide and look like painted boards. In the reference image the walls are clad in narrower vertical metal panels (each roughly 0.6 m wide), mid-grey, with a brushed, slightly reflective metallic finish and thin dark shadow gaps between them. Make the panels narrower to match the reference and make them read clearly as metal: higher metalness, brushed roughness, soft reflections of the ceiling lights. Use a PBR metal texture set.",
+  "started": "2026-12-11T18:21:48Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 32.0,
+    "cost": 0.0935,
+    "turn": 656
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 135.4,
+    "cost": 0.6257,
+    "turn": 507
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 10.7,
+    "cost": 0.0584,
+    "turn": 508
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.4,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 228.7,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak13.html",
+  "seconds": 407.3,
+  "cost": 0.7776
+ },
+ {
+  "n": 14,
+  "tweak": "Ceiling. The ceiling does not appear in the scene. In the reference image the top of the frame shows a white suspended ceiling with a grid of square tiles and many small round recessed downlights that glow bright white, and the projector hangs from it on a pole. Add that ceiling so it is visible from the opening view: white tile grid, rows of small glowing round downlights, and make those downlights the visible source of the room's light. Keep the room's overall brightness as it is now.",
+  "started": "2026-12-11T18:28:36Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 92.2,
+    "cost": 0.1904,
+    "turn": 657
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 85.1,
+    "cost": 0.3743,
+    "turn": 509
+   }
+  ],
+  "failed": "coder call failed on viewer.py:  /local/lib/python3.13/http/client.py\", line 554, in _read_next_chunk_size\n    line = self.fp.readline(_MAXLINE + 1)\n  File \"/usr/local/lib/python3.13/socket.py\", line 723, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\n  File \"/usr/local/lib/python3.13/ssl.py\", line 1327, in recv_into\n    return self.read(nbytes, buffer)\n           ~~~~~~~~~^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/ssl.py\", line 1161, in read\n    return self._sslobj.read(len, buffer)\n           ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\nConnectionResetError: [Errno 104] Connection reset by peer\n",
+  "seconds": 177.4,
+  "cost": 0.5647
+ },
+ {
+  "n": 15,
+  "tweak": "Exit signs. The reference image has three small green illuminated emergency exit signs (green rectangle with white pictogram/arrow) that are missing from the scene: one above the glazed door section behind the seats on the left, one on the back wall to the right of centre near the projector, and one above the door on the right wall. Add all three at those places, small (about 0.3 m wide), slightly glowing green.",
+  "started": "2026-12-11T18:31:33Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 72.9,
+    "cost": 0.1778,
+    "turn": 658
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 58.8,
+    "cost": 0.4999,
+    "turn": 510
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 31.8,
+    "cost": 0.0555,
+    "turn": 511
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.4,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 225.2,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak15.html",
+  "seconds": 389.2,
+  "cost": 0.7332
  }
 ]

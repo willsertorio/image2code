@@ -1159,20 +1159,22 @@ if (ROOM) {
     attachWallAo(wallMat, 'wall');
     attachWallAo(ceilMat, 'ceil');
   } else if (wallPanelsCfg) {
-    const wpColor = wallPanelsCfg.color || ROOM.walls || '#8a8682';
-    const wpMetalness = Math.min(1, Math.max(0, Number(wallPanelsCfg.metalness ?? 0.55)));
-    const wpRoughness = Math.min(1, Math.max(0.05, Number(wallPanelsCfg.roughness ?? 0.42)));
-    const wpPanelW = Math.max(0.05, Number(wallPanelsCfg.panel_width_m ?? 0.75));
-    const wpSeamW = Math.max(0.001, Number(wallPanelsCfg.seam_width_m ?? 0.014));
+    const wpColor = wallPanelsCfg.color || ROOM.walls || '#7c7a75';
+    const wpMetalness = Math.min(1, Math.max(0, Number(wallPanelsCfg.metalness ?? 0.72)));
+    const wpRoughness = Math.min(1, Math.max(0.05, Number(wallPanelsCfg.roughness ?? 0.36)));
+    const wpPanelW = Math.max(0.05, Number(wallPanelsCfg.panel_width_m ?? 0.60));
+    const wpSeamW = Math.max(0.001, Number(wallPanelsCfg.seam_width_m ?? 0.015));
     const wpVar = Math.min(0.5, Math.max(0, Number(wallPanelsCfg.panel_variation ?? 0.08)));
-    const wpEnvInt = wallPanelsCfg.env_intensity != null ? Number(wallPanelsCfg.env_intensity) : 1.0;
+    const wpEnvInt = wallPanelsCfg.env_map_intensity != null
+      ? Number(wallPanelsCfg.env_map_intensity)
+      : (wallPanelsCfg.env_intensity != null ? Number(wallPanelsCfg.env_intensity) : 1.3);
     wallMat = new THREE.MeshStandardMaterial({
       color: wpColor,
       roughness: wpRoughness,
       metalness: wpMetalness,
       envMapIntensity: wpEnvInt,
     });
-    wallMat.customProgramCacheKey = () => 'room-wall-panels-v1';
+    wallMat.customProgramCacheKey = () => 'room-wall-panels-v2';
     wallMat.onBeforeCompile = (sh) => {
       sh.uniforms.uPanelW = { value: wpPanelW };
       sh.uniforms.uSeamW = { value: wpSeamW };
@@ -1199,25 +1201,30 @@ if (ROOM) {
           float wpLocalU = mod(vWallMetreUv.x, uPanelW);
           float wpDistSeam = min(wpLocalU, uPanelW - wpLocalU);
           float wpHalfSeam = 0.5 * uSeamW;
-          float wpAA = max(fwidth(vWallMetreUv.x) * 0.75, 0.0015);
+          float wpAA = max(fwidth(vWallMetreUv.x) * 0.65, 0.0012);
           float wpSeamMask = 1.0 - smoothstep(max(0.0, wpHalfSeam - wpAA), wpHalfSeam + wpAA, wpDistSeam);
-          float wpBevelW = clamp(uSeamW * 1.8, 0.012, 0.035);
-          float wpBevelRamp = (1.0 - smoothstep(0.0, wpBevelW, max(0.0, wpDistSeam - wpHalfSeam))) * (1.0 - wpSeamMask);
+          float wpBevelW = clamp(uSeamW * 2.0, 0.014, 0.038);
+          float wpEdgeDist = max(0.0, wpDistSeam - wpHalfSeam);
+          float wpBevelRamp = (1.0 - smoothstep(0.0, wpBevelW, wpEdgeDist)) * (1.0 - wpSeamMask);
           float wpBevel = wpBevelRamp * (wpLocalU < 0.5 * uPanelW ? -1.0 : 1.0);
+          float wpEdgeAO = 1.0 - 0.30 * wpBevelRamp;
           float wpPanelHash = fract(sin(wpPanelIdx * 127.1 + 311.7) * 43758.5453123);
+          float wpPanelHash2 = fract(sin(wpPanelIdx * 269.5 + 183.3) * 43758.5453123);
           float wpPanelVar = 1.0 + (wpPanelHash - 0.5) * 2.0 * uPanelVar;
-          diffuseColor.rgb *= wpPanelVar * mix(1.0, 0.12, wpSeamMask);`)
+          diffuseColor.rgb = mix(diffuseColor.rgb * wpPanelVar * wpEdgeAO, vec3(0.018, 0.019, 0.021), wpSeamMask);`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
           #ifdef USE_ROUGHNESSMAP
-            roughnessFactor = mix(uPanelRoughness * 0.72, min(1.0, uPanelRoughness * 1.28), roughnessFactor);
+            roughnessFactor = mix(max(0.08, uPanelRoughness * 0.68), min(0.95, uPanelRoughness * 1.32), roughnessFactor);
           #endif
-          roughnessFactor = clamp(roughnessFactor + (wpPanelHash - 0.5) * 0.05, 0.06, 0.98);
-          roughnessFactor = mix(roughnessFactor, 0.95, wpSeamMask);`)
+          roughnessFactor = clamp(roughnessFactor + (wpPanelHash2 - 0.5) * (0.04 + 0.5 * uPanelVar), 0.06, 0.96);
+          roughnessFactor = mix(roughnessFactor, 0.96, wpSeamMask);`)
         .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-          metalnessFactor = mix(metalnessFactor, 0.05, wpSeamMask);`)
+          metalnessFactor = mix(metalnessFactor, 0.02, wpSeamMask);`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-          if (abs(wpBevel) > 0.001) {
-            normal = normalize(normal + normalize(vWallTanView) * (wpBevel * 0.28));
+          float wpPanelTilt = (wpPanelHash2 - 0.5) * 0.032 * (1.0 - wpSeamMask);
+          float wpTanPerturb = wpBevel * 0.32 + wpPanelTilt;
+          if (abs(wpTanPerturb) > 0.0005) {
+            normal = normalize(normal + normalize(vWallTanView) * wpTanPerturb);
           }`);
     };
     wallMat.needsUpdate = true;
@@ -1353,6 +1360,8 @@ if (ROOM) {
     arcWall.receiveShadow = true;
     scene.add(arcWall);
 
+    const hasExitSigns = Array.isArray(ROOM.exit_signs) && ROOM.exit_signs.length > 0;
+
     // Glazed entrances + bright sunlit foyer behind each opening
     if (glazedList.length) {
       const makeExitSignTex = () => {
@@ -1433,8 +1442,8 @@ if (ROOM) {
         const foyerDepth = Math.max(2.5, Number(ge.foyer_depth_m ?? 8.0));
         const leftBays = Math.max(0, Math.floor(Number(ge.left_bays ?? 2)));
         const rightBays = Math.max(0, Math.floor(Number(ge.right_bays ?? 2)));
-        const doorW = Math.max(0.75, Math.min(2.0, Number(ge.door_width_m ?? 1.15)));
-        const doorH = Math.max(1.8, Math.min(openH - 0.25, Number(ge.door_height_m ?? 2.15)));
+        const doorW = Math.max(0.6, Math.min(2.0, Number(ge.door_width_m ?? 0.9)));
+        const doorH = Math.max(1.5, Math.min(openH - 0.15, Number(ge.door_height_m ?? 2.1)));
         const doorAngleRaw = ge.door_angle_deg != null ? rad(Number(ge.door_angle_deg)) : 0.5 * (a0 + a1);
 
         const frameMat = new THREE.MeshStandardMaterial({ color: frameColor, roughness: 0.36, metalness: 0.42 });
@@ -1509,15 +1518,31 @@ if (ROOM) {
         addRevealHoriz(yTop, false);
 
         // Compute angular intervals for left bays, door surround, and right bays
-        const mW = 0.06, mD = 0.08;
-        const sidelightW = Math.min(0.28, Math.max(0.18, doorW * 0.22));
-        const surroundW = doorW + 2 * sidelightW + 2 * mW;
+        const mW = 0.06, mD = 0.08, jambW = 0.055;
+        const sidelightW = 0.27;
+        const surroundW = doorW + 2 * jambW + 2 * sidelightW + 2 * mW;
         const halfSurroundAng = (surroundW * 0.5) / rGlass;
         const minLeftAng = leftBays > 0 ? 0.35 / rGlass : 0;
         const minRightAng = rightBays > 0 ? 0.35 / rGlass : 0;
-        const doorAng = Math.max(a0 + minLeftAng + halfSurroundAng, Math.min(a1 - minRightAng - halfSurroundAng, doorAngleRaw));
-        const sA0 = Math.max(a0, doorAng - halfSurroundAng);
-        const sA1 = Math.min(a1, doorAng + halfSurroundAng);
+        let sA0, sA1;
+        if (leftBays === 0 && rightBays === 0) {
+          sA0 = a0;
+          sA1 = a1;
+        } else if (leftBays === 0) {
+          sA0 = a0;
+          sA1 = Math.min(a1 - minRightAng, a0 + 2 * halfSurroundAng);
+          if (sA1 <= sA0 + 1e-4) sA1 = a1;
+        } else if (rightBays === 0) {
+          sA1 = a1;
+          sA0 = Math.max(a0 + minLeftAng, a1 - 2 * halfSurroundAng);
+          if (sA0 >= sA1 - 1e-4) sA0 = a0;
+        } else {
+          const lo = a0 + minLeftAng + halfSurroundAng;
+          const hi = a1 - minRightAng - halfSurroundAng;
+          const doorAng = lo <= hi ? Math.max(lo, Math.min(hi, doorAngleRaw)) : 0.5 * (a0 + a1);
+          sA0 = Math.max(a0, doorAng - halfSurroundAng);
+          sA1 = Math.min(a1, doorAng + halfSurroundAng);
+        }
         const yDoorTop = yBot + doorH;
         const yBayTransom = Math.min(yTop - 0.30, yDoorTop + 0.02);
 
@@ -1565,8 +1590,8 @@ if (ROOM) {
         {
           const { grp, chordLen } = makeChordFrame(sA0, sA1, rGlass);
           const midY = 0.5 * (yBot + yTop);
-          const actualDoorW = Math.min(doorW, Math.max(0.6, chordLen - 2 * mW - 0.24));
-          const actualSideW = Math.max(0.0, 0.5 * (chordLen - actualDoorW) - mW);
+          const actualDoorW = Math.min(doorW, Math.max(0.5, chordLen - 2 * mW - 2 * jambW));
+          const actualSideW = Math.max(0.0, 0.5 * (chordLen - actualDoorW) - mW - jambW);
           const muntinT = 0.025, muntinD = 0.038;
 
           // Outer surround mullions + top/bottom rails + door jambs + door header bar
@@ -1574,25 +1599,25 @@ if (ROOM) {
           addBox(grp, mW, openH, mD, 0.5 * chordLen - 0.5 * mW, midY, 0, frameMat);
           addBox(grp, chordLen, mW, mD, 0, yTop - 0.5 * mW, 0, frameMat);
           addBox(grp, chordLen, 0.035, mD, 0, yBot + 0.0175, 0, frameMat);
-          addBox(grp, 0.055, doorH, mD, -0.5 * actualDoorW - 0.0275, yBot + 0.5 * doorH, 0, frameMat);
-          addBox(grp, 0.055, doorH, mD, 0.5 * actualDoorW + 0.0275, yBot + 0.5 * doorH, 0, frameMat);
-          addBox(grp, chordLen - mW, 0.055, mD, 0, yDoorTop + 0.0275, 0, frameMat);
+          addBox(grp, jambW, doorH, mD, -0.5 * actualDoorW - 0.5 * jambW, yBot + 0.5 * doorH, 0, frameMat);
+          addBox(grp, jambW, doorH, mD, 0.5 * actualDoorW + 0.5 * jambW, yBot + 0.5 * doorH, 0, frameMat);
+          addBox(grp, chordLen - mW, jambW, mD, 0, yDoorTop + 0.5 * jambW, 0, frameMat);
 
-          // Wooden door leaf with 4 horizontal frosted/clear glass strips + brushed-metal handle
-          const leafW = actualDoorW - 0.02;
-          const leafH = doorH - 0.02;
+          // Wooden door leaf with 3 small horizontal glass slots + brushed-metal handle
+          const leafW = actualDoorW - 0.01;
+          const leafH = doorH - 0.01;
           const leafD = 0.048;
-          const stileW = Math.min(0.14, leafW * 0.14);
+          const stileW = Math.min(0.14, leafW * 0.16);
           const innerW = Math.max(0.2, leafW - 2 * stileW);
           addBox(grp, stileW, leafH, leafD, -0.5 * leafW + 0.5 * stileW, yBot + 0.5 * leafH, 0, doorWoodMat, true);
           addBox(grp, stileW, leafH, leafD, 0.5 * leafW - 0.5 * stileW, yBot + 0.5 * leafH, 0, doorWoodMat, true);
 
-          const nStrips = 4;
-          const botRailH = leafH * 0.17;
-          const topRailH = leafH * 0.10;
+          const nStrips = 3;
+          const botRailH = leafH * 0.24;
+          const topRailH = leafH * 0.14;
           const midSpan = leafH - botRailH - topRailH;
-          const stripH = (midSpan * 0.42) / nStrips;
-          const midRailH = (midSpan * 0.58) / (nStrips - 1);
+          const stripH = (midSpan * 0.30) / nStrips;
+          const midRailH = (midSpan * 0.70) / (nStrips - 1);
 
           let curY = yBot;
           addBox(grp, innerW, botRailH, leafD, 0, curY + 0.5 * botRailH, 0, doorWoodMat, true);
@@ -1615,7 +1640,7 @@ if (ROOM) {
 
           // Brushed-metal door handle (both sides)
           const hX = -0.5 * leafW + 0.5 * stileW;
-          const hY = yBot + 1.02;
+          const hY = yBot + Math.min(1.02, doorH * 0.48);
           for (const side of [-1, 1]) {
             const z0 = side * (0.5 * leafD + 0.004);
             addBox(grp, 0.036, 0.14, 0.008, hX, hY, z0, handleMat);
@@ -1623,13 +1648,13 @@ if (ROOM) {
             addBox(grp, 0.115, 0.016, 0.016, hX + 0.05, hY + 0.025, z0 + side * 0.045, handleMat);
           }
 
-          // Narrow gridded glass sidelights on left and right of door
-          if (actualSideW > 0.06) {
-            const cellH = 0.24;
+          // Narrow gridded glass-block sidelights on left and right of door
+          if (actualSideW > 0.04) {
+            const cellH = 0.215;
             const nRows = Math.max(4, Math.round(doorH / cellH));
             for (const side of [-1, 1]) {
-              const cx = side * (0.5 * actualDoorW + 0.055 + 0.5 * (actualSideW - 0.055));
-              const sw = Math.max(0.05, actualSideW - 0.055);
+              const cx = side * (0.5 * actualDoorW + jambW + 0.5 * actualSideW);
+              const sw = actualSideW;
               const pane = new THREE.Mesh(new THREE.PlaneGeometry(sw, doorH), glassMat);
               pane.position.set(cx, yBot + 0.5 * doorH, 0);
               pane.renderOrder = 2;
@@ -1640,8 +1665,8 @@ if (ROOM) {
             }
           }
 
-          // Multi-row gridded glass transom from yDoorTop to yTop
-          const transY0 = yDoorTop + 0.055;
+          // Multi-row gridded glass-block transom from yDoorTop to yTop
+          const transY0 = yDoorTop + jambW;
           const transH = yTop - mW - transY0;
           if (transH > 0.12) {
             const transW = chordLen - 2 * mW;
@@ -1649,8 +1674,8 @@ if (ROOM) {
             pane.position.set(0, transY0 + 0.5 * transH, 0);
             pane.renderOrder = 2;
             grp.add(pane);
-            const nCols = Math.max(3, Math.round(transW / 0.23));
-            const nRows = Math.max(2, Math.round(transH / 0.23));
+            const nCols = Math.max(3, Math.round(transW / 0.215));
+            const nRows = Math.max(2, Math.round(transH / 0.215));
             for (let c = 1; c < nCols; c++) {
               addBox(grp, muntinT, transH, muntinD, -0.5 * transW + (transW * c) / nCols, transY0 + 0.5 * transH, 0, frameMat);
             }
@@ -1659,13 +1684,16 @@ if (ROOM) {
             }
           }
 
-          // Small green glowing exit sign near top above door
-          const signW = 0.34, signH = 0.14, signD = 0.04;
-          const signY = Math.min(yTop - 0.08, rh - 0.12);
-          addBox(grp, signW, signH, signD, 0, signY, 0.06, exitBodyMat);
-          const signFace = new THREE.Mesh(new THREE.PlaneGeometry(signW - 0.016, signH - 0.016), exitFaceMat);
-          signFace.position.set(0, signY, 0.06 + 0.5 * signD + 0.002);
-          grp.add(signFace);
+          // Small green glowing exit sign above the frame (skipped when room.exit_signs is used)
+          if (!hasExitSigns) {
+            const signW = 0.34, signH = 0.14, signD = 0.04;
+            const signY = Math.min(yTop + 0.5 * signH + 0.03, rh - 0.5 * signH - 0.04);
+            const signZ = (rGlass - baR) + 0.5 * signD;
+            addBox(grp, signW, signH, signD, 0, signY, signZ, exitBodyMat);
+            const signFace = new THREE.Mesh(new THREE.PlaneGeometry(signW - 0.016, signH - 0.016), exitFaceMat);
+            signFace.position.set(0, signY, signZ + 0.5 * signD + 0.002);
+            grp.add(signFace);
+          }
 
           entranceGroup.add(grp);
         }
@@ -1674,7 +1702,7 @@ if (ROOM) {
         {
           const aMid = 0.5 * (a0 + a1);
           const { grp: foyerGrp, chordLen: openChordW } = makeChordFrame(a0, a1, rGlass);
-          const extraSide = 2.4;
+          const extraSide = (leftBays === 0 && rightBays === 0) ? Math.min(1.6, Math.max(0.75, openChordW * 0.55)) : 2.4;
           const foyerW = openChordW + 2 * extraSide;
           const halfW = 0.5 * foyerW;
           const yFoyerFloor = yBot;
@@ -1685,8 +1713,8 @@ if (ROOM) {
           // Build arc-matched floor and ceiling polygons (front edge along r = baR + 0.08 so it never pokes into auditorium)
           const rFoyerFront = baR + 0.08;
           const extraAng = extraSide / rFoyerFront;
-          const fA0 = Math.max(0.01, a0 - extraAng);
-          const fA1 = Math.min(Math.PI - 0.01, a1 + extraAng);
+          const fA0 = Math.max(0.005, a0 - extraAng);
+          const fA1 = Math.min(Math.PI - 0.005, a1 + extraAng);
           const invFoyer = new THREE.Matrix4().compose(
             foyerGrp.position, foyerGrp.quaternion, new THREE.Vector3(1, 1, 1)
           ).invert();
@@ -1800,17 +1828,17 @@ if (ROOM) {
             }
           }
 
-          // Architectural columns/piers visible through the glass
-          // Warm wood/brick-toned pier on the left
-          addBox(foyerGrp, 0.52, foyerH, 0.52, -openChordW * 0.28, yFoyerFloor + 0.5 * foyerH, -foyerDepth * 0.44, pierWoodMat);
-          // Pale lobby columns
-          const addCol = (cx, cz, radCol) => {
-            const col = new THREE.Mesh(new THREE.CylinderGeometry(radCol, radCol, foyerH, 16), lobbyColMat);
-            col.position.set(cx, yFoyerFloor + 0.5 * foyerH, cz);
-            foyerGrp.add(col);
-          };
-          addCol(-openChordW * 0.13, -foyerDepth * 0.66, 0.21);
-          addCol(openChordW * 0.24, -foyerDepth * 0.52, 0.22);
+          // Architectural columns/piers visible through the glass in wide glazed entrances
+          if (openChordW > 3.0) {
+            addBox(foyerGrp, 0.52, foyerH, 0.52, -openChordW * 0.28, yFoyerFloor + 0.5 * foyerH, -foyerDepth * 0.44, pierWoodMat);
+            const addCol = (cx, cz, radCol) => {
+              const col = new THREE.Mesh(new THREE.CylinderGeometry(radCol, radCol, foyerH, 16), lobbyColMat);
+              col.position.set(cx, yFoyerFloor + 0.5 * foyerH, cz);
+              foyerGrp.add(col);
+            };
+            addCol(-openChordW * 0.13, -foyerDepth * 0.66, 0.21);
+            addCol(openChordW * 0.24, -foyerDepth * 0.52, 0.22);
+          }
 
           // Bright interior foyer light
           const foyerLight = new THREE.PointLight('#fffaf0', 4.5, foyerDepth * 2.6, 1.4);
@@ -1821,6 +1849,123 @@ if (ROOM) {
         }
 
         scene.add(entranceGroup);
+      }
+    }
+
+    // Wall-mounted illuminated emergency exit signs along the curved back wall
+    if (hasExitSigns) {
+      const signHousingMat = new THREE.MeshStandardMaterial({ color: '#e6e7e4', roughness: 0.45, metalness: 0.1 });
+      const signMatCache = new Map();
+      const getSignFaceMat = (style) => {
+        const key = (style === 'arrow_left' || style === 'arrow_right') ? style : 'exit';
+        if (signMatCache.has(key)) return signMatCache.get(key);
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#008f3d';
+        ctx.fillRect(0, 0, 256, 128);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(6, 6, 244, 116);
+
+        const drawExitIcon = (ox, oy, sc) => {
+          ctx.save();
+          ctx.translate(ox, oy);
+          ctx.scale(sc, sc);
+          // White exit doorway
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, 48, 84);
+          ctx.fillStyle = '#008f3d';
+          ctx.fillRect(7, 7, 34, 77);
+          // Running figure
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(64, 18, 9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 9;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(64, 29); ctx.lineTo(54, 52); ctx.lineTo(36, 76);
+          ctx.moveTo(54, 52); ctx.lineTo(76, 60); ctx.lineTo(84, 78);
+          ctx.moveTo(44, 42); ctx.lineTo(63, 35); ctx.lineTo(84, 44);
+          ctx.stroke();
+          ctx.restore();
+        };
+
+        const drawArrow = (cx, cy, dir) => {
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(dir, 1);
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.moveTo(-40, -10);
+          ctx.lineTo(6, -10);
+          ctx.lineTo(6, -28);
+          ctx.lineTo(42, 0);
+          ctx.lineTo(6, 28);
+          ctx.lineTo(6, 10);
+          ctx.lineTo(-40, 10);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        };
+
+        if (key === 'arrow_left') {
+          drawArrow(66, 64, -1);
+          drawExitIcon(132, 22, 0.98);
+        } else if (key === 'arrow_right') {
+          drawExitIcon(26, 22, 0.98);
+          drawArrow(190, 64, 1);
+        } else {
+          drawExitIcon(82, 20, 1.04);
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        tex.needsUpdate = true;
+        const mat = new THREE.MeshStandardMaterial({
+          map: tex,
+          emissive: '#1ad15e',
+          emissiveMap: tex,
+          emissiveIntensity: 1.35,
+          roughness: 0.35,
+          metalness: 0.0,
+        });
+        signMatCache.set(key, mat);
+        return mat;
+      };
+
+      for (const es of ROOM.exit_signs) {
+        if (!es || typeof es !== 'object' || es.angle_deg == null) continue;
+        const ang = rad(Number(es.angle_deg));
+        const signW = Math.max(0.05, Number(es.width_m ?? 0.32));
+        const signH = Math.max(0.05, Number(es.height_m ?? 0.16));
+        const signD = Math.max(0.01, Number(es.depth_m ?? 0.04));
+        const signY = es.y != null ? Number(es.y) : Math.min(rh - 0.5 * signH - 0.2, rh * 0.8);
+        const style = String(es.style || 'exit').toLowerCase();
+        const rSign = baR - signD * 0.5 - 0.015;
+
+        const grp = new THREE.Group();
+        grp.name = 'exit_sign';
+        grp.position.set(baCx + rSign * Math.cos(ang), signY, baCz + rSign * Math.sin(ang));
+        grp.rotation.y = Math.atan2(-Math.cos(ang), -Math.sin(ang));
+
+        const housing = new THREE.Mesh(new THREE.BoxGeometry(signW, signH, signD), signHousingMat);
+        housing.castShadow = true;
+        housing.receiveShadow = true;
+        grp.add(housing);
+
+        const face = new THREE.Mesh(
+          new THREE.PlaneGeometry(Math.max(0.02, signW - 0.014), Math.max(0.02, signH - 0.014)),
+          getSignFaceMat(style)
+        );
+        face.position.set(0, 0, signD * 0.5 + 0.002);
+        grp.add(face);
+
+        scene.add(grp);
       }
     }
 
@@ -5888,13 +6033,17 @@ function tick() {
     }
   }
   if (ROOM && D.room_pbr) {
-    const loadPbrTex = (src, srgb, tileM) => new Promise((resolve, reject) => {
+    const loadPbrTex = (src, srgb, tileM, rotate90 = false) => new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => {
         const t = new THREE.Texture(img);
         t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
         t.wrapS = t.wrapT = THREE.RepeatWrapping;
         t.repeat.set(1 / tileM, 1 / tileM);
+        if (rotate90) {
+          t.center.set(0.5, 0.5);
+          t.rotation = Math.PI / 2;
+        }
         t.generateMipmaps = true;
         t.minFilter = THREE.LinearMipmapLinearFilter;
         t.magFilter = THREE.LinearFilter;
@@ -5905,10 +6054,10 @@ function tick() {
       img.onerror = () => reject(new Error('room PBR texture load failed'));
       img.src = src;
     });
-    const applyPbrToMat = async (mat, pbr, tileM, normStr, normalizeColor = false) => {
+    const applyPbrToMat = async (mat, pbr, tileM, normStr, normalizeColor = false, rotate90 = false) => {
       if (!mat || !pbr) return;
       if (pbr.color) {
-        mat.map = await loadPbrTex(pbr.color, true, tileM);
+        mat.map = await loadPbrTex(pbr.color, true, tileM, rotate90);
         if (normalizeColor && pbr.mean_lin) {
           const clampM = (v) => Math.min(4.0, Math.max(0.5, v));
           mat.color.setRGB(
@@ -5919,24 +6068,29 @@ function tick() {
         }
       }
       if (pbr.normal) {
-        mat.normalMap = await loadPbrTex(pbr.normal, false, tileM);
+        mat.normalMap = await loadPbrTex(pbr.normal, false, tileM, rotate90);
         mat.normalScale = new THREE.Vector2(normStr, normStr);
       }
       if (pbr.roughness) {
-        mat.roughnessMap = await loadPbrTex(pbr.roughness, false, tileM);
+        mat.roughnessMap = await loadPbrTex(pbr.roughness, false, tileM, rotate90);
         mat.roughness = 1.0;
       }
       mat.needsUpdate = true;
     };
     const hasRoomPat = !!(L.terrain && L.terrain.pattern && L.terrain.pattern.type === 'checker');
-    const wpTileM = (ROOM.wall_panels && typeof ROOM.wall_panels === 'object' && ROOM.wall_panels.tile_m != null)
-      ? Number(ROOM.wall_panels.tile_m)
+    const wpObj = (ROOM.wall_panels && typeof ROOM.wall_panels === 'object') ? ROOM.wall_panels : null;
+    const wpTileM = (wpObj && wpObj.tile_m != null)
+      ? Number(wpObj.tile_m)
       : (ROOM.wall_panels ? (Number(ROOM.wall_tile_m) || 1.5) : (Number(ROOM.wall_tile_m) || 2.0));
+    const wpNormScale = (wpObj && wpObj.normal_scale != null)
+      ? Number(wpObj.normal_scale)
+      : (ROOM.wall_panels ? 0.65 : 0.45);
+    const wpRotate90 = !!(ROOM.wall_panels && (!wpObj || wpObj.vertical_brush !== false));
     await Promise.all([
       (!D.room_wall_tex && D.room_pbr.walls)
         ? Promise.all([
-            applyPbrToMat(roomWallMatRef, D.room_pbr.walls, Math.max(0.1, wpTileM), ROOM.wall_panels ? 0.35 : 0.45, true),
-            roomRevealMatRef ? applyPbrToMat(roomRevealMatRef, D.room_pbr.walls, Math.max(0.1, wpTileM), ROOM.wall_panels ? 0.35 : 0.45, true) : Promise.resolve(),
+            applyPbrToMat(roomWallMatRef, D.room_pbr.walls, Math.max(0.1, wpTileM), wpNormScale, true, wpRotate90),
+            roomRevealMatRef ? applyPbrToMat(roomRevealMatRef, D.room_pbr.walls, Math.max(0.1, wpTileM), wpNormScale, true, wpRotate90) : Promise.resolve(),
           ])
         : Promise.resolve(),
       (!D.room_floor_tex && !hasRoomPat && !(ROOM.floor_material && ROOM.floor_material.texture) && D.room_pbr.floor)
@@ -5972,7 +6126,7 @@ function tick() {
   } else if (ROOM && (ROOM.wall_panels || !(D.photo && D.photo.data))) {
     const es = new THREE.Scene();
     es.add(new THREE.Mesh(
-      new THREE.SphereGeometry(50, 32, 16),
+      new THREE.SphereGeometry(50, 48, 24),
       new THREE.ShaderMaterial({
         side: THREE.BackSide,
         vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
@@ -5980,24 +6134,31 @@ function tick() {
           void main(){
             vec3 d = normalize(vDir);
             float y = d.y;
-            vec3 floorCol = vec3(0.20, 0.21, 0.23);
-            vec3 wallLo = vec3(0.56, 0.56, 0.55);
-            vec3 wallHi = vec3(0.78, 0.77, 0.76);
-            vec3 ceilCol = vec3(1.35, 1.33, 1.30);
-            vec3 c = mix(floorCol, wallLo, smoothstep(-0.22, -0.02, y));
-            c = mix(c, wallHi, smoothstep(-0.02, 0.32, y));
-            float ceilBand = smoothstep(0.28, 0.52, y);
-            c = mix(c, ceilCol, ceilBand);
+            vec3 floorCol = vec3(0.055, 0.065, 0.095);
+            vec3 wallLo = vec3(0.19, 0.19, 0.19);
+            vec3 wallHi = vec3(0.30, 0.295, 0.285);
+            vec3 ceilCol = vec3(0.62, 0.60, 0.55);
+            vec3 c = mix(floorCol, wallLo, smoothstep(-0.24, -0.02, y));
+            c = mix(c, wallHi, smoothstep(-0.02, 0.26, y));
+            c = mix(c, ceilCol, smoothstep(0.24, 0.44, y));
             float az = atan(d.z, d.x);
-            float downlightRing = smoothstep(0.38, 0.58, y) * (1.0 - smoothstep(0.75, 0.95, y));
-            float lobes = pow(0.5 + 0.5 * cos(az * 8.0), 3.0);
-            c += vec3(1.60, 1.56, 1.48) * downlightRing * (0.50 + 0.50 * lobes);
+            float step1 = 6.2831853 / 14.0;
+            float dAz1 = (fract(az / step1 + 0.5) - 0.5) * step1;
+            float rY1 = (y - 0.30) / 0.10;
+            float rA1 = dAz1 * 4.2;
+            float spot1 = exp(-(rY1 * rY1 + rA1 * rA1) * 2.2);
+            float step2 = 6.2831853 / 8.0;
+            float dAz2 = (fract(az / step2 + 0.5) - 0.5) * step2;
+            float rY2 = (y - 0.62) / 0.13;
+            float rA2 = dAz2 * 2.5;
+            float spot2 = exp(-(rY2 * rY2 + rA2 * rA2) * 2.0);
+            c += vec3(3.6, 3.4, 3.0) * spot1 + vec3(2.4, 2.25, 2.0) * spot2;
             gl_FragColor = vec4(c, 1.0);
           }`,
       })
     ));
     const pm = new THREE.PMREMGenerator(renderer);
-    scene.environment = pm.fromScene(es, 0.02, 0.1, 100).texture;
+    scene.environment = pm.fromScene(es, 0.01, 0.1, 100).texture;
     pm.dispose();
     scene.environmentIntensity = LIGHTING.env_intensity != null ? Number(LIGHTING.env_intensity) : (1.0 * LIGHT_AMB);
   } else if (ROOM && D.photo && D.photo.data) {
