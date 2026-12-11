@@ -517,5 +517,64 @@
   "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak10.html",
   "seconds": 366.3,
   "cost": 0.8734
+ },
+ {
+  "n": 11,
+  "tweak": "In the reference image (see the attached crop of the floor under the table) there is a black power cable on the floor: it hangs down from the underside of the table, has a small inline switch part-way down, loops loosely across the floor tiles and ends in a white multi-socket power strip lying on the floor with a black plug in it. Add this to the scene under the table at the same place as in the reference: the hanging black cable with its loose loops on the floor and the white power strip. Keep everything else unchanged.",
+  "started": "2026-12-11T15:32:29Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 68.1,
+    "cost": 0.1611,
+    "turn": 635
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 96.2,
+    "cost": 0.4372,
+    "turn": 472
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 71.2,
+    "cost": 0.1228,
+    "turn": 473
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.2,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.6,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 70.5,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak11.html",
+  "seconds": 306.8,
+  "cost": 0.7211
  }
 ]

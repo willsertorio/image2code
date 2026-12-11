@@ -3332,6 +3332,187 @@ async function addAssets(A) {
   placedPieces.push(g); sceneBox.expandByObject(g); piecesBox.expandByObject(g);
 }
 
+// ---------- procedural cables & power strips ----------
+function addCables() {
+  const list = L.cables;
+  if (!Array.isArray(list) || !list.length) return;
+  for (const entry of list) {
+    if (!entry || typeof entry !== 'object') continue;
+    const group = new THREE.Group();
+    group.name = entry.name || 'cable';
+    const curves = [];
+
+    for (const pItem of entry.paths || []) {
+      const ptsRaw = Array.isArray(pItem) ? pItem : (pItem && Array.isArray(pItem.points) ? pItem.points : null);
+      if (!ptsRaw || ptsRaw.length < 2) continue;
+      const pts = ptsRaw.map((pt) => new THREE.Vector3(Number(pt[0]) || 0, Number(pt[1]) || 0, Number(pt[2]) || 0));
+      const closed = !Array.isArray(pItem) && !!pItem.closed;
+      const curve = new THREE.CatmullRomCurve3(pts, closed, 'catmullrom', 0.5);
+      curves.push(curve);
+      const radius = (!Array.isArray(pItem) && pItem.radius != null) ? Number(pItem.radius) : (entry.radius != null ? Number(entry.radius) : 0.004);
+      const tubularSegs = (!Array.isArray(pItem) && pItem.segments != null)
+        ? Math.max(8, Math.floor(Number(pItem.segments)))
+        : Math.max(32, Math.min(256, pts.length * 14));
+      const radialSegs = (!Array.isArray(pItem) && pItem.radial_segments != null)
+        ? Math.max(4, Math.floor(Number(pItem.radial_segments)))
+        : 8;
+      const col = (!Array.isArray(pItem) && pItem.color) ? pItem.color : (entry.color || '#141414');
+      const rough = (!Array.isArray(pItem) && pItem.roughness != null) ? Number(pItem.roughness) : (entry.roughness != null ? Number(entry.roughness) : 0.55);
+      const mesh = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, tubularSegs, radius, radialSegs, closed),
+        new THREE.MeshStandardMaterial({ color: col, roughness: rough, metalness: 0.08 })
+      );
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+
+    for (const sw of entry.switches || []) {
+      if (!sw || !Array.isArray(sw.pos) || sw.pos.length < 3) continue;
+      const swPos = new THREE.Vector3(Number(sw.pos[0]) || 0, Number(sw.pos[1]) || 0, Number(sw.pos[2]) || 0);
+      let sx = 0.022, sy = 0.062, sz = 0.018;
+      if (Array.isArray(sw.size) && sw.size.length >= 3) {
+        sx = Math.max(0.004, Number(sw.size[0]) || sx);
+        sy = Math.max(0.008, Number(sw.size[1]) || sy);
+        sz = Math.max(0.004, Number(sw.size[2]) || sz);
+      } else if (Array.isArray(sw.size) && sw.size.length === 2) {
+        sx = sz = Math.max(0.004, Number(sw.size[0]) || sx);
+        sy = Math.max(0.008, Number(sw.size[1]) || sy);
+      } else if (typeof sw.size === 'number' && sw.size > 0) {
+        sx = sz = sw.size;
+        sy = sw.size * 2.6;
+      }
+      const r = Math.max(0.002, 0.5 * Math.min(sx, sz));
+      const len = Math.max(0.001, sy - 2 * r);
+      const swMesh = new THREE.Mesh(
+        new THREE.CapsuleGeometry(r, len, 8, 12),
+        new THREE.MeshStandardMaterial({
+          color: sw.color || '#181818',
+          roughness: sw.roughness != null ? Number(sw.roughness) : 0.45,
+          metalness: 0.1,
+        })
+      );
+      swMesh.scale.set(sx / (2 * r), 1, sz / (2 * r));
+      swMesh.position.copy(swPos);
+      if (Array.isArray(sw.dir) && sw.dir.length >= 3) {
+        const dVec = new THREE.Vector3(Number(sw.dir[0]) || 0, Number(sw.dir[1]) || 0, Number(sw.dir[2]) || 0);
+        if (dVec.lengthSq() > 1e-8) swMesh.quaternion.setFromUnitVectors(_up, dVec.normalize());
+      } else if (curves.length) {
+        let bestD2 = 0.04 * 0.04, bestTan = null;
+        for (const c of curves) {
+          for (let k = 0; k <= 48; k++) {
+            const t = k / 48;
+            const d2 = c.getPoint(t).distanceToSquared(swPos);
+            if (d2 < bestD2) { bestD2 = d2; bestTan = c.getTangent(t); }
+          }
+        }
+        if (bestTan && bestTan.lengthSq() > 1e-8) {
+          if (bestTan.y < 0) bestTan.negate();
+          swMesh.quaternion.setFromUnitVectors(_up, bestTan.normalize());
+        }
+      }
+      swMesh.castShadow = true;
+      swMesh.receiveShadow = true;
+      group.add(swMesh);
+    }
+
+    const strips = [];
+    if (entry.power_strip) strips.push(entry.power_strip);
+    if (Array.isArray(entry.power_strips)) strips.push(...entry.power_strips);
+    for (const ps of strips) {
+      if (!ps || typeof ps !== 'object') continue;
+      const pos = Array.isArray(ps.pos) ? ps.pos : [0, 0, 0];
+      const px = Number(pos[0]) || 0, pz = Number(pos[2]) || 0;
+      const baseY = (ROOM ? floorY(px, pz) : (HAS_TERRAIN ? terrainY(px, pz) : 0)) + (Number(pos[1]) || 0);
+      const sz = Array.isArray(ps.size) && ps.size.length >= 3 ? ps.size : [0.16, 0.022, 0.10];
+      const w = Math.max(0.03, Number(sz[0]) || 0.16);
+      const h = Math.max(0.008, Number(sz[1]) || 0.022);
+      const d = Math.max(0.03, Number(sz[2]) || 0.10);
+      const yaw = rad(Number(ps.yaw_deg) || 0);
+      const sockets = Math.max(1, Math.floor(Number(ps.sockets ?? 3)));
+
+      const psGroup = new THREE.Group();
+      psGroup.position.set(px, baseY, pz);
+      psGroup.rotation.y = yaw;
+
+      const frameMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h * 0.55, d),
+        new THREE.MeshStandardMaterial({ color: ps.frame_color || '#8c8578', roughness: 0.55, metalness: 0.18 })
+      );
+      frameMesh.position.y = h * 0.275;
+      psGroup.add(frameMesh);
+
+      const bodyMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(w * 0.86, h, d * 0.80),
+        new THREE.MeshStandardMaterial({ color: ps.color || '#e4e1d9', roughness: 0.42, metalness: 0.04 })
+      );
+      bodyMesh.position.y = h * 0.5;
+      psGroup.add(bodyMesh);
+
+      const wellMat = new THREE.MeshStandardMaterial({ color: '#3a3a3d', roughness: 0.78, metalness: 0.05 });
+      const holeMat = new THREE.MeshStandardMaterial({ color: '#0d0d0f', roughness: 0.9, metalness: 0.0 });
+      const innerW = w * 0.72, cellW = innerW / sockets;
+      const wellW = Math.min(cellW * 0.76, d * 0.52), wellD = Math.min(d * 0.56, wellW * 1.1);
+      const socketXs = [];
+      for (let si = 0; si < sockets; si++) {
+        const sx = -0.5 * innerW + (si + 0.5) * cellW;
+        socketXs.push(sx);
+        const well = new THREE.Mesh(new THREE.BoxGeometry(wellW, 0.003, wellD), wellMat);
+        well.position.set(sx, h + 0.0005, 0);
+        psGroup.add(well);
+        for (const side of [-1, 1]) {
+          const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0022, 0.0035, 8), holeMat);
+          hole.position.set(sx + side * wellW * 0.2, h + 0.001, 0);
+          psGroup.add(hole);
+        }
+      }
+
+      if (ps.plug) {
+        const pl = typeof ps.plug === 'object' ? ps.plug : {};
+        const pSz = Array.isArray(pl.size) && pl.size.length >= 3 ? pl.size : [0.032, 0.040, 0.032];
+        const pw = Math.max(0.012, Number(pSz[0]) || 0.032);
+        const ph = Math.max(0.016, Number(pSz[1]) || 0.040);
+        const pd = Math.max(0.012, Number(pSz[2]) || 0.032);
+        const pMat = new THREE.MeshStandardMaterial({
+          color: pl.color || '#141414',
+          roughness: pl.roughness != null ? Number(pl.roughness) : 0.45,
+          metalness: 0.08,
+        });
+        const plugGroup = new THREE.Group();
+        const plugBody = new THREE.Mesh(new THREE.CylinderGeometry(0.5 * pw, 0.52 * pw, ph, 14), pMat);
+        plugBody.scale.set(1, 1, pd / pw);
+        plugBody.position.y = ph * 0.5;
+        plugGroup.add(plugBody);
+        const neckR = Math.min(pw, pd);
+        const plugNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.14 * neckR, 0.24 * neckR, ph * 0.40, 10), pMat);
+        plugNeck.position.y = ph + ph * 0.20;
+        plugGroup.add(plugNeck);
+
+        if (Array.isArray(pl.pos) && pl.pos.length >= 3) {
+          const wx = Number(pl.pos[0]) || 0, wz = Number(pl.pos[2]) || 0;
+          if (Math.hypot(wx - px, wz - pz) <= Math.max(w, d) * 2.0) {
+            const dx = wx - px, dz = wz - pz, cy = Math.cos(-yaw), sy = Math.sin(-yaw);
+            plugGroup.position.set(dx * cy + dz * sy, h, -dx * sy + dz * cy);
+          } else {
+            plugGroup.position.set(wx, h, wz);
+          }
+        } else {
+          const idx = pl.socket_index != null
+            ? Math.min(sockets - 1, Math.max(0, Math.floor(Number(pl.socket_index))))
+            : Math.floor(sockets / 2);
+          plugGroup.position.set(socketXs[idx], h, 0);
+        }
+        psGroup.add(plugGroup);
+      }
+
+      psGroup.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      group.add(psGroup);
+    }
+
+    scene.add(group);
+  }
+}
+
 // ---------- views ----------
 function findClearSpot(fx, fz, minDist = 2.5, maxRadius = 30.0) {
   const minD2 = minDist * minDist;
@@ -3767,6 +3948,7 @@ function tick() {
     for (const s of L.scatter || []) await addScatter(s);
     initCover();
     updateRoomWallAoBoxes();
+    addCables();
   }
 
   if (sceneBox.isEmpty()) sceneBox.set(new THREE.Vector3(-50, 0, -150), new THREE.Vector3(50, 30, 0));
