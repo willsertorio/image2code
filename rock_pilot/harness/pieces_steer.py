@@ -73,9 +73,9 @@ def main():
                 f = act["file"]; assert f in ("viewer.py", "pieces.py")
                 if act.get("spec"): files["SPEC.md"].write_text(files["SPEC.md"].read_text().rstrip("\n") + "\n\n" + act["spec"].strip() + "\n")
                 neon(f"code_s{step}", f"recipe/{f}", f"Change `rock_pilot/recipe/{f}` (SPEC.md is given as context; its last section is new and is what you implement). Everything else must stay as it is.\n\n" + act["brief"], edits=True)
-                if act.get("scene_brief"): neon(f"scene_s{step}", f"{rel}/scene.json", "Update this scene.json (valid JSON, following SPEC.md; the last SPEC section is new). Keep everything not mentioned.\n\n" + act["scene_brief"], images=ims[:2], tokens=40000)
+                if act.get("scene_brief"): neon(f"scene_s{step}", f"{rel}/scene.json", "Update this scene.json (valid JSON, following SPEC.md; the last SPEC section is new). Keep everything not mentioned.\n\n" + act["scene_brief"], images=ims[:2], tokens=64000)
             else:
-                neon(f"scene_s{step}", f"{rel}/scene.json", "Update this scene.json (valid JSON, following SPEC.md). Keep everything not mentioned.\n\n" + act["brief"], images=ims[:2], tokens=40000)
+                neon(f"scene_s{step}", f"{rel}/scene.json", "Update this scene.json (valid JSON, following SPEC.md). Keep everything not mentioned.\n\n" + act["brief"], images=ims[:2], tokens=64000)
             json.loads(sj.read_text()); ims = build(step + 1); pending = True; extra = "Your last action was applied. Judge the new result; it is undone unless the score goes up."
         except Exception as e:
             load("bak"); journal.append(f"the action failed and was undone: {str(e)[-600:]}"); print(journal[-1], flush=True); ims = build(f"{step}f"); extra = "Your last action failed and was undone (see journal)."

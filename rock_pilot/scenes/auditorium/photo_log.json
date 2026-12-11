@@ -134,5 +134,29 @@
   "cost": 0,
   "turn": null,
   "note": ""
+ },
+ {
+  "step": "pieces_s1",
+  "who": "tool",
+  "seconds": 1.2,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "pieces_cost_s1",
+  "who": "generator",
+  "seconds": 0,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "page_s1",
+  "who": "tool",
+  "seconds": 4.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
  }
 ]

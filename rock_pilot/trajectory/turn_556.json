@@ -1,0 +1,37 @@
+{
+ "n": 556,
+ "role": "steer",
+ "stage": "ping",
+ "piece": "ping",
+ "started_at": "2026-12-11T10:07:51Z",
+ "ended_at": "2026-12-11T10:07:54Z",
+ "seconds": 2.9,
+ "model": "anthropic/claude-fable-5.2",
+ "prompt": "Reply with the word ok.",
+ "attachments": [],
+ "model_reply": "ok",
+ "usage": {
+  "prompt_tokens": 17,
+  "completion_tokens": 20,
+  "total_tokens": 37,
+  "cost": 0.000936,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.000936,
+   "upstream_inference_prompt_cost": 0.000136,
+   "upstream_inference_completions_cost": 0.0008
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 16,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.000936
+}
