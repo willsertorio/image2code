@@ -126,5 +126,13 @@
   "cost": 0,
   "turn": null,
   "note": ""
+ },
+ {
+  "step": "shots_s2f",
+  "who": "tool",
+  "seconds": 524.8,
+  "cost": 0,
+  "turn": null,
+  "note": ""
  }
 ]
