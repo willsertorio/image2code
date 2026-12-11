@@ -10,29 +10,29 @@
         "cutout": {
           "status": "ok",
           "made": true,
-          "seconds": 19.27,
+          "seconds": 21.16,
           "cost_usd": 0.14
         },
         "mesh": {
           "status": "ok",
           "made": true,
-          "seconds": 263.96,
+          "seconds": 283.85,
           "cost_usd": 1.4
         },
         "prepared": {
           "status": "ok",
           "made": true,
-          "seconds": 9.64,
+          "seconds": 10.42,
           "cost_usd": 0.0
         },
         "far": {
           "status": "ok",
           "made": true,
-          "seconds": 7.44,
+          "seconds": 8.43,
           "cost_usd": 0.0
         }
       },
-      "seconds": 300.31,
+      "seconds": 323.85,
       "cost_usd": 1.54
     }
   ],
@@ -41,7 +41,7 @@
     "meshes_made": 1,
     "prepared_made": 1,
     "far_made": 1,
-    "seconds": 300.31,
+    "seconds": 323.85,
     "cost_usd": 1.54
   }
 }

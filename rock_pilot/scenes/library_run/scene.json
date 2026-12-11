@@ -47,7 +47,7 @@
   "chair_reflection": 0,
   "wood_grain": 1.65,
   "film_grain": 0.05,
-  "dust": 1.0
+  "dust": 0.8
  },
  "sea": false,
  "terrain": null,
