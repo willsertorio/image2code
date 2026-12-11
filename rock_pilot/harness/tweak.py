@@ -23,7 +23,8 @@ Decide which files must change so the tweak is done. Choose the smallest set:
 - "pieces.py": only when a piece must be generated differently.
 Reply with one JSON block and nothing else:
 {"targets": [{"file": "scene.json" | "viewer.py" | "pieces.py", "brief": "exactly what to change in this file, concrete values where you can"}]}
-List viewer.py before scene.json when both change."""
+List viewer.py before scene.json when both change.
+Standing rule: PBR textures may ALWAYS be used. The available sets are listed in TEXTURES below; prefer them over flat colours for floors, walls and other large surfaces."""
 
 
 def main():
@@ -59,14 +60,14 @@ def main():
 
     try:
         t0 = time.time()
-        reply, _, cost, n = llm.call(NEON, f"TWEAK from the person:\n{a.tweak}\n\n--- scene.json ---\n{sj.read_text()}\n\n--- SPEC.md ---\n{files['SPEC.md'].read_text()}", ims, system=ROUTE, max_tokens=48000, stage="tweak", piece=f"route{k}", role="coder")
+        reply, _, cost, n = llm.call(NEON, f"TWEAK from the person:\n{a.tweak}\n\n--- scene.json ---\n{sj.read_text()}\n\n--- SPEC.md ---\n{files['SPEC.md'].read_text()}\n\n--- TEXTURES ---\n{(R / 'textures' / 'README.md').read_text()}", ims, system=ROUTE, max_tokens=48000, stage="tweak", piece=f"route{k}", role="coder")
         add("route", "neon", time.time() - t0, cost, n); targets = jblock(reply)["targets"]; print("targets:", json.dumps(targets)[:600], flush=True)
         for t in targets:
             f = t["file"].split("/")[-1]; assert f in ("scene.json", "viewer.py", "pieces.py"), f
             path = f"{rel}/scene.json" if f == "scene.json" else f"recipe/{f}"
             tp = ROOT / "turns"; n = max(int(p.stem) for p in tp.glob("[0-9]*.md") if p.stem.isdigit()) + 1
             (tp / f"{n}.md").write_text(f"A person reviewed the scene and asks for this tweak. Do exactly this and change nothing else.\n\nTWEAK (their words):\n{a.tweak}\n\nWhat to change in this file:\n{t['brief']}\n")
-            ctx = ["recipe/SPEC.md"] + ([f"{rel}/scene.json"] if f != "scene.json" else [])
+            ctx = ["recipe/SPEC.md", "recipe/textures/README.md"] + ([f"{rel}/scene.json"] if f != "scene.json" else [])
             cmd = ["python3", "harness/neon.py", "--turn", n, "--model", NEON, "--file", path, "--instruction", f"turns/{n}.md", "--context", *ctx, "--stage", "tweak", "--piece", f"t{k}_{f}", "--reasoning", "medium", "--max-tokens", 60000, "--edits"]
             if ims: cmd += ["--images", *[i for _, i in ims], "--image-labels", *[l.replace(" ", "_") for l, _ in ims]]
             t0 = time.time(); r = subprocess.run(list(map(str, cmd)), capture_output=True, text=True, cwd=ROOT); u = usage_of(n); add(f"edit {f}", "neon", time.time() - t0, u.get("cost", 0), n)

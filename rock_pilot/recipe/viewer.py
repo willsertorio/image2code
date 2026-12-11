@@ -1847,6 +1847,178 @@ function styleMaterialForKind(mat, kind) {
   mat.userData._styledKind = kind;
   return mat;
 }
+function buildOutsideViewTexture(cfg) {
+  const W = 512, H = 1024;
+  const rng = makeRng(Number(cfg.seed ?? 7) || 7);
+  const toRgb = (hex, fallback) => {
+    const c = new THREE.Color(hex || fallback).convertLinearToSRGB();
+    return [Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255)];
+  };
+  const mixRgb = (a, b, t) => [
+    Math.round(a[0] + (b[0] - a[0]) * t),
+    Math.round(a[1] + (b[1] - a[1]) * t),
+    Math.round(a[2] + (b[2] - a[2]) * t),
+  ];
+  const rgba = (rgb, a) => `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a.toFixed(3)})`;
+
+  const skyRgb = toRgb(cfg.sky_color, '#fffdf8');
+  const rawCols = (Array.isArray(cfg.foliage_colors) && cfg.foliage_colors.length)
+    ? cfg.foliage_colors
+    : ['#7e957d', '#9fb49a', '#c8d6a8', '#ebeaa4'];
+  const pal = rawCols.map((h) => toRgb(h, '#9fb49a'));
+  const colDark = pal[0];
+  const colMid = pal[Math.min(1, pal.length - 1)];
+  const colLight = pal[Math.min(2, pal.length - 1)];
+  const colGold = pal[pal.length - 1];
+
+  const folH = Math.min(0.82, Math.max(0.18, Number(cfg.foliage_height ?? 0.56)));
+  const haze = Math.min(0.95, Math.max(0.0, Number(cfg.haze ?? 0.35)));
+  const blurPx = Math.max(0.0, Number(cfg.blur_px ?? 10));
+
+  const cRaw = document.createElement('canvas');
+  cRaw.width = W; cRaw.height = H;
+  const ctx = cRaw.getContext('2d');
+
+  // Luminous pale daylight sky
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+  skyGrad.addColorStop(0.0, rgba(skyRgb, 1));
+  skyGrad.addColorStop(0.55, rgba(skyRgb, 1));
+  skyGrad.addColorStop(1.0, rgba(mixRgb(skyRgb, colLight, 0.25), 1));
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  const puff = (cx, cy, rx, ry, rgb, alpha, hiRgb = null) => {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(rx, ry);
+    const g = ctx.createRadialGradient(-0.12, -0.18, 0.05, 0, 0, 1);
+    const topC = hiRgb || mixRgb(rgb, skyRgb, 0.18);
+    g.addColorStop(0.0, rgba(topC, alpha));
+    g.addColorStop(0.58, rgba(rgb, alpha * 0.85));
+    g.addColorStop(1.0, rgba(rgb, 0));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, 1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  // Skyline profile: rises higher on the left (~folH + 0.08), dips slightly toward the right
+  const ph1 = rng() * Math.PI * 2, ph2 = rng() * Math.PI * 2;
+  const treeTopY = (u) => {
+    const leftPeak = Math.exp(-Math.pow((u - 0.22) / 0.28, 2)) * 0.095;
+    const rightDip = -Math.exp(-Math.pow((u - 0.72) / 0.26, 2)) * 0.075;
+    const undul = 0.025 * Math.sin(u * 9.5 + ph1) + 0.015 * Math.sin(u * 19.0 + ph2);
+    const hFrac = Math.min(0.86, Math.max(0.12, folH + leftPeak + rightDip + undul));
+    return (1.0 - hFrac) * H;
+  };
+
+  // Layer 1: distant misty sage treeline across the full width
+  const distantCol = mixRgb(colMid, skyRgb, 0.34);
+  for (let i = 0; i < 65; i++) {
+    const u = (i / 64) * 1.12 - 0.06;
+    const topY = treeTopY(Math.min(1, Math.max(0, u)));
+    const cx = u * W + (rng() - 0.5) * 28;
+    const cy = topY + rng() * (H - topY + 60);
+    const radX = 52 + rng() * 68;
+    const radY = 58 + rng() * 82;
+    puff(cx, cy, radX, radY, mixRgb(distantCol, colMid, rng() * 0.5), 0.55 + rng() * 0.28);
+  }
+
+  // Layer 2: main midground backlit sage/grey-green tree canopy (taller and fuller on the left)
+  for (let i = 0; i < 85; i++) {
+    const u = Math.pow(rng(), 1.35) * 0.72 - 0.06;
+    const topY = treeTopY(Math.min(1, Math.max(0, u))) + 18;
+    const tY = rng();
+    const cy = topY + tY * (H - topY + 30);
+    const cx = u * W;
+    const radX = 42 + rng() * 64;
+    const radY = 48 + rng() * 76;
+    const baseC = mixRgb(colMid, colDark, 0.25 + 0.65 * Math.sin(tY * Math.PI) * (1.0 - 0.5 * u));
+    const hiC = mixRgb(baseC, colLight, 0.25 * (1.0 - tY));
+    puff(cx, cy, radX, radY, baseC, 0.58 + rng() * 0.32, hiC);
+  }
+  // Softer midground sage trees on the right behind the sunlit golden foliage
+  for (let i = 0; i < 36; i++) {
+    const u = 0.48 + rng() * 0.58;
+    const topY = treeTopY(Math.min(1, Math.max(0, u))) + 24;
+    const cy = topY + rng() * (H - topY);
+    const radX = 44 + rng() * 58;
+    const radY = 48 + rng() * 66;
+    const baseC = mixRgb(colMid, colLight, 0.2 + rng() * 0.45);
+    puff(u * W, cy, radX, radY, baseC, 0.45 + rng() * 0.30);
+  }
+
+  // Layer 3: bright sunlit pale yellow-green / golden foliage across lower-right and bottom edge
+  const goldTopY = Math.min(H * 0.78, (1.0 - folH * 0.72) * H);
+  for (let i = 0; i < 60; i++) {
+    const u = 0.46 + Math.pow(rng(), 0.8) * 0.62;
+    const archRise = Math.exp(-Math.pow((u - 0.82) / 0.28, 2)) * (H * 0.12);
+    const topY = goldTopY - archRise;
+    const cy = topY + rng() * (H - topY + 45);
+    const radX = 38 + rng() * 62;
+    const radY = 42 + rng() * 68;
+    const baseC = mixRgb(colLight, colGold, 0.35 + rng() * 0.65);
+    const hiC = mixRgb(colGold, skyRgb, 0.30);
+    puff(u * W, cy, radX, radY, baseC, 0.62 + rng() * 0.32, hiC);
+  }
+  // Sunlit lower-edge bushes across the bottom
+  for (let i = 0; i < 45; i++) {
+    const u = -0.05 + rng() * 1.10;
+    const cy = H * (0.80 + rng() * 0.24);
+    const radX = 44 + rng() * 62;
+    const radY = 38 + rng() * 54;
+    const baseC = mixRgb(colLight, colGold, 0.25 + rng() * 0.65);
+    puff(u * W, cy, radX, radY, baseC, 0.60 + rng() * 0.32, mixRgb(colGold, skyRgb, 0.35));
+  }
+
+  // Blur pass (padded to avoid dark/transparent border bleed)
+  const cOut = document.createElement('canvas');
+  cOut.width = W; cOut.height = H;
+  const ctxOut = cOut.getContext('2d');
+  if (blurPx > 0.05 && 'filter' in ctxOut) {
+    const pad = Math.min(64, Math.ceil(blurPx * 2.5));
+    const cPad = document.createElement('canvas');
+    cPad.width = W + 2 * pad; cPad.height = H + 2 * pad;
+    const ctxP = cPad.getContext('2d');
+    ctxP.drawImage(cRaw, pad, pad);
+    ctxP.drawImage(cRaw, 0, 0, W, 1, pad, 0, W, pad);
+    ctxP.drawImage(cRaw, 0, H - 1, W, 1, pad, H + pad, W, pad);
+    ctxP.drawImage(cRaw, 0, 0, 1, H, 0, pad, pad, H);
+    ctxP.drawImage(cRaw, W - 1, 0, 1, H, W + pad, pad, pad, H);
+    ctxP.drawImage(cRaw, 0, 0, 1, 1, 0, 0, pad, pad);
+    ctxP.drawImage(cRaw, W - 1, 0, 1, 1, W + pad, 0, pad, pad);
+    ctxP.drawImage(cRaw, 0, H - 1, 1, 1, 0, H + pad, pad, pad);
+    ctxP.drawImage(cRaw, W - 1, H - 1, 1, 1, W + pad, H + pad, pad, pad);
+    ctxOut.filter = `blur(${blurPx}px)`;
+    ctxOut.drawImage(cPad, -pad, -pad);
+    ctxOut.filter = 'none';
+  } else {
+    ctxOut.drawImage(cRaw, 0, 0);
+  }
+
+  // Bright daylight haze veil (stronger around the backlit treetop transition)
+  if (haze > 0.001) {
+    const hazeGrad = ctxOut.createLinearGradient(0, 0, 0, H);
+    hazeGrad.addColorStop(0.0, rgba(skyRgb, 0.0));
+    hazeGrad.addColorStop(0.32, rgba(skyRgb, Math.min(0.85, haze * 1.10)));
+    hazeGrad.addColorStop(0.58, rgba(skyRgb, Math.min(0.80, haze * 0.72)));
+    hazeGrad.addColorStop(1.0, rgba(skyRgb, Math.min(0.75, haze * 0.45)));
+    ctxOut.fillStyle = hazeGrad;
+    ctxOut.fillRect(0, 0, W, H);
+  }
+
+  const tex = new THREE.CanvasTexture(cOut);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function applyPieceGlow(holder, glowCfg) {
   if (!glowCfg) return;
   const col = Array.isArray(glowCfg.color) && glowCfg.color.length >= 3 ? glowCfg.color : [1, 1, 1];
@@ -1854,7 +2026,35 @@ function applyPieceGlow(holder, glowCfg) {
   const rawIntensity = glowCfg.intensity != null ? Number(glowCfg.intensity) : 2;
   const intensity = Math.min(Math.max(0, rawIntensity), 3.0);
   const threshold = glowCfg.threshold != null ? Number(glowCfg.threshold) : 0.35;
-  const wrapMat = (srcMat) => {
+  const outCfg = (glowCfg.outside_view && typeof glowCfg.outside_view === 'object') ? glowCfg.outside_view : null;
+  const hasBackdrop = !!glowCfg.backdrop;
+
+  let invHolder = null;
+  let localBB = null;
+  if (outCfg || hasBackdrop) {
+    holder.updateMatrixWorld(true);
+    invHolder = holder.matrixWorld.clone().invert();
+    localBB = new THREE.Box3();
+    const tmpM = new THREE.Matrix4(), tmpB = new THREE.Box3();
+    holder.traverse((o) => {
+      if (!o.isMesh || !o.geometry) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      tmpM.multiplyMatrices(invHolder, o.matrixWorld);
+      tmpB.copy(o.geometry.boundingBox).applyMatrix4(tmpM);
+      localBB.union(tmpB);
+    });
+  }
+
+  const outTex = outCfg ? buildOutsideViewTexture(outCfg) : null;
+  const outBrightness = outCfg ? Math.max(0, Number(outCfg.brightness ?? 1.7)) : 1.7;
+  const outSkyBrightness = outCfg ? Math.max(0, Number(outCfg.sky_brightness ?? 2.4)) : 2.4;
+  const outParallax = outCfg ? Number(outCfg.parallax ?? 0.06) : 0.0;
+  const outBBMin = (localBB && !localBB.isEmpty()) ? new THREE.Vector2(localBB.min.x, localBB.min.y) : new THREE.Vector2(0, 0);
+  const outBBSize = (localBB && !localBB.isEmpty())
+    ? new THREE.Vector2(Math.max(1e-4, localBB.max.x - localBB.min.x), Math.max(1e-4, localBB.max.y - localBB.min.y))
+    : new THREE.Vector2(1, 1);
+
+  const wrapMat = (srcMat, meshObj) => {
     if (!srcMat) return srcMat;
     const isPbr = !!(srcMat.isMeshStandardMaterial || srcMat.isMeshPhysicalMaterial);
     const mat = isPbr
@@ -1869,71 +2069,155 @@ function applyPieceGlow(holder, glowCfg) {
         });
     const prevCompile = isPbr && srcMat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile ? srcMat.onBeforeCompile : null;
     const prevKey = isPbr && srcMat.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey ? srcMat.customProgramCacheKey : null;
-    mat.onBeforeCompile = (shader, rdr) => {
-      if (prevCompile) prevCompile.call(mat, shader, rdr);
-      shader.uniforms.uGlowColor = { value: new THREE.Vector3(r, g, b) };
-      shader.uniforms.uGlowIntensity = { value: intensity };
-      shader.uniforms.uGlowThreshold = { value: threshold };
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform vec3 uGlowColor;\nuniform float uGlowIntensity;\nuniform float uGlowThreshold;')
-        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    if (outTex && invHolder && meshObj) {
+      const toHolder = invHolder.clone().multiply(meshObj.matrixWorld);
+      const fromHolder = Math.abs(toHolder.determinant()) > 1e-12 ? toHolder.clone().invert() : new THREE.Matrix4();
+      mat.onBeforeCompile = (shader, rdr) => {
+        if (prevCompile) prevCompile.call(mat, shader, rdr);
+        shader.uniforms.uGlowThreshold = { value: threshold };
+        shader.uniforms.uOutTex = { value: outTex };
+        shader.uniforms.uOutBBMin = { value: outBBMin };
+        shader.uniforms.uOutBBSize = { value: outBBSize };
+        shader.uniforms.uOutBrightness = { value: outBrightness };
+        shader.uniforms.uOutSkyBrightness = { value: outSkyBrightness };
+        shader.uniforms.uOutParallax = { value: outParallax };
+        shader.uniforms.uOutToHolder = { value: toHolder };
+        shader.uniforms.uOutFromHolder = { value: fromHolder };
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', `#include <common>
+uniform mat4 uOutToHolder;
+uniform mat4 uOutFromHolder;
+varying vec3 vOutLocalPos;
+varying vec3 vOutWorldPos;
+varying vec3 vOutRightW;
+varying vec3 vOutUpW;
+varying vec3 vOutFwdW;`)
+          .replace('#include <project_vertex>', `#include <project_vertex>
+  vOutLocalPos = (uOutToHolder * vec4(transformed, 1.0)).xyz;
+  vOutWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+  vOutRightW = (modelMatrix * vec4(uOutFromHolder[0].xyz, 0.0)).xyz;
+  vOutUpW = (modelMatrix * vec4(uOutFromHolder[1].xyz, 0.0)).xyz;
+  vOutFwdW = (modelMatrix * vec4(uOutFromHolder[2].xyz, 0.0)).xyz;`);
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', `#include <common>
+uniform float uGlowThreshold;
+uniform sampler2D uOutTex;
+uniform vec2 uOutBBMin;
+uniform vec2 uOutBBSize;
+uniform float uOutBrightness;
+uniform float uOutSkyBrightness;
+uniform float uOutParallax;
+varying vec3 vOutLocalPos;
+varying vec3 vOutWorldPos;
+varying vec3 vOutRightW;
+varying vec3 vOutUpW;
+varying vec3 vOutFwdW;`)
+          .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  float glowLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  float glowMask = uGlowThreshold <= 0.0 ? 1.0 : smoothstep(uGlowThreshold, uGlowThreshold + 0.2, glowLum);
+  diffuseColor.a = max(diffuseColor.a, glowMask);`)
+          .replace('#include <opaque_fragment>', `
+  if (glowMask > 0.001) {
+    vec3 outRay = normalize(vOutWorldPos - cameraPosition);
+    float outVx = dot(outRay, normalize(vOutRightW));
+    float outVy = dot(outRay, normalize(vOutUpW));
+    float outVz = dot(outRay, normalize(vOutFwdW));
+    vec2 outUv = (vOutLocalPos.xy - uOutBBMin) / uOutBBSize;
+    outUv += uOutParallax * vec2(outVx, outVy) / max(0.35, abs(outVz));
+    outUv = clamp(outUv, vec2(0.002), vec2(0.998));
+    vec3 outSample = texture2D(uOutTex, outUv).rgb;
+    float outSky = smoothstep(0.72, 0.94, min(outSample.r, min(outSample.g, outSample.b)));
+    vec3 outRad = outSample * mix(uOutBrightness, uOutSkyBrightness, outSky);
+    outgoingLight = mix(outgoingLight, outRad, glowMask);
+  }
+  #include <opaque_fragment>`);
+      };
+      mat.customProgramCacheKey = () => (prevKey ? prevKey.call(mat) + '|' : '') + 'glow-outside-v1-' + threshold;
+    } else {
+      mat.onBeforeCompile = (shader, rdr) => {
+        if (prevCompile) prevCompile.call(mat, shader, rdr);
+        shader.uniforms.uGlowColor = { value: new THREE.Vector3(r, g, b) };
+        shader.uniforms.uGlowIntensity = { value: intensity };
+        shader.uniforms.uGlowThreshold = { value: threshold };
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform vec3 uGlowColor;\nuniform float uGlowIntensity;\nuniform float uGlowThreshold;')
+          .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   float glowLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
   float glowMask = uGlowThreshold <= 0.0 ? 1.0 : smoothstep(uGlowThreshold, uGlowThreshold + 0.2, glowLum);
   totalEmissiveRadiance += uGlowColor * uGlowIntensity * glowMask;
   diffuseColor.a = max(diffuseColor.a, glowMask);`);
-    };
-    mat.customProgramCacheKey = () => (prevKey ? prevKey.call(mat) + '|' : '') + 'glow-v3-' + threshold;
+      };
+      mat.customProgramCacheKey = () => (prevKey ? prevKey.call(mat) + '|' : '') + 'glow-v3-' + threshold;
+    }
     mat.needsUpdate = true;
     return mat;
   };
-  const hasBackdrop = !!glowCfg.backdrop;
   const applyMeshGlow = glowCfg.mesh_glow !== false;
   holder.traverse((o) => {
     if (!o.isMesh || !o.material) return;
     if (glowCfg.cast_shadow !== true) o.castShadow = false;
     if (!applyMeshGlow) return;
-    if (Array.isArray(o.material)) o.material = o.material.map(wrapMat);
-    else o.material = wrapMat(o.material);
+    if (Array.isArray(o.material)) o.material = o.material.map((m) => wrapMat(m, o));
+    else o.material = wrapMat(o.material, o);
   });
-  if (hasBackdrop) {
-    holder.updateMatrixWorld(true);
-    const invHolder = holder.matrixWorld.clone().invert();
-    const localBB = new THREE.Box3(), tmpM = new THREE.Matrix4(), tmpB = new THREE.Box3();
-    holder.traverse((o) => {
-      if (!o.isMesh || !o.geometry) return;
-      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-      tmpM.multiplyMatrices(invHolder, o.matrixWorld);
-      tmpB.copy(o.geometry.boundingBox).applyMatrix4(tmpM);
-      localBB.union(tmpB);
-    });
-    if (!localBB.isEmpty()) {
-      const bdObj = (typeof glowCfg.backdrop === 'object' && glowCfg.backdrop !== null) ? glowCfg.backdrop : {};
-      let inL = 0.06, inR = 0.06, inB = 0.05, inT = 0.05;
-      if (typeof bdObj.inset === 'number') {
-        inL = inR = inB = inT = bdObj.inset;
-      } else if (Array.isArray(bdObj.inset)) {
-        if (bdObj.inset.length >= 4) {
-          inL = Number(bdObj.inset[0]); inR = Number(bdObj.inset[1]);
-          inB = Number(bdObj.inset[2]); inT = Number(bdObj.inset[3]);
-        } else if (bdObj.inset.length >= 2) {
-          inL = inR = Number(bdObj.inset[0]);
-          inB = inT = Number(bdObj.inset[1]);
-        } else if (bdObj.inset.length === 1) {
-          inL = inR = inB = inT = Number(bdObj.inset[0]);
-        }
+  if (hasBackdrop && localBB && !localBB.isEmpty()) {
+    const bdObj = (typeof glowCfg.backdrop === 'object' && glowCfg.backdrop !== null) ? glowCfg.backdrop : {};
+    let inL = 0.06, inR = 0.06, inB = 0.05, inT = 0.05;
+    if (typeof bdObj.inset === 'number') {
+      inL = inR = inB = inT = bdObj.inset;
+    } else if (Array.isArray(bdObj.inset)) {
+      if (bdObj.inset.length >= 4) {
+        inL = Number(bdObj.inset[0]); inR = Number(bdObj.inset[1]);
+        inB = Number(bdObj.inset[2]); inT = Number(bdObj.inset[3]);
+      } else if (bdObj.inset.length >= 2) {
+        inL = inR = Number(bdObj.inset[0]);
+        inB = inT = Number(bdObj.inset[1]);
+      } else if (bdObj.inset.length === 1) {
+        inL = inR = inB = inT = Number(bdObj.inset[0]);
       }
-      const lx = localBB.max.x - localBB.min.x;
-      const ly = localBB.max.y - localBB.min.y;
-      const bw = Math.max(1e-4, lx * (1 - inL - inR));
-      const bh = Math.max(1e-4, ly * (1 - inB - inT));
-      const px = localBB.min.x + lx * inL + 0.5 * bw;
-      const py = localBB.min.y + ly * inB + 0.5 * bh;
-      const sz = Math.max(1e-6, Math.abs(holder.scale.z));
-      const pz = bdObj.z_offset != null ? (localBB.min.z + Number(bdObj.z_offset) / sz) : (localBB.min.z - 0.002);
+    }
+    const lx = localBB.max.x - localBB.min.x;
+    const ly = localBB.max.y - localBB.min.y;
+    const bw = Math.max(1e-4, lx * (1 - inL - inR));
+    const bh = Math.max(1e-4, ly * (1 - inB - inT));
+    const px = localBB.min.x + lx * inL + 0.5 * bw;
+    const py = localBB.min.y + ly * inB + 0.5 * bh;
+    const sz = Math.max(1e-6, Math.abs(holder.scale.z));
+    const pz = bdObj.z_offset != null ? (localBB.min.z + Number(bdObj.z_offset) / sz) : (localBB.min.z - 0.002);
+    const bdGeo = new THREE.PlaneGeometry(bw, bh);
+    let bdMat;
+    if (outTex) {
+      const uvAttr = bdGeo.attributes.uv;
+      for (let i = 0; i < uvAttr.count; i++) {
+        const u = inL + uvAttr.getX(i) * (1 - inL - inR);
+        const v = inB + uvAttr.getY(i) * (1 - inB - inT);
+        uvAttr.setXY(i, u, v);
+      }
+      uvAttr.needsUpdate = true;
+      bdMat = new THREE.MeshBasicMaterial({
+        map: outTex,
+        color: '#ffffff',
+        side: THREE.FrontSide,
+        fog: false,
+      });
+      bdMat.onBeforeCompile = (shader) => {
+        shader.uniforms.uOutBrightness = { value: outBrightness };
+        shader.uniforms.uOutSkyBrightness = { value: outSkyBrightness };
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform float uOutBrightness;\nuniform float uOutSkyBrightness;')
+          .replace('#include <opaque_fragment>', `{
+  float outSky = smoothstep(0.72, 0.94, min(outgoingLight.r, min(outgoingLight.g, outgoingLight.b)));
+  outgoingLight *= mix(uOutBrightness, uOutSkyBrightness, outSky);
+}
+#include <opaque_fragment>`);
+      };
+      bdMat.customProgramCacheKey = () => 'glow-outside-backdrop-v1';
+      bdMat.needsUpdate = true;
+    } else {
       const bdCol = Array.isArray(bdObj.color) && bdObj.color.length >= 3 ? bdObj.color : col;
       const rawBdIntensity = bdObj.intensity != null ? Number(bdObj.intensity) : rawIntensity;
       const bdIntensity = Math.min(Math.max(0, rawBdIntensity), 3.0);
-      const bdMat = new THREE.MeshBasicMaterial({
+      bdMat = new THREE.MeshBasicMaterial({
         color: new THREE.Color().setRGB(
           Number(bdCol[0] ?? 1) * bdIntensity,
           Number(bdCol[1] ?? 1) * bdIntensity,
@@ -1942,13 +2226,13 @@ function applyPieceGlow(holder, glowCfg) {
         side: THREE.FrontSide,
         fog: false,
       });
-      const bdMesh = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), bdMat);
-      bdMesh.name = (holder.name || 'piece') + '_glow_backdrop';
-      bdMesh.position.set(px, py, pz);
-      bdMesh.castShadow = false;
-      bdMesh.receiveShadow = false;
-      holder.add(bdMesh);
     }
+    const bdMesh = new THREE.Mesh(bdGeo, bdMat);
+    bdMesh.name = (holder.name || 'piece') + '_glow_backdrop';
+    bdMesh.position.set(px, py, pz);
+    bdMesh.castShadow = false;
+    bdMesh.receiveShadow = false;
+    holder.add(bdMesh);
   }
 }
 const rocks = [], pieces = {}, piecePlannedPos = {}, placedPieces = [], buildings = [];

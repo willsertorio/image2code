@@ -130,7 +130,19 @@
         "color": [1.0, 0.97, 0.88],
         "intensity": 2.8,
         "threshold": 0.40,
-        "backdrop": true
+        "backdrop": true,
+        "outside_view": {
+          "kind": "trees_sky",
+          "sky_color": "#fffdf8",
+          "foliage_colors": ["#7e957d", "#9fb49a", "#c8d6a8", "#ebeaa4"],
+          "foliage_height": 0.56,
+          "brightness": 1.7,
+          "sky_brightness": 2.4,
+          "haze": 0.35,
+          "blur_px": 10,
+          "parallax": 0.06,
+          "seed": 7
+        }
       }
     },
     {
