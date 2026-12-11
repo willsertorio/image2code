@@ -522,5 +522,57 @@
   "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak09.html",
   "seconds": 480.5,
   "cost": 0.9995
+ },
+ {
+  "n": 10,
+  "tweak": "Brightness correction. The last brightness fix overshot: the auditorium is now overexposed. The walls, the floor, the ceiling and the glazed door section render almost pure white, the wall panels show only as faint lines, and the seats look pale and washed out. Bring it back to the reference image: a well-lit room that is NOT blown out. Walls are mid-to-light grey metallic panels with clearly visible seams, the floor is a dark-to-mid grey carpet, the ceiling is white, the seat fabric is a saturated royal blue and the wood a warm caramel. Nothing in the room except the ceiling, the outside seen through the glass and the downlights should be near white. Lower exposure, ambient and light intensities as needed (roughly halfway between the previous too-dark state and the current too-bright state), and keep soft contact shadows under the seats so the rows have depth. Make these the scene's starting values in the Light panel. Do not change the library scene's look.",
+  "started": "2026-12-11T17:04:04Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 110.2,
+    "cost": 0.2336,
+    "turn": 647
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 28.8,
+    "cost": 0.0909,
+    "turn": 493
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.6,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 169.5,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak10.html",
+  "seconds": 309.9,
+  "cost": 0.3245
  }
 ]
