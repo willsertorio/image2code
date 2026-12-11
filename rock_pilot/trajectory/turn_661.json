@@ -1,0 +1,43 @@
+{
+ "n": 661,
+ "role": "generator",
+ "stage": "tweak",
+ "piece": "foyer_view",
+ "started_at": "2026-12-11T20:38:16Z",
+ "ended_at": "2026-12-11T20:38:32Z",
+ "seconds": 16.0,
+ "model": "google/gemini-3-pro-image",
+ "prompt": "Photograph, wide landscape format 16:9. View straight on from inside a modern university building corridor looking at its floor-to-ceiling glass facade: slim white mullions dividing tall panes, through them a bright overcast-sunny day outside with a pale modern building opposite, a few green trees and a paved courtyard. Inside, a light polished floor and a couple of white round columns. Bright, airy, slightly overexposed, soft and a little out of focus, neutral white balance. No people, no text.",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "reference auditorium photo; the bright glazed area at the top left shows the kind of corridor/outside to depict",
+   "file": "scenes/auditorium/photo.png"
+  }
+ ],
+ "model_reply": "",
+ "usage": {
+  "prompt_tokens": 688,
+  "completion_tokens": 1396,
+  "total_tokens": 2084,
+  "cost": 0.139088,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.139088,
+   "upstream_inference_prompt_cost": 0.001376,
+   "upstream_inference_completions_cost": 0.137712
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 276,
+   "image_tokens": 1120,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.139088
+}

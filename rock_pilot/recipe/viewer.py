@@ -219,6 +219,11 @@ def _outside_imgs(layout, root):
         if f and f not in out and os.path.exists(os.path.join(root, f)):
             im = Image.open(os.path.join(root, f)).convert("RGB"); im.thumbnail((1024, 1536))
             buf = io.BytesIO(); im.save(buf, "JPEG", quality=88); out[f] = b64(buf.getvalue())
+    for ge in (layout.get("room") or {}).get("glazed_entrances") or []:
+        f = ge.get("foyer_image")
+        if f and f not in out and os.path.exists(os.path.join(root, f)):
+            im = Image.open(os.path.join(root, f)).convert("RGB"); im.thumbnail((1536, 1024))
+            buf = io.BytesIO(); im.save(buf, "JPEG", quality=88); out[f] = b64(buf.getvalue())
     return out
 
 
@@ -935,9 +940,9 @@ function makeSeaNormalMap() {
 
 // ---------- full-screen grade & colour-adjustment pass ----------
 let gradeRT = null, gradeScene = null, gradeCam = null, gradeMat = null, lutData = null, lutTex = null;
-const postTweaks = { contrast: 1.0, saturation: 1.0, temperature: 0.0, grain: 0.0 };
+const postTweaks = { contrast: 1.0, saturation: 1.0, temperature: 0.0, grain: 0.0, dof: 0.0, focus: 8.0 };
 function isPostActive() {
-  return GRADE_ON || Math.abs(postTweaks.contrast - 1.0) > 1e-4 || Math.abs(postTweaks.saturation - 1.0) > 1e-4 || Math.abs(postTweaks.temperature) > 1e-4 || postTweaks.grain > 1e-4;
+  return GRADE_ON || Math.abs(postTweaks.contrast - 1.0) > 1e-4 || Math.abs(postTweaks.saturation - 1.0) > 1e-4 || Math.abs(postTweaks.temperature) > 1e-4 || postTweaks.grain > 1e-4 || postTweaks.dof > 1e-4;
 }
 function ensurePostPass() {
   if (gradeRT) return;
@@ -949,6 +954,8 @@ function ensurePostPass() {
     samples: renderer.capabilities.isWebGL2 ? 4 : 0,
     stencilBuffer: true,
   });
+  gradeRT.depthTexture = new THREE.DepthTexture(rw, rh);
+  gradeRT.depthTexture.format = THREE.DepthStencilFormat; gradeRT.depthTexture.type = THREE.UnsignedInt248Type;
   lutData = new Uint8Array(256 * 4);
   for (let i = 0; i < 256; i++) {
     lutData[i * 4] = i; lutData[i * 4 + 1] = i; lutData[i * 4 + 2] = i; lutData[i * 4 + 3] = 255;
@@ -975,13 +982,32 @@ function ensurePostPass() {
       uSaturation: { value: postTweaks.saturation },
       uTemperature: { value: postTweaks.temperature },
       uGrain: { value: 0 }, uGrainTime: { value: 0 },
+      tDepth: { value: gradeRT.depthTexture }, uDof: { value: 0 }, uFocus: { value: 8 }, uNearFar: { value: new THREE.Vector2(0.1, 1000) }, uRes: { value: new THREE.Vector2(rw, rh) },
     },
     depthTest: false, depthWrite: false, toneMapped: false,
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
     fragmentShader: `
       uniform sampler2D tScene; uniform sampler2D tLut; uniform float uExposure; uniform float uStrength; uniform float uVignette;
       uniform float uContrast; uniform float uSaturation; uniform float uTemperature; uniform float uGrain; uniform float uGrainTime;
+      uniform sampler2D tDepth; uniform float uDof; uniform float uFocus; uniform vec2 uNearFar; uniform vec2 uRes;
       varying vec2 vUv;
+      float linDepth(vec2 uv){ float z = texture2D(tDepth, uv).x * 2.0 - 1.0; return 2.0 * uNearFar.x * uNearFar.y / (uNearFar.y + uNearFar.x - z * (uNearFar.y - uNearFar.x)); }
+      float cocAt(float d){ return min(uDof * 0.012 * uRes.y * abs(d - uFocus) / max(d, 0.05), 0.03 * uRes.y); }
+      vec3 sceneCol(vec2 uv){
+        vec3 c0 = max(texture2D(tScene, uv).rgb, vec3(0.0));
+        if (uDof <= 0.0001) return c0;
+        float d0 = linDepth(uv), c = cocAt(d0), R = 0.03 * uRes.y * min(1.0, uDof);
+        vec3 acc = c0; float wsum = 1.0;
+        for (int i = 1; i < 40; i++) {
+          float fi = float(i); float rr = sqrt(fi / 40.0) * R; float an = fi * 2.39996323;
+          vec2 o = vec2(cos(an), sin(an)) * rr / uRes;
+          float di = linDepth(uv + o), ci = cocAt(di);
+          if (di > d0) ci = min(ci, c * 2.0);
+          float w = smoothstep(rr - 1.0, rr + 1.0, ci);
+          acc += min(max(texture2D(tScene, uv + o).rgb, vec3(0.0)), vec3(8.0)) * w; wsum += w;
+        }
+        return acc / wsum;
+      }
       float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
       vec3 RRTAndODTFit(vec3 v){ return (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081); }
       vec3 ACESFilmic(vec3 color){
@@ -991,7 +1017,7 @@ function ensurePostPass() {
       }
       vec3 toSrgb(vec3 c){ c = clamp(c, 0.0, 1.0); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
       void main(){
-        vec3 disp = toSrgb(ACESFilmic(max(texture2D(tScene, vUv).rgb, vec3(0.0))));
+        vec3 disp = toSrgb(ACESFilmic(sceneCol(vUv)));
         vec3 graded = vec3(
           texture2D(tLut, vec2((disp.r * 255.0 + 0.5) / 256.0, 0.5)).r,
           texture2D(tLut, vec2((disp.g * 255.0 + 0.5) / 256.0, 0.5)).g,
@@ -1904,6 +1930,17 @@ if (ROOM) {
             addBox(foyerGrp, 0.11, winH, 0.14, mx, winY, -foyerDepth + 0.08, frameMat);
           }
           addBox(foyerGrp, foyerW, 0.08, 0.14, 0, yFoyerFloor + sillH + winH * 0.74, -foyerDepth + 0.08, frameMat);
+
+          // Optional photo of the lobby / outside on the far wall (real depth behind the glass), and overall foyer brightness
+          const fBright = ge.foyer_brightness != null ? Number(ge.foyer_brightness) : 1.0;
+          for (const fm of [foyerFloorMat, foyerCeilMat, foyerWallMat, foyerLightPanelMat, extWinMat, lobbyColMat]) fm.emissiveIntensity *= fBright;
+          const fImg = ge.foyer_image && D.outside_imgs ? D.outside_imgs[ge.foyer_image] : null;
+          if (fImg) {
+            const ftex = new THREE.TextureLoader().load('data:image/jpeg;base64,' + fImg); ftex.colorSpace = THREE.SRGBColorSpace;
+            const fb = Number(ge.foyer_image_brightness ?? 1.4);
+            const fpl = new THREE.Mesh(new THREE.PlaneGeometry(foyerW, foyerH), new THREE.MeshBasicMaterial({ map: ftex, color: new THREE.Color(fb, fb, fb), fog: false }));
+            fpl.position.set(0, yFoyerFloor + 0.5 * foyerH, -foyerDepth + 0.2); foyerGrp.add(fpl);
+          }
 
           // Glowing recessed / linear ceiling lights
           const nLightRows = 2;
@@ -3370,6 +3407,7 @@ async function applyPiecePbrZones(matOrArr, pzCfg, mPrim, rawH, scaleM, cacheTag
     uPzWoodRoughRange: { value: new THREE.Vector2(wRRange[0], wRRange[1]) },
     uPzWoodMetal: { value: Math.min(1, Math.max(0, Number(wCfg.metalness ?? 0.02))) },
     uPzWoodNormScale: { value: Number(wCfg.normal_scale ?? 0.55) },
+    uPzWoodGrainAmt: { value: Number(wCfg.grain ?? 1.0) },
     uPzWoodAo: { value: Math.min(1, Math.max(0, Number(wCfg.ao_strength ?? 0.45))) },
     uPzFabCol: { value: (fabSet && fabSet.color) || fb.color },
     uPzFabNorm: { value: (fabSet && fabSet.normal) || fb.normal },
@@ -3439,6 +3477,7 @@ uniform vec3 uPzWoodTint;
 uniform float uPzWoodTile;
 uniform vec2 uPzWoodRoughRange;
 uniform float uPzWoodMetal;
+uniform float uPzWoodGrainAmt;
 uniform float uPzWoodNormScale;
 uniform float uPzWoodAo;
 uniform sampler2D uPzFabCol;
@@ -3501,6 +3540,7 @@ pzBlend /= max(1e-5, pzBlend.x + pzBlend.y + pzBlend.z);
 vec3 pzWoodP = vPzLocalPos / uPzWoodTile;
 vec3 pzFabP = vPzLocalPos / uPzFabTile;
 vec3 pzWoodTexSrgb = pzTriColor(uPzWoodCol, pzWoodP, pzBlend);
+pzWoodTexSrgb = mix(texture2D(uPzWoodCol, vec2(0.5), 12.0).rgb, pzWoodTexSrgb, uPzWoodGrainAmt);
 vec3 pzWoodTexLin = pow(max(pzWoodTexSrgb, vec3(1e-5)), vec3(2.2));
 float pzWoodAo = mix(1.0, clamp(pzBakedLuma / 0.68, 0.75, 1.08), uPzWoodAo);
 vec3 pzWoodRgb = pzWoodTexLin * uPzWoodTint * pzWoodAo;
@@ -5687,6 +5727,8 @@ function renderFrame() {
     gradeMat.uniforms.uSaturation.value = postTweaks.saturation;
     gradeMat.uniforms.uTemperature.value = postTweaks.temperature;
     gradeMat.uniforms.uGrain.value = postTweaks.grain; gradeMat.uniforms.uGrainTime.value = U.uTime.value;
+    gradeMat.uniforms.uDof.value = postTweaks.dof; gradeMat.uniforms.uFocus.value = postTweaks.focus;
+    gradeMat.uniforms.uNearFar.value.set(camera.near, camera.far); gradeMat.uniforms.uRes.value.set(gradeRT.width, gradeRT.height);
     renderer.setRenderTarget(gradeRT);
     renderer.render(scene, camera);
     lastSceneTris = renderer.info.render.triangles;
@@ -5955,6 +5997,8 @@ function initLightTweaks() {
     table_reflection: pickNum('table_reflection', 0.0, true),
     chair_reflection: pickNum('chair_reflection', 0.0, true),
     film_grain: pickNum('film_grain', 0.0, true),
+    depth_of_field: pickNum('depth_of_field', 0.0, true),
+    focus_distance_m: pickNum('focus_distance_m', 8.0, true),
   };
   if (outerGlowMats.length) defaults.window_outer_glow = pickNum('window_outer_glow', 0.0, true);
   if (lampShadow.mat) {
@@ -5997,6 +6041,8 @@ function initLightTweaks() {
     { key: 'lamp_shadow_dir_deg', label: 'Lamp shadow direction', min: -180, max: 180, step: 1, dec: 0, unit: '°' });
   if (woodRoots.length) specs.push({ key: 'wood_grain', label: 'Wood grain', min: 0.0, max: 3.0, step: 0.05, dec: 2 });
   specs.push({ key: 'film_grain', label: 'Film grain', min: 0.0, max: 1.0, step: 0.01, dec: 2 });
+  specs.push({ key: 'depth_of_field', label: 'Depth of field (blur)', min: 0.0, max: 3.0, step: 0.01, dec: 2 });
+  specs.push({ key: 'focus_distance_m', label: 'Focus distance', min: 0.3, max: 40.0, step: 0.1, dec: 1, unit: ' m' });
   // Glossy floor: view-dependent reflection of the bright window on the tiles (additive, fades with blur)
   const floorRefl = { mat: null };
   if (ROOM && Array.isArray(ROOM.openings) && ROOM.openings.length && Array.isArray(ROOM.z) && Array.isArray(ROOM.x)) {
@@ -6183,6 +6229,7 @@ void main() { float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0
     for (const le of lampEmissives) le.mat.emissiveIntensity = le.base * state.lamp_light;
     for (const sh of shadowLights) sh.light.shadow.intensity = Math.min(1.0, Math.max(0.0, sh.base * state.shadow_strength));
     postTweaks.grain = state.film_grain || 0;
+    postTweaks.dof = state.depth_of_field || 0; postTweaks.focus = state.focus_distance_m || 8;
     if (floorRefl.mat) { const fv = state.floor_reflection || 0; floorRefl.mat.uniforms.uAmt.value = fv; floorRefl.mesh.visible = fv > 0.001; }
     if (dustFx.uni) {
       const dv = state.dust || 0;
@@ -6688,6 +6735,17 @@ function tick() {
       sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 0.5; sc.far = R * 4; sc.updateProjectionMatrix();
     }
   }
+// downlights: {y, radius_m, color, intensity, rings:[{r, n, a0_deg, a1_deg}], center:[x,z]} glowing recessed ceiling spots
+if (L.downlights && Array.isArray(L.downlights.rings)) {
+  const dl = L.downlights, pts = [], c = dl.center || [0, 0];
+  for (const rg of dl.rings) { const n = Math.max(1, rg.n | 0), a0 = rad(rg.a0_deg ?? 0), a1 = rad(rg.a1_deg ?? 180);
+    for (let i = 0; i < n; i++) { const a = n > 1 ? a0 + (a1 - a0) * i / (n - 1) : (a0 + a1) / 2; pts.push([c[0] + rg.r * Math.cos(a), c[1] + rg.r * Math.sin(a)]); } }
+  const k = Number(dl.intensity ?? 4), col = new THREE.Color(dl.color || '#fff6e6').multiplyScalar(k);
+  const im = new THREE.InstancedMesh(new THREE.CircleGeometry(Number(dl.radius_m ?? 0.07), 20), new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, fog: false }), pts.length);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
+  pts.forEach((pt, i) => { m4.compose(new THREE.Vector3(pt[0], Number(dl.y), pt[1]), q, new THREE.Vector3(1, 1, 1)); im.setMatrixAt(i, m4); });
+  im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; scene.add(im);
+}
 // floor_shades: [{pos:[x,z], size:[w,d], strength, soft}] soft dark patch on the floor (occlusion under a table)
 if (Array.isArray(L.floor_shades)) {
   for (const fs of L.floor_shades) {
