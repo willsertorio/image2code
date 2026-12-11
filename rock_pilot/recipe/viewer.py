@@ -659,9 +659,14 @@ TEMPLATE = r"""<!doctype html>
 html,body{margin:0;height:100%;overflow:hidden;background:#222;font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 canvas{display:block;position:relative;z-index:0}
 #panel{display:none;position:fixed;left:10px;top:10px;background:rgba(20,22,28,.72);color:#eee;padding:8px 10px;border-radius:8px;z-index:20}
-#panel button{font:inherit;margin:0 4px 4px 0;padding:4px 9px;border:0;border-radius:5px;background:#3a3f4b;color:#eee;cursor:pointer}
+#panelRow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:4px}
+#btns{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+#panel button{font:inherit;margin:0;padding:4px 9px;border:0;border-radius:5px;background:#3a3f4b;color:#eee;cursor:pointer}
 #panel button.on{background:#d98a4a;color:#111}
-#panel label{display:block;margin:2px 0 4px;cursor:pointer}
+#refCtrl{display:inline-flex;align-items:center;gap:8px;padding-left:6px;border-left:1px solid rgba(255,255,255,.18)}
+#refCtrl label{display:inline-flex;align-items:center;gap:4px;margin:0;cursor:pointer;white-space:nowrap}
+#refCtrl input[type=range]{width:78px;margin:0;accent-color:#d98a4a;cursor:pointer}
+#refOpacityVal{font-variant-numeric:tabular-nums;font-size:11px;opacity:.85;min-width:28px}
 #stat{opacity:.75;font-size:11px}
 #lightWrap{position:fixed;right:10px;top:10px;z-index:25;display:flex;flex-direction:column;align-items:flex-end;color:#eee;user-select:none}
 #lightToggle{font:inherit;padding:5px 10px;border:1px solid rgba(255,255,255,.16);border-radius:7px;background:rgba(20,22,28,.78);color:#eee;cursor:pointer;backdrop-filter:blur(6px)}
@@ -676,13 +681,12 @@ canvas{display:block;position:relative;z-index:0}
 .lt-actions{display:flex;gap:6px;margin-top:8px;padding-top:7px;border-top:1px solid rgba(255,255,255,.12)}
 .lt-actions button{flex:1;font:inherit;font-size:12px;padding:5px 8px;border:0;border-radius:5px;background:#3a3f4b;color:#eee;cursor:pointer}
 .lt-actions button:hover{background:#4a5161}
-#cmp{position:fixed;top:0;left:50%;height:100%;transform:translateX(-50%);opacity:.5;pointer-events:none;display:none;z-index:10}
+#cmp{position:fixed;top:50%;left:50%;height:100%;width:auto;max-width:none;transform:translate(-50%,-50%);opacity:.5;pointer-events:none;user-select:none;-webkit-user-select:none;display:none;z-index:10}
 #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#ddd;z-index:15;pointer-events:none}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head><body>
-<div id="panel"><div id="btns"></div>
-<label><input type="checkbox" id="cmpBox"> Compare</label><div id="stat">loading</div></div>
+<div id="panel"><div id="panelRow"><div id="btns"></div><div id="refCtrl"><label><input type="checkbox" id="cmpBox"> Reference</label><label>Opacity <input type="range" id="refOpacity" min="0" max="100" value="50"><span id="refOpacityVal">50%</span></label></div></div><div id="stat">loading</div></div>
 <div id="lightWrap"><button id="lightToggle" type="button" aria-expanded="false">Light</button><div id="lightBody"><div id="lightSliders"></div><div class="lt-actions"><button id="lightReset" type="button">Reset</button><button id="lightCopy" type="button">Copy values</button></div></div></div>
 <img id="cmp" alt=""><div id="load">Loading scene…</div>
 <script>window.__DATA = /*__DATA__*/null;</script>
@@ -5077,9 +5081,38 @@ addEventListener('keydown', (e) => {
   if (e.key === 'h' || e.key === 'H') panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
 });
 const cmp = document.getElementById('cmp'), cmpBox = document.getElementById('cmpBox');
-if (D.photo.data) cmp.src = 'data:image/jpeg;base64,' + D.photo.data;
-function setCompare(on) { const show = !!on; cmp.style.display = show ? 'block' : 'none'; cmpBox.checked = show; }
-cmpBox.onchange = (e) => setCompare(e.target.checked);
+const refCtrl = document.getElementById('refCtrl'), refOpacity = document.getElementById('refOpacity'), refOpacityVal = document.getElementById('refOpacityVal');
+const hasPhoto = !!(D.photo && D.photo.data);
+if (hasPhoto) {
+  cmp.src = 'data:image/jpeg;base64,' + D.photo.data;
+} else if (refCtrl) {
+  refCtrl.style.display = 'none';
+}
+function setReferenceOpacity(pct) {
+  const v = Math.min(100, Math.max(0, Number(pct) || 0));
+  cmp.style.opacity = String(v / 100);
+  if (refOpacity) refOpacity.value = String(v);
+  if (refOpacityVal) refOpacityVal.textContent = Math.round(v) + '%';
+}
+function setCompare(on) {
+  const show = !!on && hasPhoto;
+  cmp.style.display = show ? 'block' : 'none';
+  if (cmpBox) cmpBox.checked = show;
+  if (show) {
+    setReferenceOpacity(refOpacity ? refOpacity.value : 50);
+    setView('Photo');
+  }
+}
+if (cmpBox) cmpBox.onchange = (e) => setCompare(e.target.checked);
+if (refOpacity) {
+  refOpacity.oninput = (e) => setReferenceOpacity(e.target.value);
+  setReferenceOpacity(refOpacity.value);
+}
+if (refCtrl) {
+  for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'wheel']) {
+    refCtrl.addEventListener(ev, (e) => e.stopPropagation());
+  }
+}
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
   if (coverState) coverState.dirty = true;

@@ -732,5 +732,57 @@
   "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak14.html",
   "seconds": 157.0,
   "cost": 0.5757
+ },
+ {
+  "n": 15,
+  "tweak": "Add a \"Reference\" check box to the page (next to the view buttons, for every scene built with this page builder). When ticked, the scene's original reference picture (the photo already embedded in the page) is drawn on top of the 3D view so the person can quickly compare them. Details: the picture is shown over the canvas, fitted the same way the opening (Photo) view frames it, so it lines up with the 3D scene when the camera is at the opening view; ticking the box also moves the camera to the opening (Photo) view. Next to the check box add an \"Opacity\" slider (0 to 100 %, starting at 50 %) so the person can fade between the picture and the 3D scene. The overlay must not block mouse or touch input to the 3D view or the other controls. Unticked by default. Keep everything else unchanged.",
+  "started": "2026-12-11T17:15:33Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 22.4,
+    "cost": 0.0841,
+    "turn": 649
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 80.2,
+    "cost": 0.3441,
+    "turn": 495
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.2,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.5,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 66.6,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak15.html",
+  "seconds": 169.9,
+  "cost": 0.4282
  }
 ]
