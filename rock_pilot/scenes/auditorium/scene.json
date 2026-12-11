@@ -10,7 +10,8 @@
   "terrain": null,
   "room": {
     "x": [-15.2, 15.2],
-    "z": [-3.5, 15.0],
+    "z": [-3.5, 15.2],
+    "back_arc": {"center": [0.0, 0.0], "radius": 15.2, "segments": 72},
     "height_m": 6.0,
     "floor": "#3a3d48",
     "walls": "#5b5753",
@@ -113,18 +114,18 @@
       "file": "meshes/door.glb",
       "kind": "building",
       "height_m": 2.8,
-      "pos": [-10.5, 1.62, 14.8],
+      "pos": [-7.15, 1.62, 13.24],
       "y": 1.62,
-      "yaw_deg": 180
+      "yaw_deg": 152
     },
     {
       "name": "door_right",
       "file": "meshes/door.glb",
       "kind": "building",
       "height_m": 2.8,
-      "pos": [-15.0, 1.62, 3.5],
+      "pos": [-14.64, 1.62, 3.50],
       "y": 1.62,
-      "yaw_deg": 90
+      "yaw_deg": 103
     },
     {
       "name": "lectern",

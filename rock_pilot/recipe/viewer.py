@@ -383,6 +383,7 @@ def main():
 
     room_floor_tex = ""
     room_wall_tex = ""
+    room_pbr = None
     room_cfg = layout.get("room")
     if isinstance(room_cfg, dict) and not bl_cfg:
         ft = room_cfg.get("floor_texture")
@@ -407,6 +408,30 @@ def main():
                 print(f"  rwall {wt:28s} {len(raw_wt) / 1e6:6.2f} MB")
             else:
                 print(f"  WARNING: room wall_texture missing ({wt!r})")
+        if isinstance(room_cfg.get("back_arc"), dict):
+            tex_root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "textures")
+            pbr_sets = {
+                "walls": room_cfg.get("wall_pbr", "concrete"),
+                "floor": room_cfg.get("floor_pbr", "fabric_weave_grey"),
+                "ceiling": room_cfg.get("ceiling_pbr", "plaster"),
+            }
+            room_pbr = {}
+            for slot, set_name in pbr_sets.items():
+                set_dir = os.path.join(tex_root, set_name)
+                if not os.path.isdir(set_dir):
+                    continue
+                entry = {}
+                slot_bytes = 0
+                for map_key in ("color", "normal", "roughness"):
+                    mp = os.path.join(set_dir, f"{map_key}.jpg")
+                    if os.path.isfile(mp):
+                        raw_m = open(mp, "rb").read()
+                        entry[map_key] = f"data:image/jpeg;base64,{b64(raw_m)}"
+                        slot_bytes += len(raw_m)
+                if entry:
+                    room_pbr[slot] = entry
+                    total_raw += slot_bytes
+                    print(f"  rpbr  {slot}:{set_name:22s} {slot_bytes / 1e6:6.2f} MB")
 
     photo = {"data": "", "w": 3, "h": 2}
     photo_cdf = None
@@ -470,6 +495,7 @@ def main():
         "terrain_tex_mean": terrain_tex_mean,
         "room_floor_tex": room_floor_tex,
         "room_wall_tex": room_wall_tex,
+        "room_pbr": room_pbr,
         "foliage_mean": foliage_mean,
         "blender_layout": blender_data,
         "photo_cdf": photo_cdf,
@@ -749,25 +775,55 @@ if (GRADE_ON) ensurePostPass();
 
 // ---------- room vs outdoors ----------
 const MAX_WALL_BOXES = 32;
-let roomBounds = null, roomFloorMatRef = null, roomWallMatRef = null, roomWallAoUniforms = null;
+let roomBounds = null, roomFloorMatRef = null, roomWallMatRef = null, roomCeilMatRef = null, roomWallAoUniforms = null;
 function floorY(x, z) {
   if (!ROOM) return 0;
   const z0 = ROOM.z[0], z1 = ROOM.z[1];
   const zDir = Math.sign(z1 - z0) || -1;
   return (z - z0) * zDir * (ROOM.floor_rise_per_m || 0);
 }
+function clampToRoom(v, margin = 0.25) {
+  const b = roomBounds;
+  if (!b) return v;
+  v.x = Math.min(b.x1 - margin, Math.max(b.x0 + margin, v.x));
+  v.z = Math.min(b.z1 - margin, Math.max(b.z0 + margin, v.z));
+  if (b.backArc && v.z > b.backArc.cz) {
+    const dx = v.x - b.backArc.cx, dz = v.z - b.backArc.cz;
+    const maxR = Math.max(0.2, b.backArc.r - margin);
+    const d = Math.hypot(dx, dz);
+    if (d > maxR) {
+      const k = maxR / d;
+      v.x = b.backArc.cx + dx * k;
+      v.z = b.backArc.cz + dz * k;
+    }
+  }
+  v.y = Math.min(b.h - margin, Math.max(floorY(v.x, v.z) + 0.3, v.y));
+  return v;
+}
 if (ROOM) {
   const ceilCol = ROOM.ceiling || '#101114';
   scene.background = new THREE.Color(ceilCol);
   document.body.style.background = ceilCol;
 
-  const rx0 = Math.min(ROOM.x[0], ROOM.x[1]), rx1 = Math.max(ROOM.x[0], ROOM.x[1]);
-  const rz0 = Math.min(ROOM.z[0], ROOM.z[1]), rz1 = Math.max(ROOM.z[0], ROOM.z[1]);
+  const backArc = (ROOM.back_arc && typeof ROOM.back_arc === 'object') ? ROOM.back_arc : null;
+  const baCx = backArc ? Number(backArc.center?.[0] ?? 0) : 0;
+  const baCz = backArc ? Number(backArc.center?.[1] ?? 0) : 0;
+  const baR = backArc ? Math.max(0.5, Number(backArc.radius) || 10) : 0;
+  const baSegs = backArc ? Math.max(12, Math.floor(Number(backArc.segments) || 72)) : 0;
+  const zFront = backArc ? Number(ROOM.z[0]) : 0;
+
+  const rx0 = backArc ? (baCx - baR) : Math.min(ROOM.x[0], ROOM.x[1]);
+  const rx1 = backArc ? (baCx + baR) : Math.max(ROOM.x[0], ROOM.x[1]);
+  const rz0 = backArc ? Math.min(zFront, baCz) : Math.min(ROOM.z[0], ROOM.z[1]);
+  const rz1 = backArc ? (baCz + baR) : Math.max(ROOM.z[0], ROOM.z[1]);
   const rw = rx1 - rx0, rd = rz1 - rz0, rh = ROOM.height_m || 9;
   const rcx = (rx0 + rx1) * 0.5, rcz = (rz0 + rz1) * 0.5;
   const minFloorY = Math.min(0, floorY(rcx, rz0), floorY(rcx, rz1));
   const wallH = rh - minFloorY, wallMidY = minFloorY + wallH * 0.5;
-  roomBounds = { x0: rx0, x1: rx1, z0: rz0, z1: rz1, w: rw, d: rd, h: rh, cx: rcx, cz: rcz };
+  roomBounds = {
+    x0: rx0, x1: rx1, z0: rz0, z1: rz1, w: rw, d: rd, h: rh, cx: rcx, cz: rcz,
+    backArc: backArc ? { cx: baCx, cz: baCz, r: baR } : null,
+  };
 
   const hasRoomFloorTex = !!D.room_floor_tex;
   const roomPat = (!hasRoomFloorTex && L.terrain && L.terrain.pattern && L.terrain.pattern.type === 'checker') ? L.terrain.pattern : null;
@@ -811,8 +867,9 @@ if (ROOM) {
   } else {
     floorMat = new THREE.MeshStandardMaterial({ color: ROOM.floor || '#3a3d42', roughness: 0.85, metalness: 0 });
   }
+  roomFloorMatRef = floorMat;
 
-  const usePlaster = ROOM.wall_plaster !== false;
+  const usePlaster = !backArc && ROOM.wall_plaster !== false;
   const wallTileM = Math.max(0.05, Number(ROOM.wall_tile_m) || 2.2);
   const wallMottle = ROOM.wall_mottle != null ? Math.min(1, Math.max(0, Number(ROOM.wall_mottle))) : 0.15;
   const wallBump = ROOM.wall_bump != null ? Math.max(0, Number(ROOM.wall_bump)) : 0.05;
@@ -939,69 +996,177 @@ if (ROOM) {
     });
   }
   roomWallMatRef = wallMat;
+  roomCeilMatRef = ceilMat;
 
-  const floorGeo = new THREE.PlaneGeometry(rw, rd, 1, 1);
-  floorGeo.rotateX(-Math.PI / 2);
-  floorGeo.translate(rcx, 0, rcz);
-  const fpos = floorGeo.attributes.position;
-  for (let i = 0; i < fpos.count; i++) fpos.setY(i, floorY(fpos.getX(i), fpos.getZ(i)));
-  if (hasRoomFloorTex) {
-    const fTile = Math.max(0.01, Number(ROOM.floor_tile_m) || 1.0);
-    const fuv = floorGeo.attributes.uv;
-    for (let i = 0; i < fpos.count; i++) fuv.setXY(i, fpos.getX(i) / fTile, fpos.getZ(i) / fTile);
-    fuv.needsUpdate = true;
-  } else if (roomPat) {
-    applyPatternUVs(floorGeo, roomPat);
+  if (backArc) {
+    // D-shaped footprint boundary: semicircle (a = 0..PI) + straight front closure at z = zFront
+    const ring = [];
+    for (let i = 0; i <= baSegs; i++) {
+      const a = (Math.PI * i) / baSegs;
+      ring.push([baCx + baR * Math.cos(a), baCz + baR * Math.sin(a)]);
+    }
+    const hasSideWalls = baCz - zFront > 1e-4;
+    if (hasSideWalls) {
+      ring.push([baCx - baR, zFront]);
+      ring.push([baCx + baR, zFront]);
+    }
+    const fanCx = baCx, fanCz = 0.5 * (Math.min(zFront, baCz) + baCz + baR);
+    const fTile = hasRoomFloorTex ? Math.max(0.01, Number(ROOM.floor_tile_m) || 1.0) : 1.0;
+
+    // Floor (+Y normal) and Ceiling (-Y normal)
+    const buildCapGeo = (isCeil) => {
+      const nRing = ring.length;
+      const pos = [], nor = [], uv = [], idx = [];
+      const cy = isCeil ? rh : floorY(fanCx, fanCz);
+      pos.push(fanCx, cy, fanCz);
+      nor.push(0, isCeil ? -1 : 1, 0);
+      uv.push(fanCx / (isCeil ? 1.0 : fTile), fanCz / (isCeil ? 1.0 : fTile));
+      for (let i = 0; i < nRing; i++) {
+        const px = ring[i][0], pz = ring[i][1];
+        pos.push(px, isCeil ? rh : floorY(px, pz), pz);
+        nor.push(0, isCeil ? -1 : 1, 0);
+        uv.push(px / (isCeil ? 1.0 : fTile), pz / (isCeil ? 1.0 : fTile));
+      }
+      for (let i = 0; i < nRing; i++) {
+        const a = 1 + i, b = 1 + ((i + 1) % nRing);
+        if (isCeil) idx.push(0, a, b);
+        else idx.push(0, b, a);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.setIndex(idx);
+      if (!isCeil && roomPat) applyPatternUVs(geo, roomPat);
+      if (!isCeil && (ROOM.floor_rise_per_m || 0) !== 0) geo.computeVertexNormals();
+      return geo;
+    };
+
+    const floorMesh = new THREE.Mesh(buildCapGeo(false), floorMat);
+    floorMesh.receiveShadow = true;
+    scene.add(floorMesh);
+
+    const ceilMesh = new THREE.Mesh(buildCapGeo(true), ceilMat);
+    ceilMesh.receiveShadow = true;
+    scene.add(ceilMesh);
+
+    // Curved back wall along (baCx + baR*cos(a), baCz + baR*sin(a)) for a in [0, PI]
+    const arcPos = [], arcNor = [], arcUv = [], arcIdx = [];
+    for (let i = 0; i <= baSegs; i++) {
+      const a = (Math.PI * i) / baSegs, ca = Math.cos(a), sa = Math.sin(a);
+      const wx = baCx + baR * ca, wz = baCz + baR * sa;
+      const u = baR * a;
+      arcPos.push(wx, minFloorY, wz, wx, rh, wz);
+      arcNor.push(-ca, 0, -sa, -ca, 0, -sa);
+      arcUv.push(u, 0, u, wallH);
+    }
+    for (let i = 0; i < baSegs; i++) {
+      const b0 = i * 2, t0 = b0 + 1, b1 = b0 + 2, t1 = b0 + 3;
+      arcIdx.push(b0, b1, t0, b1, t1, t0);
+    }
+    const arcGeo = new THREE.BufferGeometry();
+    arcGeo.setAttribute('position', new THREE.Float32BufferAttribute(arcPos, 3));
+    arcGeo.setAttribute('normal', new THREE.Float32BufferAttribute(arcNor, 3));
+    arcGeo.setAttribute('uv', new THREE.Float32BufferAttribute(arcUv, 2));
+    arcGeo.setIndex(arcIdx);
+    const arcWall = new THREE.Mesh(arcGeo, wallMat);
+    arcWall.receiveShadow = true;
+    scene.add(arcWall);
+
+    // Straight side walls and front wall (inward-facing, world-metre UVs)
+    const addStraightWall = (x0, z0, x1, z1) => {
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      if (len < 1e-4) return;
+      const nx = -(z1 - z0) / len, nz = (x1 - x0) / len;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute([
+        x0, minFloorY, z0,
+        x1, minFloorY, z1,
+        x0, rh, z0,
+        x1, rh, z1,
+      ], 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute([
+        nx, 0, nz, nx, 0, nz, nx, 0, nz, nx, 0, nz,
+      ], 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute([
+        0, 0, len, 0, 0, wallH, len, wallH,
+      ], 2));
+      g.setIndex([0, 1, 2, 1, 3, 2]);
+      const m = new THREE.Mesh(g, wallMat);
+      m.receiveShadow = true;
+      scene.add(m);
+    };
+    if (hasSideWalls) {
+      addStraightWall(baCx - baR, baCz, baCx - baR, zFront);
+      addStraightWall(baCx - baR, zFront, baCx + baR, zFront);
+      addStraightWall(baCx + baR, zFront, baCx + baR, baCz);
+    } else {
+      addStraightWall(baCx - baR, baCz, baCx + baR, baCz);
+    }
+  } else {
+    const floorGeo = new THREE.PlaneGeometry(rw, rd, 1, 1);
+    floorGeo.rotateX(-Math.PI / 2);
+    floorGeo.translate(rcx, 0, rcz);
+    const fpos = floorGeo.attributes.position;
+    for (let i = 0; i < fpos.count; i++) fpos.setY(i, floorY(fpos.getX(i), fpos.getZ(i)));
+    if (hasRoomFloorTex) {
+      const fTile = Math.max(0.01, Number(ROOM.floor_tile_m) || 1.0);
+      const fuv = floorGeo.attributes.uv;
+      for (let i = 0; i < fpos.count; i++) fuv.setXY(i, fpos.getX(i) / fTile, fpos.getZ(i) / fTile);
+      fuv.needsUpdate = true;
+    } else if (roomPat) {
+      applyPatternUVs(floorGeo, roomPat);
+    }
+    floorGeo.computeVertexNormals();
+    const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+    floorMesh.receiveShadow = true;
+    scene.add(floorMesh);
+
+    const scalePlaneUVs = (geo, w, h, uOff = 0, vOff = 0) => {
+      const uv = geo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / wallTileM + uOff, (uv.getY(i) * h) / wallTileM + vOff);
+      uv.needsUpdate = true;
+    };
+
+    const ceilGeo = new THREE.PlaneGeometry(rw, rd);
+    scalePlaneUVs(ceilGeo, rw, rd, 0.13, 0.27);
+    ceilGeo.rotateX(Math.PI / 2);
+    const ceilMesh = new THREE.Mesh(ceilGeo, ceilMat);
+    ceilMesh.position.set(rcx, rh, rcz);
+    ceilMesh.receiveShadow = true;
+    scene.add(ceilMesh);
+
+    const backGeo = new THREE.PlaneGeometry(rw, wallH);
+    scalePlaneUVs(backGeo, rw, wallH, 0.0, 0.0);
+    const backWall = new THREE.Mesh(backGeo, wallMat);
+    backWall.position.set(rcx, wallMidY, rz0);
+    backWall.receiveShadow = true;
+    scene.add(backWall);
+
+    const frontGeo = new THREE.PlaneGeometry(rw, wallH);
+    scalePlaneUVs(frontGeo, rw, wallH, 0.41, 0.19);
+    const frontWall = new THREE.Mesh(frontGeo, wallMat);
+    frontWall.rotation.y = Math.PI;
+    frontWall.position.set(rcx, wallMidY, rz1);
+    frontWall.receiveShadow = true;
+    scene.add(frontWall);
+
+    const leftGeo = new THREE.PlaneGeometry(rd, wallH);
+    scalePlaneUVs(leftGeo, rd, wallH, 0.29, 0.07);
+    const leftWall = new THREE.Mesh(leftGeo, wallMat);
+    leftWall.rotation.y = Math.PI / 2;
+    leftWall.position.set(rx0, wallMidY, rcz);
+    leftWall.receiveShadow = true;
+    scene.add(leftWall);
+
+    const rightGeo = new THREE.PlaneGeometry(rd, wallH);
+    scalePlaneUVs(rightGeo, rd, wallH, 0.63, 0.31);
+    const rightWall = new THREE.Mesh(rightGeo, wallMat);
+    rightWall.rotation.y = -Math.PI / 2;
+    rightWall.position.set(rx1, wallMidY, rcz);
+    rightWall.receiveShadow = true;
+    scene.add(rightWall);
   }
-  floorGeo.computeVertexNormals();
-  const floorMesh = new THREE.Mesh(floorGeo, floorMat);
-  floorMesh.receiveShadow = true;
-  scene.add(floorMesh);
-
-  const scalePlaneUVs = (geo, w, h, uOff = 0, vOff = 0) => {
-    const uv = geo.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / wallTileM + uOff, (uv.getY(i) * h) / wallTileM + vOff);
-    uv.needsUpdate = true;
-  };
-
-  const ceilGeo = new THREE.PlaneGeometry(rw, rd);
-  scalePlaneUVs(ceilGeo, rw, rd, 0.13, 0.27);
-  ceilGeo.rotateX(Math.PI / 2);
-  const ceilMesh = new THREE.Mesh(ceilGeo, ceilMat);
-  ceilMesh.position.set(rcx, rh, rcz);
-  ceilMesh.receiveShadow = true;
-  scene.add(ceilMesh);
-
-  const backGeo = new THREE.PlaneGeometry(rw, wallH);
-  scalePlaneUVs(backGeo, rw, wallH, 0.0, 0.0);
-  const backWall = new THREE.Mesh(backGeo, wallMat);
-  backWall.position.set(rcx, wallMidY, rz0);
-  backWall.receiveShadow = true;
-  scene.add(backWall);
-
-  const frontGeo = new THREE.PlaneGeometry(rw, wallH);
-  scalePlaneUVs(frontGeo, rw, wallH, 0.41, 0.19);
-  const frontWall = new THREE.Mesh(frontGeo, wallMat);
-  frontWall.rotation.y = Math.PI;
-  frontWall.position.set(rcx, wallMidY, rz1);
-  frontWall.receiveShadow = true;
-  scene.add(frontWall);
-
-  const leftGeo = new THREE.PlaneGeometry(rd, wallH);
-  scalePlaneUVs(leftGeo, rd, wallH, 0.29, 0.07);
-  const leftWall = new THREE.Mesh(leftGeo, wallMat);
-  leftWall.rotation.y = Math.PI / 2;
-  leftWall.position.set(rx0, wallMidY, rcz);
-  leftWall.receiveShadow = true;
-  scene.add(leftWall);
-
-  const rightGeo = new THREE.PlaneGeometry(rd, wallH);
-  scalePlaneUVs(rightGeo, rd, wallH, 0.63, 0.31);
-  const rightWall = new THREE.Mesh(rightGeo, wallMat);
-  rightWall.rotation.y = -Math.PI / 2;
-  rightWall.position.set(rx1, wallMidY, rcz);
-  rightWall.receiveShadow = true;
-  scene.add(rightWall);
 
   const amb = ROOM.ambient ?? 0.5;
   hemiIntensity = 0.8 * amb * LIGHT_AMB;
@@ -3636,10 +3801,10 @@ function setView(name) {
   } else if (ROOM && name !== 'Photo') {
     const b = roomBounds, midY = floorY(b.cx, b.cz) + 1.5;
     tgt = new THREE.Vector3(b.cx, midY, b.cz);
-    if (name === 'Orbit') { pos = new THREE.Vector3(b.cx + b.w * 0.35, Math.min(b.h - 0.6, midY + b.h * 0.35), b.cz + b.d * 0.35); fov = 50; }
-    else if (name === 'Drone') { pos = new THREE.Vector3(b.cx, b.h - 0.4, b.cz + b.d * 0.32); tgt = new THREE.Vector3(b.cx, floorY(b.cx, b.cz - b.d * 0.15) + 1.0, b.cz - b.d * 0.15); fov = 55; }
-    else if (name === 'Walk') { const wx = b.cx, wz = b.cz + b.d * 0.25; pos = new THREE.Vector3(wx, floorY(wx, wz) + 1.6, wz); tgt = new THREE.Vector3(b.cx, floorY(b.cx, b.cz - b.d * 0.25) + 1.6, b.cz - b.d * 0.25); fov = 50; }
-    else if (name === 'Top') { pos = new THREE.Vector3(b.cx, b.h - 0.35, b.cz + 0.1); tgt = new THREE.Vector3(b.cx, floorY(b.cx, b.cz), b.cz); fov = 65; }
+    if (name === 'Orbit') { pos = clampToRoom(new THREE.Vector3(b.cx + b.w * 0.35, Math.min(b.h - 0.6, midY + b.h * 0.35), b.cz + b.d * 0.35), 0.5); fov = 50; }
+    else if (name === 'Drone') { pos = clampToRoom(new THREE.Vector3(b.cx, b.h - 0.4, b.cz + b.d * 0.32), 0.4); tgt = new THREE.Vector3(b.cx, floorY(b.cx, b.cz - b.d * 0.15) + 1.0, b.cz - b.d * 0.15); fov = 55; }
+    else if (name === 'Walk') { const wx = b.cx, wz = b.cz + b.d * 0.25; pos = clampToRoom(new THREE.Vector3(wx, floorY(wx, wz) + 1.6, wz), 0.5); tgt = new THREE.Vector3(b.cx, floorY(b.cx, b.cz - b.d * 0.25) + 1.6, b.cz - b.d * 0.25); fov = 50; }
+    else if (name === 'Top') { pos = clampToRoom(new THREE.Vector3(b.cx, b.h - 0.35, b.cz + 0.1), 0.35); tgt = new THREE.Vector3(b.cx, floorY(b.cx, b.cz), b.cz); fov = 65; }
     else {
       name = 'Photo'; pos = P.clone(); fov = CAM_FOV;
       tgt = HAS_EXPLICIT_CAM ? new THREE.Vector3().fromArray(CAM_TGT) : P.clone().add(new THREE.Vector3(0, Math.sin(p), -Math.cos(p)).multiplyScalar(10));
@@ -3751,12 +3916,7 @@ function updateSceneForCamera() {
   U.uTime.value = clock.getElapsedTime();
   controls.update();
   if (ROOM) {
-    if (!isExplicitPhotoView) {
-      const b = roomBounds;
-      camera.position.x = Math.min(b.x1 - 0.2, Math.max(b.x0 + 0.2, camera.position.x));
-      camera.position.z = Math.min(b.z1 - 0.2, Math.max(b.z0 + 0.2, camera.position.z));
-      camera.position.y = Math.min(b.h - 0.2, Math.max(floorY(camera.position.x, camera.position.z) + 0.3, camera.position.y));
-    }
+    if (!isExplicitPhotoView) clampToRoom(camera.position, 0.2);
   } else {
     if (!isExplicitPhotoView) {
       let minY = HAS_SEA ? SEA_Y + 0.5 : -Infinity;
@@ -4078,6 +4238,50 @@ function tick() {
     roomWallMatRef.map = wTex;
     roomWallMatRef.color.set('#ffffff');
     roomWallMatRef.needsUpdate = true;
+  }
+  if (ROOM && D.room_pbr) {
+    const loadPbrTex = (src, srgb, tileM) => new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const t = new THREE.Texture(img);
+        t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(1 / tileM, 1 / tileM);
+        t.generateMipmaps = true;
+        t.minFilter = THREE.LinearMipmapLinearFilter;
+        t.magFilter = THREE.LinearFilter;
+        t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+        t.needsUpdate = true;
+        resolve(t);
+      };
+      img.onerror = () => reject(new Error('room PBR texture load failed'));
+      img.src = src;
+    });
+    const applyPbrToMat = async (mat, pbr, tileM, normStr) => {
+      if (!mat || !pbr) return;
+      if (pbr.color) mat.map = await loadPbrTex(pbr.color, true, tileM);
+      if (pbr.normal) {
+        mat.normalMap = await loadPbrTex(pbr.normal, false, tileM);
+        mat.normalScale = new THREE.Vector2(normStr, normStr);
+      }
+      if (pbr.roughness) {
+        mat.roughnessMap = await loadPbrTex(pbr.roughness, false, tileM);
+        mat.roughness = 1.0;
+      }
+      mat.needsUpdate = true;
+    };
+    const hasRoomPat = !!(L.terrain && L.terrain.pattern && L.terrain.pattern.type === 'checker');
+    await Promise.all([
+      (!D.room_wall_tex && D.room_pbr.walls)
+        ? applyPbrToMat(roomWallMatRef, D.room_pbr.walls, Math.max(0.2, Number(ROOM.wall_tile_m) || 2.0), 0.45)
+        : Promise.resolve(),
+      (!D.room_floor_tex && !hasRoomPat && D.room_pbr.floor)
+        ? applyPbrToMat(roomFloorMatRef, D.room_pbr.floor, Math.max(0.2, Number(ROOM.floor_tile_m) || 1.5), 0.35)
+        : Promise.resolve(),
+      (D.room_pbr.ceiling)
+        ? applyPbrToMat(roomCeilMatRef, D.room_pbr.ceiling, 2.0, 0.25)
+        : Promise.resolve(),
+    ]);
   }
   if (HDRI_MODE) {
     const tex = await new Promise((resolve, reject) => {

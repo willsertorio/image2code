@@ -1,0 +1,1 @@
+Gap behind the seats (see the attached screenshot). There is an empty strip of floor between the outermost seat row and the wall. Close it: the curved wall should sit directly behind the last seat row with only a narrow walkway, as in the reference image. Do not move the seats.

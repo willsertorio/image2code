@@ -1,0 +1,61 @@
+[
+ {
+  "n": 1,
+  "tweak": "Room shape. The room is drawn as a square box. In the reference image it is rounded: the back wall curves behind the seating, following the same arc as the seat rows. Rebuild the walls so the back of the room is a curve concentric with the seat rows. Keep the seats, stage and camera where they are.",
+  "started": "2026-12-11T15:42:46Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 106.9,
+    "cost": 0.2021,
+    "turn": 637
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 151.8,
+    "cost": 0.5472,
+    "turn": 475
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 11.0,
+    "cost": 0.0565,
+    "turn": 476
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.5,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 91.0,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak01.html",
+  "seconds": 361.4,
+  "cost": 0.8058
+ }
+]
