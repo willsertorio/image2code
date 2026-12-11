@@ -33,7 +33,7 @@
   "temperature": 0,
   "ambient": 0.9,
   "window_daylight": 280,
-  "window_light_dir_deg": 14,
+  "window_light_dir_deg": 17,
   "window_light_angle_deg": 38.4,
   "window_light_width_deg": 22,
   "window_light_edge_softness": 0.47,
@@ -43,7 +43,7 @@
   "shadow_strength": 1,
   "lamp_shadow_strength": 0.6,
   "lamp_shadow_dir_deg": -6,
-  "table_reflection": 0.22,
+  "table_reflection": 0.08,
   "chair_reflection": 0,
   "wood_grain": 1.65,
   "film_grain": 0.05
@@ -159,7 +159,7 @@
   {
    "name": "bookcase_walnut",
    "kind": "building",
-   "desc": "One single tall dark-walnut wooden library bookcase bay cut out from the best-lit bookcase section in the photograph, about 1.0 m wide, 3.0 m tall, and 0.35 m deep, with 7 shelves every shelf packed full with upright cloth-bound vintage hardcover books in muted green, red, blue, tan, and cream, a dark walnut moulded crown cornice on top and a solid dark walnut plinth base at the bottom; show one whole free-standing bookcase bay from straight in front, leaving out the room walls, floor, and adjacent bays.",
+   "desc": "One single tall open library bookcase bay exactly as in the photograph's side walls: a plain, flat-fronted medium honey-brown oak bookcase (NOT dark walnut, NOT red mahogany), about 1.05 m wide and 2.5 m tall and 0.35 m deep, with thin square-edged upright side panels only about 3 cm thick, seven thin adjustable shelves giving eight evenly spaced openings, a low plain plinth at the floor and only a very small flat moulding strip at the top (NO large projecting crown cornice, NO arches, NO carving, NO doors, NO glass). Every shelf is densely filled edge to edge with upright old cloth-bound books in muted greens, reds, blues, creams and tans, evenly and brightly lit so the book spines are clearly readable. Perfectly straight-on orthographic front view, rectangular silhouette so that identical copies can stand side by side and read as one continuous wall of shelving; show one whole isolated bookcase bay alone, leaving out the floor, wall, table and other furniture.",
    "faces": 400000,
    "tris": 40000
   },
@@ -187,9 +187,9 @@
    ],
    "yaw_deg": 0,
    "tint": [
-    0.66,
-    0.6,
-    0.54
+    0.62,
+    0.56,
+    0.48
    ]
   },
   {
@@ -222,20 +222,25 @@
      "kind": "trees_sky",
      "sky_color": "#fffdf8",
      "foliage_colors": [
-      "#7e957d",
-      "#9fb49a",
-      "#c8d6a8",
-      "#ebeaa4"
+      "#4f7a3a",
+      "#6f9a44",
+      "#a9c24e",
+      "#e3d25a"
      ],
-     "foliage_height": 0.56,
-     "brightness": 1.7,
-     "sky_brightness": 2.4,
-     "haze": 0.35,
-     "blur_px": 10,
+     "foliage_height": 0.66,
+     "brightness": 1.5,
+     "sky_brightness": 2.8,
+     "haze": 0.12,
+     "blur_px": 5,
      "parallax": 0.06,
      "seed": 7
     }
-   }
+   },
+   "tint": [
+    1.7,
+    1.55,
+    1.4
+   ]
   },
   {
    "name": "radiator_back",
@@ -380,9 +385,9 @@
    ],
    "yaw_deg": 0,
    "tint": [
-    2.3,
-    2.1,
-    1.9
+    0.82,
+    0.7,
+    0.6
    ]
   },
   {
@@ -402,9 +407,9 @@
    ],
    "yaw_deg": 0,
    "tint": [
-    2.3,
-    2.1,
-    1.9
+    0.82,
+    0.7,
+    0.6
    ]
   },
   {
@@ -413,20 +418,20 @@
    "kind": "building",
    "height_m": 2.52,
    "size_m": [
-    0.8,
+    1.3,
     2.52,
     0.35
    ],
    "pos": [
     -2.075,
     0.0,
-    -7.8
+    -7.55
    ],
    "yaw_deg": 90,
    "tint": [
-    2.3,
-    2.1,
-    1.9
+    0.82,
+    0.7,
+    0.6
    ]
   },
   {
@@ -435,20 +440,20 @@
    "kind": "building",
    "height_m": 2.52,
    "size_m": [
-    0.8,
+    1.3,
     2.52,
     0.35
    ],
    "pos": [
     -2.075,
     0.0,
-    -7.0
+    -6.25
    ],
    "yaw_deg": 90,
    "tint": [
-    2.3,
-    2.1,
-    1.9
+    0.82,
+    0.7,
+    0.6
    ]
   },
   {
@@ -457,20 +462,20 @@
    "kind": "building",
    "height_m": 2.52,
    "size_m": [
-    0.8,
+    1.3,
     2.52,
     0.35
    ],
    "pos": [
     -2.075,
     0.0,
-    -6.2
+    -4.95
    ],
    "yaw_deg": 90,
    "tint": [
-    2.3,
-    2.1,
-    1.9
+    0.82,
+    0.7,
+    0.6
    ]
   },
   {
@@ -479,20 +484,20 @@
    "kind": "building",
    "height_m": 2.52,
    "size_m": [
-    0.8,
+    1.3,
     2.52,
     0.35
    ],
    "pos": [
     -2.075,
     0.0,
-    -5.4
+    -3.65
    ],
    "yaw_deg": 90,
    "tint": [
-    2.3,
-    2.1,
-    1.9
+    0.82,
+    0.7,
+    0.6
    ]
   },
   {
@@ -501,20 +506,20 @@
    "kind": "building",
    "height_m": 2.52,
    "size_m": [
-    0.8,
+    1.3,
     2.52,
     0.35
    ],
    "pos": [
     -2.075,
     0.0,
-    -4.6
+    -2.35
    ],
    "yaw_deg": 90,
    "tint": [
-    2.3,
-    2.1,
-    1.9
+    0.82,
+    0.7,
+    0.6
    ]
   },
   {
@@ -523,20 +528,20 @@
    "kind": "building",
    "height_m": 2.52,
    "size_m": [
-    0.8,
+    1.3,
     2.52,
     0.35
    ],
    "pos": [
     -2.075,
     0.0,
-    -3.8
+    -1.05
    ],
    "yaw_deg": 90,
    "tint": [
-    2.3,
-    2.1,
-    1.9
+    0.82,
+    0.7,
+    0.6
    ]
   },
   {
@@ -545,20 +550,20 @@
    "kind": "building",
    "height_m": 2.52,
    "size_m": [
-    0.8,
+    1.3,
     2.52,
     0.35
    ],
    "pos": [
     -2.075,
     0.0,
-    -3.0
+    0.25
    ],
    "yaw_deg": 90,
    "tint": [
-    2.3,
-    2.1,
-    1.9
+    0.82,
+    0.7,
+    0.6
    ]
   },
   {
@@ -567,130 +572,20 @@
    "kind": "building",
    "height_m": 2.52,
    "size_m": [
-    0.8,
+    1.3,
     2.52,
     0.35
    ],
    "pos": [
     -2.075,
     0.0,
-    -2.2
+    1.55
    ],
    "yaw_deg": 90,
    "tint": [
-    2.3,
-    2.1,
-    1.9
-   ]
-  },
-  {
-   "name": "bookcase_left_09",
-   "file": "meshes/bookcase_walnut.glb",
-   "kind": "building",
-   "height_m": 2.52,
-   "size_m": [
-    0.8,
-    2.52,
-    0.35
-   ],
-   "pos": [
-    -2.075,
-    0.0,
-    -1.4
-   ],
-   "yaw_deg": 90,
-   "tint": [
-    2.3,
-    2.1,
-    1.9
-   ]
-  },
-  {
-   "name": "bookcase_left_10",
-   "file": "meshes/bookcase_walnut.glb",
-   "kind": "building",
-   "height_m": 2.52,
-   "size_m": [
-    0.8,
-    2.52,
-    0.35
-   ],
-   "pos": [
-    -2.075,
-    0.0,
-    -0.6
-   ],
-   "yaw_deg": 90,
-   "tint": [
-    2.3,
-    2.1,
-    1.9
-   ]
-  },
-  {
-   "name": "bookcase_left_11",
-   "file": "meshes/bookcase_walnut.glb",
-   "kind": "building",
-   "height_m": 2.52,
-   "size_m": [
-    0.8,
-    2.52,
-    0.35
-   ],
-   "pos": [
-    -2.075,
-    0.0,
-    0.2
-   ],
-   "yaw_deg": 90,
-   "tint": [
-    2.3,
-    2.1,
-    1.9
-   ]
-  },
-  {
-   "name": "bookcase_left_12",
-   "file": "meshes/bookcase_walnut.glb",
-   "kind": "building",
-   "height_m": 2.52,
-   "size_m": [
-    0.8,
-    2.52,
-    0.35
-   ],
-   "pos": [
-    -2.075,
-    0.0,
-    1.0
-   ],
-   "yaw_deg": 90,
-   "tint": [
-    2.3,
-    2.1,
-    1.9
-   ]
-  },
-  {
-   "name": "bookcase_left_13",
-   "file": "meshes/bookcase_walnut.glb",
-   "kind": "building",
-   "height_m": 2.52,
-   "size_m": [
-    0.8,
-    2.52,
-    0.35
-   ],
-   "pos": [
-    -2.075,
-    0.0,
-    1.8
-   ],
-   "yaw_deg": 90,
-   "tint": [
-    2.3,
-    2.1,
-    1.9
+    0.82,
+    0.7,
+    0.6
    ]
   },
   {
@@ -699,20 +594,20 @@
    "kind": "building",
    "height_m": 2.52,
    "size_m": [
-    0.8,
+    1.3,
     2.52,
     0.35
    ],
    "pos": [
     2.075,
     0.0,
-    -7.8
+    -7.55
    ],
    "yaw_deg": 270,
    "tint": [
-    2.3,
-    2.1,
-    1.9
+    0.82,
+    0.7,
+    0.6
    ]
   },
   {
@@ -721,20 +616,20 @@
    "kind": "building",
    "height_m": 2.52,
    "size_m": [
-    0.8,
+    1.3,
     2.52,
     0.35
    ],
    "pos": [
     2.075,
     0.0,
-    -7.0
+    -6.25
    ],
    "yaw_deg": 270,
    "tint": [
-    2.3,
-    2.1,
-    1.9
+    0.82,
+    0.7,
+    0.6
    ]
   },
   {
@@ -743,20 +638,20 @@
    "kind": "building",
    "height_m": 2.52,
    "size_m": [
-    0.8,
+    1.3,
     2.52,
     0.35
    ],
    "pos": [
     2.075,
     0.0,
-    -6.2
+    -4.95
    ],
    "yaw_deg": 270,
    "tint": [
-    2.3,
-    2.1,
-    1.9
+    0.82,
+    0.7,
+    0.6
    ]
   },
   {
@@ -765,20 +660,20 @@
    "kind": "building",
    "height_m": 2.52,
    "size_m": [
-    0.8,
+    1.3,
     2.52,
     0.35
    ],
    "pos": [
     2.075,
     0.0,
-    -5.4
+    -3.65
    ],
    "yaw_deg": 270,
    "tint": [
-    2.3,
-    2.1,
-    1.9
+    0.82,
+    0.7,
+    0.6
    ]
   },
   {
@@ -787,20 +682,20 @@
    "kind": "building",
    "height_m": 2.52,
    "size_m": [
-    0.8,
+    1.3,
     2.52,
     0.35
    ],
    "pos": [
     2.075,
     0.0,
-    -4.6
+    -2.35
    ],
    "yaw_deg": 270,
    "tint": [
-    2.3,
-    2.1,
-    1.9
+    0.82,
+    0.7,
+    0.6
    ]
   },
   {
@@ -809,20 +704,20 @@
    "kind": "building",
    "height_m": 2.52,
    "size_m": [
-    0.8,
+    1.3,
     2.52,
     0.35
    ],
    "pos": [
     2.075,
     0.0,
-    -3.8
+    -1.05
    ],
    "yaw_deg": 270,
    "tint": [
-    2.3,
-    2.1,
-    1.9
+    0.82,
+    0.7,
+    0.6
    ]
   },
   {
@@ -831,20 +726,20 @@
    "kind": "building",
    "height_m": 2.52,
    "size_m": [
-    0.8,
+    1.3,
     2.52,
     0.35
    ],
    "pos": [
     2.075,
     0.0,
-    -3.0
+    0.25
    ],
    "yaw_deg": 270,
    "tint": [
-    2.3,
-    2.1,
-    1.9
+    0.82,
+    0.7,
+    0.6
    ]
   },
   {
@@ -853,130 +748,20 @@
    "kind": "building",
    "height_m": 2.52,
    "size_m": [
-    0.8,
+    1.3,
     2.52,
     0.35
    ],
    "pos": [
     2.075,
     0.0,
-    -2.2
+    1.55
    ],
    "yaw_deg": 270,
    "tint": [
-    2.3,
-    2.1,
-    1.9
-   ]
-  },
-  {
-   "name": "bookcase_right_09",
-   "file": "meshes/bookcase_walnut.glb",
-   "kind": "building",
-   "height_m": 2.52,
-   "size_m": [
-    0.8,
-    2.52,
-    0.35
-   ],
-   "pos": [
-    2.075,
-    0.0,
-    -1.4
-   ],
-   "yaw_deg": 270,
-   "tint": [
-    2.3,
-    2.1,
-    1.9
-   ]
-  },
-  {
-   "name": "bookcase_right_10",
-   "file": "meshes/bookcase_walnut.glb",
-   "kind": "building",
-   "height_m": 2.52,
-   "size_m": [
-    0.8,
-    2.52,
-    0.35
-   ],
-   "pos": [
-    2.075,
-    0.0,
-    -0.6
-   ],
-   "yaw_deg": 270,
-   "tint": [
-    2.3,
-    2.1,
-    1.9
-   ]
-  },
-  {
-   "name": "bookcase_right_11",
-   "file": "meshes/bookcase_walnut.glb",
-   "kind": "building",
-   "height_m": 2.52,
-   "size_m": [
-    0.8,
-    2.52,
-    0.35
-   ],
-   "pos": [
-    2.075,
-    0.0,
-    0.2
-   ],
-   "yaw_deg": 270,
-   "tint": [
-    2.3,
-    2.1,
-    1.9
-   ]
-  },
-  {
-   "name": "bookcase_right_12",
-   "file": "meshes/bookcase_walnut.glb",
-   "kind": "building",
-   "height_m": 2.52,
-   "size_m": [
-    0.8,
-    2.52,
-    0.35
-   ],
-   "pos": [
-    2.075,
-    0.0,
-    1.0
-   ],
-   "yaw_deg": 270,
-   "tint": [
-    2.3,
-    2.1,
-    1.9
-   ]
-  },
-  {
-   "name": "bookcase_right_13",
-   "file": "meshes/bookcase_walnut.glb",
-   "kind": "building",
-   "height_m": 2.52,
-   "size_m": [
-    0.8,
-    2.52,
-    0.35
-   ],
-   "pos": [
-    2.075,
-    0.0,
-    1.8
-   ],
-   "yaw_deg": 270,
-   "tint": [
-    2.3,
-    2.1,
-    1.9
+    0.82,
+    0.7,
+    0.6
    ]
   }
  ],
