@@ -784,5 +784,64 @@
   "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak15.html",
   "seconds": 169.9,
   "cost": 0.4282
+ },
+ {
+  "n": 16,
+  "tweak": "Two changes.\n1. Make these light values the starting (default) values of this library scene, so the page opens looking exactly as it does with these values set in the Light panel, and \"Reset\" returns to them. Store them in scene.json:\n{\"light_tweaks\": {\"exposure\": 1, \"contrast\": 0.92, \"saturation\": 1, \"temperature\": 0, \"ambient\": 2.5, \"window_daylight\": 264, \"window_light_dir_deg\": 18.9, \"window_light_angle_deg\": 38.4, \"window_light_width_deg\": 15, \"window_light_edge_softness\": 0.47, \"window_glow\": 0.55, \"lamp_light\": 0.35, \"shadow_strength\": 1}}\nIf the page builder does not yet read every one of these from scene.json as panel defaults, make it do so. The values must mean exactly what the panel sliders mean (same units and ranges), with no rescaling.\n2. The \"Light\" button and its panel must be hidden when the page opens, like the other controls: they appear only when the person presses H, together with the main control bar, and hide again on H.\nKeep everything else unchanged.",
+  "started": "2026-12-11T17:40:34Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 21.5,
+    "cost": 0.0855,
+    "turn": 650
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 58.3,
+    "cost": 0.4953,
+    "turn": 496
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 10.0,
+    "cost": 0.0689,
+    "turn": 497
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.2,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.5,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 65.7,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak16.html",
+  "seconds": 156.1,
+  "cost": 0.6497
  }
 ]

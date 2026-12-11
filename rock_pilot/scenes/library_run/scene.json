@@ -17,6 +17,21 @@
     "ibl_from_photo": true,
     "ibl_intensity": 0.60
   },
+  "light_tweaks": {
+    "exposure": 1,
+    "contrast": 0.92,
+    "saturation": 1,
+    "temperature": 0,
+    "ambient": 2.5,
+    "window_daylight": 264,
+    "window_light_dir_deg": 18.9,
+    "window_light_angle_deg": 38.4,
+    "window_light_width_deg": 15,
+    "window_light_edge_softness": 0.47,
+    "window_glow": 0.55,
+    "lamp_light": 0.35,
+    "shadow_strength": 1
+  },
   "sea": false,
   "terrain": null,
   "room": {

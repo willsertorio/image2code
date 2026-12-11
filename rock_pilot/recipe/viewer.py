@@ -668,7 +668,7 @@ canvas{display:block;position:relative;z-index:0}
 #refCtrl input[type=range]{width:78px;margin:0;accent-color:#d98a4a;cursor:pointer}
 #refOpacityVal{font-variant-numeric:tabular-nums;font-size:11px;opacity:.85;min-width:28px}
 #stat{opacity:.75;font-size:11px}
-#lightWrap{position:fixed;right:10px;top:10px;z-index:25;display:flex;flex-direction:column;align-items:flex-end;color:#eee;user-select:none}
+#lightWrap{display:none;position:fixed;right:10px;top:10px;z-index:25;flex-direction:column;align-items:flex-end;color:#eee;user-select:none}
 #lightToggle{font:inherit;padding:5px 10px;border:1px solid rgba(255,255,255,.16);border-radius:7px;background:rgba(20,22,28,.78);color:#eee;cursor:pointer;backdrop-filter:blur(6px)}
 #lightToggle.on{background:#d98a4a;color:#111;border-color:#d98a4a}
 #lightBody{display:none;margin-top:6px;width:248px;max-height:calc(100vh - 56px);overflow-y:auto;background:rgba(20,22,28,.84);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:9px 11px;backdrop-filter:blur(6px);box-sizing:border-box}
@@ -5076,9 +5076,24 @@ for (const v of views) {
   document.getElementById('btns').appendChild(b);
 }
 const panel = document.getElementById('panel');
-if (new URLSearchParams(location.search).get('ui') === '1') panel.style.display = 'block';
+const lightWrapEl = document.getElementById('lightWrap');
+const lightToggleEl = document.getElementById('lightToggle');
+function setUiVisible(show) {
+  panel.style.display = show ? 'block' : 'none';
+  if (lightWrapEl) {
+    lightWrapEl.style.display = show ? 'flex' : 'none';
+    if (!show) {
+      lightWrapEl.classList.remove('open');
+      if (lightToggleEl) {
+        lightToggleEl.classList.remove('on');
+        lightToggleEl.setAttribute('aria-expanded', 'false');
+      }
+    }
+  }
+}
+if (new URLSearchParams(location.search).get('ui') === '1') setUiVisible(true);
 addEventListener('keydown', (e) => {
-  if (e.key === 'h' || e.key === 'H') panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
+  if (e.key === 'h' || e.key === 'H') setUiVisible(panel.style.display !== 'block');
 });
 const cmp = document.getElementById('cmp'), cmpBox = document.getElementById('cmpBox');
 const refCtrl = document.getElementById('refCtrl'), refOpacity = document.getElementById('refOpacity'), refOpacityVal = document.getElementById('refOpacityVal');
@@ -5234,7 +5249,10 @@ function initLightTweaks() {
   if (!wrap || !toggleBtn || !slidersEl) return;
 
   for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchmove', 'wheel', 'keydown', 'keyup', 'click']) {
-    wrap.addEventListener(ev, (e) => e.stopPropagation());
+    wrap.addEventListener(ev, (e) => {
+      if ((ev === 'keydown' || ev === 'keyup') && (e.key === 'h' || e.key === 'H')) return;
+      e.stopPropagation();
+    });
   }
   toggleBtn.addEventListener('click', () => {
     const open = wrap.classList.toggle('open');
