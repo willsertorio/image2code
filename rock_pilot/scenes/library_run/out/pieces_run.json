@@ -1,7 +1,7 @@
 {
   "pieces": [
     {
-      "name": "chair_oak",
+      "name": "bookcase_walnut",
       "kind": "building",
       "failed": false,
       "cutout_attempts": 1,
@@ -10,29 +10,29 @@
         "cutout": {
           "status": "ok",
           "made": true,
-          "seconds": 19.16,
+          "seconds": 19.27,
           "cost_usd": 0.14
         },
         "mesh": {
           "status": "ok",
           "made": true,
-          "seconds": 223.26,
+          "seconds": 263.96,
           "cost_usd": 1.4
         },
         "prepared": {
           "status": "ok",
           "made": true,
-          "seconds": 11.21,
+          "seconds": 9.64,
           "cost_usd": 0.0
         },
         "far": {
           "status": "ok",
           "made": true,
-          "seconds": 8.22,
+          "seconds": 7.44,
           "cost_usd": 0.0
         }
       },
-      "seconds": 261.85,
+      "seconds": 300.31,
       "cost_usd": 1.54
     }
   ],
@@ -41,7 +41,7 @@
     "meshes_made": 1,
     "prepared_made": 1,
     "far_made": 1,
-    "seconds": 261.85,
+    "seconds": 300.31,
     "cost_usd": 1.54
   }
 }

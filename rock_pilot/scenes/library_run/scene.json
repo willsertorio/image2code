@@ -32,7 +32,7 @@
   "saturation": 1,
   "temperature": 0,
   "ambient": 1.5,
-  "window_daylight": 280,
+  "window_daylight": 480,
   "window_light_dir_deg": 17,
   "window_light_angle_deg": 38.4,
   "window_light_width_deg": 22,
@@ -43,10 +43,11 @@
   "shadow_strength": 1,
   "lamp_shadow_strength": 0.6,
   "lamp_shadow_dir_deg": -6,
-  "table_reflection": 0.08,
+  "table_reflection": 0.18,
   "chair_reflection": 0,
   "wood_grain": 1.65,
-  "film_grain": 0.05
+  "film_grain": 0.05,
+  "dust": 1.0
  },
  "sea": false,
  "terrain": null,
@@ -159,7 +160,7 @@
   {
    "name": "bookcase_walnut",
    "kind": "building",
-   "desc": "One single tall open library bookcase bay exactly as in the photograph's side walls: a plain, flat-fronted medium honey-brown oak bookcase (NOT dark walnut, NOT red mahogany), about 1.05 m wide and 2.5 m tall and 0.35 m deep, with thin square-edged upright side panels only about 3 cm thick, seven thin adjustable shelves giving eight evenly spaced openings, a low plain plinth at the floor and only a very small flat moulding strip at the top (NO large projecting crown cornice, NO arches, NO carving, NO doors, NO glass). Every shelf is densely filled edge to edge with upright old cloth-bound books in muted greens, reds, blues, creams and tans, evenly and brightly lit so the book spines are clearly readable. Perfectly straight-on orthographic front view, rectangular silhouette so that identical copies can stand side by side and read as one continuous wall of shelving; show one whole isolated bookcase bay alone, leaving out the floor, wall, table and other furniture.",
+   "desc": "One single tall open library bookcase bay exactly as in the photograph's side walls: a plain, flat-fronted medium-dark warm brown aged-oak bookcase (clearly darker and browner than honey or golden oak, NOT orange, NOT red mahogany, NOT black), about 1.05 m wide and 2.5 m tall and 0.35 m deep, with thin square-edged upright side panels only about 3 cm thick, seven thin adjustable shelves giving exactly eight evenly spaced rows of books (count them: eight rows), a low plain plinth at the floor and only a very small flat moulding strip at the top (NO large projecting crown cornice, NO arches, NO carving, NO doors, NO glass). Every shelf is densely filled edge to edge with upright old cloth-bound books in a lively varied mix of spine colours on every shelf, as in a real university library: roughly one third light spines (cream, beige, tan), and two thirds coloured spines (teal, mid blue, dark green, brick red, brown, ochre, grey), with the colours shuffled irregularly and never grouped; NOT uniformly cream, evenly and brightly lit so the book spines are clearly readable. Perfectly straight-on orthographic front view, rectangular silhouette so that identical copies can stand side by side and read as one continuous wall of shelving; show one whole isolated bookcase bay alone, leaving out the floor, wall, table and other furniture.",
    "faces": 400000,
    "tris": 40000
   },
@@ -228,13 +229,15 @@
       "#e3d25a"
      ],
      "foliage_height": 0.66,
-     "brightness": 3.2,
-     "sky_brightness": 3.6,
-     "haze": 0.22,
-     "blur_px": 2.5,
+     "brightness": 4.2,
+     "sky_brightness": 4.6,
+     "haze": 0.38,
+     "blur_px": 1.5,
      "parallax": 0.14,
      "seed": 7,
-     "image": "meshes/outside_view.png"
+     "image": "meshes/outside_view.png",
+     "depth_m": 4.0,
+     "view_scale": 2.2
     }
    },
    "tint": [
@@ -386,9 +389,9 @@
    ],
    "yaw_deg": 0,
    "tint": [
-    0.72,
-    0.6,
-    0.5
+    0.8,
+    0.74,
+    0.68
    ]
   },
   {
@@ -408,9 +411,9 @@
    ],
    "yaw_deg": 0,
    "tint": [
-    0.72,
-    0.6,
-    0.5
+    0.8,
+    0.74,
+    0.68
    ]
   },
   {
@@ -430,9 +433,9 @@
    ],
    "yaw_deg": 90,
    "tint": [
-    0.72,
-    0.6,
-    0.5
+    0.8,
+    0.74,
+    0.68
    ]
   },
   {
@@ -452,9 +455,9 @@
    ],
    "yaw_deg": 90,
    "tint": [
-    0.72,
-    0.6,
-    0.5
+    0.8,
+    0.74,
+    0.68
    ]
   },
   {
@@ -474,9 +477,9 @@
    ],
    "yaw_deg": 90,
    "tint": [
-    0.72,
-    0.6,
-    0.5
+    0.8,
+    0.74,
+    0.68
    ]
   },
   {
@@ -496,9 +499,9 @@
    ],
    "yaw_deg": 90,
    "tint": [
-    0.72,
-    0.6,
-    0.5
+    0.8,
+    0.74,
+    0.68
    ]
   },
   {
@@ -518,9 +521,9 @@
    ],
    "yaw_deg": 90,
    "tint": [
-    0.72,
-    0.6,
-    0.5
+    0.8,
+    0.74,
+    0.68
    ]
   },
   {
@@ -540,9 +543,9 @@
    ],
    "yaw_deg": 90,
    "tint": [
-    0.72,
-    0.6,
-    0.5
+    0.8,
+    0.74,
+    0.68
    ]
   },
   {
@@ -562,9 +565,9 @@
    ],
    "yaw_deg": 90,
    "tint": [
-    0.72,
-    0.6,
-    0.5
+    0.8,
+    0.74,
+    0.68
    ]
   },
   {
@@ -584,9 +587,9 @@
    ],
    "yaw_deg": 90,
    "tint": [
-    0.72,
-    0.6,
-    0.5
+    0.8,
+    0.74,
+    0.68
    ]
   },
   {
@@ -606,9 +609,9 @@
    ],
    "yaw_deg": 270,
    "tint": [
-    0.72,
-    0.6,
-    0.5
+    0.8,
+    0.74,
+    0.68
    ]
   },
   {
@@ -628,9 +631,9 @@
    ],
    "yaw_deg": 270,
    "tint": [
-    0.72,
-    0.6,
-    0.5
+    0.8,
+    0.74,
+    0.68
    ]
   },
   {
@@ -650,9 +653,9 @@
    ],
    "yaw_deg": 270,
    "tint": [
-    0.72,
-    0.6,
-    0.5
+    0.8,
+    0.74,
+    0.68
    ]
   },
   {
@@ -672,9 +675,9 @@
    ],
    "yaw_deg": 270,
    "tint": [
-    0.72,
-    0.6,
-    0.5
+    0.8,
+    0.74,
+    0.68
    ]
   },
   {
@@ -694,9 +697,9 @@
    ],
    "yaw_deg": 270,
    "tint": [
-    0.72,
-    0.6,
-    0.5
+    0.8,
+    0.74,
+    0.68
    ]
   },
   {
@@ -716,9 +719,9 @@
    ],
    "yaw_deg": 270,
    "tint": [
-    0.72,
-    0.6,
-    0.5
+    0.8,
+    0.74,
+    0.68
    ]
   },
   {
@@ -738,9 +741,9 @@
    ],
    "yaw_deg": 270,
    "tint": [
-    0.72,
-    0.6,
-    0.5
+    0.8,
+    0.74,
+    0.68
    ]
   },
   {
@@ -760,9 +763,9 @@
    ],
    "yaw_deg": 270,
    "tint": [
-    0.72,
-    0.6,
-    0.5
+    0.8,
+    0.74,
+    0.68
    ]
   }
  ],

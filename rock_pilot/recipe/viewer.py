@@ -3506,7 +3506,7 @@ if (pzFabricMask > 0.001 && uPzFabSheen > 0.001) {
   return Array.isArray(matOrArr) ? matOrArr.map(patchOne) : patchOne(matOrArr);
 }
 function buildOutsideViewTexture(cfg) {
-  const W = 512, H = 1024;
+  const W = cfg.image ? 1024 : 512, H = cfg.image ? 2048 : 1024;
   const rng = makeRng(Number(cfg.seed ?? 7) || 7);
   const toRgb = (hex, fallback) => {
     const c = new THREE.Color(hex || fallback).convertLinearToSRGB();
@@ -3720,10 +3720,16 @@ function applyPieceGlow(holder, glowCfg) {
   const outBrightness = outCfg ? Math.max(0, Number(outCfg.brightness ?? 1.7)) : 1.7;
   const outSkyBrightness = outCfg ? Math.max(0, Number(outCfg.sky_brightness ?? 2.4)) : 2.4;
   const outParallax = outCfg ? Number(outCfg.parallax ?? 0.06) : 0.0;
+  const outViewScale = outCfg ? Math.max(1, Number(outCfg.view_scale ?? 1)) : 1;
   const outBBMin = (localBB && !localBB.isEmpty()) ? new THREE.Vector2(localBB.min.x, localBB.min.y) : new THREE.Vector2(0, 0);
   const outBBSize = (localBB && !localBB.isEmpty())
     ? new THREE.Vector2(Math.max(1e-4, localBB.max.x - localBB.min.x), Math.max(1e-4, localBB.max.y - localBB.min.y))
     : new THREE.Vector2(1, 1);
+  const outHolderScale = new THREE.Vector3(1, 1, 1);
+  if (outCfg) { holder.updateMatrixWorld(true); outHolderScale.setFromMatrixScale(holder.matrixWorld); }
+  const outWorldSize = new THREE.Vector2(outBBSize.x * outHolderScale.x, outBBSize.y * outHolderScale.y);
+  // depth_m: how far behind the glass the outside picture sits (true parallax); legacy 'parallax' is a fraction of the width
+  const outDepth = outCfg ? (outCfg.depth_m != null ? Number(outCfg.depth_m) : outParallax * outWorldSize.x) : 0;
   const uOutBrightShared = { value: outBrightness };
   const uOutSkyBrightShared = { value: outSkyBrightness };
   const uGlowIntShared = { value: intensity };
@@ -3756,7 +3762,9 @@ function applyPieceGlow(holder, glowCfg) {
         shader.uniforms.uOutBBSize = { value: outBBSize };
         shader.uniforms.uOutBrightness = uOutBrightShared;
         shader.uniforms.uOutSkyBrightness = uOutSkyBrightShared;
-        shader.uniforms.uOutParallax = { value: outParallax };
+        shader.uniforms.uOutDepth = { value: outDepth };
+        shader.uniforms.uOutWorldSize = { value: outWorldSize };
+        shader.uniforms.uOutScale = { value: outViewScale };
         shader.uniforms.uOutToHolder = { value: toHolder };
         shader.uniforms.uOutFromHolder = { value: fromHolder };
         shader.vertexShader = shader.vertexShader
@@ -3782,7 +3790,9 @@ uniform vec2 uOutBBMin;
 uniform vec2 uOutBBSize;
 uniform float uOutBrightness;
 uniform float uOutSkyBrightness;
-uniform float uOutParallax;
+uniform float uOutDepth;
+uniform vec2 uOutWorldSize;
+uniform float uOutScale;
 varying vec3 vOutLocalPos;
 varying vec3 vOutWorldPos;
 varying vec3 vOutRightW;
@@ -3799,7 +3809,7 @@ varying vec3 vOutFwdW;`)
     float outVy = dot(outRay, normalize(vOutUpW));
     float outVz = dot(outRay, normalize(vOutFwdW));
     vec2 outUv = (vOutLocalPos.xy - uOutBBMin) / uOutBBSize;
-    outUv += uOutParallax * vec2(outVx, outVy) / max(0.35, abs(outVz));
+    outUv = 0.5 + ((outUv - 0.5) * uOutWorldSize + uOutDepth * vec2(outVx, outVy) / max(0.2, abs(outVz))) / (uOutWorldSize * uOutScale);
     outUv = clamp(outUv, vec2(0.002), vec2(0.998));
     vec3 outSample = texture2D(uOutTex, outUv).rgb;
     float outSky = smoothstep(0.72, 0.94, min(outSample.r, min(outSample.g, outSample.b)));
@@ -3808,7 +3818,7 @@ varying vec3 vOutFwdW;`)
   }
   #include <opaque_fragment>`);
       };
-      mat.customProgramCacheKey = () => (prevKey ? prevKey.call(mat) + '|' : '') + 'glow-outside-v1-' + threshold;
+      mat.customProgramCacheKey = () => (prevKey ? prevKey.call(mat) + '|' : '') + 'glow-outside-v2-' + threshold;
     } else {
       mat.onBeforeCompile = (shader, rdr) => {
         if (prevCompile) prevCompile.call(mat, shader, rdr);
@@ -3876,18 +3886,33 @@ varying vec3 vOutFwdW;`)
         side: THREE.FrontSide,
         fog: false,
       });
+      const bdR3 = new THREE.Vector3(), bdU3 = new THREE.Vector3(), bdN3 = new THREE.Vector3();
+      holder.matrixWorld.extractBasis(bdR3, bdU3, bdN3); bdR3.normalize(); bdU3.normalize(); bdN3.normalize();
       bdMat.onBeforeCompile = (shader) => {
         shader.uniforms.uOutBrightness = uOutBrightShared;
         shader.uniforms.uOutSkyBrightness = uOutSkyBrightShared;
+        shader.uniforms.uOutDepth = { value: outDepth };
+        shader.uniforms.uOutWorldSize = { value: outWorldSize };
+        shader.uniforms.uOutScale = { value: outViewScale };
+        shader.uniforms.uOutR = { value: bdR3 }; shader.uniforms.uOutU = { value: bdU3 }; shader.uniforms.uOutN = { value: bdN3 };
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vOutWorldPos;')
+          .replace('#include <project_vertex>', '#include <project_vertex>\n  vOutWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
         shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', '#include <common>\nuniform float uOutBrightness;\nuniform float uOutSkyBrightness;')
+          .replace('#include <map_fragment>', `{
+  vec3 outRay = normalize(vOutWorldPos - cameraPosition);
+  vec2 outOff = uOutDepth * vec2(dot(outRay, uOutR), dot(outRay, uOutU)) / max(0.2, abs(dot(outRay, uOutN)));
+  vec2 outUv = 0.5 + ((vMapUv - 0.5) * uOutWorldSize + outOff) / (uOutWorldSize * uOutScale);
+  diffuseColor *= texture2D(map, clamp(outUv, vec2(0.002), vec2(0.998)));
+}`)
+          .replace('#include <common>', '#include <common>\nuniform float uOutBrightness;\nuniform float uOutSkyBrightness;\nuniform float uOutDepth;\nuniform vec2 uOutWorldSize;\nuniform float uOutScale;\nuniform vec3 uOutR;\nuniform vec3 uOutU;\nuniform vec3 uOutN;\nvarying vec3 vOutWorldPos;')
           .replace('#include <opaque_fragment>', `{
   float outSky = smoothstep(0.72, 0.94, min(outgoingLight.r, min(outgoingLight.g, outgoingLight.b)));
   outgoingLight *= mix(uOutBrightness, uOutSkyBrightness, outSky);
 }
 #include <opaque_fragment>`);
       };
-      bdMat.customProgramCacheKey = () => 'glow-outside-backdrop-v1';
+      bdMat.customProgramCacheKey = () => 'glow-outside-backdrop-v2';
       bdMat.needsUpdate = true;
     } else {
       const bdCol = Array.isArray(bdObj.color) && bdObj.color.length >= 3 ? bdObj.color : col;
@@ -5933,6 +5958,72 @@ function initLightTweaks() {
     { key: 'lamp_shadow_dir_deg', label: 'Lamp shadow direction', min: -180, max: 180, step: 1, dec: 0, unit: '°' });
   if (woodRoots.length) specs.push({ key: 'wood_grain', label: 'Wood grain', min: 0.0, max: 3.0, step: 0.05, dec: 2 });
   specs.push({ key: 'film_grain', label: 'Film grain', min: 0.0, max: 1.0, step: 0.01, dec: 2 });
+  // Dust in the window light: a soft shaft (stacked additive slices) plus drifting motes, following the light direction
+  const dustFx = { uni: null };
+  if (ROOM && Array.isArray(ROOM.openings) && ROOM.openings.length && Array.isArray(ROOM.z) && aimLight) {
+    const op = ROOM.openings[0];
+    const ow = Number(op.width || 1.5), oh = Number(op.height || 3), oy = Number(op.y || 0);
+    const z0 = Math.min(ROOM.z[0], ROOM.z[1]) + 0.05;
+    const uni = {
+      uDustOrigin: { value: new THREE.Vector3(Number(op.x || 0), oy + oh * 0.5, z0) },
+      uDustDir: { value: new THREE.Vector3(0, -0.5, 0.86) },
+      uDustSize: { value: new THREE.Vector2(ow * 0.86, oh * 0.9) },
+      uDustLen: { value: 7.5 }, uDustAmt: { value: 0 }, uDustTime: U.uTime,
+    };
+    const common = `uniform vec3 uDustOrigin; uniform vec3 uDustDir; uniform vec2 uDustSize; uniform float uDustLen; uniform float uDustTime;
+vec3 dustPos(vec2 uv, float t) { float sp = 1.0 + 0.22 * t; return uDustOrigin + vec3(uv.x * uDustSize.x * sp, uv.y * uDustSize.y * sp, 0.0) + uDustDir * (t * uDustLen); }`;
+    const SL = 36, slicePos = [], sliceIdx = [];
+    for (let i = 0; i < SL; i++) {
+      const t = (i + 0.5) / SL, b = i * 4;
+      slicePos.push(-0.5, -0.5, t, 0.5, -0.5, t, 0.5, 0.5, t, -0.5, 0.5, t);
+      sliceIdx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    }
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.Float32BufferAttribute(slicePos, 3)); sg.setIndex(sliceIdx);
+    const shaft = new THREE.Mesh(sg, new THREE.ShaderMaterial({
+      uniforms: uni, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      vertexShader: common + `
+varying vec2 vUv; varying float vT; varying vec3 vW;
+void main() { vUv = position.xy; vT = position.z; vW = dustPos(position.xy, position.z); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
+      fragmentShader: `uniform float uDustAmt; varying vec2 vUv; varying float vT; varying vec3 vW;
+void main() {
+  if (vW.y < 0.0) discard;
+  vec2 e = smoothstep(vec2(0.5), vec2(0.5 - 0.10 - 0.25 * vT), abs(vUv));
+  float mull = 1.0 - 0.45 * (1.0 - smoothstep(0.0, 0.05 + 0.12 * vT, abs(vUv.x))) ;
+  float a = e.x * e.y * mull * pow(1.0 - vT, 1.3) * smoothstep(0.0, 0.06, vT);
+  gl_FragColor = vec4(vec3(1.0, 0.93, 0.78) * a * uDustAmt * 0.05, 1.0);
+}`,
+    }));
+    shaft.frustumCulled = false; shaft.renderOrder = 6;
+    const NP = 2600, pp = new Float32Array(NP * 3), ps = new Float32Array(NP);
+    let sd = 1234567; const rnd = () => ((sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296);
+    for (let i = 0; i < NP; i++) { pp[i * 3] = rnd() - 0.5; pp[i * 3 + 1] = rnd() - 0.5; pp[i * 3 + 2] = rnd(); ps[i] = rnd(); }
+    const pg = new THREE.BufferGeometry();
+    pg.setAttribute('position', new THREE.BufferAttribute(pp, 3)); pg.setAttribute('aSeed', new THREE.BufferAttribute(ps, 1));
+    const motes = new THREE.Points(pg, new THREE.ShaderMaterial({
+      uniforms: uni, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: common + `
+attribute float aSeed; varying float vA;
+void main() {
+  float ph = aSeed * 6.2831;
+  vec2 uv = position.xy + 0.02 * vec2(sin(uDustTime * 0.11 + ph), cos(uDustTime * 0.09 + ph * 1.7));
+  float t = fract(position.z + uDustTime * 0.004 * (0.4 + aSeed));
+  vec3 w = dustPos(uv, t) + 0.05 * vec3(sin(uDustTime * 0.23 + ph * 3.1), sin(uDustTime * 0.17 + ph * 2.3), cos(uDustTime * 0.19 + ph));
+  vec2 e = smoothstep(vec2(0.5), vec2(0.38), abs(uv));
+  vA = e.x * e.y * pow(1.0 - t, 0.8) * smoothstep(0.0, 0.05, t) * (0.45 + 0.55 * sin(uDustTime * (0.6 + aSeed) + ph * 5.0)) * step(0.02, w.y);
+  vec4 mv = viewMatrix * vec4(w, 1.0);
+  gl_PointSize = clamp((1.2 + 2.2 * aSeed) * 5.0 / max(0.3, -mv.z), 1.0, 7.0);
+  gl_Position = projectionMatrix * mv;
+}`,
+      fragmentShader: `uniform float uDustAmt; varying float vA;
+void main() { float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.1, d) * vA * uDustAmt; gl_FragColor = vec4(vec3(1.0, 0.94, 0.8) * a * 1.4, 1.0); }`,
+    }));
+    motes.frustumCulled = false; motes.renderOrder = 7;
+    scene.add(shaft, motes);
+    dustFx.uni = uni; dustFx.objs = [shaft, motes];
+    defaults.dust = pickNum('dust', 0.0, true);
+    specs.push({ key: 'dust', label: 'Dust in window light', min: 0.0, max: 3.0, step: 0.01, dec: 2 });
+  }
   let insertIdx = 6;
   if (aimLight) {
     const dirMin = Math.min(-70, Math.floor(defaults.window_light_dir_deg - 10));
@@ -6020,6 +6111,12 @@ function initLightTweaks() {
     for (const le of lampEmissives) le.mat.emissiveIntensity = le.base * state.lamp_light;
     for (const sh of shadowLights) sh.light.shadow.intensity = Math.min(1.0, Math.max(0.0, sh.base * state.shadow_strength));
     postTweaks.grain = state.film_grain || 0;
+    if (dustFx.uni) {
+      const dv = state.dust || 0;
+      dustFx.uni.uDustAmt.value = dv; for (const o of dustFx.objs) o.visible = dv > 0.001;
+      const aR = rad(state.window_light_dir_deg ?? initAzDeg), eR = rad(state.window_light_angle_deg ?? initElDeg), cE = Math.cos(eR);
+      dustFx.uni.uDustDir.value.set(Math.sin(aR) * cE, -Math.sin(eR), Math.cos(aR) * cE).normalize();
+    }
     for (const og of outerGlowMats) { const v = state.window_outer_glow || 0; og.mesh.visible = v > 0.001; og.mat.opacity = Math.min(1, v); og.mat.color.setRGB(1.0 * Math.max(1, v), 0.95 * Math.max(1, v), 0.84 * Math.max(1, v)); }
     if (lampShadow.mat) updateLampShadows(state.lamp_shadow_strength, state.lamp_shadow_dir_deg);
     if (woodRoots.length) {
