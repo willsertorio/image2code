@@ -5997,6 +5997,39 @@ function initLightTweaks() {
     { key: 'lamp_shadow_dir_deg', label: 'Lamp shadow direction', min: -180, max: 180, step: 1, dec: 0, unit: '°' });
   if (woodRoots.length) specs.push({ key: 'wood_grain', label: 'Wood grain', min: 0.0, max: 3.0, step: 0.05, dec: 2 });
   specs.push({ key: 'film_grain', label: 'Film grain', min: 0.0, max: 1.0, step: 0.01, dec: 2 });
+  // Glossy floor: view-dependent reflection of the bright window on the tiles (additive, fades with blur)
+  const floorRefl = { mat: null };
+  if (ROOM && Array.isArray(ROOM.openings) && ROOM.openings.length && Array.isArray(ROOM.z) && Array.isArray(ROOM.x)) {
+    const op = ROOM.openings[0], ow = Number(op.width || 1.5), oh = Number(op.height || 3), oy = Number(op.y || 0);
+    const zb = Math.min(ROOM.z[0], ROOM.z[1]), zf = Math.max(ROOM.z[0], ROOM.z[1]);
+    const xa = Math.min(ROOM.x[0], ROOM.x[1]), xb = Math.max(ROOM.x[0], ROOM.x[1]);
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+      uniforms: { uAmt: { value: 0 }, uWin: { value: new THREE.Vector4(Number(op.x || 0), oy + oh / 2, ow / 2, oh / 2) }, uZ: { value: zb } },
+      vertexShader: `varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `uniform float uAmt; uniform vec4 uWin; uniform float uZ; varying vec3 vW;
+float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+void main() {
+  vec3 v = normalize(vW - cameraPosition); vec3 r = vec3(v.x, -v.y, v.z);
+  if (r.z > -0.01) discard;
+  float t = (uZ - vW.z) / r.z; vec3 h = vW + r * t;
+  float blur = 0.10 + 0.05 * t;
+  float mx = 1.0 - smoothstep(uWin.z - blur * 0.5, uWin.z + blur, abs(h.x - uWin.x));
+  float my = 1.0 - smoothstep(uWin.w - blur, uWin.w + blur * 2.5, abs(h.y - uWin.y));
+  float fr = 0.06 + 0.94 * pow(1.0 - clamp(-v.y, 0.0, 1.0), 4.0);
+  float wear = 0.55 + 0.45 * vn(vW.xz * 7.0) * (0.6 + 0.4 * vn(vW.xz * 31.0));
+  gl_FragColor = vec4(vec3(0.80, 0.90, 1.0) * mx * my * fr * wear * uAmt * 3.0, 1.0);
+}`,
+    });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(xb - xa, zf - zb), mat);
+    m.rotation.x = -Math.PI / 2; m.position.set((xa + xb) / 2, 0.003, (zb + zf) / 2); m.renderOrder = 3; m.frustumCulled = false;
+    scene.add(m); floorRefl.mat = mat; floorRefl.mesh = m;
+    defaults.floor_reflection = pickNum('floor_reflection', 0.0, true);
+    specs.push({ key: 'floor_reflection', label: 'Window reflection on floor', min: 0.0, max: 2.0, step: 0.01, dec: 2 });
+  }
   // Dust in the window light: a soft shaft (stacked additive slices) plus drifting motes, following the light direction
   const dustFx = { uni: null };
   if (ROOM && Array.isArray(ROOM.openings) && ROOM.openings.length && Array.isArray(ROOM.z) && aimLight) {
@@ -6150,6 +6183,7 @@ void main() { float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0
     for (const le of lampEmissives) le.mat.emissiveIntensity = le.base * state.lamp_light;
     for (const sh of shadowLights) sh.light.shadow.intensity = Math.min(1.0, Math.max(0.0, sh.base * state.shadow_strength));
     postTweaks.grain = state.film_grain || 0;
+    if (floorRefl.mat) { const fv = state.floor_reflection || 0; floorRefl.mat.uniforms.uAmt.value = fv; floorRefl.mesh.visible = fv > 0.001; }
     if (dustFx.uni) {
       const dv = state.dust || 0;
       dustFx.uni.uDustAmt.value = dv; for (const o of dustFx.objs) o.visible = dv > 0.001;
