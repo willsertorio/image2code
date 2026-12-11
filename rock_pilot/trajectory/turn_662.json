@@ -1,0 +1,37 @@
+{
+ "n": 662,
+ "role": "generator",
+ "stage": "tweak",
+ "piece": "books4",
+ "started_at": "2026-12-11T20:58:19Z",
+ "ended_at": "2026-12-11T20:58:35Z",
+ "seconds": 15.6,
+ "model": "google/gemini-3-pro-image",
+ "prompt": "Photograph, wide 16:9, perfectly straight-on flat orthographic view of ONE single row of old library books standing upright, spines facing the camera, filling the whole frame edge to edge from left to right with no gaps. The books stand on the bottom edge of the frame; the tallest books almost reach the top, shorter ones leave a little dark shadow above them. About 22 to 26 books, varied widths and heights. Old cloth-bound university library volumes with small gilt titles and paper shelf labels near the bottom of the spines; VARIATION: mostly brown and tan leather and cloth with some green. Soft even light, sharp focus, high detail on the cloth texture and lettering. No shelf boards, no bookcase frame, no bookends, no people, nothing else, only book spines.",
+ "attachments": [],
+ "model_reply": "",
+ "usage": {
+  "prompt_tokens": 166,
+  "completion_tokens": 1453,
+  "total_tokens": 1619,
+  "cost": 0.138728,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.138728,
+   "upstream_inference_prompt_cost": 0.000332,
+   "upstream_inference_completions_cost": 0.138396
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 333,
+   "image_tokens": 1120,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.138728
+}

@@ -219,6 +219,14 @@ def _outside_imgs(layout, root):
         if f and f not in out and os.path.exists(os.path.join(root, f)):
             im = Image.open(os.path.join(root, f)).convert("RGB"); im.thumbnail((1024, 1536))
             buf = io.BytesIO(); im.save(buf, "JPEG", quality=88); out[f] = b64(buf.getvalue())
+    sh = layout.get("shelving") or {}
+    for f in sh.get("images") or []:
+        if f not in out and os.path.exists(os.path.join(root, f)):
+            im = Image.open(os.path.join(root, f)).convert("RGB"); im.thumbnail((2048, 4096))
+            buf = io.BytesIO(); im.save(buf, "JPEG", quality=86); out[f] = b64(buf.getvalue())
+    if sh:
+        wf = os.path.join(os.path.dirname(os.path.abspath(__file__)), "textures", sh.get("wood_texture", "wood_dark"), "color.jpg")
+        if os.path.exists(wf): out["__shelving_wood"] = b64(open(wf, "rb").read())
     for ge in (layout.get("room") or {}).get("glazed_entrances") or []:
         f = ge.get("foyer_image")
         if f and f not in out and os.path.exists(os.path.join(root, f)):
@@ -769,6 +777,8 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = (L.exposure ?? 1.0) * LIGHT_EXP;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const SOFT_SHADOWS = !!(L.room && L.room.soft_shadows);
+if (SOFT_SHADOWS) renderer.shadowMap.type = L.room.soft_shadows.type === 'vsm' ? THREE.VSMShadowMap : THREE.PCFShadowMap;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -1059,6 +1069,18 @@ function floorY(x, z) {
   const z0 = ROOM.z[0], z1 = ROOM.z[1];
   const zDir = Math.sign(z1 - z0) || -1;
   return (z - z0) * zDir * (ROOM.floor_rise_per_m || 0);
+}
+// Solid furniture the camera may not enter: [{x0,x1,z0,z1,h}] filled from scene.colliders and scene.shelving
+const camColliders = [];
+function pushOutOfColliders(v, margin = 0.2) {
+  for (const c of camColliders) {
+    if (v.y > c.h + margin) continue;
+    const x0 = c.x0 - margin, x1 = c.x1 + margin, z0 = c.z0 - margin, z1 = c.z1 + margin;
+    if (v.x <= x0 || v.x >= x1 || v.z <= z0 || v.z >= z1) continue;
+    const dl = v.x - x0, dr = x1 - v.x, db = v.z - z0, df = z1 - v.z, m = Math.min(dl, dr, db, df);
+    if (m === dl) v.x = x0; else if (m === dr) v.x = x1; else if (m === db) v.z = z0; else v.z = z1;
+  }
+  return v;
 }
 function clampToRoom(v, margin = 0.25) {
   const b = roomBounds;
@@ -2415,6 +2437,7 @@ if (ROOM) {
         sl.shadow.bias = -0.0005;
         sl.shadow.normalBias = 0.015;
         sl.shadow.radius = 3;
+        if (SOFT_SHADOWS) { sl.shadow.radius = Number(ROOM.soft_shadows.radius ?? 5); sl.shadow.blurSamples = 25; const sm = Number(ROOM.soft_shadows.map ?? 1024); sl.shadow.mapSize.set(sm, sm); if (ROOM.soft_shadows.bias != null) sl.shadow.bias = Number(ROOM.soft_shadows.bias); }
         sl.shadow.camera.near = 0.2;
         sl.shadow.camera.far = dist > 0 ? dist : (Math.hypot(rw, rh, rd) + 4);
         sl.shadow.camera.updateProjectionMatrix();
@@ -3886,15 +3909,17 @@ varying vec3 vOutFwdW;`)
     float outVz = dot(outRay, normalize(vOutFwdW));
     vec2 outUv = (vOutLocalPos.xy - uOutBBMin) / uOutBBSize;
     outUv = 0.5 + ((outUv - 0.5) * uOutWorldSize + uOutDepth * vec2(outVx, outVy) / max(0.2, abs(outVz))) / (uOutWorldSize * uOutScale);
+    float outAbove = smoothstep(1.0, 1.35, outUv.y);
+    outUv = 1.0 - abs(mod(outUv, 2.0) - 1.0);
     outUv = clamp(outUv, vec2(0.002), vec2(0.998));
-    vec3 outSample = texture2D(uOutTex, outUv).rgb;
+    vec3 outSample = mix(texture2D(uOutTex, outUv).rgb, vec3(1.0, 0.99, 0.96), outAbove);
     float outSky = smoothstep(0.72, 0.94, min(outSample.r, min(outSample.g, outSample.b)));
     vec3 outRad = outSample * mix(uOutBrightness, uOutSkyBrightness, outSky);
     outgoingLight = mix(outgoingLight, outRad, glowMask);
   }
   #include <opaque_fragment>`);
       };
-      mat.customProgramCacheKey = () => (prevKey ? prevKey.call(mat) + '|' : '') + 'glow-outside-v2-' + threshold;
+      mat.customProgramCacheKey = () => (prevKey ? prevKey.call(mat) + '|' : '') + 'glow-outside-v3-' + threshold;
     } else {
       mat.onBeforeCompile = (shader, rdr) => {
         if (prevCompile) prevCompile.call(mat, shader, rdr);
@@ -3979,7 +4004,9 @@ varying vec3 vOutFwdW;`)
   vec3 outRay = normalize(vOutWorldPos - cameraPosition);
   vec2 outOff = uOutDepth * vec2(dot(outRay, uOutR), dot(outRay, uOutU)) / max(0.2, abs(dot(outRay, uOutN)));
   vec2 outUv = 0.5 + ((vMapUv - 0.5) * uOutWorldSize + outOff) / (uOutWorldSize * uOutScale);
-  diffuseColor *= texture2D(map, clamp(outUv, vec2(0.002), vec2(0.998)));
+  float outAbove = smoothstep(1.0, 1.35, outUv.y);
+  outUv = 1.0 - abs(mod(outUv, 2.0) - 1.0);
+  diffuseColor.rgb *= mix(texture2D(map, clamp(outUv, vec2(0.002), vec2(0.998))).rgb, vec3(1.0, 0.99, 0.96), outAbove);
 }`)
           .replace('#include <common>', '#include <common>\nuniform float uOutBrightness;\nuniform float uOutSkyBrightness;\nuniform float uOutDepth;\nuniform vec2 uOutWorldSize;\nuniform float uOutScale;\nuniform vec3 uOutR;\nuniform vec3 uOutU;\nuniform vec3 uOutN;\nvarying vec3 vOutWorldPos;')
           .replace('#include <opaque_fragment>', `{
@@ -3988,7 +4015,7 @@ varying vec3 vOutFwdW;`)
 }
 #include <opaque_fragment>`);
       };
-      bdMat.customProgramCacheKey = () => 'glow-outside-backdrop-v2';
+      bdMat.customProgramCacheKey = () => 'glow-outside-backdrop-v3';
       bdMat.needsUpdate = true;
     } else {
       const bdCol = Array.isArray(bdObj.color) && bdObj.color.length >= 3 ? bdObj.color : col;
@@ -5684,7 +5711,7 @@ function updateSceneForCamera() {
   U.uTime.value = clock.getElapsedTime();
   controls.update();
   if (ROOM) {
-    if (!isExplicitPhotoView) clampToRoom(camera.position, 0.2);
+    if (!isExplicitPhotoView) { clampToRoom(camera.position, 0.2); pushOutOfColliders(camera.position, 0.22); }
   } else {
     if (!isExplicitPhotoView) {
       let minY = HAS_SEA ? SEA_Y + 0.5 : -Infinity;
@@ -6163,6 +6190,33 @@ void main() { float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0
     );
   }
 
+  // room.window_light_through: {distance_m}: the daylight comes from outside, through the window opening, as a window-shaped patch
+  let winThrough = null;
+  if (ROOM && ROOM.window_light_through && aimLight && aimLight.isSpotLight && Array.isArray(ROOM.openings) && ROOM.openings.length && Array.isArray(ROOM.z)) {
+    const op = ROOM.openings[0], cfg = ROOM.window_light_through, ow = Number(op.width || 1.5), oh = Number(op.height || 3);
+    const dist = Number(cfg.distance_m ?? 6), pivot = new THREE.Vector3(Number(op.x || 0), Number(op.y || 0) + oh / 2, Math.min(ROOM.z[0], ROOM.z[1]) - Number(cfg.z_offset ?? 0.2));
+    const ext = Math.hypot(ow, oh) * 0.5 * 1.25, coneDeg = THREE.MathUtils.radToDeg(Math.atan(ext / dist));
+    const cv = document.createElement('canvas'); cv.width = cv.height = 512; const cx = cv.getContext('2d');
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const draw = (scale, soft) => {
+      cx.filter = 'none'; cx.fillStyle = '#000'; cx.fillRect(0, 0, 512, 512);
+      const pxm = 256 / ext, w = ow * pxm * scale * 0.9, h = oh * pxm * 0.94, x0 = 256 - w / 2, y0 = 256 - h / 2, r = w / 2;
+      cx.filter = `blur(${(1 + soft * 14).toFixed(1)}px)`; cx.fillStyle = '#fff';
+      for (const flip of (cfg.arch_both ? [0, 1] : [0])) {
+        cx.beginPath(); cx.moveTo(x0, y0 + h); cx.lineTo(x0, y0 + r); cx.arc(256, y0 + r, r, Math.PI, 0); cx.lineTo(x0 + w, y0 + h); cx.closePath(); cx.fill();
+      }
+      cx.fillStyle = '#000'; const mt = Math.max(3, 0.06 * pxm);
+      cx.fillRect(256 - mt / 2, y0, mt, h); cx.fillRect(x0, y0 + r - mt / 2, w, mt); cx.fillRect(x0, y0 + r + (h - r) * 0.5 - mt / 2, w, mt);
+      cx.filter = 'none'; tex.needsUpdate = true;
+    };
+    aimLight.map = tex; aimLight.distance = 0; aimLight.shadow.camera.far = 40;
+    { // the light now sits outside: the room shell (walls, ceiling) must not shadow the whole room
+      const rw = Math.abs(ROOM.x[1] - ROOM.x[0]), rd = Math.abs(ROOM.z[1] - ROOM.z[0]), rhh = Number(ROOM.height_m || 3), bb = new THREE.Box3(), sz = new THREE.Vector3();
+      scene.traverse((o) => { if (!o.isMesh || !o.castShadow || o.isInstancedMesh) return; bb.setFromObject(o).getSize(sz);
+        if ((sz.x > 0.8 * rw && sz.z > 0.8 * rd) || (sz.y > 0.8 * rhh && (sz.x > 0.8 * rw || sz.z > 0.8 * rd))) o.castShadow = false; });
+    }
+    const oldD = aimDist * 0.75; winThrough = { pivot, dist, coneDeg, draw, gain: Math.pow((dist + oldD) / oldD, 2) };
+  }
   const state = { ...defaults };
   const controlsMap = {};
   let lastReflLightKey = null;
@@ -6180,7 +6234,19 @@ void main() { float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0
     for (const a of ambientLights) a.light.intensity = a.base * state.ambient;
     if (scene.environment) scene.environmentIntensity = baseEnvIntensity * state.ambient;
     if (primaryLight) primaryLight.intensity = state.window_daylight;
-    if (aimLight) {
+    if (aimLight && winThrough) {
+      const aR = rad(state.window_light_dir_deg), eR = rad(state.window_light_angle_deg), cE = Math.cos(eR);
+      const dir = new THREE.Vector3(Math.sin(aR) * cE, -Math.sin(eR), Math.cos(aR) * cE).normalize();
+      aimLight.position.copy(winThrough.pivot).addScaledVector(dir, -winThrough.dist);
+      aimLight.target.position.copy(winThrough.pivot).addScaledVector(dir, 6);
+      aimLight.intensity = state.window_daylight * winThrough.gain;
+      aimLight.target.updateMatrixWorld(true); aimLight.updateMatrixWorld(true);
+      if (spotLight) {
+        spotLight.angle = rad(Math.min(60, Math.max(8, winThrough.coneDeg))); spotLight.penumbra = 0.05;
+        winThrough.draw((state.window_light_width_deg ?? 22) / 22, state.window_light_edge_softness ?? 0.3);
+      }
+      if (aimLight.shadow) { if (aimLight.shadow.updateMatrices) aimLight.shadow.updateMatrices(aimLight); aimLight.shadow.camera.near = winThrough.dist + 0.35; aimLight.shadow.camera.far = 40; aimLight.shadow.camera.updateProjectionMatrix(); aimLight.shadow.needsUpdate = true; }
+    } else if (aimLight) {
       aimLight.position.copy(aimPos);
       if (state.window_light_dir_deg === initAzDeg && state.window_light_angle_deg === initElDeg) {
         aimLight.target.position.copy(aimInitTarget);
@@ -6201,7 +6267,7 @@ void main() { float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0
         aimLight.shadow.needsUpdate = true;
       }
     }
-    if (spotLight) {
+    if (spotLight && !winThrough) {
       spotLight.angle = state.window_light_width_deg === initAngleDeg
         ? initAngleRad
         : rad(Math.min(89, Math.max(1, state.window_light_width_deg)));
@@ -6252,6 +6318,7 @@ void main() { float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0
       }
     }
     const reflTex = reflPmremRT ? reflPmremRT.texture : null;
+    if (typeof glassMats !== 'undefined') for (const gm of glassMats) if (reflTex && gm.envMap !== reflTex) { gm.envMap = reflTex; gm.needsUpdate = true; }
     applyReflectionToList(tableReflMats, state.table_reflection, reflTex);
     applyReflectionToList(chairReflMats, state.chair_reflection, reflTex);
     if (loaded) renderFrame();
@@ -6735,6 +6802,47 @@ function tick() {
       sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 0.5; sc.far = R * 4; sc.updateProjectionMatrix();
     }
   }
+// shelving: {rows, wood_color, images:[...], bays:[{pos:[x,z], yaw_deg, width, height, depth, variant}]}
+// Bookcases built from instanced boards plus one high-resolution book texture per bay (made by recipe/bookwall.py)
+if (L.shelving && Array.isArray(L.shelving.bays)) {
+  const sh = L.shelving, rowsN = Math.max(1, sh.rows | 0 || 8), t = 0.035, imgs = D.outside_imgs || {};
+  const loadImg = (b64s) => { const tx = new THREE.TextureLoader().load('data:image/jpeg;base64,' + b64s); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); return tx; };
+  const woodTex = imgs['__shelving_wood'] ? loadImg(imgs['__shelving_wood']) : null;
+  const woodMat = new THREE.MeshStandardMaterial({ color: sh.wood_color || '#6a4528', roughness: 0.62, metalness: 0.0, map: woodTex });
+  const bookMats = (sh.images || []).filter((f) => imgs[f]).map((f) => new THREE.MeshStandardMaterial({ map: loadImg(imgs[f]), roughness: 0.82, metalness: 0.0 }));
+  const parts = [], q = new THREE.Quaternion(), q0 = new THREE.Quaternion(), mB = new THREE.Matrix4(), mL = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
+  const refW = Number(sh.book_image_width_m ?? 1.23);
+  sh.bays.forEach((b, bi) => {
+    const w = Number(b.width), h = Number(b.height), d = Number(b.depth ?? 0.35), yaw = rad(b.yaw_deg || 0);
+    mB.compose(new THREE.Vector3(b.pos[0], Number(b.y ?? 0), b.pos[1]), q.setFromEuler(new THREE.Euler(0, yaw, 0)), one);
+    const box = (sx, sy, sz, x, y, z, dark) => { mL.compose(new THREE.Vector3(x, y, z), q0, new THREE.Vector3(sx, sy, sz)); parts.push({ m: mB.clone().multiply(mL), dark: !!dark }); };
+    box(t, h, d, -(w - t) / 2, h / 2, 0); box(t, h, d, (w - t) / 2, h / 2, 0);
+    box(w - 2 * t, 0.04, d, 0, h - 0.02, 0); box(w - 2 * t, 0.12, d - 0.01, 0, 0.06, 0);
+    box(w - 2 * t, h, 0.01, 0, h / 2, -d / 2 + 0.005, true);
+    const y0 = 0.12, y1 = h - 0.04, pitch = (y1 - y0) / rowsN;
+    for (let i = 1; i < rowsN; i++) box(w - 2 * t, 0.024, d - 0.015, 0, y0 + i * pitch, 0);
+    if (bookMats.length) {
+      const iw = w - 2 * t, g = new THREE.PlaneGeometry(iw, y1 - y0), uv = g.attributes.uv, u0 = ((bi * 0.37) % 1) * Math.max(0, 1 - iw / refW);
+      for (let k = 0; k < uv.count; k++) uv.setX(k, u0 + uv.getX(k) * Math.min(1, iw / refW));
+      const pm = new THREE.Mesh(g, bookMats[(b.variant ?? bi) % bookMats.length]);
+      pm.position.set(0, (y0 + y1) / 2, d / 2 - 0.05); pm.applyMatrix4(mB); pm.receiveShadow = true; scene.add(pm);
+    }
+    const c = Math.abs(Math.cos(yaw)), sn = Math.abs(Math.sin(yaw)), hx = (w * c + d * sn) / 2, hz = (w * sn + d * c) / 2;
+    camColliders.push({ x0: b.pos[0] - hx, x1: b.pos[0] + hx, z0: b.pos[1] - hz, z1: b.pos[1] + hz, h: h + 0.2 });
+  });
+  const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), woodMat, parts.length), cA = new THREE.Color(1, 1, 1), cD = new THREE.Color(0.18, 0.15, 0.13);
+  parts.forEach((pt, i) => { im.setMatrixAt(i, pt.m); im.setColorAt(i, pt.dark ? cD : cA); });
+  im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; scene.add(im);
+}
+if (Array.isArray(L.colliders)) for (const c of L.colliders) camColliders.push({ x0: c.box[0], x1: c.box[1], z0: c.box[2], z1: c.box[3], h: Number(c.h ?? 2) });
+// glass_panes: [{pos:[x,y,z], size:[w,h], yaw_deg, opacity, roughness, metalness}] clear reflective glass (reflects the captured room)
+const glassMats = [];
+if (Array.isArray(L.glass_panes)) for (const gp of L.glass_panes) {
+  const gm = new THREE.MeshPhysicalMaterial({ color: gp.color || '#ffffff', roughness: Number(gp.roughness ?? 0.05), metalness: Number(gp.metalness ?? 0.15),
+    transparent: true, opacity: Number(gp.opacity ?? 0.16), envMapIntensity: Number(gp.reflection ?? 1.6), depthWrite: false, clearcoat: 1.0, clearcoatRoughness: 0.03 });
+  const gmesh = new THREE.Mesh(new THREE.PlaneGeometry(gp.size[0], gp.size[1]), gm);
+  gmesh.position.fromArray(gp.pos); gmesh.rotation.y = rad(gp.yaw_deg || 0); gmesh.renderOrder = 5; scene.add(gmesh); glassMats.push(gm);
+}
 // downlights: {y, radius_m, color, intensity, rings:[{r, n, a0_deg, a1_deg}], center:[x,z]} glowing recessed ceiling spots
 if (L.downlights && Array.isArray(L.downlights.rings)) {
   const dl = L.downlights, pts = [], c = dl.center || [0, 0];
