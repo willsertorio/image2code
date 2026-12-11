@@ -92,13 +92,6 @@
       "desc": "The light brown wooden auditorium exit door with horizontal glass strips and its surrounding frame on the upper-left back wall. Leave out the adjacent glass windows, grey wall panels, and seats.",
       "faces": 400000,
       "tris": 40000
-    },
-    {
-      "name": "lectern",
-      "kind": "building",
-      "desc": "The black metal lectern stand and railing on the lower stage platform at the bottom-right corner of the photo. Leave out the steps, carpet, and seats.",
-      "faces": 400000,
-      "tris": 40000
     }
   ],
   "pieces": [
@@ -109,6 +102,31 @@
       "height_m": 0.88,
       "pos": [0.0, 0.0, 0.0],
       "yaw_deg": 0,
+      "pbr_zones": {
+        "wood": {
+          "texture": "wood_caramel",
+          "color": "#cf945a",
+          "tile_m": 0.45,
+          "roughness_range": [0.46, 0.68],
+          "normal_scale": 0.35,
+          "metalness": 0.02
+        },
+        "fabric": {
+          "texture": "fabric_weave_grey",
+          "color": "#224fb0",
+          "tile_m": 0.14,
+          "roughness_range": [0.88, 0.98],
+          "normal_scale": 0.65,
+          "sheen": 0.12,
+          "metalness": 0.0
+        },
+        "metal": {
+          "y_max_frac": 0.30,
+          "color": "#2c2e34",
+          "roughness": 0.45,
+          "metalness": 0.5
+        }
+      },
       "arc_array": {
         "center": [0.0, 0.0],
         "r0": 4.0,
@@ -131,10 +149,11 @@
       "name": "projector",
       "file": "meshes/projector.glb",
       "kind": "building",
-      "height_m": 1.8,
+      "height_m": 0.62,
       "pos": [-7.8, 4.2, 5.9],
       "y": 4.2,
-      "yaw_deg": 120
+      "yaw_deg": 120,
+      "ceiling_pole": {"radius_m": 0.014, "color": "#e8e8e8", "flange_radius_m": 0.05}
     },
     {
       "name": "door_right",
@@ -144,14 +163,6 @@
       "pos": [-13.76, 1.62, 3.29],
       "y": 1.62,
       "yaw_deg": 103
-    },
-    {
-      "name": "lectern",
-      "file": "meshes/lectern.glb",
-      "kind": "building",
-      "height_m": 0.95,
-      "pos": [-0.2, 0.0, 3.4],
-      "yaw_deg": 45
     }
   ],
   "scatter": [],

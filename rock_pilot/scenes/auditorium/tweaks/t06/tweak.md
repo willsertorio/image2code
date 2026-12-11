@@ -1,0 +1,1 @@
+Projector size. The ceiling projector is far too big. Scale it down so it matches its size in the reference image relative to the seats and ceiling (a normal ceiling-mounted video projector, roughly 0.4 m wide on a thin pole). Keep its position and direction.

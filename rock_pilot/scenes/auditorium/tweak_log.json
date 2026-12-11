@@ -234,5 +234,175 @@
   "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak04.html",
   "seconds": 388.4,
   "cost": 0.8951
+ },
+ {
+  "n": 5,
+  "tweak": "Seat model. Regenerate the seat. Its wood shell is too pale and cream-coloured; in the reference image it is a warmer caramel (honey-brown) wood with visible grain. Its blue upholstery looks like flat plastic; it should read as woven blue fabric. Keep the seat's shape, size and the row layout exactly as they are; only the materials of the seat change.",
+  "started": "2026-12-11T16:17:25Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 122.0,
+    "cost": 0.2313,
+    "turn": 641
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 242.7,
+    "cost": 0.7081,
+    "turn": 483
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 13.5,
+    "cost": 0.064,
+    "turn": 484
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.2,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.6,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 161.5,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak05.html",
+  "seconds": 540.4,
+  "cost": 1.0034
+ },
+ {
+  "n": 6,
+  "tweak": "Projector size. The ceiling projector is far too big. Scale it down so it matches its size in the reference image relative to the seats and ceiling (a normal ceiling-mounted video projector, roughly 0.4 m wide on a thin pole). Keep its position and direction.",
+  "started": "2026-12-11T16:26:26Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 89.0,
+    "cost": 0.1927,
+    "turn": 642
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 34.3,
+    "cost": 0.4065,
+    "turn": 485
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 8.7,
+    "cost": 0.055,
+    "turn": 486
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.5,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 163.7,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak06.html",
+  "seconds": 296.4,
+  "cost": 0.6542
+ },
+ {
+  "n": 7,
+  "tweak": "Remove an object (see the attached screenshot). Remove the black lectern with its black metal railings from the scene entirely. Change nothing else.",
+  "started": "2026-12-11T16:31:22Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 12.7,
+    "cost": 0.055,
+    "turn": 643
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 14.1,
+    "cost": 0.0663,
+    "turn": 487
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.4,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 161.9,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak07.html",
+  "seconds": 189.5,
+  "cost": 0.1213
  }
 ]

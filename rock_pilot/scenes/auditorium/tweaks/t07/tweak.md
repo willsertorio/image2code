@@ -1,0 +1,1 @@
+Remove an object (see the attached screenshot). Remove the black lectern with its black metal railings from the scene entirely. Change nothing else.

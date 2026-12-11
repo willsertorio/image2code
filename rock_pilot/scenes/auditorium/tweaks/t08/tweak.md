@@ -1,0 +1,1 @@
+Floor material. The floor and the seating tiers are a flat grey colour with no texture. Give them a real material using a PBR texture set (colour, normal and roughness maps) that matches the reference image floor: dark grey carpet. Tile it at a realistic scale. Tint the colour map if needed to match the reference grey.

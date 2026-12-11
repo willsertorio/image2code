@@ -445,6 +445,58 @@ def main():
                     total_raw += slot_bytes
                     print(f"  rpbr  {slot}:{set_name:22s} {slot_bytes / 1e6:6.2f} MB")
 
+    piece_pbr = None
+    if not bl_cfg:
+        piece_pbr_names = set()
+        for p in layout.get("pieces", []) or []:
+            pz = p.get("pbr_zones")
+            if isinstance(pz, dict):
+                w_cfg = pz.get("wood") if isinstance(pz.get("wood"), dict) else {}
+                f_cfg = pz.get("fabric") if isinstance(pz.get("fabric"), dict) else {}
+                m_cfg = pz.get("metal") if isinstance(pz.get("metal"), dict) else {}
+                piece_pbr_names.add(w_cfg.get("texture") or "wood_caramel")
+                piece_pbr_names.add(f_cfg.get("texture") or "fabric_weave_grey")
+                if m_cfg.get("texture"):
+                    piece_pbr_names.add(m_cfg["texture"])
+        if piece_pbr_names:
+            tex_root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "textures")
+            piece_pbr = {}
+            for set_name in sorted(piece_pbr_names):
+                set_dir = os.path.join(tex_root, set_name)
+                if not os.path.isdir(set_dir):
+                    print(f"  WARNING: piece PBR texture set missing ({set_name!r})")
+                    continue
+                entry = {}
+                slot_bytes = 0
+                for map_key in ("color", "normal", "roughness"):
+                    mp = os.path.join(set_dir, f"{map_key}.jpg")
+                    if os.path.isfile(mp):
+                        raw_m = open(mp, "rb").read()
+                        entry[map_key] = f"data:image/jpeg;base64,{b64(raw_m)}"
+                        slot_bytes += len(raw_m)
+                        if map_key == "color":
+                            with Image.open(io.BytesIO(raw_m)) as im_c:
+                                rgb_im = im_c.convert("RGB")
+                                if np is not None:
+                                    arr = np.asarray(rgb_im, dtype=np.uint8)
+                                    lut = np.asarray(_SRGB_TO_LIN, dtype=np.float64)
+                                    lin = lut[arr]
+                                    entry["mean_lin"] = [round(float(lin[:, :, c].mean()), 6) for c in range(3)]
+                                else:
+                                    raw_rgb = rgb_im.tobytes()
+                                    lut = _SRGB_TO_LIN
+                                    n_px = max(1, len(raw_rgb) // 3)
+                                    sr = sg = sb = 0.0
+                                    for i in range(0, len(raw_rgb), 3):
+                                        sr += lut[raw_rgb[i]]
+                                        sg += lut[raw_rgb[i + 1]]
+                                        sb += lut[raw_rgb[i + 2]]
+                                    entry["mean_lin"] = [round(sr / n_px, 6), round(sg / n_px, 6), round(sb / n_px, 6)]
+                if entry:
+                    piece_pbr[set_name] = entry
+                    total_raw += slot_bytes
+                    print(f"  ppbr  {set_name:28s} {slot_bytes / 1e6:6.2f} MB")
+
     photo = {"data": "", "w": 3, "h": 2}
     photo_cdf = None
     want_sky_from_photo = isinstance(sky_cfg, dict) and sky_cfg.get("mode") == "fog" and bool(sky_cfg.get("from_photo"))
@@ -508,6 +560,7 @@ def main():
         "room_floor_tex": room_floor_tex,
         "room_wall_tex": room_wall_tex,
         "room_pbr": room_pbr,
+        "piece_pbr": piece_pbr,
         "foliage_mean": foliage_mean,
         "blender_layout": blender_data,
         "photo_cdf": photo_cdf,
@@ -2667,6 +2720,269 @@ function styleMaterialForKind(mat, kind) {
   mat.userData._styledKind = kind;
   return mat;
 }
+
+const piecePbrCache = new Map();
+let _pzFallbacks = null;
+function getPiecePbrFallbacks() {
+  if (!_pzFallbacks) {
+    const mk = (r, g, b) => {
+      const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1, THREE.RGBAFormat);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.colorSpace = THREE.NoColorSpace;
+      t.needsUpdate = true;
+      return t;
+    };
+    _pzFallbacks = { color: mk(255, 255, 255), normal: mk(128, 128, 255), roughness: mk(128, 128, 128) };
+  }
+  return _pzFallbacks;
+}
+function loadPiecePbrSet(setName) {
+  if (!setName || !D.piece_pbr || !D.piece_pbr[setName]) return Promise.resolve(null);
+  if (!piecePbrCache.has(setName)) {
+    piecePbrCache.set(setName, (async () => {
+      const pbr = D.piece_pbr[setName];
+      const loadMap = (src) => new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const t = new THREE.Texture(img);
+          t.colorSpace = THREE.NoColorSpace;
+          t.wrapS = t.wrapT = THREE.RepeatWrapping;
+          t.generateMipmaps = true;
+          t.minFilter = THREE.LinearMipmapLinearFilter;
+          t.magFilter = THREE.LinearFilter;
+          t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+          t.needsUpdate = true;
+          resolve(t);
+        };
+        img.onerror = () => reject(new Error('piece PBR texture load failed: ' + setName));
+        img.src = src;
+      });
+      const [color, normal, roughness] = await Promise.all([
+        pbr.color ? loadMap(pbr.color) : Promise.resolve(null),
+        pbr.normal ? loadMap(pbr.normal) : Promise.resolve(null),
+        pbr.roughness ? loadMap(pbr.roughness) : Promise.resolve(null),
+      ]);
+      return { color, normal, roughness, meanLin: pbr.mean_lin || null };
+    })());
+  }
+  return piecePbrCache.get(setName);
+}
+async function applyPiecePbrZones(matOrArr, pzCfg, mPrim, rawH, scaleM, cacheTag) {
+  if (!matOrArr || !pzCfg || typeof pzCfg !== 'object') return matOrArr;
+  const wCfg = (pzCfg.wood && typeof pzCfg.wood === 'object') ? pzCfg.wood : {};
+  const fCfg = (pzCfg.fabric && typeof pzCfg.fabric === 'object') ? pzCfg.fabric : {};
+  const mCfg = (pzCfg.metal && typeof pzCfg.metal === 'object') ? pzCfg.metal : {};
+
+  const [woodSet, fabSet] = await Promise.all([
+    loadPiecePbrSet(wCfg.texture || 'wood_caramel'),
+    loadPiecePbrSet(fCfg.texture || 'fabric_weave_grey'),
+  ]);
+  const fb = getPiecePbrFallbacks();
+  const mFromLocal = Math.abs(mPrim.determinant()) > 1e-12 ? mPrim.clone().invert() : new THREE.Matrix4();
+
+  const wTarget = new THREE.Color(wCfg.color || wCfg.tint || '#c6864c');
+  const woodTint = new THREE.Vector3(wTarget.r, wTarget.g, wTarget.b);
+  if (woodSet && woodSet.meanLin && (wCfg.color || wCfg.tint || '#c6864c').toLowerCase() !== '#ffffff') {
+    const clampM = (v) => Math.min(4.0, Math.max(0.25, v));
+    woodTint.set(
+      clampM(wTarget.r / Math.max(1e-4, woodSet.meanLin[0])),
+      clampM(wTarget.g / Math.max(1e-4, woodSet.meanLin[1])),
+      clampM(wTarget.b / Math.max(1e-4, woodSet.meanLin[2]))
+    );
+  }
+  const fTarget = new THREE.Color(fCfg.color || fCfg.tint || '#1e4294');
+  const mTarget = new THREE.Color(mCfg.color || '#383b42');
+  const wRRange = Array.isArray(wCfg.roughness_range) && wCfg.roughness_range.length >= 2
+    ? [Number(wCfg.roughness_range[0]), Number(wCfg.roughness_range[1])]
+    : [0.46, 0.68];
+  const fRRange = Array.isArray(fCfg.roughness_range) && fCfg.roughness_range.length >= 2
+    ? [Number(fCfg.roughness_range[0]), Number(fCfg.roughness_range[1])]
+    : [0.88, 0.98];
+
+  const uniforms = {
+    uPzToLocal: { value: mPrim.clone() },
+    uPzFromLocal: { value: mFromLocal },
+    uPzScale: { value: Number(scaleM) || 1.0 },
+    uPzRawH: { value: Math.max(1e-4, Number(rawH) || 1.0) },
+    uPzWoodCol: { value: (woodSet && woodSet.color) || fb.color },
+    uPzWoodNorm: { value: (woodSet && woodSet.normal) || fb.normal },
+    uPzWoodRough: { value: (woodSet && woodSet.roughness) || fb.roughness },
+    uPzWoodTint: { value: woodTint },
+    uPzWoodTile: { value: Math.max(0.02, Number(wCfg.tile_m ?? 0.45)) },
+    uPzWoodRoughRange: { value: new THREE.Vector2(wRRange[0], wRRange[1]) },
+    uPzWoodMetal: { value: Math.min(1, Math.max(0, Number(wCfg.metalness ?? 0.02))) },
+    uPzWoodNormScale: { value: Number(wCfg.normal_scale ?? 0.55) },
+    uPzWoodAo: { value: Math.min(1, Math.max(0, Number(wCfg.ao_strength ?? 0.45))) },
+    uPzFabCol: { value: (fabSet && fabSet.color) || fb.color },
+    uPzFabNorm: { value: (fabSet && fabSet.normal) || fb.normal },
+    uPzFabRough: { value: (fabSet && fabSet.roughness) || fb.roughness },
+    uPzFabColor: { value: new THREE.Vector3(fTarget.r, fTarget.g, fTarget.b) },
+    uPzFabTile: { value: Math.max(0.01, Number(fCfg.tile_m ?? 0.14)) },
+    uPzFabRoughRange: { value: new THREE.Vector2(fRRange[0], fRRange[1]) },
+    uPzFabMetal: { value: Math.min(1, Math.max(0, Number(fCfg.metalness ?? 0.0))) },
+    uPzFabNormScale: { value: Number(fCfg.normal_scale ?? 0.65) },
+    uPzFabSheen: { value: Math.max(0, Number(fCfg.sheen ?? 0.22)) },
+    uPzWeaveContrast: { value: Math.min(0.4, Math.max(0, Number(fCfg.weave_contrast ?? 0.18))) },
+    uPzFabAo: { value: Math.min(1, Math.max(0, Number(fCfg.ao_strength ?? 0.35))) },
+    uPzMetalColor: { value: new THREE.Vector3(mTarget.r, mTarget.g, mTarget.b) },
+    uPzMetalYMax: { value: Math.min(1, Math.max(0, Number(mCfg.y_max_frac ?? 0.30))) },
+    uPzMetalLumaMax: { value: Math.min(1, Math.max(0, Number(mCfg.luma_max ?? 0.38))) },
+    uPzMetalRough: { value: Math.min(1, Math.max(0.05, Number(mCfg.roughness ?? 0.45))) },
+    uPzMetalMetal: { value: Math.min(1, Math.max(0, Number(mCfg.metalness ?? 0.72))) },
+  };
+
+  const patchOne = (srcMat) => {
+    if (!srcMat) return srcMat;
+    const isPbr = !!(srcMat.isMeshStandardMaterial || srcMat.isMeshPhysicalMaterial);
+    const mat = isPbr
+      ? srcMat.clone()
+      : new THREE.MeshStandardMaterial({
+          map: srcMat.map || null,
+          color: srcMat.color ? srcMat.color.clone() : new THREE.Color(1, 1, 1),
+          side: srcMat.side ?? THREE.FrontSide,
+        });
+    const prevCompile = isPbr && srcMat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile ? srcMat.onBeforeCompile : null;
+    const prevKey = isPbr && srcMat.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey ? srcMat.customProgramCacheKey : null;
+    mat.onBeforeCompile = (sh, rdr) => {
+      if (prevCompile) prevCompile.call(mat, sh, rdr);
+      Object.assign(sh.uniforms, uniforms);
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', `#include <common>
+uniform mat4 uPzToLocal;
+uniform mat4 uPzFromLocal;
+uniform float uPzScale;
+uniform float uPzRawH;
+varying vec3 vPzLocalPos;
+varying vec3 vPzLocalNor;
+varying float vPzYNorm;
+varying vec3 vPzAxisXView;
+varying vec3 vPzAxisYView;
+varying vec3 vPzAxisZView;`)
+        .replace('#include <project_vertex>', `#include <project_vertex>
+vec4 pzLoc = uPzToLocal * vec4(position, 1.0);
+vPzLocalPos = pzLoc.xyz * uPzScale;
+vPzYNorm = clamp(pzLoc.y / max(1e-4, uPzRawH), 0.0, 1.0);
+vPzLocalNor = normalize(mat3(uPzToLocal) * objectNormal);
+mat3 pzInstM = mat3(1.0);
+#ifdef USE_INSTANCING
+  pzInstM = mat3(instanceMatrix);
+#endif
+mat3 pzL2V = mat3(modelViewMatrix) * pzInstM * mat3(uPzFromLocal);
+vPzAxisXView = normalize(pzL2V * vec3(1.0, 0.0, 0.0));
+vPzAxisYView = normalize(pzL2V * vec3(0.0, 1.0, 0.0));
+vPzAxisZView = normalize(pzL2V * vec3(0.0, 0.0, 1.0));`);
+
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', `#include <common>
+uniform sampler2D uPzWoodCol;
+uniform sampler2D uPzWoodNorm;
+uniform sampler2D uPzWoodRough;
+uniform vec3 uPzWoodTint;
+uniform float uPzWoodTile;
+uniform vec2 uPzWoodRoughRange;
+uniform float uPzWoodMetal;
+uniform float uPzWoodNormScale;
+uniform float uPzWoodAo;
+uniform sampler2D uPzFabCol;
+uniform sampler2D uPzFabNorm;
+uniform sampler2D uPzFabRough;
+uniform vec3 uPzFabColor;
+uniform float uPzFabTile;
+uniform vec2 uPzFabRoughRange;
+uniform float uPzFabMetal;
+uniform float uPzFabNormScale;
+uniform float uPzFabSheen;
+uniform float uPzWeaveContrast;
+uniform float uPzFabAo;
+uniform vec3 uPzMetalColor;
+uniform float uPzMetalYMax;
+uniform float uPzMetalLumaMax;
+uniform float uPzMetalRough;
+uniform float uPzMetalMetal;
+varying vec3 vPzLocalPos;
+varying vec3 vPzLocalNor;
+varying float vPzYNorm;
+varying vec3 vPzAxisXView;
+varying vec3 vPzAxisYView;
+varying vec3 vPzAxisZView;
+vec3 pzTriColor(sampler2D tex, vec3 p, vec3 w) {
+  return texture2D(tex, p.zy).rgb * w.x + texture2D(tex, p.xz).rgb * w.y + texture2D(tex, p.xy).rgb * w.z;
+}
+float pzTriGray(sampler2D tex, vec3 p, vec3 w) {
+  return texture2D(tex, p.zy).r * w.x + texture2D(tex, p.xz).r * w.y + texture2D(tex, p.xy).r * w.z;
+}
+vec3 pzTriNormalDelta(sampler2D tex, vec3 p, vec3 nL, vec3 w, vec3 axX, vec3 axY, vec3 axZ) {
+  vec2 nx = texture2D(tex, p.zy).xy * 2.0 - 1.0;
+  vec2 ny = texture2D(tex, p.xz).xy * 2.0 - 1.0;
+  vec2 nz = texture2D(tex, p.xy).xy * 2.0 - 1.0;
+  float sx = nL.x >= 0.0 ? 1.0 : -1.0;
+  float sy = nL.y >= 0.0 ? 1.0 : -1.0;
+  float sz = nL.z >= 0.0 ? 1.0 : -1.0;
+  vec3 dx = axZ * (nx.x * sx) + axY * nx.y;
+  vec3 dy = axX * ny.x + axZ * (ny.y * sy);
+  vec3 dz = axX * (nz.x * sz) + axY * nz.y;
+  return dx * w.x + dy * w.y + dz * w.z;
+}`)
+        .replace('#include <map_fragment>', `#include <map_fragment>
+vec3 pzBakedLin = max(diffuseColor.rgb, vec3(0.0));
+vec3 pzBakedSrgb = pow(max(pzBakedLin, vec3(1e-5)), vec3(1.0 / 2.2));
+float pzBakedLuma = dot(pzBakedSrgb, vec3(0.2126, 0.7152, 0.0722));
+float pzBlueDelta = pzBakedSrgb.b - max(pzBakedSrgb.r, pzBakedSrgb.g);
+float pzFabricMask = smoothstep(0.02, 0.10, pzBlueDelta);
+float pzYMask = 1.0 - smoothstep(uPzMetalYMax - 0.06, uPzMetalYMax + 0.02, vPzYNorm);
+float pzDarkMask = 1.0 - smoothstep(uPzMetalLumaMax - 0.10, uPzMetalLumaMax + 0.06, pzBakedLuma);
+float pzMetalMask = pzYMask * pzDarkMask * (1.0 - pzFabricMask);
+float pzWoodMask = clamp(1.0 - pzFabricMask - pzMetalMask, 0.0, 1.0);
+float pzWSum = max(1e-5, pzWoodMask + pzFabricMask + pzMetalMask);
+pzWoodMask /= pzWSum;
+pzFabricMask /= pzWSum;
+pzMetalMask /= pzWSum;
+vec3 pzLocalNor = normalize(vPzLocalNor);
+vec3 pzBlend = pow(abs(pzLocalNor), vec3(4.0));
+pzBlend /= max(1e-5, pzBlend.x + pzBlend.y + pzBlend.z);
+vec3 pzWoodP = vPzLocalPos / uPzWoodTile;
+vec3 pzFabP = vPzLocalPos / uPzFabTile;
+vec3 pzWoodTexSrgb = pzTriColor(uPzWoodCol, pzWoodP, pzBlend);
+vec3 pzWoodTexLin = pow(max(pzWoodTexSrgb, vec3(1e-5)), vec3(2.2));
+float pzWoodAo = mix(1.0, clamp(pzBakedLuma / 0.68, 0.75, 1.08), uPzWoodAo);
+vec3 pzWoodRgb = pzWoodTexLin * uPzWoodTint * pzWoodAo;
+vec3 pzFabTexSrgb = pzTriColor(uPzFabCol, pzFabP, pzBlend);
+float pzFabTexLuma = dot(pzFabTexSrgb, vec3(0.2126, 0.7152, 0.0722));
+float pzWeave = 1.0 + clamp((pzFabTexLuma - 0.52) * 1.4, -uPzWeaveContrast, uPzWeaveContrast);
+float pzFabAo = mix(1.0, clamp(pzBakedLuma / 0.28, 0.78, 1.10), uPzFabAo);
+vec3 pzFabRgb = uPzFabColor * pzWeave * pzFabAo;
+vec3 pzMetRgb = uPzMetalColor * clamp(pzBakedLuma / 0.30, 0.72, 1.10);
+diffuseColor.rgb = pzWoodRgb * pzWoodMask + pzFabRgb * pzFabricMask + pzMetRgb * pzMetalMask;`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+float pzWoodR = mix(uPzWoodRoughRange.x, uPzWoodRoughRange.y, pzTriGray(uPzWoodRough, pzWoodP, pzBlend));
+float pzFabR = mix(uPzFabRoughRange.x, uPzFabRoughRange.y, pzTriGray(uPzFabRough, pzFabP, pzBlend));
+roughnessFactor = clamp(pzWoodR * pzWoodMask + pzFabR * pzFabricMask + uPzMetalRough * pzMetalMask, 0.04, 1.0);`)
+        .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+metalnessFactor = clamp(uPzWoodMetal * pzWoodMask + uPzFabMetal * pzFabricMask + uPzMetalMetal * pzMetalMask, 0.0, 1.0);`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+vec3 pzAxX = normalize(vPzAxisXView);
+vec3 pzAxY = normalize(vPzAxisYView);
+vec3 pzAxZ = normalize(vPzAxisZView);
+vec3 pzDeltaW = pzTriNormalDelta(uPzWoodNorm, pzWoodP, pzLocalNor, pzBlend, pzAxX, pzAxY, pzAxZ) * uPzWoodNormScale;
+vec3 pzDeltaF = pzTriNormalDelta(uPzFabNorm, pzFabP, pzLocalNor, pzBlend, pzAxX, pzAxY, pzAxZ) * uPzFabNormScale;
+vec3 pzDelta = pzDeltaW * pzWoodMask + pzDeltaF * pzFabricMask;
+pzDelta -= normal * dot(normal, pzDelta);
+normal = normalize(normal + pzDelta);`)
+        .replace('#include <opaque_fragment>', `
+if (pzFabricMask > 0.001 && uPzFabSheen > 0.001) {
+  float pzNdotV = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
+  float pzFresnel = pow(1.0 - pzNdotV, 3.0);
+  vec3 pzSheenTint = mix(uPzFabColor, vec3(0.55, 0.68, 0.95), 0.35);
+  outgoingLight += pzSheenTint * (pzFresnel * uPzFabSheen * pzFabricMask);
+}
+#include <opaque_fragment>`);
+    };
+    mat.customProgramCacheKey = () => (prevKey ? prevKey.call(mat) + '|' : '') + 'piece-pbr-zones-v1-' + (cacheTag || 'p');
+    mat.needsUpdate = true;
+    return mat;
+  };
+  return Array.isArray(matOrArr) ? matOrArr.map(patchOne) : patchOne(matOrArr);
+}
 function buildOutsideViewTexture(cfg) {
   const W = 512, H = 1024;
   const rng = makeRng(Number(cfg.seed ?? 7) || 7);
@@ -3506,13 +3822,16 @@ async function addArcArrayPiece(p, fileToUse) {
     const seatGroup = new THREE.Group();
     for (const prim of prims) {
       if (!prim.geometry.attributes.normal) prim.geometry.computeVertexNormals();
+      const mPrim = mCenter.clone().multiply(prim.matrixWorld);
       let mat = prim.material;
       if (kind === 'rock' || kind === 'building') {
         mat = Array.isArray(mat) ? mat.map((m) => styleMaterialForKind(m, kind)) : (mat ? styleMaterialForKind(mat, kind) : mat);
       }
+      if (p.pbr_zones) {
+        mat = await applyPiecePbrZones(mat, p.pbr_zones, mPrim, rawH, sy, p.name || 'arc');
+      }
       const im = new THREE.InstancedMesh(prim.geometry, mat, instances.length);
       im.castShadow = true; im.receiveShadow = true;
-      const mPrim = mCenter.clone().multiply(prim.matrixWorld);
       for (let j = 0; j < instances.length; j++) {
         const it = instances[j];
         vP.set(it.x, it.y, it.z); qY.setFromAxisAngle(_up, it.yaw);
@@ -3577,6 +3896,11 @@ async function addPiece(p, fileToUse, privateGeo = false) {
   const g = cloneGLB(await loadGLB(fileToUse || p.file), privateGeo);
   g.updateMatrixWorld(true);
   const bb = new THREE.Box3().setFromObject(g), c = bb.getCenter(new THREE.Vector3()), rawH = Math.max(1e-4, bb.max.y - bb.min.y);
+  const mCenter = new THREE.Matrix4().makeTranslation(-c.x, -bb.min.y, -c.z);
+  const primMatrixMap = p.pbr_zones ? new Map() : null;
+  if (primMatrixMap) {
+    g.traverse((o) => { if (o.isMesh) primMatrixMap.set(o, mCenter.clone().multiply(o.matrixWorld)); });
+  }
   g.position.sub(new THREE.Vector3(c.x, bb.min.y, c.z));
   const holder = new THREE.Group(); holder.name = p.name; holder.add(g);
   if ((kind === 'building' || kind === 'person') && p.height_m != null) holder.scale.setScalar(p.height_m / rawH);
@@ -3646,8 +3970,52 @@ async function addPiece(p, fileToUse, privateGeo = false) {
       }
     }
   });
+  if (p.pbr_zones && primMatrixMap) {
+    const pbrMeshes = [];
+    holder.traverse((o) => { if (o.isMesh && o.material && primMatrixMap.has(o)) pbrMeshes.push(o); });
+    for (const o of pbrMeshes) {
+      o.material = await applyPiecePbrZones(o.material, p.pbr_zones, primMatrixMap.get(o), rawH, holder.scale.y, p.name || 'piece');
+    }
+  }
   if (p.glow) applyPieceGlow(holder, p.glow);
   scene.add(holder); holder.updateMatrixWorld(true);
+  if (ROOM && p.ceiling_pole) {
+    const cpCfg = (typeof p.ceiling_pole === 'object' && p.ceiling_pole !== null) ? p.ceiling_pole : {};
+    const poleR = Math.max(0.002, Number(cpCfg.radius_m ?? 0.014));
+    const poleColor = cpCfg.color || '#e8e8e8';
+    const flangeR = Math.max(poleR, Number(cpCfg.flange_radius_m ?? 0.05));
+    const ceilY = roomBounds ? roomBounds.h : (ROOM.height_m || 9);
+    const pbb = new THREE.Box3().setFromObject(holder);
+    if (!pbb.isEmpty() && pbb.max.y < ceilY) {
+      const yCut = pbb.max.y - 0.10 * Math.max(1e-4, pbb.max.y - pbb.min.y);
+      const vTmp = new THREE.Vector3();
+      let sx = 0, sz = 0, cnt = 0;
+      holder.traverse((o) => {
+        if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+        const pAttr = o.geometry.attributes.position, mw = o.matrixWorld;
+        for (let i = 0; i < pAttr.count; i++) {
+          vTmp.fromBufferAttribute(pAttr, i).applyMatrix4(mw);
+          if (vTmp.y >= yCut) { sx += vTmp.x; sz += vTmp.z; cnt++; }
+        }
+      });
+      const poleX = cnt > 0 ? sx / cnt : holder.position.x;
+      const poleZ = cnt > 0 ? sz / cnt : holder.position.z;
+      const yStart = pbb.max.y - 0.04;
+      const poleH = ceilY - yStart;
+      if (poleH > 0.001) {
+        const poleMat = new THREE.MeshStandardMaterial({ color: poleColor, roughness: 0.35, metalness: 0.25 });
+        const poleMesh = new THREE.Mesh(new THREE.CylinderGeometry(poleR, poleR, poleH, 16), poleMat);
+        poleMesh.position.set(poleX, yStart + poleH * 0.5, poleZ);
+        poleMesh.castShadow = true;
+        poleMesh.receiveShadow = true;
+        const flangeMesh = new THREE.Mesh(new THREE.CylinderGeometry(flangeR, flangeR, 0.02, 24), poleMat);
+        flangeMesh.position.set(poleX, ceilY - 0.01, poleZ);
+        flangeMesh.castShadow = true;
+        flangeMesh.receiveShadow = true;
+        scene.add(poleMesh, flangeMesh);
+      }
+    }
+  }
   if (!ROOM && privateGeo && kind === 'rock' && (p.to_sea === true || (p.to_sea !== false && HAS_SEA))) groundPiece(holder, p.sea_depth ?? 2.5);
   if (!ROOM && kind === 'building') {
     if (p.on_piece) seatHost(pieces[p.on_piece], holder, holder.position.y, p.seat_piece !== false);
