@@ -1310,5 +1310,19 @@
    "roughness": 0.9,
    "cast_shadow": false
   }
+ ],
+ "under_shade": [
+  {
+   "match": "table",
+   "below_y": 0.7,
+   "soft": 0.05,
+   "factor": 0.4
+  },
+  {
+   "match": "chair",
+   "below_y": 0.47,
+   "soft": 0.08,
+   "factor": 0.55
+  }
  ]
 }

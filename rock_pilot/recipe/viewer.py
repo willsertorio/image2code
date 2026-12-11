@@ -851,6 +851,38 @@ function registerWoodGrain(root, fine = false) {
     }
   });
 }
+// under_shade: [{match, below_y, soft, factor}] darkens the part of matching pieces below a world height
+// (stands in for the ambient light that a table top or seat blocks from reaching legs and aprons)
+function applyUnderShade(root, name) {
+  const rules = Array.isArray(L.under_shade) ? L.under_shade : [];
+  const rule = rules.find((r) => r && r.match && new RegExp(r.match, 'i').test(name || ''));
+  if (!rule) return;
+  const y = Number(rule.below_y ?? 0.7), soft = Math.max(0.005, Number(rule.soft ?? 0.05)), f = Number(rule.factor ?? 0.5);
+  const seen = new Set();
+  root.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    const list = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of list) {
+      if (!m || seen.has(m) || m.userData.underShade || !(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial)) continue;
+      seen.add(m); m.userData.underShade = true;
+      const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : null;
+      m.onBeforeCompile = (shader, r) => {
+        if (prev) prev(shader, r);
+        shader.vertexShader = 'varying float vUsY;\n' + shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+          { vec4 usP = vec4(transformed, 1.0);
+          #ifdef USE_INSTANCING
+            usP = instanceMatrix * usP;
+          #endif
+            vUsY = (modelMatrix * usP).y; }`);
+        shader.fragmentShader = 'varying float vUsY;\n' + shader.fragmentShader.replace('#include <opaque_fragment>',
+          `outgoingLight *= mix(${f.toFixed(3)}, 1.0, smoothstep(${(y - soft).toFixed(3)}, ${y.toFixed(3)}, vUsY));
+          #include <opaque_fragment>`);
+      };
+      m.customProgramCacheKey = () => (prevKey ? prevKey() : '') + `|undershade-${y}-${soft}-${f}`;
+      m.needsUpdate = true;
+    }
+  });
+}
 let primaryLight = null, primaryLightBase = 0, baseEnvIntensity = null;
 let reflCubeRT = null, reflCubeCam = null, reflPmremGen = null, reflPmremRT = null;
 const sceneBox = new THREE.Box3();
@@ -4640,6 +4672,7 @@ async function addPiece(p, fileToUse, privateGeo = false) {
   if (isChairPiece) registerReflMaterials(holder, chairReflMats);
   if (WOOD_RE.test(p.name || '') || WOOD_RE.test(p.file || '')) registerWoodGrain(holder, /bookcase|shelf|shelves/i.test((p.name || '') + (p.file || '')));
   if (/lamp/i.test(p.name || '')) lampHolders.push(holder);
+  applyUnderShade(holder, (p.name || '') + ' ' + (p.file || ''));
   if (ROOM && p.ceiling_pole) {
     const cpCfg = (typeof p.ceiling_pole === 'object' && p.ceiling_pole !== null) ? p.ceiling_pole : {};
     const poleR = Math.max(0.002, Number(cpCfg.radius_m ?? 0.014));
@@ -5070,6 +5103,7 @@ async function addScatter(S) {
       im.instanceMatrix.needsUpdate = true;
       if (isTop) { im.visible = false; staticTopSlabMeshes.push(im); }
       if (/table/i.test(glbFile || '')) { tableReflObjs.push(im); registerReflMaterials(im, tableReflMats); }
+      applyUnderShade(im, glbFile || '');
       if (/chair/i.test(glbFile || '')) registerReflMaterials(im, chairReflMats);
       if (WOOD_RE.test(glbFile || '')) registerWoodGrain(im);
       scene.add(im);
@@ -5131,6 +5165,7 @@ async function addScatter(S) {
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
       if (isTop) { im.visible = false; staticTopSlabMeshes.push(im); }
       if (/table/i.test(glbFile || '')) { tableReflObjs.push(im); registerReflMaterials(im, tableReflMats); }
+      applyUnderShade(im, glbFile || '');
       if (/chair/i.test(glbFile || '')) registerReflMaterials(im, chairReflMats);
       if (WOOD_RE.test(glbFile || '')) registerWoodGrain(im);
       scene.add(im);
