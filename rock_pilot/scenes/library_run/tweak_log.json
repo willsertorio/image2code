@@ -902,5 +902,64 @@
   "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak17.html",
   "seconds": 556.8,
   "cost": 1.3608
+ },
+ {
+  "n": 18,
+  "tweak": "Window recess (see the attached crop of the reference window). In the reference the window is not flush with the wall: it sits inside a deep opening (\"hole\") in the thick back wall. You can see the plaster reveals (the inner sides of the opening) on the left, right and top, and a deep plaster sill at the bottom, with the wooden window frame set back at the far end of the opening. Build that: cut an opening in the back wall the size of the window, give it plaster reveals and a sill about 0.3 to 0.4 m deep, and place the window model at the back of the opening, not on the wall surface. The outside view and glow stay behind the glass. Daylight still enters through the window. Keep everything else unchanged.",
+  "started": "2026-12-11T17:52:27Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 91.0,
+    "cost": 0.2056,
+    "turn": 652
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 211.2,
+    "cost": 0.754,
+    "turn": 500
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 13.6,
+    "cost": 0.0799,
+    "turn": 501
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.2,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.5,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 70.0,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak18.html",
+  "seconds": 386.4,
+  "cost": 1.0395
  }
 ]

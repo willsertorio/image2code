@@ -55,6 +55,16 @@
     "ceiling_roughness": 0.97,
     "ambient": 0.30,
     "floor_rise_per_m": 0.0,
+    "openings": [
+      {
+        "wall": "back",
+        "x": 0.0,
+        "y": 1.06,
+        "width": 1.48,
+        "height": 3.00,
+        "depth": 0.36
+      }
+    ],
     "lights": [
       {
         "type": "spot",
@@ -139,10 +149,10 @@
       "name": "window_back",
       "file": "meshes/window.glb",
       "kind": "building",
-      "height_m": 2.95,
-      "size_m": [1.42, 2.95, null],
-      "pos": [0.0, 0.0, -8.08],
-      "y": 1.07,
+      "height_m": 3.02,
+      "size_m": [1.50, 3.02, null],
+      "pos": [0.0, 0.0, -8.56],
+      "y": 1.05,
       "yaw_deg": 0,
       "glow": {
         "color": [1.0, 0.97, 0.88],

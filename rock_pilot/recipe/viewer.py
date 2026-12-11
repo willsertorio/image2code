@@ -933,7 +933,7 @@ if (GRADE_ON) ensurePostPass();
 
 // ---------- room vs outdoors ----------
 const MAX_WALL_BOXES = 32;
-let roomBounds = null, roomFloorMatRef = null, roomWallMatRef = null, roomCeilMatRef = null, roomWallAoUniforms = null;
+let roomBounds = null, roomFloorMatRef = null, roomWallMatRef = null, roomCeilMatRef = null, roomRevealMatRef = null, roomWallAoUniforms = null;
 const glazedWoodMats = [];
 function floorY(x, z) {
   if (!ROOM) return 0;
@@ -1052,9 +1052,9 @@ if (ROOM) {
   const wallRough = ROOM.wall_roughness != null ? Math.min(1, Math.max(0.1, Number(ROOM.wall_roughness))) : 0.96;
   const ceilRough = ROOM.ceiling_roughness != null ? Math.min(1, Math.max(0.1, Number(ROOM.ceiling_roughness))) : wallRough;
 
-  let wallMat, ceilMat;
+  let wallMat, ceilMat, plasterTex = null;
   if (usePlaster) {
-    const plasterTex = buildPlasterTextures(wallMottle, wallRough, ceilRough);
+    plasterTex = buildPlasterTextures(wallMottle, wallRough, ceilRough);
     wallMat = new THREE.MeshStandardMaterial({
       color: ROOM.walls || '#1b1c20',
       map: plasterTex.colorTex,
@@ -1893,36 +1893,196 @@ if (ROOM) {
     ceilMesh.receiveShadow = true;
     scene.add(ceilMesh);
 
-    const backGeo = new THREE.PlaneGeometry(rw, wallH);
-    scaleWallUVs(backGeo, rw, wallH, 0.0, 0.0);
-    const backWall = new THREE.Mesh(backGeo, wallMat);
-    backWall.position.set(rcx, wallMidY, rz0);
-    backWall.receiveShadow = true;
-    scene.add(backWall);
+    const rawOpenings = Array.isArray(ROOM.openings) ? ROOM.openings : [];
+    const openingsByWall = { back: [], front: [], left: [], right: [] };
+    for (const op of rawOpenings) {
+      if (!op || typeof op !== 'object') continue;
+      const wName = String(op.wall || '').toLowerCase();
+      if (!openingsByWall[wName]) continue;
+      const ow = Number(op.width), oh = Number(op.height);
+      if (!(ow > 1e-4) || !(oh > 1e-4)) continue;
+      const isZ = (wName === 'back' || wName === 'front');
+      const spanMin = isZ ? rx0 : rz0, spanMax = isZ ? rx1 : rz1;
+      const cCoord = isZ ? Number(op.x ?? 0) : Number(op.z ?? op.x ?? 0);
+      const oy = Number(op.y ?? 0);
+      const a0 = Math.max(spanMin, cCoord - 0.5 * ow), a1 = Math.min(spanMax, cCoord + 0.5 * ow);
+      const b0 = Math.max(minFloorY, oy), b1 = Math.min(rh, oy + oh);
+      if (a1 - a0 <= 1e-4 || b1 - b0 <= 1e-4) continue;
+      const depth = Math.max(0.05, Number(op.depth ?? 0.35));
+      openingsByWall[wName].push({ a0, a1, b0, b1, depth });
+    }
 
-    const frontGeo = new THREE.PlaneGeometry(rw, wallH);
-    scaleWallUVs(frontGeo, rw, wallH, 0.41, 0.19);
-    const frontWall = new THREE.Mesh(frontGeo, wallMat);
-    frontWall.rotation.y = Math.PI;
-    frontWall.position.set(rcx, wallMidY, rz1);
-    frontWall.receiveShadow = true;
-    scene.add(frontWall);
+    const hasAnyOpening = Object.values(openingsByWall).some((arr) => arr.length > 0);
+    let revealMat = null;
+    if (hasAnyOpening) {
+      const uRevealBounce = { value: 0.75 };
+      revealMat = new THREE.MeshStandardMaterial({
+        color: ROOM.walls || '#1b1c20',
+        map: plasterTex ? plasterTex.colorTex : null,
+        bumpMap: plasterTex ? plasterTex.bumpTex : null,
+        bumpScale: plasterTex ? wallBump : 0,
+        roughnessMap: plasterTex ? plasterTex.roughTex : null,
+        roughness: plasterTex ? 1.0 : wallRough,
+        metalness: wallMat.metalness,
+        envMapIntensity: 0.45,
+      });
+      revealMat.customProgramCacheKey = () => 'room-opening-reveal-v1';
+      revealMat.onBeforeCompile = (sh) => {
+        sh.uniforms.uRevealBounce = uRevealBounce;
+        sh.uniforms.uWallMottle = { value: wallMottle };
+        sh.vertexShader = sh.vertexShader
+          .replace('#include <common>', '#include <common>\nattribute float aRevealDepth;\nvarying float vRevealDepth;\nvarying vec3 vWallWorldPos;\nvarying vec3 vWallWorldNormal;')
+          .replace('#include <project_vertex>', '#include <project_vertex>\nvRevealDepth = aRevealDepth;\nvWallWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWallWorldNormal = normalize(mat3(modelMatrix) * objectNormal);');
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>', `#include <common>
+            uniform float uRevealBounce;
+            uniform float uWallMottle;
+            varying float vRevealDepth;
+            varying vec3 vWallWorldPos;
+            varying vec3 vWallWorldNormal;
+            float wHash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+            float wNoise(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+              return mix(mix(wHash(i), wHash(i + vec2(1.0, 0.0)), u.x), mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), u.x), u.y); }`)
+          .replace('#include <map_fragment>', `#include <map_fragment>
+            vec3 wp = vWallWorldPos;
+            vec3 wn = normalize(vWallWorldNormal);
+            vec2 macroUv = abs(wn.y) > 0.5 ? wp.xz : (abs(wn.x) > 0.5 ? wp.zy : wp.xy);
+            float macroN = (wNoise(macroUv * 0.35 + 3.1) - 0.5) * 0.65 + (wNoise(macroUv * 0.85 + 11.7) - 0.5) * 0.35;
+            diffuseColor.rgb *= (1.0 + uWallMottle * 0.45 * macroN);`)
+          .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+            float revGrad = 0.18 + 0.82 * smoothstep(0.0, 1.0, clamp(vRevealDepth, 0.0, 1.0));
+            totalEmissiveRadiance += diffuseColor.rgb * uRevealBounce * revGrad;`);
+      };
+      revealMat.needsUpdate = true;
+      roomRevealMatRef = revealMat;
+      glowControls.push({ kind: 'emissive', uInt: uRevealBounce, baseInt: 0.75 });
+    }
 
-    const leftGeo = new THREE.PlaneGeometry(rd, wallH);
-    scaleWallUVs(leftGeo, rd, wallH, 0.29, 0.07);
-    const leftWall = new THREE.Mesh(leftGeo, wallMat);
-    leftWall.rotation.y = Math.PI / 2;
-    leftWall.position.set(rx0, wallMidY, rcz);
-    leftWall.receiveShadow = true;
-    scene.add(leftWall);
+    const uvDiv = wallPanelsCfg ? 1.0 : wallTileM;
+    const addRevealQuad = (p0, p1, p2, p3, nx, ny, nz, uvs, depths) => {
+      const e1x = p1[0] - p0[0], e1y = p1[1] - p0[1], e1z = p1[2] - p0[2];
+      const e2x = p2[0] - p0[0], e2y = p2[1] - p0[1], e2z = p2[2] - p0[2];
+      const cx = e1y * e2z - e1z * e2y, cy = e1z * e2x - e1x * e2z, cz = e1x * e2y - e1y * e2x;
+      const flip = (cx * nx + cy * ny + cz * nz) < 0;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute([
+        p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2],
+      ], 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute([
+        nx, ny, nz, nx, ny, nz, nx, ny, nz, nx, ny, nz,
+      ], 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute([
+        uvs[0][0], uvs[0][1], uvs[1][0], uvs[1][1], uvs[2][0], uvs[2][1], uvs[3][0], uvs[3][1],
+      ], 2));
+      geo.setAttribute('aRevealDepth', new THREE.Float32BufferAttribute(depths, 1));
+      geo.setIndex(flip ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]);
+      const mesh = new THREE.Mesh(geo, revealMat);
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+    };
 
-    const rightGeo = new THREE.PlaneGeometry(rd, wallH);
-    scaleWallUVs(rightGeo, rd, wallH, 0.63, 0.31);
-    const rightWall = new THREE.Mesh(rightGeo, wallMat);
-    rightWall.rotation.y = -Math.PI / 2;
-    rightWall.position.set(rx1, wallMidY, rcz);
-    rightWall.receiveShadow = true;
-    scene.add(rightWall);
+    const buildRectWall = (wName, spanMin, spanMax, fixedCoord, rotY, isZWall, inSign, uOff, vOff) => {
+      const ops = openingsByWall[wName];
+      const spanLen = spanMax - spanMin;
+      const addPanel = (a0, a1, b0, b1) => {
+        const pw = a1 - a0, ph = b1 - b0;
+        if (pw <= 1e-4 || ph <= 1e-4) return;
+        const geo = new THREE.PlaneGeometry(pw, ph);
+        const uv = geo.attributes.uv;
+        const uBase = wallPanelsCfg ? 0 : uOff;
+        const vBase = wallPanelsCfg ? 0 : vOff;
+        const flipU = (wName === 'front' || wName === 'left');
+        const u0 = (flipU ? (spanMax - a1) : (a0 - spanMin)) / uvDiv + uBase;
+        const u1 = (flipU ? (spanMax - a0) : (a1 - spanMin)) / uvDiv + uBase;
+        const v0 = (b0 - minFloorY) / uvDiv + vBase;
+        const v1 = (b1 - minFloorY) / uvDiv + vBase;
+        for (let i = 0; i < uv.count; i++) {
+          uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
+        }
+        uv.needsUpdate = true;
+        const mesh = new THREE.Mesh(geo, wallMat);
+        mesh.rotation.y = rotY;
+        const aMid = 0.5 * (a0 + a1), bMid = 0.5 * (b0 + b1);
+        if (isZWall) mesh.position.set(aMid, bMid, fixedCoord);
+        else mesh.position.set(fixedCoord, bMid, aMid);
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        scene.add(mesh);
+      };
+
+      if (!ops.length) {
+        const geo = new THREE.PlaneGeometry(spanLen, wallH);
+        scaleWallUVs(geo, spanLen, wallH, uOff, vOff);
+        const mesh = new THREE.Mesh(geo, wallMat);
+        mesh.rotation.y = rotY;
+        if (isZWall) mesh.position.set(0.5 * (spanMin + spanMax), wallMidY, fixedCoord);
+        else mesh.position.set(fixedCoord, wallMidY, 0.5 * (spanMin + spanMax));
+        mesh.receiveShadow = true;
+        scene.add(mesh);
+        return;
+      }
+
+      if (ops.length === 1) {
+        const op = ops[0];
+        addPanel(spanMin, op.a0, minFloorY, rh);
+        addPanel(op.a1, spanMax, minFloorY, rh);
+        addPanel(op.a0, op.a1, minFloorY, op.b0);
+        addPanel(op.a0, op.a1, op.b1, rh);
+      } else {
+        const aCuts = [spanMin, spanMax], bCuts = [minFloorY, rh];
+        for (const op of ops) { aCuts.push(op.a0, op.a1); bCuts.push(op.b0, op.b1); }
+        aCuts.sort((a, b) => a - b); bCuts.sort((a, b) => a - b);
+        const uniq = (arr) => arr.filter((v, i) => i === 0 || v - arr[i - 1] > 1e-4);
+        const ua = uniq(aCuts), ub = uniq(bCuts);
+        for (let i = 0; i < ua.length - 1; i++) {
+          const a0 = ua[i], a1 = ua[i + 1], am = 0.5 * (a0 + a1);
+          for (let j = 0; j < ub.length - 1; j++) {
+            const b0 = ub[j], b1 = ub[j + 1], bm = 0.5 * (b0 + b1);
+            if (ops.some((op) => am > op.a0 && am < op.a1 && bm > op.b0 && bm < op.b1)) continue;
+            addPanel(a0, a1, b0, b1);
+          }
+        }
+      }
+
+      const outSign = -inSign;
+      for (const op of ops) {
+        const extDepth = op.depth + 0.15;
+        const cIn = fixedCoord, cOut = fixedCoord + outSign * extDepth;
+        const dFar = extDepth / Math.max(0.05, op.depth);
+        const depths = [0, dFar, dFar, 0];
+        const vB0 = (op.b0 - minFloorY) / uvDiv, vB1 = (op.b1 - minFloorY) / uvDiv;
+        const uA0 = (op.a0 - spanMin) / uvDiv, uA1 = (op.a1 - spanMin) / uvDiv;
+        const uExt = extDepth / uvDiv;
+        const uvSide = [[0, vB0], [uExt, vB0], [uExt, vB1], [0, vB1]];
+        const uvHoriz = [[uA0, 0], [uA0, uExt], [uA1, uExt], [uA1, 0]];
+        if (isZWall) {
+          addRevealQuad([op.a0, op.b0, cIn], [op.a0, op.b0, cOut], [op.a0, op.b1, cOut], [op.a0, op.b1, cIn], 1, 0, 0, uvSide, depths);
+          addRevealQuad([op.a1, op.b0, cIn], [op.a1, op.b0, cOut], [op.a1, op.b1, cOut], [op.a1, op.b1, cIn], -1, 0, 0, uvSide, depths);
+          addRevealQuad([op.a0, op.b1, cIn], [op.a0, op.b1, cOut], [op.a1, op.b1, cOut], [op.a1, op.b1, cIn], 0, -1, 0, uvHoriz, depths);
+          addRevealQuad([op.a0, op.b0, cIn], [op.a0, op.b0, cOut], [op.a1, op.b0, cOut], [op.a1, op.b0, cIn], 0, 1, 0, uvHoriz, depths);
+        } else {
+          addRevealQuad([cIn, op.b0, op.a0], [cOut, op.b0, op.a0], [cOut, op.b1, op.a0], [cIn, op.b1, op.a0], 0, 0, 1, uvSide, depths);
+          addRevealQuad([cIn, op.b0, op.a1], [cOut, op.b0, op.a1], [cOut, op.b1, op.a1], [cIn, op.b1, op.a1], 0, 0, -1, uvSide, depths);
+          addRevealQuad([cIn, op.b1, op.a0], [cOut, op.b1, op.a0], [cOut, op.b1, op.a1], [cIn, op.b1, op.a1], 0, -1, 0, uvHoriz, depths);
+          addRevealQuad([cIn, op.b0, op.a0], [cOut, op.b0, op.a0], [cOut, op.b0, op.a1], [cIn, op.b0, op.a1], 0, 1, 0, uvHoriz, depths);
+        }
+        const recRange = Math.max(2.5, Math.max(op.a1 - op.a0, op.b1 - op.b0) * 0.9);
+        const recFill = new THREE.PointLight('#fff5e4', 3.0, recRange, 2);
+        const aMid = 0.5 * (op.a0 + op.a1), bMid = 0.5 * (op.b0 + op.b1);
+        const cLight = fixedCoord + outSign * Math.min(op.depth * 0.5, extDepth * 0.5);
+        if (isZWall) recFill.position.set(aMid, bMid, cLight);
+        else recFill.position.set(cLight, bMid, aMid);
+        recFill.castShadow = false;
+        scene.add(recFill);
+        glowControls.push({ kind: 'reveal_light', light: recFill, baseInt: 3.0 });
+      }
+    };
+
+    buildRectWall('back', rx0, rx1, rz0, 0, true, 1, 0.0, 0.0);
+    buildRectWall('front', rx0, rx1, rz1, Math.PI, true, -1, 0.41, 0.19);
+    buildRectWall('left', rz0, rz1, rx0, Math.PI / 2, false, 1, 0.29, 0.07);
+    buildRectWall('right', rz0, rz1, rx1, -Math.PI / 2, false, -1, 0.63, 0.31);
   }
 
   const lights = ROOM.lights || [];
@@ -2295,6 +2455,8 @@ function updateRoomWallAoBoxes() {
   for (const holder of placedPieces) {
     const bb = new THREE.Box3().setFromObject(holder);
     if (bb.isEmpty()) continue;
+    const bc = bb.getCenter(new THREE.Vector3());
+    if (bc.x < b.x0 || bc.x > b.x1 || bc.z < b.z0 || bc.z > b.z1) continue;
     const nearWall =
       bb.min.x <= b.x0 + margin || bb.max.x >= b.x1 - margin ||
       bb.min.z <= b.z0 + margin || bb.max.z >= b.z1 - margin ||
@@ -5421,6 +5583,8 @@ function initLightTweaks() {
       } else if (gc.kind === 'backdrop_color') {
         const s = gc.baseInt * state.window_glow;
         gc.mat.color.setRGB(gc.r * s, gc.g * s, gc.b * s);
+      } else if (gc.kind === 'reveal_light') {
+        gc.light.intensity = gc.baseInt * state.window_glow;
       }
     }
     for (const sl of secondaryLights) sl.light.intensity = sl.base * state.lamp_light;
@@ -5575,6 +5739,11 @@ function tick() {
     roomWallMatRef.map = wTex;
     roomWallMatRef.color.set('#ffffff');
     roomWallMatRef.needsUpdate = true;
+    if (roomRevealMatRef) {
+      roomRevealMatRef.map = wTex;
+      roomRevealMatRef.color.set('#ffffff');
+      roomRevealMatRef.needsUpdate = true;
+    }
   }
   if (ROOM && !D.room_floor_tex && ROOM.floor_material && typeof ROOM.floor_material === 'object' && ROOM.floor_material.texture && roomFloorMatRef) {
     const fMaps = await loadSurfacePbrMaps(ROOM.floor_material);
@@ -5642,7 +5811,10 @@ function tick() {
       : (ROOM.wall_panels ? (Number(ROOM.wall_tile_m) || 1.5) : (Number(ROOM.wall_tile_m) || 2.0));
     await Promise.all([
       (!D.room_wall_tex && D.room_pbr.walls)
-        ? applyPbrToMat(roomWallMatRef, D.room_pbr.walls, Math.max(0.1, wpTileM), ROOM.wall_panels ? 0.35 : 0.45, true)
+        ? Promise.all([
+            applyPbrToMat(roomWallMatRef, D.room_pbr.walls, Math.max(0.1, wpTileM), ROOM.wall_panels ? 0.35 : 0.45, true),
+            roomRevealMatRef ? applyPbrToMat(roomRevealMatRef, D.room_pbr.walls, Math.max(0.1, wpTileM), ROOM.wall_panels ? 0.35 : 0.45, true) : Promise.resolve(),
+          ])
         : Promise.resolve(),
       (!D.room_floor_tex && !hasRoomPat && !(ROOM.floor_material && ROOM.floor_material.texture) && D.room_pbr.floor)
         ? applyPbrToMat(roomFloorMatRef, D.room_pbr.floor, Math.max(0.2, Number(ROOM.floor_tile_m) || 1.5), 0.35, true)
