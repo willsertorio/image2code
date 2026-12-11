@@ -5227,6 +5227,10 @@ function initLightTweaks() {
     initAzDeg = THREE.MathUtils.radToDeg(Math.atan2(d.x, d.z));
     initElDeg = THREE.MathUtils.radToDeg(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
   }
+  const spotLight = (ROOM && primaryLight && primaryLight.isSpotLight) ? primaryLight : null;
+  const initAngleRad = spotLight ? spotLight.angle : rad(45);
+  const initAngleDeg = spotLight ? THREE.MathUtils.radToDeg(initAngleRad) : 45;
+  const initPenumbra = spotLight ? spotLight.penumbra : 0.5;
 
   const startExp = pickNum('exposure', renderer.toneMappingExposure, false);
   const startDaylight = pickNum('window_daylight', primaryLight ? primaryLightBase : 1.0, true);
@@ -5244,6 +5248,10 @@ function initLightTweaks() {
   if (aimLight) {
     defaults.window_light_dir_deg = pickNum('window_light_dir_deg', initAzDeg, true);
     defaults.window_light_angle_deg = pickNum('window_light_angle_deg', initElDeg, true);
+  }
+  if (spotLight) {
+    defaults.window_light_width_deg = pickNum('window_light_width_deg', initAngleDeg, true);
+    defaults.window_light_edge_softness = pickNum('window_light_edge_softness', initPenumbra, true);
   }
 
   const daylightRef = Math.max(primaryLightBase, startDaylight, 1.0);
@@ -5263,14 +5271,24 @@ function initLightTweaks() {
     { key: 'lamp_light', label: 'Lamp light', min: 0.0, max: 3.0, step: 0.05, dec: 2 },
     { key: 'shadow_strength', label: 'Shadow strength', min: 0.0, max: 1.0, step: 0.02, dec: 2 },
   ];
+  let insertIdx = 6;
   if (aimLight) {
     const dirMin = Math.min(-70, Math.floor(defaults.window_light_dir_deg - 10));
     const dirMax = Math.max(70, Math.ceil(defaults.window_light_dir_deg + 10));
     const angMin = Math.min(5, Math.floor(defaults.window_light_angle_deg - 5));
     const angMax = Math.max(80, Math.ceil(defaults.window_light_angle_deg + 5));
-    specs.splice(6, 0,
+    specs.splice(insertIdx, 0,
       { key: 'window_light_dir_deg', label: 'Window light direction (left/right)', min: dirMin, max: dirMax, step: 0.1, dec: 1, unit: '°' },
       { key: 'window_light_angle_deg', label: 'Window light angle (up/down)', min: angMin, max: angMax, step: 0.1, dec: 1, unit: '°' }
+    );
+    insertIdx += 2;
+  }
+  if (spotLight) {
+    const wMin = Math.min(8, Math.floor(defaults.window_light_width_deg));
+    const wMax = Math.max(85, Math.ceil(defaults.window_light_width_deg));
+    specs.splice(insertIdx, 0,
+      { key: 'window_light_width_deg', label: 'Window light width', min: wMin, max: wMax, step: 1, dec: 0, unit: '°' },
+      { key: 'window_light_edge_softness', label: 'Window light edge softness', min: 0.0, max: 1.0, step: 0.01, dec: 2 }
     );
   }
 
@@ -5304,6 +5322,17 @@ function initLightTweaks() {
       if (aimLight.shadow) {
         aimLight.shadow.camera.updateProjectionMatrix();
         aimLight.shadow.needsUpdate = true;
+      }
+    }
+    if (spotLight) {
+      spotLight.angle = state.window_light_width_deg === initAngleDeg
+        ? initAngleRad
+        : rad(Math.min(89, Math.max(1, state.window_light_width_deg)));
+      spotLight.penumbra = Math.min(1, Math.max(0, state.window_light_edge_softness));
+      if (spotLight.shadow) {
+        if (spotLight.shadow.updateMatrices) spotLight.shadow.updateMatrices(spotLight);
+        spotLight.shadow.camera.updateProjectionMatrix();
+        spotLight.shadow.needsUpdate = true;
       }
     }
     for (const gc of glowControls) {
