@@ -12,10 +12,10 @@
   },
   "exposure": 1.0,
   "lighting": {
-    "ambient": 0.18,
+    "ambient": 0.50,
     "exposure": 1.0,
     "ibl_from_photo": true,
-    "ibl_intensity": 0.35
+    "ibl_intensity": 0.60
   },
   "sea": false,
   "terrain": {
@@ -36,7 +36,7 @@
     "floor_tile_m": 0.64,
     "walls": "#7c6852",
     "ceiling": "#665643",
-    "ambient": 0.05,
+    "ambient": 0.30,
     "floor_rise_per_m": 0.0,
     "lights": [
       {
@@ -44,7 +44,7 @@
         "pos": [-0.2, 3.1, -8.05],
         "target": [0.5, 0.0, -3.2],
         "color": "#fff1d6",
-        "intensity": 14.0,
+        "intensity": 200.0,
         "range_m": 18,
         "angle_deg": 48,
         "penumbra": 0.55,
@@ -53,8 +53,8 @@
       {
         "pos": [0.0, 2.3, -7.2],
         "color": "#ffe8c8",
-        "intensity": 0.65,
-        "range_m": 10,
+        "intensity": 30.0,
+        "range_m": 15,
         "cast_shadow": false
       }
     ]
@@ -122,13 +122,14 @@
       "file": "meshes/window.glb",
       "kind": "building",
       "height_m": 3.05,
-      "pos": [0.0, 0.0, -8.12],
+      "pos": [0.0, 0.0, -8.08],
       "y": 1.10,
       "yaw_deg": 0,
       "glow": {
-        "color": [1.0, 0.98, 0.92],
+        "color": [1.0, 0.97, 0.88],
         "intensity": 10.0,
-        "threshold": 0.25
+        "threshold": 0.6,
+        "backdrop": true
       }
     },
     {

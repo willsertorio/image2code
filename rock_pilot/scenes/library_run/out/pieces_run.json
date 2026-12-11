@@ -1,47 +1,257 @@
 {
   "pieces": [
     {
-      "name": "window",
+      "name": "table",
       "kind": "building",
       "failed": false,
-      "cutout_attempts": 1,
+      "cutout_attempts": 0,
       "cutout_cropped": false,
       "steps": {
         "cutout": {
           "status": "ok",
-          "made": true,
-          "seconds": 19.99,
-          "cost_usd": 0.14
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
         },
         "mesh": {
           "status": "ok",
-          "made": true,
-          "seconds": 1522.01,
-          "cost_usd": 1.4
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
         },
         "prepared": {
           "status": "ok",
-          "made": true,
-          "seconds": 38.43,
+          "made": false,
+          "seconds": 0.0,
           "cost_usd": 0.0
         },
         "far": {
           "status": "ok",
-          "made": true,
-          "seconds": 6.88,
+          "made": false,
+          "seconds": 0.0,
           "cost_usd": 0.0
         }
       },
-      "seconds": 1587.3,
-      "cost_usd": 1.54
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "chair",
+      "kind": "building",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "far": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "lamp",
+      "kind": "building",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "far": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "window",
+      "kind": "building",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "far": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "radiator",
+      "kind": "building",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "far": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "bookcase_walnut",
+      "kind": "building",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "far": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
+    },
+    {
+      "name": "floor_tiles",
+      "kind": "ground_tex",
+      "failed": false,
+      "cutout_attempts": 0,
+      "cutout_cropped": false,
+      "steps": {
+        "cutout": {
+          "status": "ok",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "mesh": {
+          "status": "-",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "prepared": {
+          "status": "-",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        },
+        "far": {
+          "status": "-",
+          "made": false,
+          "seconds": 0.0,
+          "cost_usd": 0.0
+        }
+      },
+      "seconds": 0.0,
+      "cost_usd": 0.0
     }
   ],
   "totals": {
-    "cutouts_made": 1,
-    "meshes_made": 1,
-    "prepared_made": 1,
-    "far_made": 1,
-    "seconds": 1587.3,
-    "cost_usd": 1.54
+    "cutouts_made": 0,
+    "meshes_made": 0,
+    "prepared_made": 0,
+    "far_made": 0,
+    "seconds": 0.0,
+    "cost_usd": 0.0
   }
 }

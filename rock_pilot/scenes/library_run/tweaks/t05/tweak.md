@@ -1,0 +1,1 @@
+The chairs do not match the reference in shape or colour. Regenerate the chair piece from the reference image: same back design, same leg and seat shape, same wood colour and finish as the reference chairs (they should match the table's wood family, not red). Keep the same number of chairs and their positions around the table.

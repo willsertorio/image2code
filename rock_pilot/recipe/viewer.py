@@ -1477,12 +1477,79 @@ function applyPieceGlow(holder, glowCfg) {
     mat.needsUpdate = true;
     return mat;
   };
+  const hasBackdrop = !!glowCfg.backdrop;
+  const applyMeshGlow = !hasBackdrop || glowCfg.mesh_glow === true;
   holder.traverse((o) => {
     if (!o.isMesh || !o.material) return;
     if (glowCfg.cast_shadow !== true) o.castShadow = false;
+    if (!applyMeshGlow) return;
     if (Array.isArray(o.material)) o.material = o.material.map(wrapMat);
     else o.material = wrapMat(o.material);
   });
+  if (hasBackdrop) {
+    holder.updateMatrixWorld(true);
+    const invHolder = holder.matrixWorld.clone().invert();
+    const localBB = new THREE.Box3(), tmpM = new THREE.Matrix4(), tmpB = new THREE.Box3();
+    holder.traverse((o) => {
+      if (!o.isMesh || !o.geometry) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      tmpM.multiplyMatrices(invHolder, o.matrixWorld);
+      tmpB.copy(o.geometry.boundingBox).applyMatrix4(tmpM);
+      localBB.union(tmpB);
+    });
+    if (!localBB.isEmpty()) {
+      const bdObj = (typeof glowCfg.backdrop === 'object' && glowCfg.backdrop !== null) ? glowCfg.backdrop : {};
+      let inL = 0.06, inR = 0.06, inB = 0.05, inT = 0.05;
+      if (typeof bdObj.inset === 'number') {
+        inL = inR = inB = inT = bdObj.inset;
+      } else if (Array.isArray(bdObj.inset)) {
+        if (bdObj.inset.length >= 4) {
+          inL = Number(bdObj.inset[0]); inR = Number(bdObj.inset[1]);
+          inB = Number(bdObj.inset[2]); inT = Number(bdObj.inset[3]);
+        } else if (bdObj.inset.length >= 2) {
+          inL = inR = Number(bdObj.inset[0]);
+          inB = inT = Number(bdObj.inset[1]);
+        } else if (bdObj.inset.length === 1) {
+          inL = inR = inB = inT = Number(bdObj.inset[0]);
+        }
+      }
+      const lx = localBB.max.x - localBB.min.x;
+      const ly = localBB.max.y - localBB.min.y;
+      const lz = localBB.max.z - localBB.min.z;
+      const bw = Math.max(1e-4, lx * (1 - inL - inR));
+      const bh = Math.max(1e-4, ly * (1 - inB - inT));
+      const px = localBB.min.x + lx * inL + 0.5 * bw;
+      const py = localBB.min.y + ly * inB + 0.5 * bh;
+      const cz = 0.5 * (localBB.min.z + localBB.max.z);
+      const sz = Math.max(1e-6, Math.abs(holder.scale.z));
+      let pz = bdObj.z_offset != null ? (cz + Number(bdObj.z_offset) / sz) : (cz - 0.1 * lz);
+      if (ROOM && roomBounds && bdObj.z_offset == null) {
+        const wp = new THREE.Vector3(px, py, pz).applyMatrix4(holder.matrixWorld);
+        const pad = 0.015;
+        wp.x = Math.min(roomBounds.x1 - pad, Math.max(roomBounds.x0 + pad, wp.x));
+        wp.z = Math.min(roomBounds.z1 - pad, Math.max(roomBounds.z0 + pad, wp.z));
+        wp.applyMatrix4(invHolder);
+        pz = wp.z;
+      }
+      const bdCol = Array.isArray(bdObj.color) && bdObj.color.length >= 3 ? bdObj.color : col;
+      const bdIntensity = bdObj.intensity != null ? Number(bdObj.intensity) : intensity;
+      const bdMat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color().setRGB(
+          Number(bdCol[0] ?? 1) * bdIntensity,
+          Number(bdCol[1] ?? 1) * bdIntensity,
+          Number(bdCol[2] ?? 1) * bdIntensity
+        ),
+        side: THREE.DoubleSide,
+        fog: false,
+      });
+      const bdMesh = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), bdMat);
+      bdMesh.name = (holder.name || 'piece') + '_glow_backdrop';
+      bdMesh.position.set(px, py, pz);
+      bdMesh.castShadow = false;
+      bdMesh.receiveShadow = false;
+      holder.add(bdMesh);
+    }
+  }
 }
 const rocks = [], pieces = {}, piecePlannedPos = {}, placedPieces = [], buildings = [];
 function editWorld(holder, fn) {
