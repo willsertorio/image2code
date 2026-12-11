@@ -109,5 +109,14 @@
   "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak02.html",
   "seconds": 227.4,
   "cost": 0.3589
+ },
+ {
+  "n": 3,
+  "tweak": "The room is much too dark and the window looks closed. Make the window panes emissive, bright warm white, so they glow and look overexposed like daylight outside. Raise the main window light strongly (at least ten times) so a clear beam of sunlight lands on the floor and table, and raise the fill light so the bookcases and floor are readable everywhere, still darker near the camera than near the window. Keep the light's direction and the shadows as they are.",
+  "started": "2026-12-11T11:59:54Z",
+  "steps": [],
+  "failed": "google/gemini-4-neon failed after 3 tries: empty reply",
+  "seconds": 584.2,
+  "cost": 0
  }
 ]

@@ -59,7 +59,7 @@ def main():
 
     try:
         t0 = time.time()
-        reply, _, cost, n = llm.call(NEON, f"TWEAK from the person:\n{a.tweak}\n\n--- scene.json ---\n{sj.read_text()}\n\n--- SPEC.md ---\n{files['SPEC.md'].read_text()}", ims, system=ROUTE, max_tokens=16000, stage="tweak", piece=f"route{k}", role="coder")
+        reply, _, cost, n = llm.call(NEON, f"TWEAK from the person:\n{a.tweak}\n\n--- scene.json ---\n{sj.read_text()}\n\n--- SPEC.md ---\n{files['SPEC.md'].read_text()}", ims, system=ROUTE, max_tokens=48000, stage="tweak", piece=f"route{k}", role="coder")
         add("route", "neon", time.time() - t0, cost, n); targets = jblock(reply)["targets"]; print("targets:", json.dumps(targets)[:600], flush=True)
         for t in targets:
             f = t["file"].split("/")[-1]; assert f in ("scene.json", "viewer.py", "pieces.py"), f
