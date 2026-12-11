@@ -628,5 +628,57 @@
   "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak12.html",
   "seconds": 300.6,
   "cost": 0.7211
+ },
+ {
+  "n": 13,
+  "tweak": "Add light direction controls to the existing \"Light\" panel. The main daylight comes in through the window; the person needs to steer where it lands in the room. Add two sliders with their numeric values shown: \"Window light direction (left/right)\" in degrees, which swings the window light's aim horizontally, and \"Window light angle (up/down)\" in degrees, which makes the light come in steeper (falling near the window) or shallower (reaching deep into the room). The light must stay as coming from the window; only its aim changes. Shadows must follow the new direction immediately. Include both values in \"Copy values\" and \"Reset\". Keep all existing sliders working. Starting values must reproduce the current look exactly.",
+  "started": "2026-12-11T16:49:05Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 36.6,
+    "cost": 0.0998,
+    "turn": 646
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 78.9,
+    "cost": 0.514,
+    "turn": 492
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.2,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.4,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 68.9,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak13.html",
+  "seconds": 185.0,
+  "cost": 0.6138
  }
 ]

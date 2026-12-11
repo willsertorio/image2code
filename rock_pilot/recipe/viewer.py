@@ -5217,6 +5217,17 @@ function initLightTweaks() {
     return fallback;
   };
 
+  const aimLight = (ROOM && primaryLight && primaryLight.target) ? primaryLight : null;
+  let aimPos = null, aimInitTarget = null, aimDist = 1, initAzDeg = 0, initElDeg = 30;
+  if (aimLight) {
+    aimPos = aimLight.position.clone();
+    aimInitTarget = aimLight.target.position.clone();
+    const d = aimInitTarget.clone().sub(aimPos);
+    aimDist = Math.max(0.01, d.length());
+    initAzDeg = THREE.MathUtils.radToDeg(Math.atan2(d.x, d.z));
+    initElDeg = THREE.MathUtils.radToDeg(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+  }
+
   const startExp = pickNum('exposure', renderer.toneMappingExposure, false);
   const startDaylight = pickNum('window_daylight', primaryLight ? primaryLightBase : 1.0, true);
   const defaults = {
@@ -5230,6 +5241,10 @@ function initLightTweaks() {
     lamp_light: pickNum('lamp_light', 1.0, true),
     shadow_strength: pickNum('shadow_strength', 1.0, true),
   };
+  if (aimLight) {
+    defaults.window_light_dir_deg = pickNum('window_light_dir_deg', initAzDeg, true);
+    defaults.window_light_angle_deg = pickNum('window_light_angle_deg', initElDeg, true);
+  }
 
   const daylightRef = Math.max(primaryLightBase, startDaylight, 1.0);
   const daylightMax = daylightRef >= 50 ? Math.ceil(daylightRef * 3 / 10) * 10 : Math.max(10, Math.ceil(daylightRef * 3));
@@ -5248,6 +5263,16 @@ function initLightTweaks() {
     { key: 'lamp_light', label: 'Lamp light', min: 0.0, max: 3.0, step: 0.05, dec: 2 },
     { key: 'shadow_strength', label: 'Shadow strength', min: 0.0, max: 1.0, step: 0.02, dec: 2 },
   ];
+  if (aimLight) {
+    const dirMin = Math.min(-70, Math.floor(defaults.window_light_dir_deg - 10));
+    const dirMax = Math.max(70, Math.ceil(defaults.window_light_dir_deg + 10));
+    const angMin = Math.min(5, Math.floor(defaults.window_light_angle_deg - 5));
+    const angMax = Math.max(80, Math.ceil(defaults.window_light_angle_deg + 5));
+    specs.splice(6, 0,
+      { key: 'window_light_dir_deg', label: 'Window light direction (left/right)', min: dirMin, max: dirMax, step: 0.1, dec: 1, unit: '°' },
+      { key: 'window_light_angle_deg', label: 'Window light angle (up/down)', min: angMin, max: angMax, step: 0.1, dec: 1, unit: '°' }
+    );
+  }
 
   const state = { ...defaults };
   const controlsMap = {};
@@ -5260,6 +5285,27 @@ function initLightTweaks() {
     for (const a of ambientLights) a.light.intensity = a.base * state.ambient;
     if (scene.environment) scene.environmentIntensity = baseEnvIntensity * state.ambient;
     if (primaryLight) primaryLight.intensity = state.window_daylight;
+    if (aimLight) {
+      aimLight.position.copy(aimPos);
+      if (state.window_light_dir_deg === initAzDeg && state.window_light_angle_deg === initElDeg) {
+        aimLight.target.position.copy(aimInitTarget);
+      } else {
+        const aRad = rad(state.window_light_dir_deg);
+        const eRad = rad(state.window_light_angle_deg);
+        const cosE = Math.cos(eRad);
+        aimLight.target.position.set(
+          aimPos.x + aimDist * Math.sin(aRad) * cosE,
+          aimPos.y - aimDist * Math.sin(eRad),
+          aimPos.z + aimDist * Math.cos(aRad) * cosE
+        );
+      }
+      aimLight.target.updateMatrixWorld(true);
+      aimLight.updateMatrixWorld(true);
+      if (aimLight.shadow) {
+        aimLight.shadow.camera.updateProjectionMatrix();
+        aimLight.shadow.needsUpdate = true;
+      }
+    }
     for (const gc of glowControls) {
       if (gc.kind === 'outside') {
         gc.uBright.value = gc.baseBright * state.window_glow;
@@ -5277,8 +5323,8 @@ function initLightTweaks() {
     if (loaded) renderFrame();
   }
 
-  function formatVal(v, dec) {
-    return Number(v).toFixed(dec);
+  function formatVal(v, dec, unit = '') {
+    return Number(v).toFixed(dec) + unit;
   }
 
   slidersEl.innerHTML = '';
@@ -5291,7 +5337,7 @@ function initLightTweaks() {
     lbl.textContent = sp.label;
     const valSpan = document.createElement('span');
     valSpan.className = 'lt-val';
-    valSpan.textContent = formatVal(state[sp.key], sp.dec);
+    valSpan.textContent = formatVal(state[sp.key], sp.dec, sp.unit || '');
     head.append(lbl, valSpan);
 
     const inp = document.createElement('input');
@@ -5303,7 +5349,7 @@ function initLightTweaks() {
     inp.addEventListener('input', () => {
       const v = Number(inp.value);
       state[sp.key] = v;
-      valSpan.textContent = formatVal(v, sp.dec);
+      valSpan.textContent = formatVal(v, sp.dec, sp.unit || '');
       applyTweaks();
     });
     row.append(head, inp);
@@ -5315,7 +5361,7 @@ function initLightTweaks() {
     for (const sp of specs) {
       const c = controlsMap[sp.key];
       c.inp.value = String(state[sp.key]);
-      c.valSpan.textContent = formatVal(state[sp.key], sp.dec);
+      c.valSpan.textContent = formatVal(state[sp.key], sp.dec, sp.unit || '');
     }
   }
 
