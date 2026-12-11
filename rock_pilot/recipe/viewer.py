@@ -858,6 +858,7 @@ function applyUnderShade(root, name) {
   const rule = rules.find((r) => r && r.match && new RegExp(r.match, 'i').test(name || ''));
   if (!rule) return;
   const y = Number(rule.below_y ?? 0.7), soft = Math.max(0.005, Number(rule.soft ?? 0.05)), f = Number(rule.factor ?? 0.5);
+  const cap = Number(rule.max ?? 1000), desat = Number(rule.desaturate ?? 0);
   const seen = new Set();
   root.traverse((o) => {
     if (!o.isMesh || !o.material) return;
@@ -875,10 +876,13 @@ function applyUnderShade(root, name) {
           #endif
             vUsY = (modelMatrix * usP).y; }`);
         shader.fragmentShader = 'varying float vUsY;\n' + shader.fragmentShader.replace('#include <opaque_fragment>',
-          `outgoingLight *= mix(${f.toFixed(3)}, 1.0, smoothstep(${(y - soft).toFixed(3)}, ${y.toFixed(3)}, vUsY));
+          `{ float usK = smoothstep(${(y - soft).toFixed(3)}, ${y.toFixed(3)}, vUsY);
+            vec3 usC = outgoingLight * ${f.toFixed(3)}; usC *= min(1.0, ${cap.toFixed(4)} / max(1e-4, dot(usC, vec3(0.2126, 0.7152, 0.0722))));
+            usC = mix(usC, vec3(dot(usC, vec3(0.2126, 0.7152, 0.0722))), ${desat.toFixed(3)});
+            outgoingLight = mix(usC, outgoingLight, usK); }
           #include <opaque_fragment>`);
       };
-      m.customProgramCacheKey = () => (prevKey ? prevKey() : '') + `|undershade-${y}-${soft}-${f}`;
+      m.customProgramCacheKey = () => (prevKey ? prevKey() : '') + `|undershade-${y}-${soft}-${f}-${cap}-${desat}-b`;
       m.needsUpdate = true;
     }
   });
@@ -5276,7 +5280,7 @@ function addCables() {
       const rough = (!Array.isArray(pItem) && pItem.roughness != null) ? Number(pItem.roughness) : (entry.roughness != null ? Number(entry.roughness) : 0.55);
       const mesh = new THREE.Mesh(
         new THREE.TubeGeometry(curve, tubularSegs, radius, radialSegs, closed),
-        new THREE.MeshStandardMaterial({ color: col, roughness: rough, metalness: 0.08 })
+        entry.matte ? new THREE.MeshLambertMaterial({ color: col }) : new THREE.MeshStandardMaterial({ color: col, roughness: rough, metalness: 0.08 })
       );
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -6047,11 +6051,11 @@ void main() {
   vec2 e = smoothstep(vec2(0.5), vec2(0.38), abs(uv));
   vA = e.x * e.y * pow(1.0 - t, 0.8) * smoothstep(0.0, 0.05, t) * (0.45 + 0.55 * sin(uDustTime * (0.6 + aSeed) + ph * 5.0)) * step(0.02, w.y);
   vec4 mv = viewMatrix * vec4(w, 1.0);
-  gl_PointSize = clamp((1.2 + 2.2 * aSeed) * 5.0 / max(0.3, -mv.z), 1.0, 7.0);
+  gl_PointSize = clamp((1.2 + 2.2 * aSeed) * 5.0 / max(0.3, -mv.z), 1.0, 3.5);
   gl_Position = projectionMatrix * mv;
 }`,
       fragmentShader: `uniform float uDustAmt; varying float vA;
-void main() { float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.1, d) * vA * uDustAmt; gl_FragColor = vec4(vec3(1.0, 0.94, 0.8) * a * 1.4, 1.0); }`,
+void main() { float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.1, d) * vA * uDustAmt; gl_FragColor = vec4(vec3(1.0, 0.94, 0.8) * a * 0.55, 1.0); }`,
     }));
     motes.frustumCulled = false; motes.renderOrder = 7;
     scene.add(shaft, motes);
@@ -6650,6 +6654,24 @@ function tick() {
       sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 0.5; sc.far = R * 4; sc.updateProjectionMatrix();
     }
   }
+// floor_shades: [{pos:[x,z], size:[w,d], strength, soft}] soft dark patch on the floor (occlusion under a table)
+if (Array.isArray(L.floor_shades)) {
+  for (const fs of L.floor_shades) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    const cx = cv.getContext('2d'), id = cx.createImageData(128, 128), soft = Math.min(0.49, Math.max(0.02, Number(fs.soft ?? 0.25)));
+    for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) {
+      const u = Math.abs((x + 0.5) / 128 - 0.5), v = Math.abs((y + 0.5) / 128 - 0.5);
+      const a = Math.min(1, Math.max(0, (0.5 - u) / soft)) * Math.min(1, Math.max(0, (0.5 - v) / soft));
+      const k = (y * 128 + x) * 4; id.data[k] = id.data[k + 1] = id.data[k + 2] = 0; id.data[k + 3] = Math.round(255 * a * a * (3 - 2 * a));
+    }
+    cx.putImageData(id, 0, 0);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(Number(fs.size[0]), Number(fs.size[1])),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), color: '#000000', transparent: true, opacity: Number(fs.strength ?? 0.5), depthWrite: false, fog: false,
+        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    m.rotation.x = -Math.PI / 2; m.position.set(Number(fs.pos[0]), Number(fs.y ?? 0.002), Number(fs.pos[1])); m.renderOrder = 2;
+    scene.add(m);
+  }
+}
   if (Array.isArray(L.boxes)) {
     for (const bx of L.boxes) {
       const sz = bx.size || [1, 1, 1], ps = bx.pos || [0, 0, 0], rt = bx.rot_deg || [0, 0, 0];
