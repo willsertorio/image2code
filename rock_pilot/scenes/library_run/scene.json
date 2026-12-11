@@ -1,9 +1,9 @@
 {
   "photo": "photo.png",
   "camera": {
-    "position": [0.0, 1.55, -2.5],
-    "target": [0.0, 0.55, -6.5],
-    "fov": 81
+    "position": [0.0, 1.40, -2.15],
+    "target": [0.0, 0.60, -6.15],
+    "fov": 75
   },
   "sun": {
     "azimuth_deg": -20,

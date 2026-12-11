@@ -406,5 +406,57 @@
   "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak08.html",
   "seconds": 310.0,
   "cost": 0.7603
+ },
+ {
+  "n": 9,
+  "tweak": "The opening camera view does not match the reference image. Compare the current opening view with the reference image and bring the opening (Photo) camera much closer to it: same camera position and height, same viewing direction and tilt, same field of view, so the table, the lamps, the window and both bookcase walls sit at the same places and sizes in the frame as in the reference. Change only the camera; do not move or resize the room or the pieces.",
+  "started": "2026-12-11T15:20:13Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 267.6,
+    "cost": 0.5132,
+    "turn": 633
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 29.7,
+    "cost": 0.098,
+    "turn": 469
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.2,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.5,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 71.6,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak09.html",
+  "seconds": 369.6,
+  "cost": 0.6112
  }
 ]
