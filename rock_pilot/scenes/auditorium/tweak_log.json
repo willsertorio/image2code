@@ -57,5 +57,182 @@
   "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak01.html",
   "seconds": 361.4,
   "cost": 0.8058
+ },
+ {
+  "n": 2,
+  "tweak": "Gap behind the seats (see the attached screenshot). There is an empty strip of floor between the outermost seat row and the wall. Close it: the curved wall should sit directly behind the last seat row with only a narrow walkway, as in the reference image. Do not move the seats.",
+  "started": "2026-12-11T15:48:48Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 807.2,
+    "cost": 0.7237,
+    "turn": 638
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 109.7,
+    "cost": 0.4827,
+    "turn": 477
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 17.6,
+    "cost": 0.0721,
+    "turn": 478
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.2,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.5,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 90.5,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak02.html",
+  "seconds": 1025.6,
+  "cost": 1.2785
+ },
+ {
+  "n": 3,
+  "tweak": "Wall panels. The walls are plain flat paint. In the reference image they are covered in tall vertical grey metallic panels with thin dark seams between them. Give the walls that finish: brushed-metal panels with visible vertical seams and soft reflections, matching the reference's grey colour and panel width. Use a PBR texture set for the metal.",
+  "started": "2026-12-11T16:05:54Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 33.5,
+    "cost": 0.0952,
+    "turn": 639
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 171.9,
+    "cost": 0.6162,
+    "turn": 479
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 9.4,
+    "cost": 0.0534,
+    "turn": 480
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.5,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 87.7,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak03.html",
+  "seconds": 303.2,
+  "cost": 0.7648
+ },
+ {
+  "n": 4,
+  "tweak": "Glass door. In the reference image, behind the seats there is a glazed entrance: a wooden door with glass panels beside and above it, and through the glass you can see a bright space outside the room. Replace the current door behind the seats with this: a wooden door set in a glazed wall section with thin frames, clear glass, and a bright view of the outside behind the glass. Place it where the reference has it, in the wall behind the seats.",
+  "started": "2026-12-11T16:10:57Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 79.9,
+    "cost": 0.1763,
+    "turn": 640
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 205.4,
+    "cost": 0.6591,
+    "turn": 481
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 12.4,
+    "cost": 0.0597,
+    "turn": 482
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.2,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.6,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 90.0,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak04.html",
+  "seconds": 388.4,
+  "cost": 0.8951
  }
 ]

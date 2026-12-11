@@ -9,12 +9,38 @@
   "sea": false,
   "terrain": null,
   "room": {
-    "x": [-15.2, 15.2],
-    "z": [-3.5, 15.2],
-    "back_arc": {"center": [0.0, 0.0], "radius": 15.2, "segments": 72},
+    "x": [-14.3, 14.3],
+    "z": [-3.5, 14.3],
+    "back_arc": {"center": [0.0, 0.0], "radius": 14.3, "segments": 72},
     "height_m": 6.0,
     "floor": "#3a3d48",
-    "walls": "#5b5753",
+    "walls": "#94908a",
+    "wall_panels": {
+      "texture": "metal_brushed",
+      "color": "#94908a",
+      "panel_width_m": 0.85,
+      "seam_width_m": 0.018,
+      "metalness": 0.55,
+      "roughness": 0.42,
+      "tile_m": 1.5,
+      "panel_variation": 0.06
+    },
+    "glazed_entrances": [
+      {
+        "a0_deg": 105.0,
+        "a1_deg": 128.5,
+        "door_angle_deg": 117.0,
+        "y_bottom": 1.62,
+        "y_top": 5.65,
+        "door_width_m": 1.15,
+        "door_height_m": 2.45,
+        "left_bays": 2,
+        "right_bays": 2,
+        "frame_color": "#d8dad8",
+        "wood_texture": "wood_caramel",
+        "foyer_depth_m": 8.0
+      }
+    ],
     "ceiling": "#e8e4dc",
     "ambient": 0.70,
     "floor_rise_per_m": 0.0,
@@ -97,7 +123,8 @@
           {"angle": 120, "width": 1.2}
         ],
         "face": "center",
-        "step_color": "#3a3d48"
+        "step_color": "#3a3d48",
+        "outer_radius": 14.3
       }
     },
     {
@@ -110,20 +137,11 @@
       "yaw_deg": 120
     },
     {
-      "name": "door_left",
-      "file": "meshes/door.glb",
-      "kind": "building",
-      "height_m": 2.8,
-      "pos": [-7.15, 1.62, 13.24],
-      "y": 1.62,
-      "yaw_deg": 152
-    },
-    {
       "name": "door_right",
       "file": "meshes/door.glb",
       "kind": "building",
       "height_m": 2.8,
-      "pos": [-14.64, 1.62, 3.50],
+      "pos": [-13.76, 1.62, 3.29],
       "y": 1.62,
       "yaw_deg": 103
     },

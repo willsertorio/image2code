@@ -1,0 +1,1 @@
+Wall panels. The walls are plain flat paint. In the reference image they are covered in tall vertical grey metallic panels with thin dark seams between them. Give the walls that finish: brushed-metal panels with visible vertical seams and soft reflections, matching the reference's grey colour and panel width. Use a PBR texture set for the metal.

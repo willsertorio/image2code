@@ -1,0 +1,1 @@
+Seat model. Regenerate the seat. Its wood shell is too pale and cream-coloured; in the reference image it is a warmer caramel (honey-brown) wood with visible grain. Its blue upholstery looks like flat plastic; it should read as woven blue fabric. Keep the seat's shape, size and the row layout exactly as they are; only the materials of the seat change.

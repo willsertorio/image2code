@@ -408,13 +408,25 @@ def main():
                 print(f"  rwall {wt:28s} {len(raw_wt) / 1e6:6.2f} MB")
             else:
                 print(f"  WARNING: room wall_texture missing ({wt!r})")
-        if isinstance(room_cfg.get("back_arc"), dict):
+        wp_cfg = room_cfg.get("wall_panels")
+        has_wall_panels = isinstance(wp_cfg, dict) or wp_cfg is True
+        wp_tex_name = (wp_cfg.get("texture") if isinstance(wp_cfg, dict) else None) or "metal_brushed"
+        glazed_cfg = room_cfg.get("glazed_entrances")
+        has_glazed = isinstance(glazed_cfg, list) and len(glazed_cfg) > 0
+        if isinstance(room_cfg.get("back_arc"), dict) or has_wall_panels or has_glazed:
             tex_root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "textures")
-            pbr_sets = {
-                "walls": room_cfg.get("wall_pbr", "concrete"),
-                "floor": room_cfg.get("floor_pbr", "fabric_weave_grey"),
-                "ceiling": room_cfg.get("ceiling_pbr", "plaster"),
-            }
+            pbr_sets = {}
+            if isinstance(room_cfg.get("back_arc"), dict):
+                pbr_sets["walls"] = wp_tex_name if has_wall_panels else room_cfg.get("wall_pbr", "concrete")
+                pbr_sets["floor"] = room_cfg.get("floor_pbr", "fabric_weave_grey")
+                pbr_sets["ceiling"] = room_cfg.get("ceiling_pbr", "plaster")
+            elif has_wall_panels:
+                pbr_sets["walls"] = wp_tex_name
+            if has_glazed:
+                for ge in glazed_cfg:
+                    if isinstance(ge, dict):
+                        wt_name = ge.get("wood_texture") or "wood_caramel"
+                        pbr_sets[f"wood:{wt_name}"] = wt_name
             room_pbr = {}
             for slot, set_name in pbr_sets.items():
                 set_dir = os.path.join(tex_root, set_name)
@@ -776,6 +788,7 @@ if (GRADE_ON) ensurePostPass();
 // ---------- room vs outdoors ----------
 const MAX_WALL_BOXES = 32;
 let roomBounds = null, roomFloorMatRef = null, roomWallMatRef = null, roomCeilMatRef = null, roomWallAoUniforms = null;
+const glazedWoodMats = [];
 function floorY(x, z) {
   if (!ROOM) return 0;
   const z0 = ROOM.z[0], z1 = ROOM.z[1];
@@ -810,7 +823,7 @@ if (ROOM) {
   const baCz = backArc ? Number(backArc.center?.[1] ?? 0) : 0;
   const baR = backArc ? Math.max(0.5, Number(backArc.radius) || 10) : 0;
   const baSegs = backArc ? Math.max(12, Math.floor(Number(backArc.segments) || 72)) : 0;
-  const zFront = backArc ? Number(ROOM.z[0]) : 0;
+  const zFront = backArc ? Math.min(Number(ROOM.z[0]), Number(ROOM.z[1])) : 0;
 
   const rx0 = backArc ? (baCx - baR) : Math.min(ROOM.x[0], ROOM.x[1]);
   const rx1 = backArc ? (baCx + baR) : Math.max(ROOM.x[0], ROOM.x[1]);
@@ -869,7 +882,10 @@ if (ROOM) {
   }
   roomFloorMatRef = floorMat;
 
-  const usePlaster = !backArc && ROOM.wall_plaster !== false;
+  const wallPanelsCfg = (ROOM.wall_panels && typeof ROOM.wall_panels === 'object')
+    ? ROOM.wall_panels
+    : (ROOM.wall_panels === true ? {} : null);
+  const usePlaster = !backArc && !wallPanelsCfg && ROOM.wall_plaster !== false;
   const wallTileM = Math.max(0.05, Number(ROOM.wall_tile_m) || 2.2);
   const wallMottle = ROOM.wall_mottle != null ? Math.min(1, Math.max(0, Number(ROOM.wall_mottle))) : 0.15;
   const wallBump = ROOM.wall_bump != null ? Math.max(0, Number(ROOM.wall_bump)) : 0.05;
@@ -981,6 +997,75 @@ if (ROOM) {
     };
     attachWallAo(wallMat, 'wall');
     attachWallAo(ceilMat, 'ceil');
+  } else if (wallPanelsCfg) {
+    const wpColor = wallPanelsCfg.color || ROOM.walls || '#8a8682';
+    const wpMetalness = Math.min(1, Math.max(0, Number(wallPanelsCfg.metalness ?? 0.55)));
+    const wpRoughness = Math.min(1, Math.max(0.05, Number(wallPanelsCfg.roughness ?? 0.42)));
+    const wpPanelW = Math.max(0.05, Number(wallPanelsCfg.panel_width_m ?? 0.75));
+    const wpSeamW = Math.max(0.001, Number(wallPanelsCfg.seam_width_m ?? 0.014));
+    const wpVar = Math.min(0.5, Math.max(0, Number(wallPanelsCfg.panel_variation ?? 0.08)));
+    const wpEnvInt = wallPanelsCfg.env_intensity != null ? Number(wallPanelsCfg.env_intensity) : 0.6;
+    wallMat = new THREE.MeshStandardMaterial({
+      color: wpColor,
+      roughness: wpRoughness,
+      metalness: wpMetalness,
+      envMapIntensity: wpEnvInt,
+    });
+    wallMat.customProgramCacheKey = () => 'room-wall-panels-v1';
+    wallMat.onBeforeCompile = (sh) => {
+      sh.uniforms.uPanelW = { value: wpPanelW };
+      sh.uniforms.uSeamW = { value: wpSeamW };
+      sh.uniforms.uPanelVar = { value: wpVar };
+      sh.uniforms.uPanelRoughness = { value: wpRoughness };
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vWallMetreUv;\nvarying vec3 vWallTanView;')
+        .replace('#include <project_vertex>', `#include <project_vertex>
+          vWallMetreUv = uv;
+          vec3 wpWorldNor = normalize(mat3(modelMatrix) * objectNormal);
+          vec3 wpCross = cross(vec3(0.0, 1.0, 0.0), wpWorldNor);
+          vec3 wpWorldTan = length(wpCross) > 1e-4 ? normalize(wpCross) : vec3(1.0, 0.0, 0.0);
+          vWallTanView = normalize((viewMatrix * vec4(wpWorldTan, 0.0)).xyz);`);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', `#include <common>
+          varying vec2 vWallMetreUv;
+          varying vec3 vWallTanView;
+          uniform float uPanelW;
+          uniform float uSeamW;
+          uniform float uPanelVar;
+          uniform float uPanelRoughness;`)
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          float wpPanelIdx = floor(vWallMetreUv.x / uPanelW);
+          float wpLocalU = mod(vWallMetreUv.x, uPanelW);
+          float wpDistSeam = min(wpLocalU, uPanelW - wpLocalU);
+          float wpHalfSeam = 0.5 * uSeamW;
+          float wpAA = max(fwidth(vWallMetreUv.x) * 0.75, 0.0015);
+          float wpSeamMask = 1.0 - smoothstep(max(0.0, wpHalfSeam - wpAA), wpHalfSeam + wpAA, wpDistSeam);
+          float wpBevelW = clamp(uSeamW * 1.8, 0.012, 0.035);
+          float wpBevelRamp = (1.0 - smoothstep(0.0, wpBevelW, max(0.0, wpDistSeam - wpHalfSeam))) * (1.0 - wpSeamMask);
+          float wpBevel = wpBevelRamp * (wpLocalU < 0.5 * uPanelW ? -1.0 : 1.0);
+          float wpPanelHash = fract(sin(wpPanelIdx * 127.1 + 311.7) * 43758.5453123);
+          float wpPanelVar = 1.0 + (wpPanelHash - 0.5) * 2.0 * uPanelVar;
+          diffuseColor.rgb *= wpPanelVar * mix(1.0, 0.12, wpSeamMask);`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          #ifdef USE_ROUGHNESSMAP
+            roughnessFactor = mix(uPanelRoughness * 0.72, min(1.0, uPanelRoughness * 1.28), roughnessFactor);
+          #endif
+          roughnessFactor = clamp(roughnessFactor + (wpPanelHash - 0.5) * 0.05, 0.06, 0.98);
+          roughnessFactor = mix(roughnessFactor, 0.95, wpSeamMask);`)
+        .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+          metalnessFactor = mix(metalnessFactor, 0.05, wpSeamMask);`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          if (abs(wpBevel) > 0.001) {
+            normal = normalize(normal + normalize(vWallTanView) * (wpBevel * 0.28));
+          }`);
+    };
+    wallMat.needsUpdate = true;
+    ceilMat = new THREE.MeshStandardMaterial({
+      color: ceilCol,
+      roughness: ceilRough,
+      metalness: 0.0,
+      envMapIntensity: 0.35,
+    });
   } else {
     wallMat = new THREE.MeshStandardMaterial({
       color: ROOM.walls || '#1b1c20',
@@ -1051,18 +1136,50 @@ if (ROOM) {
     scene.add(ceilMesh);
 
     // Curved back wall along (baCx + baR*cos(a), baCz + baR*sin(a)) for a in [0, PI]
-    const arcPos = [], arcNor = [], arcUv = [], arcIdx = [];
-    for (let i = 0; i <= baSegs; i++) {
-      const a = (Math.PI * i) / baSegs, ca = Math.cos(a), sa = Math.sin(a);
-      const wx = baCx + baR * ca, wz = baCz + baR * sa;
-      const u = baR * a;
-      arcPos.push(wx, minFloorY, wz, wx, rh, wz);
-      arcNor.push(-ca, 0, -sa, -ca, 0, -sa);
-      arcUv.push(u, 0, u, wallH);
+    const rawGlazed = Array.isArray(ROOM.glazed_entrances) ? ROOM.glazed_entrances : [];
+    const glazedList = rawGlazed
+      .filter((ge) => ge && typeof ge === 'object' && ge.a0_deg != null && ge.a1_deg != null)
+      .map((ge) => {
+        const a0 = Math.max(0, Math.min(Math.PI, rad(Math.min(Number(ge.a0_deg), Number(ge.a1_deg)))));
+        const a1 = Math.max(0, Math.min(Math.PI, rad(Math.max(Number(ge.a0_deg), Number(ge.a1_deg)))));
+        const yBot = ge.y_bottom != null ? Number(ge.y_bottom) : minFloorY;
+        const yTop = ge.y_top != null ? Math.min(rh, Number(ge.y_top)) : (rh - 0.2);
+        return { raw: ge, a0, a1, yBot, yTop };
+      })
+      .filter((ge) => ge.a1 - ge.a0 > 1e-4 && ge.yTop - ge.yBot > 0.2);
+
+    const rawAngles = [];
+    for (let i = 0; i <= baSegs; i++) rawAngles.push((Math.PI * i) / baSegs);
+    for (const ge of glazedList) rawAngles.push(ge.a0, ge.a1);
+    rawAngles.sort((a, b) => a - b);
+    const arcAngles = [];
+    for (const a of rawAngles) {
+      if (!arcAngles.length || a - arcAngles[arcAngles.length - 1] > 1e-5) arcAngles.push(a);
     }
-    for (let i = 0; i < baSegs; i++) {
-      const b0 = i * 2, t0 = b0 + 1, b1 = b0 + 2, t1 = b0 + 3;
-      arcIdx.push(b0, b1, t0, b1, t1, t0);
+
+    const arcPos = [], arcNor = [], arcUv = [], arcIdx = [];
+    const pushArcQuad = (ang0, ang1, y0, y1) => {
+      if (y1 - y0 < 1e-4) return;
+      const c0 = Math.cos(ang0), s0 = Math.sin(ang0), c1 = Math.cos(ang1), s1 = Math.sin(ang1);
+      const x0 = baCx + baR * c0, z0 = baCz + baR * s0;
+      const x1 = baCx + baR * c1, z1 = baCz + baR * s1;
+      const u0 = baR * ang0, u1 = baR * ang1;
+      const v0 = y0 - minFloorY, v1 = y1 - minFloorY;
+      const base = arcPos.length / 3;
+      arcPos.push(x0, y0, z0, x0, y1, z0, x1, y0, z1, x1, y1, z1);
+      arcNor.push(-c0, 0, -s0, -c0, 0, -s0, -c1, 0, -s1, -c1, 0, -s1);
+      arcUv.push(u0, v0, u0, v1, u1, v0, u1, v1);
+      arcIdx.push(base, base + 2, base + 1, base + 2, base + 3, base + 1);
+    };
+    for (let i = 0; i < arcAngles.length - 1; i++) {
+      const ang0 = arcAngles[i], ang1 = arcAngles[i + 1], mid = 0.5 * (ang0 + ang1);
+      const hit = glazedList.find((ge) => mid > ge.a0 && mid < ge.a1);
+      if (!hit) {
+        pushArcQuad(ang0, ang1, minFloorY, rh);
+      } else {
+        if (hit.yBot > minFloorY + 1e-4) pushArcQuad(ang0, ang1, minFloorY, hit.yBot);
+        if (hit.yTop < rh - 1e-4) pushArcQuad(ang0, ang1, hit.yTop, rh);
+      }
     }
     const arcGeo = new THREE.BufferGeometry();
     arcGeo.setAttribute('position', new THREE.Float32BufferAttribute(arcPos, 3));
@@ -1072,6 +1189,477 @@ if (ROOM) {
     const arcWall = new THREE.Mesh(arcGeo, wallMat);
     arcWall.receiveShadow = true;
     scene.add(arcWall);
+
+    // Glazed entrances + bright sunlit foyer behind each opening
+    if (glazedList.length) {
+      const makeExitSignTex = () => {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 112;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#0c8f3e';
+        ctx.fillRect(0, 0, 256, 112);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(7, 7, 242, 98);
+        // White exit doorway + running figure + arrow
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(28, 22, 46, 68);
+        ctx.fillStyle = '#0c8f3e';
+        ctx.fillRect(34, 28, 34, 62);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(108, 34, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.lineWidth = 8; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(108, 44); ctx.lineTo(100, 64); ctx.lineTo(86, 86);
+        ctx.moveTo(100, 64); ctx.lineTo(118, 72); ctx.lineTo(126, 88);
+        ctx.moveTo(92, 54); ctx.lineTo(108, 48); ctx.lineTo(126, 56);
+        ctx.stroke();
+        // Right-pointing arrow
+        ctx.beginPath();
+        ctx.moveTo(156, 56); ctx.lineTo(214, 56);
+        ctx.moveTo(194, 36); ctx.lineTo(216, 56); ctx.lineTo(194, 76);
+        ctx.stroke();
+        const t = new THREE.CanvasTexture(c);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.needsUpdate = true;
+        return t;
+      };
+      const exitSignTex = makeExitSignTex();
+
+      const makeBoxWorldUv = (w, h, d) => {
+        const g = new THREE.BoxGeometry(w, h, d);
+        const uv = g.attributes.uv;
+        const nor = g.attributes.normal;
+        for (let i = 0; i < uv.count; i++) {
+          const ax = Math.abs(nor.getX(i)), ay = Math.abs(nor.getY(i));
+          if (ax > 0.5) uv.setXY(i, uv.getX(i) * d, uv.getY(i) * h);
+          else if (ay > 0.5) uv.setXY(i, uv.getX(i) * w, uv.getY(i) * d);
+          else uv.setXY(i, uv.getX(i) * w, uv.getY(i) * h);
+        }
+        uv.needsUpdate = true;
+        return g;
+      };
+
+      const makeChordFrame = (angA, angB, radius) => {
+        const ax = baCx + radius * Math.cos(angA), az = baCz + radius * Math.sin(angA);
+        const bx = baCx + radius * Math.cos(angB), bz = baCz + radius * Math.sin(angB);
+        const mx = 0.5 * (ax + bx), mz = 0.5 * (az + bz);
+        const dx = bx - ax, dz = bz - az;
+        const chordLen = Math.max(1e-4, Math.hypot(dx, dz));
+        const tx = dx / chordLen, tz = dz / chordLen;
+        // Right-handed basis: X = tangent (left->right), Y = up, Z = T x Y = inward normal
+        const nx = -tz, nz = tx;
+        const m = new THREE.Matrix4().makeBasis(
+          new THREE.Vector3(tx, 0, tz),
+          new THREE.Vector3(0, 1, 0),
+          new THREE.Vector3(nx, 0, nz)
+        );
+        const grp = new THREE.Group();
+        grp.position.set(mx, 0, mz);
+        grp.quaternion.setFromRotationMatrix(m);
+        return { grp, chordLen };
+      };
+
+      for (const geEntry of glazedList) {
+        const ge = geEntry.raw;
+        const { a0, a1, yBot, yTop } = geEntry;
+        const openH = yTop - yBot;
+        const rGlass = baR + 0.15;
+        const frameColor = ge.frame_color || '#dad8d2';
+        const woodTexName = ge.wood_texture || 'wood_caramel';
+        const foyerDepth = Math.max(2.5, Number(ge.foyer_depth_m ?? 8.0));
+        const leftBays = Math.max(0, Math.floor(Number(ge.left_bays ?? 2)));
+        const rightBays = Math.max(0, Math.floor(Number(ge.right_bays ?? 2)));
+        const doorW = Math.max(0.75, Math.min(2.0, Number(ge.door_width_m ?? 1.15)));
+        const doorH = Math.max(1.8, Math.min(openH - 0.25, Number(ge.door_height_m ?? 2.15)));
+        const doorAngleRaw = ge.door_angle_deg != null ? rad(Number(ge.door_angle_deg)) : 0.5 * (a0 + a1);
+
+        const frameMat = new THREE.MeshStandardMaterial({ color: frameColor, roughness: 0.36, metalness: 0.42 });
+        const glassMat = new THREE.MeshStandardMaterial({
+          color: '#eef6f9', transparent: true, opacity: 0.14, roughness: 0.05, metalness: 0.12,
+          envMapIntensity: 1.2, depthWrite: false, side: THREE.DoubleSide,
+        });
+        const frostedGlassMat = new THREE.MeshStandardMaterial({
+          color: '#f2f6f8', transparent: true, opacity: 0.26, roughness: 0.16, metalness: 0.08,
+          envMapIntensity: 1.0, depthWrite: false, side: THREE.DoubleSide,
+        });
+        const hasWoodPbr = !!(D.room_pbr && D.room_pbr['wood:' + woodTexName]);
+        const doorWoodMat = new THREE.MeshStandardMaterial({
+          color: hasWoodPbr ? '#f4e8d8' : '#b9824e', roughness: 0.52, metalness: 0.04,
+        });
+        glazedWoodMats.push({ mat: doorWoodMat, woodTex: woodTexName });
+        const handleMat = new THREE.MeshStandardMaterial({ color: '#d4d7dc', roughness: 0.24, metalness: 0.85 });
+        const exitFaceMat = new THREE.MeshStandardMaterial({
+          map: exitSignTex, emissive: '#14c858', emissiveMap: exitSignTex, emissiveIntensity: 1.9, roughness: 0.3,
+        });
+        const exitBodyMat = new THREE.MeshStandardMaterial({ color: '#e6e6e2', roughness: 0.5, metalness: 0.1 });
+
+        const entranceGroup = new THREE.Group();
+        entranceGroup.name = 'glazed_entrance';
+
+        // Opening reveal returns (left/right vertical jambs, sill, soffit from baR to rGlass + 0.05)
+        const rRetOut = rGlass + 0.05;
+        const addRevealJamb = (ang, flip) => {
+          const ca = Math.cos(ang), sa = Math.sin(ang);
+          const x0 = baCx + baR * ca, z0 = baCz + baR * sa;
+          const x1 = baCx + rRetOut * ca, z1 = baCz + rRetOut * sa;
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute([
+            x0, yBot, z0, x1, yBot, z1, x0, yTop, z0, x1, yTop, z1,
+          ], 3));
+          const tx = -sa * (flip ? -1 : 1), tz = ca * (flip ? -1 : 1);
+          g.setAttribute('normal', new THREE.Float32BufferAttribute([
+            tx, 0, tz, tx, 0, tz, tx, 0, tz, tx, 0, tz,
+          ], 3));
+          g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 0.2, 0, 0, openH, 0.2, openH], 2));
+          g.setIndex(flip ? [0, 2, 1, 1, 2, 3] : [0, 1, 2, 1, 3, 2]);
+          const m = new THREE.Mesh(g, frameMat);
+          m.receiveShadow = true;
+          entranceGroup.add(m);
+        };
+        addRevealJamb(a0, false);
+        addRevealJamb(a1, true);
+
+        const addRevealHoriz = (yVal, faceUp) => {
+          const segs = Math.max(8, Math.ceil((a1 - a0) / rad(2)));
+          const pos = [], nor = [], idx = [];
+          const ny = faceUp ? 1 : -1;
+          for (let i = 0; i <= segs; i++) {
+            const a = a0 + ((a1 - a0) * i) / segs, ca = Math.cos(a), sa = Math.sin(a);
+            pos.push(baCx + baR * ca, yVal, baCz + baR * sa, baCx + rRetOut * ca, yVal, baCz + rRetOut * sa);
+            nor.push(0, ny, 0, 0, ny, 0);
+            if (i < segs) {
+              const b = i * 2;
+              if (faceUp) idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+              else idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+            }
+          }
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+          g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+          g.setIndex(idx);
+          const m = new THREE.Mesh(g, frameMat);
+          m.receiveShadow = true;
+          entranceGroup.add(m);
+        };
+        addRevealHoriz(yBot, true);
+        addRevealHoriz(yTop, false);
+
+        // Compute angular intervals for left bays, door surround, and right bays
+        const mW = 0.06, mD = 0.08;
+        const sidelightW = Math.min(0.28, Math.max(0.18, doorW * 0.22));
+        const surroundW = doorW + 2 * sidelightW + 2 * mW;
+        const halfSurroundAng = (surroundW * 0.5) / rGlass;
+        const minLeftAng = leftBays > 0 ? 0.35 / rGlass : 0;
+        const minRightAng = rightBays > 0 ? 0.35 / rGlass : 0;
+        const doorAng = Math.max(a0 + minLeftAng + halfSurroundAng, Math.min(a1 - minRightAng - halfSurroundAng, doorAngleRaw));
+        const sA0 = Math.max(a0, doorAng - halfSurroundAng);
+        const sA1 = Math.min(a1, doorAng + halfSurroundAng);
+        const yDoorTop = yBot + doorH;
+        const yBayTransom = Math.min(yTop - 0.30, yDoorTop + 0.02);
+
+        const addBox = (parent, w, h, d, x, y, z, mat, worldUv = false) => {
+          if (w <= 1e-4 || h <= 1e-4 || d <= 1e-4) return null;
+          const mesh = new THREE.Mesh(worldUv ? makeBoxWorldUv(w, h, d) : new THREE.BoxGeometry(w, h, d), mat);
+          mesh.position.set(x, y, z);
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          parent.add(mesh);
+          return mesh;
+        };
+
+        const addGlassBay = (angA, angB) => {
+          if (angB - angA < 1e-4) return;
+          const { grp, chordLen } = makeChordFrame(angA, angB, rGlass);
+          const midY = 0.5 * (yBot + yTop);
+          // Outer vertical mullions, top & bottom rails, slim upper transom
+          addBox(grp, mW, openH, mD, -0.5 * chordLen + 0.5 * mW, midY, 0, frameMat);
+          addBox(grp, mW, openH, mD, 0.5 * chordLen - 0.5 * mW, midY, 0, frameMat);
+          addBox(grp, chordLen, mW, mD, 0, yBot + 0.5 * mW, 0, frameMat);
+          addBox(grp, chordLen, mW, mD, 0, yTop - 0.5 * mW, 0, frameMat);
+          if (yBayTransom > yBot + 0.4 && yBayTransom < yTop - 0.15) {
+            addBox(grp, chordLen - mW, 0.045, mD * 0.85, 0, yBayTransom, 0, frameMat);
+          }
+          const gPane = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(0.05, chordLen - mW), Math.max(0.05, openH - mW)), glassMat);
+          gPane.position.set(0, midY, 0);
+          gPane.renderOrder = 2;
+          grp.add(gPane);
+          entranceGroup.add(grp);
+        };
+
+        if (leftBays > 0 && sA0 > a0 + 1e-4) {
+          for (let b = 0; b < leftBays; b++) {
+            addGlassBay(a0 + ((sA0 - a0) * b) / leftBays, a0 + ((sA0 - a0) * (b + 1)) / leftBays);
+          }
+        }
+        if (rightBays > 0 && a1 > sA1 + 1e-4) {
+          for (let b = 0; b < rightBays; b++) {
+            addGlassBay(sA1 + ((a1 - sA1) * b) / rightBays, sA1 + ((a1 - sA1) * (b + 1)) / rightBays);
+          }
+        }
+
+        // Central door surround: wooden door + gridded sidelights + gridded transom + exit sign
+        {
+          const { grp, chordLen } = makeChordFrame(sA0, sA1, rGlass);
+          const midY = 0.5 * (yBot + yTop);
+          const actualDoorW = Math.min(doorW, Math.max(0.6, chordLen - 2 * mW - 0.24));
+          const actualSideW = Math.max(0.0, 0.5 * (chordLen - actualDoorW) - mW);
+          const muntinT = 0.025, muntinD = 0.038;
+
+          // Outer surround mullions + top/bottom rails + door jambs + door header bar
+          addBox(grp, mW, openH, mD, -0.5 * chordLen + 0.5 * mW, midY, 0, frameMat);
+          addBox(grp, mW, openH, mD, 0.5 * chordLen - 0.5 * mW, midY, 0, frameMat);
+          addBox(grp, chordLen, mW, mD, 0, yTop - 0.5 * mW, 0, frameMat);
+          addBox(grp, chordLen, 0.035, mD, 0, yBot + 0.0175, 0, frameMat);
+          addBox(grp, 0.055, doorH, mD, -0.5 * actualDoorW - 0.0275, yBot + 0.5 * doorH, 0, frameMat);
+          addBox(grp, 0.055, doorH, mD, 0.5 * actualDoorW + 0.0275, yBot + 0.5 * doorH, 0, frameMat);
+          addBox(grp, chordLen - mW, 0.055, mD, 0, yDoorTop + 0.0275, 0, frameMat);
+
+          // Wooden door leaf with 4 horizontal frosted/clear glass strips + brushed-metal handle
+          const leafW = actualDoorW - 0.02;
+          const leafH = doorH - 0.02;
+          const leafD = 0.048;
+          const stileW = Math.min(0.14, leafW * 0.14);
+          const innerW = Math.max(0.2, leafW - 2 * stileW);
+          addBox(grp, stileW, leafH, leafD, -0.5 * leafW + 0.5 * stileW, yBot + 0.5 * leafH, 0, doorWoodMat, true);
+          addBox(grp, stileW, leafH, leafD, 0.5 * leafW - 0.5 * stileW, yBot + 0.5 * leafH, 0, doorWoodMat, true);
+
+          const nStrips = 4;
+          const botRailH = leafH * 0.17;
+          const topRailH = leafH * 0.10;
+          const midSpan = leafH - botRailH - topRailH;
+          const stripH = (midSpan * 0.42) / nStrips;
+          const midRailH = (midSpan * 0.58) / (nStrips - 1);
+
+          let curY = yBot;
+          addBox(grp, innerW, botRailH, leafD, 0, curY + 0.5 * botRailH, 0, doorWoodMat, true);
+          curY += botRailH;
+          for (let s = 0; s < nStrips; s++) {
+            const gStrip = new THREE.Mesh(new THREE.PlaneGeometry(innerW, stripH), frostedGlassMat);
+            gStrip.position.set(0, curY + 0.5 * stripH, 0);
+            gStrip.renderOrder = 2;
+            grp.add(gStrip);
+            // Thin wood/frame beading around glass strip
+            addBox(grp, innerW, 0.012, leafD * 0.9, 0, curY + 0.006, 0, doorWoodMat, true);
+            addBox(grp, innerW, 0.012, leafD * 0.9, 0, curY + stripH - 0.006, 0, doorWoodMat, true);
+            curY += stripH;
+            if (s < nStrips - 1) {
+              addBox(grp, innerW, midRailH, leafD, 0, curY + 0.5 * midRailH, 0, doorWoodMat, true);
+              curY += midRailH;
+            }
+          }
+          addBox(grp, innerW, topRailH, leafD, 0, yBot + leafH - 0.5 * topRailH, 0, doorWoodMat, true);
+
+          // Brushed-metal door handle (both sides)
+          const hX = -0.5 * leafW + 0.5 * stileW;
+          const hY = yBot + 1.02;
+          for (const side of [-1, 1]) {
+            const z0 = side * (0.5 * leafD + 0.004);
+            addBox(grp, 0.036, 0.14, 0.008, hX, hY, z0, handleMat);
+            addBox(grp, 0.018, 0.018, 0.045, hX, hY + 0.025, z0 + side * 0.022, handleMat);
+            addBox(grp, 0.115, 0.016, 0.016, hX + 0.05, hY + 0.025, z0 + side * 0.045, handleMat);
+          }
+
+          // Narrow gridded glass sidelights on left and right of door
+          if (actualSideW > 0.06) {
+            const cellH = 0.24;
+            const nRows = Math.max(4, Math.round(doorH / cellH));
+            for (const side of [-1, 1]) {
+              const cx = side * (0.5 * actualDoorW + 0.055 + 0.5 * (actualSideW - 0.055));
+              const sw = Math.max(0.05, actualSideW - 0.055);
+              const pane = new THREE.Mesh(new THREE.PlaneGeometry(sw, doorH), glassMat);
+              pane.position.set(cx, yBot + 0.5 * doorH, 0);
+              pane.renderOrder = 2;
+              grp.add(pane);
+              for (let r = 1; r < nRows; r++) {
+                addBox(grp, sw, muntinT, muntinD, cx, yBot + (doorH * r) / nRows, 0, frameMat);
+              }
+            }
+          }
+
+          // Multi-row gridded glass transom from yDoorTop to yTop
+          const transY0 = yDoorTop + 0.055;
+          const transH = yTop - mW - transY0;
+          if (transH > 0.12) {
+            const transW = chordLen - 2 * mW;
+            const pane = new THREE.Mesh(new THREE.PlaneGeometry(transW, transH), glassMat);
+            pane.position.set(0, transY0 + 0.5 * transH, 0);
+            pane.renderOrder = 2;
+            grp.add(pane);
+            const nCols = Math.max(3, Math.round(transW / 0.23));
+            const nRows = Math.max(2, Math.round(transH / 0.23));
+            for (let c = 1; c < nCols; c++) {
+              addBox(grp, muntinT, transH, muntinD, -0.5 * transW + (transW * c) / nCols, transY0 + 0.5 * transH, 0, frameMat);
+            }
+            for (let r = 1; r < nRows; r++) {
+              addBox(grp, transW, muntinT, muntinD, 0, transY0 + (transH * r) / nRows, 0, frameMat);
+            }
+          }
+
+          // Small green glowing exit sign near top above door
+          const signW = 0.34, signH = 0.14, signD = 0.04;
+          const signY = Math.min(yTop - 0.08, rh - 0.12);
+          addBox(grp, signW, signH, signD, 0, signY, 0.06, exitBodyMat);
+          const signFace = new THREE.Mesh(new THREE.PlaneGeometry(signW - 0.016, signH - 0.016), exitFaceMat);
+          signFace.position.set(0, signY, 0.06 + 0.5 * signD + 0.002);
+          grp.add(signFace);
+
+          entranceGroup.add(grp);
+        }
+
+        // Bright sunlit foyer / corridor behind the opening
+        {
+          const aMid = 0.5 * (a0 + a1);
+          const { grp: foyerGrp, chordLen: openChordW } = makeChordFrame(a0, a1, rGlass);
+          const extraSide = 2.4;
+          const foyerW = openChordW + 2 * extraSide;
+          const halfW = 0.5 * foyerW;
+          const yFoyerFloor = yBot;
+          const yFoyerCeil = Math.min(rh + 0.12, yTop + 0.35);
+          const foyerH = yFoyerCeil - yFoyerFloor;
+          const sag = rGlass * (1 - Math.cos(0.5 * (a1 - a0)));
+
+          // Build arc-matched floor and ceiling polygons (front edge along r = baR + 0.08 so it never pokes into auditorium)
+          const rFoyerFront = baR + 0.08;
+          const extraAng = extraSide / rFoyerFront;
+          const fA0 = Math.max(0.01, a0 - extraAng);
+          const fA1 = Math.min(Math.PI - 0.01, a1 + extraAng);
+          const invFoyer = new THREE.Matrix4().compose(
+            foyerGrp.position, foyerGrp.quaternion, new THREE.Vector3(1, 1, 1)
+          ).invert();
+          const tmpV = new THREE.Vector3();
+          const frontPts = [];
+          const fSegs = 16;
+          for (let i = 0; i <= fSegs; i++) {
+            const a = fA0 + ((fA1 - fA0) * i) / fSegs;
+            tmpV.set(baCx + rFoyerFront * Math.cos(a), 0, baCz + rFoyerFront * Math.sin(a)).applyMatrix4(invFoyer);
+            frontPts.push([tmpV.x, tmpV.z]);
+          }
+          // Polygon ring in local XZ: front arc left->right, then back-right, back-left
+          const poly = [...frontPts, [halfW, -foyerDepth], [-halfW, -foyerDepth]];
+          const buildFoyerCap = (yVal, faceUp, mat) => {
+            let cx = 0, cz = 0;
+            for (const p of poly) { cx += p[0]; cz += p[1]; }
+            cx /= poly.length; cz /= poly.length;
+            const pos = [cx, yVal, cz], nor = [0, faceUp ? 1 : -1, 0], idx = [];
+            for (const p of poly) { pos.push(p[0], yVal, p[1]); nor.push(0, faceUp ? 1 : -1, 0); }
+            for (let i = 0; i < poly.length; i++) {
+              const a = 1 + i, b = 1 + ((i + 1) % poly.length);
+              if (faceUp) idx.push(0, a, b);
+              else idx.push(0, b, a);
+            }
+            const g = new THREE.BufferGeometry();
+            g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+            g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+            g.setIndex(idx);
+            const m = new THREE.Mesh(g, mat);
+            m.receiveShadow = true;
+            foyerGrp.add(m);
+          };
+
+          const foyerFloorMat = new THREE.MeshStandardMaterial({
+            color: '#cfd2d8', roughness: 0.72, metalness: 0.04, emissive: '#383c42', emissiveIntensity: 0.35,
+          });
+          const foyerCeilMat = new THREE.MeshStandardMaterial({
+            color: '#f7f5f0', roughness: 0.85, metalness: 0.0, emissive: '#f4f1ea', emissiveIntensity: 0.58,
+          });
+          const foyerWallMat = new THREE.MeshStandardMaterial({
+            color: '#efede7', roughness: 0.82, metalness: 0.0, emissive: '#dddad2', emissiveIntensity: 0.42,
+          });
+          const foyerLightPanelMat = new THREE.MeshStandardMaterial({
+            color: '#ffffff', emissive: '#fffef8', emissiveIntensity: 2.3, roughness: 0.15,
+          });
+          const extWinMat = new THREE.MeshStandardMaterial({
+            color: '#ffffff', emissive: '#fffdf6', emissiveIntensity: 2.35, roughness: 0.1,
+          });
+          const pierWoodMat = new THREE.MeshStandardMaterial({
+            color: '#8f5d42', roughness: 0.75, metalness: 0.04, emissive: '#331d12', emissiveIntensity: 0.25,
+          });
+          const lobbyColMat = new THREE.MeshStandardMaterial({
+            color: '#eae8e2', roughness: 0.65, metalness: 0.04, emissive: '#c8c6be', emissiveIntensity: 0.35,
+          });
+
+          buildFoyerCap(yFoyerFloor, true, foyerFloorMat);
+          buildFoyerCap(yFoyerCeil, false, foyerCeilMat);
+
+          // Left and right foyer side walls
+          const zStartL = frontPts[0][1], zStartR = frontPts[frontPts.length - 1][1];
+          const addFoyerWall = (x0, z0, x1, z1, mat) => {
+            const len = Math.hypot(x1 - x0, z1 - z0);
+            if (len < 1e-4) return;
+            const nx = -(z1 - z0) / len, nz = (x1 - x0) / len;
+            const g = new THREE.BufferGeometry();
+            g.setAttribute('position', new THREE.Float32BufferAttribute([
+              x0, yFoyerFloor, z0, x1, yFoyerFloor, z1, x0, yFoyerCeil, z0, x1, yFoyerCeil, z1,
+            ], 3));
+            g.setAttribute('normal', new THREE.Float32BufferAttribute([
+              nx, 0, nz, nx, 0, nz, nx, 0, nz, nx, 0, nz,
+            ], 3));
+            g.setIndex([0, 2, 1, 1, 2, 3]);
+            const m = new THREE.Mesh(g, mat);
+            foyerGrp.add(m);
+          };
+          // Left side wall (faces +X)
+          addFoyerWall(-halfW, -foyerDepth, frontPts[0][0], zStartL, foyerWallMat);
+          // Right side wall (faces -X)
+          addFoyerWall(frontPts[frontPts.length - 1][0], zStartR, halfW, -foyerDepth, foyerWallMat);
+
+          // Far back wall at z = -foyerDepth with large bright daylit exterior windows
+          const sillH = Math.min(0.65, foyerH * 0.2);
+          const headH = Math.min(0.30, foyerH * 0.1);
+          const winH = Math.max(0.8, foyerH - sillH - headH);
+          const winY = yFoyerFloor + sillH + 0.5 * winH;
+          addBox(foyerGrp, foyerW, sillH, 0.12, 0, yFoyerFloor + 0.5 * sillH, -foyerDepth, foyerWallMat);
+          addBox(foyerGrp, foyerW, headH, 0.12, 0, yFoyerCeil - 0.5 * headH, -foyerDepth, foyerWallMat);
+          // Bright exterior glazing plane
+          const extPane = new THREE.Mesh(new THREE.PlaneGeometry(foyerW, winH), extWinMat);
+          extPane.position.set(0, winY, -foyerDepth + 0.04);
+          foyerGrp.add(extPane);
+          // Exterior window mullions & transom bar
+          const nExtBays = Math.max(4, Math.round(foyerW / 1.8));
+          for (let i = 0; i <= nExtBays; i++) {
+            const mx = -halfW + (foyerW * i) / nExtBays;
+            addBox(foyerGrp, 0.11, winH, 0.14, mx, winY, -foyerDepth + 0.08, frameMat);
+          }
+          addBox(foyerGrp, foyerW, 0.08, 0.14, 0, yFoyerFloor + sillH + winH * 0.74, -foyerDepth + 0.08, frameMat);
+
+          // Glowing recessed / linear ceiling lights
+          const nLightRows = 2;
+          for (let r = 0; r < nLightRows; r++) {
+            const lz = -foyerDepth * (0.28 + 0.40 * r);
+            const nFixtures = 3;
+            for (let k = 0; k < nFixtures; k++) {
+              const lx = -openChordW * 0.42 + (openChordW * 0.84 * k) / Math.max(1, nFixtures - 1);
+              const strip = new THREE.Mesh(new THREE.PlaneGeometry(openChordW * 0.24, 0.22), foyerLightPanelMat);
+              strip.rotation.x = Math.PI / 2;
+              strip.position.set(lx, yFoyerCeil - 0.01, lz);
+              foyerGrp.add(strip);
+            }
+          }
+
+          // Architectural columns/piers visible through the glass
+          // Warm wood/brick-toned pier on the left
+          addBox(foyerGrp, 0.52, foyerH, 0.52, -openChordW * 0.28, yFoyerFloor + 0.5 * foyerH, -foyerDepth * 0.44, pierWoodMat);
+          // Pale lobby columns
+          const addCol = (cx, cz, radCol) => {
+            const col = new THREE.Mesh(new THREE.CylinderGeometry(radCol, radCol, foyerH, 16), lobbyColMat);
+            col.position.set(cx, yFoyerFloor + 0.5 * foyerH, cz);
+            foyerGrp.add(col);
+          };
+          addCol(-openChordW * 0.13, -foyerDepth * 0.66, 0.21);
+          addCol(openChordW * 0.24, -foyerDepth * 0.52, 0.22);
+
+          // Bright interior foyer light
+          const foyerLight = new THREE.PointLight('#fffaf0', 4.5, foyerDepth * 2.6, 1.4);
+          foyerLight.position.set(0, yFoyerCeil - 0.45, -foyerDepth * 0.45);
+          foyerGrp.add(foyerLight);
+
+          entranceGroup.add(foyerGrp);
+        }
+
+        scene.add(entranceGroup);
+      }
+    }
 
     // Straight side walls and front wall (inward-facing, world-metre UVs)
     const addStraightWall = (x0, z0, x1, z1) => {
@@ -1127,6 +1715,12 @@ if (ROOM) {
       for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / wallTileM + uOff, (uv.getY(i) * h) / wallTileM + vOff);
       uv.needsUpdate = true;
     };
+    const scaleWallUVs = (geo, w, h, uOff = 0, vOff = 0) => {
+      if (!wallPanelsCfg) return scalePlaneUVs(geo, w, h, uOff, vOff);
+      const uv = geo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w, uv.getY(i) * h);
+      uv.needsUpdate = true;
+    };
 
     const ceilGeo = new THREE.PlaneGeometry(rw, rd);
     scalePlaneUVs(ceilGeo, rw, rd, 0.13, 0.27);
@@ -1137,14 +1731,14 @@ if (ROOM) {
     scene.add(ceilMesh);
 
     const backGeo = new THREE.PlaneGeometry(rw, wallH);
-    scalePlaneUVs(backGeo, rw, wallH, 0.0, 0.0);
+    scaleWallUVs(backGeo, rw, wallH, 0.0, 0.0);
     const backWall = new THREE.Mesh(backGeo, wallMat);
     backWall.position.set(rcx, wallMidY, rz0);
     backWall.receiveShadow = true;
     scene.add(backWall);
 
     const frontGeo = new THREE.PlaneGeometry(rw, wallH);
-    scalePlaneUVs(frontGeo, rw, wallH, 0.41, 0.19);
+    scaleWallUVs(frontGeo, rw, wallH, 0.41, 0.19);
     const frontWall = new THREE.Mesh(frontGeo, wallMat);
     frontWall.rotation.y = Math.PI;
     frontWall.position.set(rcx, wallMidY, rz1);
@@ -1152,7 +1746,7 @@ if (ROOM) {
     scene.add(frontWall);
 
     const leftGeo = new THREE.PlaneGeometry(rd, wallH);
-    scalePlaneUVs(leftGeo, rd, wallH, 0.29, 0.07);
+    scaleWallUVs(leftGeo, rd, wallH, 0.29, 0.07);
     const leftWall = new THREE.Mesh(leftGeo, wallMat);
     leftWall.rotation.y = Math.PI / 2;
     leftWall.position.set(rx0, wallMidY, rcz);
@@ -1160,7 +1754,7 @@ if (ROOM) {
     scene.add(leftWall);
 
     const rightGeo = new THREE.PlaneGeometry(rd, wallH);
-    scalePlaneUVs(rightGeo, rd, wallH, 0.63, 0.31);
+    scaleWallUVs(rightGeo, rd, wallH, 0.63, 0.31);
     const rightWall = new THREE.Mesh(rightGeo, wallMat);
     rightWall.rotation.y = -Math.PI / 2;
     rightWall.position.set(rx1, wallMidY, rcz);
@@ -2803,7 +3397,7 @@ function arcArrayCount(aa) {
 
 function buildArcStepGeometry(cx, cz, rIn, rOut, a0, a1, yTop, groundFn) {
   const angMin = Math.min(a0, a1), angMax = Math.max(a0, a1), span = angMax - angMin;
-  const segs = Math.max(1, Math.ceil(span / rad(3)));
+  const segs = Math.max(1, Math.ceil(span / rad(2)));
   const pos = [];
   const pushTri = (a, b, c) => { pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); };
   const pts = [];
@@ -2850,12 +3444,27 @@ async function addArcArrayPiece(p, fileToUse) {
     ? new THREE.MeshStandardMaterial({ color: aa.step_color || '#2b2f3a', roughness: 0.9, metalness: 0 })
     : null;
 
+  const backArcR = (ROOM && ROOM.back_arc && typeof ROOM.back_arc === 'object' && Number(ROOM.back_arc.radius) > 0)
+    ? Number(ROOM.back_arc.radius)
+    : null;
+  const explicitOuterR = (aa.outer_radius != null && Number.isFinite(Number(aa.outer_radius)))
+    ? Number(aa.outer_radius)
+    : null;
+
   for (let i = 0; i < rows; i++) {
     const r = r0 + i * rowSpacing;
     if (r <= 0) continue;
     const yTop = baseGroundY + i * rowRise;
     if (rowRise > 0 && i >= 1) {
-      const rIn = Math.max(0.01, r - rowSpacing * 0.5), rOut = Math.max(rIn + 0.01, r + rowSpacing * 0.5);
+      const rIn = Math.max(0.01, r - rowSpacing * 0.5);
+      let rOut = Math.max(rIn + 0.01, r + rowSpacing * 0.5);
+      if (i === rows - 1) {
+        if (explicitOuterR != null && explicitOuterR > rOut) {
+          rOut = (backArcR != null && Math.abs(explicitOuterR - backArcR) < 0.02) ? (backArcR + 0.02) : explicitOuterR;
+        } else if (explicitOuterR == null && backArcR != null && backArcR > rOut) {
+          rOut = backArcR + 0.02;
+        }
+      }
       const sMesh = new THREE.Mesh(buildArcStepGeometry(cx, cz, rIn, rOut, a0, a1, yTop, groundFn), stepMat);
       sMesh.receiveShadow = true; sMesh.castShadow = true;
       holder.add(sMesh);
@@ -4271,9 +4880,12 @@ function tick() {
       mat.needsUpdate = true;
     };
     const hasRoomPat = !!(L.terrain && L.terrain.pattern && L.terrain.pattern.type === 'checker');
+    const wpTileM = (ROOM.wall_panels && typeof ROOM.wall_panels === 'object' && ROOM.wall_panels.tile_m != null)
+      ? Number(ROOM.wall_panels.tile_m)
+      : (ROOM.wall_panels ? (Number(ROOM.wall_tile_m) || 1.5) : (Number(ROOM.wall_tile_m) || 2.0));
     await Promise.all([
       (!D.room_wall_tex && D.room_pbr.walls)
-        ? applyPbrToMat(roomWallMatRef, D.room_pbr.walls, Math.max(0.2, Number(ROOM.wall_tile_m) || 2.0), 0.45)
+        ? applyPbrToMat(roomWallMatRef, D.room_pbr.walls, Math.max(0.1, wpTileM), ROOM.wall_panels ? 0.35 : 0.45)
         : Promise.resolve(),
       (!D.room_floor_tex && !hasRoomPat && D.room_pbr.floor)
         ? applyPbrToMat(roomFloorMatRef, D.room_pbr.floor, Math.max(0.2, Number(ROOM.floor_tile_m) || 1.5), 0.35)
@@ -4281,6 +4893,10 @@ function tick() {
       (D.room_pbr.ceiling)
         ? applyPbrToMat(roomCeilMatRef, D.room_pbr.ceiling, 2.0, 0.25)
         : Promise.resolve(),
+      ...glazedWoodMats.map((gw) => {
+        const pbr = D.room_pbr['wood:' + gw.woodTex];
+        return pbr ? applyPbrToMat(gw.mat, pbr, 1.0, 0.35) : Promise.resolve();
+      }),
     ]);
   }
   if (HDRI_MODE) {
@@ -4301,6 +4917,37 @@ function tick() {
     scene.environment = pm.fromEquirectangular(tex).texture; pm.dispose();
     scene.environmentIntensity = 0.7 * skyIntensity * LIGHT_AMB;
     if (scene.environmentRotation) scene.environmentRotation.y = rotY;
+  } else if (ROOM && (ROOM.wall_panels || !(D.photo && D.photo.data))) {
+    const es = new THREE.Scene();
+    es.add(new THREE.Mesh(
+      new THREE.SphereGeometry(50, 32, 16),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `varying vec3 vDir;
+          void main(){
+            vec3 d = normalize(vDir);
+            float y = d.y;
+            vec3 floorCol = vec3(0.06, 0.065, 0.075);
+            vec3 wallLo = vec3(0.22, 0.215, 0.21);
+            vec3 wallHi = vec3(0.36, 0.345, 0.33);
+            vec3 ceilCol = vec3(0.95, 0.89, 0.80);
+            vec3 c = mix(floorCol, wallLo, smoothstep(-0.22, -0.02, y));
+            c = mix(c, wallHi, smoothstep(-0.02, 0.32, y));
+            float ceilBand = smoothstep(0.28, 0.52, y);
+            c = mix(c, ceilCol, ceilBand);
+            float az = atan(d.z, d.x);
+            float downlightRing = smoothstep(0.38, 0.58, y) * (1.0 - smoothstep(0.75, 0.95, y));
+            float lobes = pow(0.5 + 0.5 * cos(az * 8.0), 3.0);
+            c += vec3(1.15, 1.06, 0.94) * downlightRing * (0.45 + 0.55 * lobes);
+            gl_FragColor = vec4(c, 1.0);
+          }`,
+      })
+    ));
+    const pm = new THREE.PMREMGenerator(renderer);
+    scene.environment = pm.fromScene(es, 0.02, 0.1, 100).texture;
+    pm.dispose();
+    scene.environmentIntensity = LIGHTING.env_intensity != null ? Number(LIGHTING.env_intensity) : (0.85 * LIGHT_AMB);
   } else if (ROOM && D.photo && D.photo.data) {
     const envTex = await new Promise((resolve, reject) => {
       const img = new Image();
