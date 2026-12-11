@@ -243,12 +243,15 @@ sample17 = _layers("auditorium-layers", "auditorium_layers.html", "The whole sce
     dict(_none, step="Image model: hidden areas behind the near seats, 6 pictures", turns=6, cost=0.84, time="2 min 48 s"),
     dict(_none, step="Coder: one fix asked for by the steering model", turns=1, cost=0.44, time="3 min 19 s"),
     dict(_none, step="Geometry, layer building, pages and screenshots (no paid calls)", cost=0, time="6 min 16 s"), _dir(1.50)], "17 min")
-sample18 = auto_sample("auditorium-pieces", "", "", "auditorium_pieces.html", "The whole scene in one file: player code, one seat model repeated about 700 times, projector, doors, desk (17 million triangles: heavy on phones)", [_src_aud, _src_mesh, _src_three], None)
+sample18 = auto_sample("auditorium-pieces", "", "", "auditorium_pieces.html", "The whole scene in one file: player code, one seat model repeated about 700 times, projector, doors, desk (a heavy scene: slow on phones)", [_src_aud, _src_mesh, _src_three], None)
 _r = [dict(_none, step="Coder: the scene plan from the photo", turns=1, cost=0.34, time="3 min 39 s"),
     dict(_none, step="Cutouts and 3D generator: 4 pieces", turns=4, cost=6.16, time="5 min 28 s"),
     dict(_none, step="Coder: 3 correction rounds against the photo", turns=3, cost=1.13, time="10 min 31 s"),
-    dict(_none, step="Pages and screenshots, 4 builds (no paid calls)", cost=0, time="38 min 11 s"), _dir(1.50)]
-sample18["costs"] = {"rows": _r, "total": _tot(_r, "58 min")}
+    dict(_none, step="Pages and screenshots, 4 builds (no paid calls)", cost=0, time="38 min 11 s"),
+    dict(_none, step="Correction loop, steering model: 6 reviews after feedback that the opening view must match the photo (score from 3 to 7 out of 10)", turns=6, cost=1.15, time="3 min 55 s"),
+    dict(_none, step="Correction loop, coder: curved tiered rows added to the page builder, scene and camera rewritten (6 turns; 3 were cut off at the output limit and undone)", turns=6, cost=3.80, time="32 min 25 s"),
+    dict(_none, step="Correction loop: pages and screenshots (no paid calls)", cost=0, time="50 min 28 s"), _dir(2.50)]
+sample18["costs"] = {"rows": _r, "total": _tot(_r, "2 h 25 min")}
 sample19 = _layers("library-layers", "library_layers.html", "The whole scene in one file: player code, four layers (picture, depth grid and mask each)", [_src_gen, _src_moge, _src_three], [
     _img(2, 0.28),
     dict(_none, step="Steering model: plan with crop, 8 reviews (final score 6.5 out of 10)", turns=9, cost=2.71, time="7 min 22 s"),

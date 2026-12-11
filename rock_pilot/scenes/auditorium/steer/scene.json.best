@@ -1,9 +1,9 @@
 {
   "photo": "photo.png",
   "camera": {
-    "position": [9.4, 2.05, 2.0],
-    "target": [-3.0, 1.0, 7.0],
-    "fov": 33
+    "position": [13.52, 2.65, 3.62],
+    "target": [-0.68, 1.21, 8.23],
+    "fov": 26
   },
   "exposure": 1.0,
   "sea": false,
@@ -12,9 +12,9 @@
     "x": [-15.2, 15.2],
     "z": [-3.5, 15.0],
     "height_m": 6.0,
-    "floor": "#35383e",
-    "walls": "#555452",
-    "ceiling": "#dcd8cf",
+    "floor": "#3a3d48",
+    "walls": "#5b5753",
+    "ceiling": "#e8e4dc",
     "ambient": 0.70,
     "floor_rise_per_m": 0.0,
     "lights": [
@@ -96,7 +96,7 @@
           {"angle": 120, "width": 1.2}
         ],
         "face": "center",
-        "step_color": "#2f343d"
+        "step_color": "#3a3d48"
       }
     },
     {
@@ -104,7 +104,7 @@
       "file": "meshes/projector.glb",
       "kind": "building",
       "height_m": 1.8,
-      "pos": [-7.8, 4.2, 4.5],
+      "pos": [-7.8, 4.2, 5.9],
       "y": 4.2,
       "yaw_deg": 120
     },
@@ -113,7 +113,7 @@
       "file": "meshes/door.glb",
       "kind": "building",
       "height_m": 2.8,
-      "pos": [-9.5, 1.62, 14.8],
+      "pos": [-10.5, 1.62, 14.8],
       "y": 1.62,
       "yaw_deg": 180
     },
@@ -122,7 +122,7 @@
       "file": "meshes/door.glb",
       "kind": "building",
       "height_m": 2.8,
-      "pos": [-15.0, 1.62, 3.0],
+      "pos": [-15.0, 1.62, 3.5],
       "y": 1.62,
       "yaw_deg": 90
     },
@@ -131,7 +131,7 @@
       "file": "meshes/lectern.glb",
       "kind": "building",
       "height_m": 0.95,
-      "pos": [-1.2, 0.0, 2.0],
+      "pos": [-0.2, 0.0, 3.4],
       "yaw_deg": 45
     }
   ],

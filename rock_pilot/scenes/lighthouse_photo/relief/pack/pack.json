@@ -1,1 +1,62 @@
-{"canvas_w": 2752, "canvas_h": 1548, "photo_box": [459, 163, 2293, 1386], "f": 2955.1347737641036, "fov_photo_deg": 34.479, "grid_w": 640, "grid_h": 360, "inv_max": 0.1027622492601118, "near": 12.164, "far": 49.398, "layers": [{"k": 0, "color": "layer_0.jpg", "alpha": "layer_0_alpha.png", "depth": "layer_0_depth.bin", "z_median": 14.15481185913086, "coverage": 0.12990880956673276}, {"k": 1, "color": "layer_1.jpg", "alpha": "layer_1_alpha.png", "depth": "layer_1_depth.bin", "z_median": 17.504653930664062, "coverage": 0.25247576580433867}, {"k": 2, "color": "layer_2.jpg", "alpha": "layer_2_alpha.png", "depth": "layer_2_depth.bin", "z_median": 22.68328285217285, "coverage": 0.38657837757646774}, {"k": 3, "color": "layer_3.jpg", "alpha": "layer_3_alpha.png", "depth": "layer_3_depth.bin", "z_median": 23.085582733154297, "coverage": 0.44642139519860585}], "sky": {"file": "sky.jpg", "tiles": 3}, "background": [231, 186, 142], "pivot_z": 40.49270152820156, "motion_mask": "motion_mask.png"}
+{
+  "canvas_w": 2752,
+  "canvas_h": 1548,
+  "photo_box": [
+    459,
+    163,
+    2293,
+    1386
+  ],
+  "f": 2955.1347737641036,
+  "fov_photo_deg": 34.479,
+  "grid_w": 640,
+  "grid_h": 360,
+  "inv_max": 0.1027622492601118,
+  "near": 12.164,
+  "far": 49.398,
+  "layers": [
+    {
+      "k": 0,
+      "color": "layer_0.jpg",
+      "alpha": "layer_0_alpha.png",
+      "depth": "layer_0_depth.bin",
+      "z_median": 14.15481185913086,
+      "coverage": 0.12990880956673276
+    },
+    {
+      "k": 1,
+      "color": "layer_1.jpg",
+      "alpha": "layer_1_alpha.png",
+      "depth": "layer_1_depth.bin",
+      "z_median": 17.504653930664062,
+      "coverage": 0.25247576580433867
+    },
+    {
+      "k": 2,
+      "color": "layer_2.jpg",
+      "alpha": "layer_2_alpha.png",
+      "depth": "layer_2_depth.bin",
+      "z_median": 22.68328285217285,
+      "coverage": 0.38657837757646774
+    },
+    {
+      "k": 3,
+      "color": "layer_3.jpg",
+      "alpha": "layer_3_alpha.png",
+      "depth": "layer_3_depth.bin",
+      "z_median": 23.085582733154297,
+      "coverage": 0.44642139519860585
+    }
+  ],
+  "sky": {
+    "file": "sky.jpg",
+    "tiles": 3
+  },
+  "background": [
+    231,
+    186,
+    142
+  ],
+  "pivot_z": 40.49270152820156,
+  "motion_mask": "motion_mask.png"
+}

@@ -1,0 +1,58 @@
+{
+ "n": 605,
+ "role": "steer",
+ "stage": "photo_steer",
+ "piece": "motion2",
+ "started_at": "2026-12-11T10:54:51Z",
+ "ended_at": "2026-12-11T10:55:12Z",
+ "seconds": 20.6,
+ "model": "anthropic/claude-fable-5.2",
+ "prompt": "The still scene is accepted. Now the soft motion. You see the photo view at two moments 2.5 seconds apart, and a picture of where they differ (difference amplified 8 times; black = nothing moved).\n\nMotion strengths used: {\"sky_drift\": 0.15}\nMask fractions: [motionmask] water=0.0000 veg=0.0334 sky=0.5548\n\nJudge: does only the right material move (sky, fog, vegetation, water), is anything solid moving that should not (rock, buildings, people), and is the amount subtle (visible on a second look, never wobbling)? You may adjust the strengths once.\n\n```json\n{\"ok\": true, \"seen\": \"what moves and where\", \"motion\": {\"sky_drift\": 0, \"fog_drift\": 0, \"sway\": 0, \"water\": 0}}\n```\n\n\nFEEDBACK from the person who asked for this scene, after orbiting the published page. Their annotated sheet is attached (crops of the page with red outlines and numbers). It has priority over everything else; the scene is not acceptable until these are fixed. Legend: 1 = fill, 2 = remove, 3 = clean / improve.\n- 1 (fill), three places: empty sky-coloured gaps where a layer ends and nothing is behind it: (a) at the foot of the tower's left side, a wedge of sky colour between the tower base and the rock; (b) along the whole top edge of the rock ridge and grass on the right side of the scene, a band where the rock/grass layer ends in a ragged, smeared edge against the sky; (c) left of the small white shed, a strip of sky where rock should continue behind. These must be filled with the right surface (rock, grass), not sky.\n- 2 (remove): on the dark foreground boulders, a long pale streak like a stretched brush stroke (a sliver of a lighter surface smeared diagonally across the dark rock). It must not exist.\n- 3 (clean / improve), two places: (a) the tower's left edge is ragged and stair-stepped against the sky; it must be a clean straight line; (b) at the base of the shed and the people, the surface is smeared into white streaks running down the rock; clean it so building, people and rock have clean separate edges.\nUse \"look\" to find each of these in the orbited views before acting. Do not accept while any of them remains visible.\n",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "photo view at t = 0",
+   "file": "/home/user/image2code/rock_pilot/scenes/lighthouse_photo/relief/shots/motion2/photo_t0.jpg"
+  },
+  {
+   "type": "image",
+   "label": "photo view at t = 2.5 s",
+   "file": "/home/user/image2code/rock_pilot/scenes/lighthouse_photo/relief/shots/motion2/photo_t1.jpg"
+  },
+  {
+   "type": "image",
+   "label": "difference, amplified 8 times",
+   "file": "/home/user/image2code/rock_pilot/scenes/lighthouse_photo/relief/shots/motion2/diff.jpg"
+  },
+  {
+   "type": "image",
+   "label": "feedback sheet from the person who asked for the scene (feedback_sheet.png)",
+   "file": "/home/user/image2code/rock_pilot/scenes/lighthouse_photo/feedback_sheet.png"
+  }
+ ],
+ "model_reply": "```json\n{\n  \"ok\": false,\n  \"seen\": \"Motion itself is correct. The amplified difference shows only faint, even shimmer across the sky; the tower, lantern, shed, people and all rock are pure black, so nothing solid moves. A few faint specks sit along the grass horizon at left (around x 0-400, y 495), which is the sky mask edge and not sway, and they are invisible at normal contrast. The sky is a cloudless gradient, so 0.15 drift is as much as it should get. Sway stays at 0 because the ridge grass (3.3% mask) lies exactly on the ragged edge the client flagged, and moving it would draw attention to the smear. There is no water or fog in the photograph, so both stay at 0. The scene is still not acceptable: none of the client's flaws show in the photo view, so all six must still be assumed present in the orbited views, and I have not yet inspected those views myself. The flaws are: 1a, a sky wedge at the foot of the tower's left side; 1b, a ragged sky band along the ridge and grass top on the right; 1c, a sky strip left of the shed; 2, a pale stretched streak across the dark foreground boulders; 3a, a stair-stepped left edge on the tower; 3b, white streaks running down the rock from the shed and people.\",\n  \"motion\": {\"sky_drift\": 0.15, \"fog_drift\": 0, \"sway\": 0, \"water\": 0},\n  \"next\": {\n    \"action\": \"look\",\n    \"views\": [\"orbit limit left\", \"orbit limit right\", \"orbit limit right with camera up\"],\n    \"zoom_on\": [\n      \"tower left edge and its foot, including the shed and the people (1a, 1c, 3a, 3b)\",\n      \"top edge of the ridge and grass against the sky, right half (1b)\",\n      \"dark foreground boulders at bottom left and centre (2)\"\n    ],\n    \"why\": \"I need to locate each flagged flaw precisely before changing anything. My working guess is that the tower, shed and people share a band with the rock they stand on, and that the ridge has no painted layer behind its silhouette. If the look confirms this, the first fix is one more band, so that painted rock and grass fill the gaps; a code brief on silhouette depth would follow only if the tower edge is still stepped after that.\"\n  }\n}\n```",
+ "usage": {
+  "prompt_tokens": 8891,
+  "completion_tokens": 1536,
+  "total_tokens": 10427,
+  "cost": 0.132568,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.132568,
+   "upstream_inference_prompt_cost": 0.071128,
+   "upstream_inference_completions_cost": 0.06144
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 773,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.132568
+}

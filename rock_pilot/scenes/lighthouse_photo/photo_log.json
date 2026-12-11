@@ -2704,5 +2704,65 @@
   "cost": 0,
   "turn": null,
   "note": ""
+ },
+ {
+  "step": "shots_sfinal",
+  "who": "tool",
+  "seconds": 123.5,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "motion_mask",
+  "who": "image",
+  "seconds": 23.0,
+  "cost": 0.1387,
+  "turn": 602,
+  "note": ""
+ },
+ {
+  "step": "motionmask",
+  "who": "tool",
+  "seconds": 0.8,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "viewer_motion1",
+  "who": "tool",
+  "seconds": 0.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "motion1",
+  "who": "steer",
+  "seconds": 19.0,
+  "cost": 0.1278,
+  "turn": 603,
+  "note": "",
+  "tokens_in": 8900,
+  "tokens_out": 1414
+ },
+ {
+  "step": "viewer_motion2",
+  "who": "tool",
+  "seconds": 0.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "motion2",
+  "who": "steer",
+  "seconds": 20.6,
+  "cost": 0.1326,
+  "turn": 605,
+  "note": "",
+  "tokens_in": 8891,
+  "tokens_out": 1536
  }
 ]
