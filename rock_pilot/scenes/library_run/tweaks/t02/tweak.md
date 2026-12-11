@@ -1,0 +1,1 @@
+The window does not match the reference. Look at the reference image and regenerate the window piece from it: same arch shape, same number and arrangement of panes and glazing bars, same frame colour and thickness, same radiator under it if the reference shows one. Place it at the same position and size on the far wall as in the reference. Change nothing else.

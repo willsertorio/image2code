@@ -756,22 +756,69 @@ if (ROOM) {
   scene.add(rightWall);
 
   const amb = ROOM.ambient ?? 0.5;
-  hemiIntensity = 1.2 * amb * LIGHT_AMB;
-  scene.add(new THREE.HemisphereLight('#ffffff', ROOM.floor || '#3a3d42', hemiIntensity));
-  scene.add(new THREE.AmbientLight('#ffffff', 2.4 * amb * LIGHT_AMB));
+  hemiIntensity = 0.8 * amb * LIGHT_AMB;
+  scene.add(new THREE.HemisphereLight(ROOM.walls || '#e8d8c4', ROOM.floor || '#3a3d42', hemiIntensity));
+  scene.add(new THREE.AmbientLight('#ffffff', 0.6 * amb * LIGHT_AMB));
 
   const lights = ROOM.lights || [];
   lights.forEach((lt, idx) => {
-    const pl = new THREE.PointLight(lt.color || '#fff1dd', 2.0 * (lt.intensity ?? 1.0), 0, 0);
-    pl.position.fromArray(lt.pos || [rcx, rh - 0.5, rcz]);
-    if (idx < 2) {
-      pl.castShadow = true;
-      pl.shadow.mapSize.set(1024, 1024);
-      pl.shadow.bias = -0.002;
-      pl.shadow.normalBias = 0.05;
-      pl.shadow.radius = 3;
+    const ltype = (lt.type || 'point').toLowerCase();
+    const col = lt.color || '#fff1dd';
+    if (ltype === 'directional') {
+      const dl = new THREE.DirectionalLight(col, lt.intensity ?? 1.0);
+      dl.position.fromArray(lt.pos || [rcx, rh - 0.5, rz0]);
+      dl.target.position.fromArray(lt.target || [rcx, floorY(rcx, rcz), rcz]);
+      const wantShadow = lt.cast_shadow != null ? !!lt.cast_shadow : true;
+      if (wantShadow) {
+        dl.castShadow = true;
+        dl.shadow.mapSize.set(2048, 2048);
+        dl.shadow.bias = -0.0005;
+        dl.shadow.normalBias = 0.015;
+        dl.shadow.radius = 3;
+        const rSpan = Math.max(rw, rd, rh) * 0.65;
+        const sc = dl.shadow.camera;
+        sc.left = -rSpan; sc.right = rSpan;
+        sc.top = rSpan; sc.bottom = -rSpan;
+        sc.near = 0.2;
+        sc.far = dl.position.distanceTo(dl.target.position) + Math.hypot(rw, rh, rd) + 2;
+        sc.updateProjectionMatrix();
+      }
+      scene.add(dl, dl.target);
+    } else if (ltype === 'spot') {
+      const dist = lt.range_m != null ? Number(lt.range_m) : 0;
+      const angle = rad(Math.min(89, Math.max(1, Number(lt.angle_deg ?? 45))));
+      const penumbra = Math.min(1, Math.max(0, Number(lt.penumbra ?? 0.5)));
+      const decay = lt.decay != null ? Number(lt.decay) : 2;
+      const sl = new THREE.SpotLight(col, lt.intensity ?? 1.0, dist, angle, penumbra, decay);
+      sl.position.fromArray(lt.pos || [rcx, rh - 0.5, rz0]);
+      sl.target.position.fromArray(lt.target || [rcx, floorY(rcx, rcz), rcz]);
+      const wantShadow = lt.cast_shadow != null ? !!lt.cast_shadow : true;
+      if (wantShadow) {
+        sl.castShadow = true;
+        sl.shadow.mapSize.set(2048, 2048);
+        sl.shadow.bias = -0.0005;
+        sl.shadow.normalBias = 0.015;
+        sl.shadow.radius = 3;
+        sl.shadow.camera.near = 0.2;
+        sl.shadow.camera.far = dist > 0 ? dist : (Math.hypot(rw, rh, rd) + 4);
+        sl.shadow.camera.updateProjectionMatrix();
+      }
+      scene.add(sl, sl.target);
+    } else {
+      const dist = lt.range_m != null ? Number(lt.range_m) : 0;
+      const decay = lt.decay != null ? Number(lt.decay) : 2;
+      const pl = new THREE.PointLight(col, 2.0 * (lt.intensity ?? 1.0), dist, decay);
+      pl.position.fromArray(lt.pos || [rcx, rh - 0.5, rcz]);
+      const wantShadow = lt.cast_shadow != null ? !!lt.cast_shadow : (idx < 2);
+      if (wantShadow) {
+        pl.castShadow = true;
+        pl.shadow.mapSize.set(1024, 1024);
+        pl.shadow.bias = -0.001;
+        pl.shadow.normalBias = 0.015;
+        pl.shadow.radius = 3;
+      }
+      scene.add(pl);
     }
-    scene.add(pl);
   });
 
   controls.maxDistance = Math.max(0.5 * Math.hypot(rw, rh, rd), HAS_EXPLICIT_CAM ? explicitCamDist * 4 : 0);
@@ -1415,19 +1462,24 @@ function applyPieceGlow(holder, glowCfg) {
     const prevKey = isPbr && srcMat.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey ? srcMat.customProgramCacheKey : null;
     mat.onBeforeCompile = (shader, rdr) => {
       if (prevCompile) prevCompile.call(mat, shader, rdr);
-      shader.uniforms.uGlowColor = { value: new THREE.Color(r, g, b) };
+      shader.uniforms.uGlowColor = { value: new THREE.Vector3(r, g, b) };
       shader.uniforms.uGlowIntensity = { value: intensity };
       shader.uniforms.uGlowThreshold = { value: threshold };
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform vec3 uGlowColor;\nuniform float uGlowIntensity;\nuniform float uGlowThreshold;')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  float glowLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));\n  totalEmissiveRadiance += uGlowColor * uGlowIntensity * smoothstep(uGlowThreshold, uGlowThreshold + 0.2, glowLum);');
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  float glowLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  float glowMask = uGlowThreshold <= 0.0 ? 1.0 : smoothstep(uGlowThreshold, uGlowThreshold + 0.2, glowLum);
+  totalEmissiveRadiance += uGlowColor * uGlowIntensity * glowMask;
+  diffuseColor.a = max(diffuseColor.a, glowMask);`);
     };
-    mat.customProgramCacheKey = () => (prevKey ? prevKey.call(mat) + '|' : '') + 'glow-' + threshold;
+    mat.customProgramCacheKey = () => (prevKey ? prevKey.call(mat) + '|' : '') + 'glow-v2-' + threshold;
     mat.needsUpdate = true;
     return mat;
   };
   holder.traverse((o) => {
     if (!o.isMesh || !o.material) return;
+    if (glowCfg.cast_shadow !== true) o.castShadow = false;
     if (Array.isArray(o.material)) o.material = o.material.map(wrapMat);
     else o.material = wrapMat(o.material);
   });
@@ -1977,7 +2029,8 @@ async function addPiece(p, fileToUse, privateGeo = false) {
   }
   holder.traverse((o) => {
     if (!o.isMesh) return;
-    o.castShadow = o.receiveShadow = true;
+    o.castShadow = p.cast_shadow !== false;
+    o.receiveShadow = true;
     if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
     const mats = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
     if (isLodMesh && mats.some(isAlphaMasked)) {
@@ -1990,6 +2043,10 @@ async function addPiece(p, fileToUse, privateGeo = false) {
       if (Array.isArray(o.material)) o.material = o.material.map((m) => styleMaterialForKind(m, kind));
       else if (o.material) o.material = styleMaterialForKind(o.material, kind);
       if (kind === 'rock') rocks.push(o);
+    }
+    if (ROOM && o.material) {
+      const mList = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mList) if (m && !isAlphaMasked(m)) m.shadowSide = THREE.DoubleSide;
     }
   });
   if (p.glow) applyPieceGlow(holder, p.glow);
@@ -2376,7 +2433,7 @@ async function addScatter(S) {
       const baseMat = (Array.isArray(prim.material) ? prim.material[0] : prim.material).clone();
       const alphaMasked = isAlphaMasked(baseMat);
       if (alphaMasked) { styleSlabFoliageMaterial(baseMat); if (!applyFoliageColorMultiplier(baseMat, glbFile, foliageRgb)) baseMat.color.multiply(tint); }
-      else { baseMat.metalness = 0; baseMat.color.multiply(tint); }
+      else { baseMat.metalness = 0; baseMat.color.multiply(tint); if (ROOM) baseMat.shadowSide = THREE.DoubleSide; }
       baseMat.needsUpdate = true;
       const im = new THREE.InstancedMesh(geo, baseMat, list.length);
       im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true;
@@ -2815,6 +2872,61 @@ function tick() {
     scene.environment = pm.fromEquirectangular(tex).texture; pm.dispose();
     scene.environmentIntensity = 0.7 * skyIntensity * LIGHT_AMB;
     if (scene.environmentRotation) scene.environmentRotation.y = rotY;
+  } else if (ROOM && D.photo && D.photo.data) {
+    const envTex = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const w = 512, h = 256, q = w / 4;
+        const c1 = document.createElement('canvas');
+        c1.width = w; c1.height = h;
+        const ctx1 = c1.getContext('2d');
+        ctx1.drawImage(img, q, 0, w / 2, h);
+        ctx1.save();
+        ctx1.scale(-1, 1);
+        ctx1.drawImage(img, 0, 0, img.naturalWidth * 0.5, img.naturalHeight, -q, 0, q, h);
+        ctx1.drawImage(img, img.naturalWidth * 0.5, 0, img.naturalWidth * 0.5, img.naturalHeight, -w, 0, q, h);
+        ctx1.restore();
+        const grad = ctx1.createLinearGradient(0, 0, w, 0);
+        grad.addColorStop(0.0, 'rgba(0,0,0,0.65)');
+        grad.addColorStop(0.22, 'rgba(0,0,0,0.0)');
+        grad.addColorStop(0.78, 'rgba(0,0,0,0.0)');
+        grad.addColorStop(1.0, 'rgba(0,0,0,0.65)');
+        ctx1.fillStyle = grad;
+        ctx1.fillRect(0, 0, w, h);
+
+        const bw = 64, bh = 32;
+        const cSmall = document.createElement('canvas');
+        cSmall.width = bw * 3; cSmall.height = bh;
+        const ctxS = cSmall.getContext('2d');
+        ctxS.imageSmoothingEnabled = true;
+        ctxS.imageSmoothingQuality = 'high';
+        ctxS.drawImage(c1, 0, 0, bw, bh);
+        ctxS.drawImage(c1, bw, 0, bw, bh);
+        ctxS.drawImage(c1, bw * 2, 0, bw, bh);
+
+        const cOut = document.createElement('canvas');
+        cOut.width = w; cOut.height = h;
+        const ctxO = cOut.getContext('2d');
+        ctxO.imageSmoothingEnabled = true;
+        ctxO.imageSmoothingQuality = 'high';
+        if ('filter' in ctxO) ctxO.filter = 'blur(8px)';
+        ctxO.drawImage(cSmall, -w, 0, w * 3, h);
+
+        const t = new THREE.CanvasTexture(cOut);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.mapping = THREE.EquirectangularReflectionMapping;
+        t.needsUpdate = true;
+        resolve(t);
+      };
+      img.onerror = () => reject(new Error('photo IBL load failed'));
+      img.src = 'data:image/jpeg;base64,' + D.photo.data;
+    });
+    const pm = new THREE.PMREMGenerator(renderer);
+    scene.environment = pm.fromEquirectangular(envTex).texture;
+    pm.dispose();
+    envTex.dispose();
+    scene.environmentIntensity = LIGHTING.env_intensity != null ? Number(LIGHTING.env_intensity) : (0.5 * LIGHT_AMB);
+    if (scene.environmentRotation) scene.environmentRotation.y = -Math.PI / 2;
   }
 
   if (BL) {

@@ -1,0 +1,61 @@
+[
+ {
+  "n": 1,
+  "tweak": "The room is lit evenly from everywhere, so it looks flat. In the reference the only light source is the arched window at the far end: the room is dim and warm, the window is the brightest thing in the frame, and a beam of sunlight falls from it onto the floor toward the camera.\nChange the lighting so that:\n- the main light comes through the window, pointing into the room toward the camera, warm white, and casts soft shadows from the table, chairs and lamps along the floor toward the camera;\n- the window panes glow bright (slightly overexposed), not flat cream;\n- the fill light is low, so the bookcases near the camera are darker than those near the window;\n- reflections and ambient colour come from an environment map built from the reference image itself (warm interior tones), used for image-based lighting. Do not download an outside HDRI file.\n- the stray lamp-shaped shadows on the floor in front of the table are gone.\nKeep the camera, the layout and every piece as they are.",
+  "started": "2026-12-11T11:44:11Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 445.9,
+    "cost": 0.247,
+    "turn": 626
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 170.6,
+    "cost": 0.5493,
+    "turn": 457
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 19.2,
+    "cost": 0.0741,
+    "turn": 458
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 1.4,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 1.8,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 62.6,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak01.html",
+  "seconds": 701.5,
+  "cost": 0.8704
+ }
+]
