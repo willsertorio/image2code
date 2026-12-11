@@ -45,3 +45,45 @@ for v in range(a.variants):
     arr *= shade[:, None, None]
     Image.fromarray(arr.clip(0, 255).astype(np.uint8)).save(os.path.join(a.scene, f"meshes/books_bay_{v+1}.jpg"), quality=86)
     print("wrote", f"meshes/books_bay_{v+1}.jpg", out.size)
+
+# ---- individual books: cut every row photo into single spines, write one atlas + per-book rectangles ----
+def segment(im):
+    """Return [(x0, x1, top_y, (r,g,b))] for each book spine in a cleaned row image."""
+    x = np.asarray(im.convert("RGB")).astype(np.float32); h, w, _ = x.shape
+    lum = x.mean(2); band = lum[int(h * 0.45):int(h * 0.78)]
+    col = band.mean(0)
+    edge = np.abs(np.gradient(np.convolve(col, np.ones(3) / 3, "same")))
+    cb = x[int(h * 0.45):int(h * 0.78)].mean(0)                       # mean colour per column
+    cedge = np.abs(np.gradient(cb, axis=0)).sum(1)
+    dark = np.clip((np.convolve(col, np.ones(41) / 41, "same") - col) / 40.0, 0, 1)  # thin dark gaps
+    score = edge / (edge.max() + 1e-6) + cedge / (cedge.max() + 1e-6) + 1.5 * dark
+    minw = max(14, w // 70); cuts = [0]
+    order = np.argsort(-score)
+    chosen = []
+    for i in order:
+        if score[i] < 0.38: break
+        if i < minw or i > w - minw: continue
+        if all(abs(i - c) >= minw for c in chosen): chosen.append(int(i))
+    cuts = [0] + sorted(chosen) + [w]
+    books = []
+    for a0, a1 in zip(cuts[:-1], cuts[1:]):
+        if a1 - a0 < 8: continue
+        seg = lum[:, a0 + (a1 - a0) // 4: a1 - (a1 - a0) // 4 + 1].mean(1)
+        ys = np.where(seg > 38)[0]; top = int(ys[0]) if len(ys) else 0
+        if h - top < h * 0.35: continue
+        c = x[int(h * 0.5):int(h * 0.75), a0 + 2:a1 - 2].reshape(-1, 3)
+        books.append((a0, a1, top, tuple(int(v) for v in np.median(c, 0))))
+    return books
+
+import json
+cols = 2; nr = (len(rows) + cols - 1) // cols; iw, ih = rows[0].size
+atlas = Image.new("RGB", (iw * cols, ih * nr), DARK); blist = []
+for i, im in enumerate(rows):
+    im = im.resize((iw, ih)); ox, oy = (i % cols) * iw, (i // cols) * ih; atlas.paste(im, (ox, oy))
+    bs = segment(im); print(f"row {i}: {len(bs)} books")
+    AW, AH = atlas.size
+    blist.append([[round((ox + a0 + 1) / AW, 5), round((oy + top) / AH, 5), round((a1 - a0 - 2) / AW, 5), round((ih - top) / AH, 5),
+                   a1 - a0, ih - top, "#%02x%02x%02x" % c] for a0, a1, top, c in bs])
+atlas.save(os.path.join(a.scene, "meshes/books_atlas.jpg"), quality=88)
+json.dump({"px_per_m": ih / 0.255, "rows": blist}, open(os.path.join(a.scene, "meshes/books_atlas.json"), "w"))
+print("wrote meshes/books_atlas.jpg", atlas.size)

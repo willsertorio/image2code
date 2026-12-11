@@ -220,9 +220,9 @@ def _outside_imgs(layout, root):
             im = Image.open(os.path.join(root, f)).convert("RGB"); im.thumbnail((1024, 1536))
             buf = io.BytesIO(); im.save(buf, "JPEG", quality=88); out[f] = b64(buf.getvalue())
     sh = layout.get("shelving") or {}
-    for f in sh.get("images") or []:
+    for f in (sh.get("images") or []) + ([sh["book_atlas"]["image"]] if sh.get("book_atlas") else []):
         if f not in out and os.path.exists(os.path.join(root, f)):
-            im = Image.open(os.path.join(root, f)).convert("RGB"); im.thumbnail((2048, 4096))
+            im = Image.open(os.path.join(root, f)).convert("RGB"); im.thumbnail((4096, 4096))
             buf = io.BytesIO(); im.save(buf, "JPEG", quality=86); out[f] = b64(buf.getvalue())
     if sh:
         wf = os.path.join(os.path.dirname(os.path.abspath(__file__)), "textures", sh.get("wood_texture", "wood_dark"), "color.jpg")
@@ -6210,6 +6210,13 @@ void main() { float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0
       cx.filter = 'none'; tex.needsUpdate = true;
     };
     aimLight.map = tex; aimLight.distance = 0; aimLight.shadow.camera.far = 40;
+    { // hidden shadow casters outside the wall: only the window opening lets the light in
+      const bm = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), zb = pivot.z - 0.35, big = 9, pad = 0.12;
+      const x0 = Number(op.x || 0) - ow / 2 - pad, x1 = Number(op.x || 0) + ow / 2 + pad, yb = Number(op.y || 0) - pad, yt = Number(op.y || 0) + oh + pad;
+      const addB = (cx, cy, sx, sy) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, 0.05), bm); m.position.set(cx, cy, zb); m.castShadow = true; m.frustumCulled = false; scene.add(m); };
+      addB(x0 - big / 2, (yb + yt) / 2, big, (yt - yb) + 2 * big); addB(x1 + big / 2, (yb + yt) / 2, big, (yt - yb) + 2 * big);
+      addB((x0 + x1) / 2, yt + big / 2, x1 - x0, big); addB((x0 + x1) / 2, yb - big / 2, x1 - x0, big);
+    }
     { // the light now sits outside: the room shell (walls, ceiling) must not shadow the whole room
       const rw = Math.abs(ROOM.x[1] - ROOM.x[0]), rd = Math.abs(ROOM.z[1] - ROOM.z[0]), rhh = Number(ROOM.height_m || 3), bb = new THREE.Box3(), sz = new THREE.Vector3();
       scene.traverse((o) => { if (!o.isMesh || !o.castShadow || o.isInstancedMesh) return; bb.setFromObject(o).getSize(sz);
@@ -6245,7 +6252,7 @@ void main() { float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0
         spotLight.angle = rad(Math.min(60, Math.max(8, winThrough.coneDeg))); spotLight.penumbra = 0.05;
         winThrough.draw((state.window_light_width_deg ?? 22) / 22, state.window_light_edge_softness ?? 0.3);
       }
-      if (aimLight.shadow) { if (aimLight.shadow.updateMatrices) aimLight.shadow.updateMatrices(aimLight); aimLight.shadow.camera.near = winThrough.dist + 0.35; aimLight.shadow.camera.far = 40; aimLight.shadow.camera.updateProjectionMatrix(); aimLight.shadow.needsUpdate = true; }
+      if (aimLight.shadow) { if (aimLight.shadow.updateMatrices) aimLight.shadow.updateMatrices(aimLight); aimLight.shadow.camera.near = Math.max(0.5, winThrough.dist - 2.6); aimLight.shadow.camera.far = 40; aimLight.shadow.camera.updateProjectionMatrix(); aimLight.shadow.needsUpdate = true; }
     } else if (aimLight) {
       aimLight.position.copy(aimPos);
       if (state.window_light_dir_deg === initAzDeg && state.window_light_angle_deg === initElDeg) {
@@ -6812,6 +6819,8 @@ if (L.shelving && Array.isArray(L.shelving.bays)) {
   const bookMats = (sh.images || []).filter((f) => imgs[f]).map((f) => new THREE.MeshStandardMaterial({ map: loadImg(imgs[f]), roughness: 0.82, metalness: 0.0 }));
   const parts = [], q = new THREE.Quaternion(), q0 = new THREE.Quaternion(), mB = new THREE.Matrix4(), mL = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
   const refW = Number(sh.book_image_width_m ?? 1.23);
+  const bookInst = (sh.book_atlas && imgs[sh.book_atlas.image]) ? [] : null;
+  let bkSeed = 20261; const bkRnd = () => ((bkSeed = (bkSeed * 1664525 + 1013904223) >>> 0) / 4294967296);
   sh.bays.forEach((b, bi) => {
     const w = Number(b.width), h = Number(b.height), d = Number(b.depth ?? 0.35), yaw = rad(b.yaw_deg || 0);
     mB.compose(new THREE.Vector3(b.pos[0], Number(b.y ?? 0), b.pos[1]), q.setFromEuler(new THREE.Euler(0, yaw, 0)), one);
@@ -6821,7 +6830,22 @@ if (L.shelving && Array.isArray(L.shelving.bays)) {
     box(w - 2 * t, h, 0.01, 0, h / 2, -d / 2 + 0.005, true);
     const y0 = 0.12, y1 = h - 0.04, pitch = (y1 - y0) / rowsN;
     for (let i = 1; i < rowsN; i++) box(w - 2 * t, 0.024, d - 0.015, 0, y0 + i * pitch, 0);
-    if (bookMats.length) {
+    if (bookInst) {
+      const iw = w - 2 * t, BA = sh.book_atlas, ppm = Number(BA.px_per_m);
+      for (let r = 0; r < rowsN; r++) {
+        const yb = y0 + r * pitch + (r ? 0.012 : 0), maxH = pitch - 0.035;
+        let x = -iw / 2 + 0.003, ri = Math.floor(bkRnd() * BA.rows.length), bi2 = Math.floor(bkRnd() * BA.rows[ri].length);
+        for (let guard = 0; guard < 200; guard++) {
+          const bk = BA.rows[ri][bi2], sc = 0.94 + bkRnd() * 0.12, bw = bk[4] / ppm * sc, bh = Math.min(maxH, bk[5] / ppm * (0.96 + bkRnd() * 0.06));
+          if (x + bw > iw / 2 - 0.003) break;
+          const bd = 0.15 + bkRnd() * 0.06, zf = d / 2 - 0.022 - bkRnd() * 0.028;
+          mL.compose(new THREE.Vector3(x + bw / 2, yb + bh / 2, zf - bd / 2), q0, new THREE.Vector3(bw, bh, bd));
+          bookInst.push({ m: mB.clone().multiply(mL), rect: bk, cover: bk[6] });
+          x += bw + 0.0005; bi2++;
+          if (bi2 >= BA.rows[ri].length || bkRnd() < 0.04) { ri = Math.floor(bkRnd() * BA.rows.length); bi2 = Math.floor(bkRnd() * BA.rows[ri].length); }
+        }
+      }
+    } else if (bookMats.length) {
       const iw = w - 2 * t, g = new THREE.PlaneGeometry(iw, y1 - y0), uv = g.attributes.uv, u0 = ((bi * 0.37) % 1) * Math.max(0, 1 - iw / refW);
       for (let k = 0; k < uv.count; k++) uv.setX(k, u0 + uv.getX(k) * Math.min(1, iw / refW));
       const pm = new THREE.Mesh(g, bookMats[(b.variant ?? bi) % bookMats.length]);
@@ -6830,6 +6854,32 @@ if (L.shelving && Array.isArray(L.shelving.bays)) {
     const c = Math.abs(Math.cos(yaw)), sn = Math.abs(Math.sin(yaw)), hx = (w * c + d * sn) / 2, hz = (w * sn + d * c) / 2;
     camColliders.push({ x0: b.pos[0] - hx, x1: b.pos[0] + hx, z0: b.pos[1] - hz, z1: b.pos[1] + hz, h: h + 0.2 });
   });
+  if (bookInst && bookInst.length) { // every book is its own box: spine from the atlas, cloth sides, paper top
+    const bg = new THREE.BoxGeometry(1, 1, 1), nB = bookInst.length, face = new Float32Array(24);
+    for (let k = 0; k < 24; k++) face[k] = k >= 16 && k < 20 ? 0 : (k >= 8 && k < 12 ? 1 : 2);
+    bg.setAttribute('aFace', new THREE.BufferAttribute(face, 1));
+    const rect = new Float32Array(nB * 4), cov = new Float32Array(nB * 3), cc = new THREE.Color();
+    const bmat = new THREE.MeshStandardMaterial({ map: loadImg(imgs[sh.book_atlas.image]), roughness: 0.8, metalness: 0.0 });
+    bmat.onBeforeCompile = (shader) => {
+      shader.vertexShader = 'attribute float aFace; attribute vec4 aRect; attribute vec3 aCover; varying float vFace; varying vec3 vCover; varying float vBookU; varying vec3 vBookTan;\n' +
+        shader.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+          vMapUv = vec2(aRect.x + uv.x * aRect.z, 1.0 - (aRect.y + (1.0 - uv.y) * aRect.w));
+          vFace = aFace; vCover = aCover; vBookU = uv.x;
+          vBookTan = normalize(normalMatrix * (mat3(instanceMatrix) * vec3(1.0, 0.0, 0.0)));`);
+      shader.fragmentShader = 'varying float vFace; varying vec3 vCover; varying float vBookU; varying vec3 vBookTan;\n' +
+        shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+          if (vFace > 1.5) diffuseColor.rgb = vCover * 0.6;
+          else if (vFace > 0.5) diffuseColor.rgb = vec3(0.74, 0.68, 0.55) * (0.85 + 0.15 * sin(vBookU * 90.0));
+          else { float be = abs(vBookU - 0.5) * 2.0; diffuseColor.rgb *= 1.0 - 0.45 * pow(be, 5.0); }`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          if (vFace < 0.5) normal = normalize(normal + vBookTan * (vBookU - 0.5) * 1.2);`);
+    };
+    bmat.customProgramCacheKey = () => 'shelf-books-v1';
+    const bim = new THREE.InstancedMesh(bg, bmat, nB);
+    bookInst.forEach((bk, i) => { bim.setMatrixAt(i, bk.m); rect.set([bk.rect[0], bk.rect[1], bk.rect[2], bk.rect[3]], i * 4); cc.set(bk.cover); cov.set([cc.r, cc.g, cc.b], i * 3); });
+    bg.setAttribute('aRect', new THREE.InstancedBufferAttribute(rect, 4)); bg.setAttribute('aCover', new THREE.InstancedBufferAttribute(cov, 3));
+    bim.instanceMatrix.needsUpdate = true; bim.castShadow = true; bim.receiveShadow = true; bim.frustumCulled = false; scene.add(bim);
+  }
   const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), woodMat, parts.length), cA = new THREE.Color(1, 1, 1), cD = new THREE.Color(0.18, 0.15, 0.13);
   parts.forEach((pt, i) => { im.setMatrixAt(i, pt.m); im.setColorAt(i, pt.dark ? cD : cA); });
   im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; scene.add(im);
