@@ -184,7 +184,8 @@ def main():
             tmp = out / "viewer_exp.html"; tmp.write_text(h); vw = act.get("view", "left")
             try: shots(tmp, sh, vw, "", "_exp"); extra.append((f"experiment, view {vw}", sh / f"{vw}_exp.jpg")); journal.append(f"  experiment rendered; texts not found: {miss}")
             except ToolError as e: journal.append(f"  experiment failed: {str(e)[-400:]}")
-        elif do == "code" and act.get("file") in ("relief.py", "relief_viewer.py"):
+        elif do == "code" and str(act.get("file", "")).split("/")[-1] in ("relief.py", "relief_viewer.py"):
+            act["file"] = act["file"].split("/")[-1]
             f = act["file"]; shutil.copy(PF / f, W / "code" / (f + ".bak")); ins = scene / "turns" / f"steer_{step}.md"; ins.parent.mkdir(exist_ok=True); ins.write_text(act["brief"])
             n = llm.next_turn(); t0 = time.time()
             r = subprocess.run(["python3", "harness/neon.py", "--turn", str(n), "--model", NEON, "--file", f"photo_first/{f}", "--instruction", str(ins), "--system", str(P / "neon_system.md"),
