@@ -122,8 +122,8 @@
       "yaw_deg": 0,
       "glow": {
         "color": [1.0, 0.97, 0.88],
-        "intensity": 10.0,
-        "threshold": 0.6,
+        "intensity": 2.8,
+        "threshold": 0.40,
         "backdrop": true
       }
     },

@@ -288,5 +288,64 @@
   "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak06.html",
   "seconds": 422.4,
   "cost": 0.8553
+ },
+ {
+  "n": 7,
+  "tweak": "The back window is washed out. The glow now covers the whole window opening as one flat white rectangle, so the arched top, the frame and the pane bars (mullions) of the window model are hidden; only one vertical bar still shows. Fix it so the window looks like the reference image: the glass panes are bright daylight, but the dark wooden frame, the arch and every pane bar stay clearly visible in front of the glow as dark wood. The glow must sit behind the window model (or only on the glass), never in front of the frame and bars, and it must not be so strong that bloom or overexposure erases the bars. Keep the room as bright as it is now and keep the daylight coming from the window.",
+  "started": "2026-12-11T15:05:51Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 105.6,
+    "cost": 0.2108,
+    "turn": 631
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 110.0,
+    "cost": 0.4432,
+    "turn": 465
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 11.6,
+    "cost": 0.0636,
+    "turn": 466
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.2,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 1.0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 72.7,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak07.html",
+  "seconds": 301.3,
+  "cost": 0.7176
  }
 ]

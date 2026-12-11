@@ -1,21 +1,32 @@
 {
  "n": 466,
- "stage": "test",
- "piece": "edits",
- "started_at": "2026-12-10T21:33:12Z",
- "ended_at": "2026-12-10T21:33:23Z",
+ "stage": "tweak",
+ "piece": "t7_scene.json",
+ "started_at": "2026-12-11T15:09:27Z",
+ "ended_at": "2026-12-11T15:09:39Z",
  "builder_model": "google/gemini-4-neon",
- "file": "recipe/viewer.py",
- "prompt": "In the page's rotor code, add one line of JS comment `// rotors spin about their measured hub` directly above the line that defines `setRotorRpm` (function or const). Nothing else.\n",
- "attachments": [],
- "context": [],
- "model_reply": "<<<<<<< SEARCH\nfunction setRotorRpm(rpm) {\n  const r = Number(rpm) || 0;\n  for (let i = 0; i < rotorEntries.length; i++) rotorEntries[i].info.rpm = r;\n}\n=======\n// rotors spin about their measured hub\nfunction setRotorRpm(rpm) {\n  const r = Number(rpm) || 0;\n  for (let i = 0; i < rotorEntries.length; i++) rotorEntries[i].info.rpm = r;\n}\n>>>>>>> REPLACE",
+ "file": "scenes/library_run/scene.json",
+ "prompt": "A person reviewed the scene and asks for this tweak. Do exactly this and change nothing else.\n\nTWEAK (their words):\nThe back window is washed out. The glow now covers the whole window opening as one flat white rectangle, so the arched top, the frame and the pane bars (mullions) of the window model are hidden; only one vertical bar still shows. Fix it so the window looks like the reference image: the glass panes are bright daylight, but the dark wooden frame, the arch and every pane bar stay clearly visible in front of the glow as dark wood. The glow must sit behind the window model (or only on the glass), never in front of the frame and bars, and it must not be so strong that bloom or overexposure erases the bars. Keep the room as bright as it is now and keep the daylight coming from the window.\n\nWhat to change in this file:\nIn pieces entry \"window_back\", tune glow from {\"color\": [1.0, 0.97, 0.88], \"intensity\": 10.0, \"threshold\": 0.6, \"backdrop\": true} to a moderate intensity (~2.8) and linear luminance threshold (~0.40) so bright daylight glass panes reach bright daylight white without overexposing or bleeding over the dark wood frame, arched spandrels, and pane bars, while keeping \"backdrop\": true (now positioned strictly behind the window mesh by viewer.py) and leaving room.lights, lighting, and exposure unchanged so the room stays just as bright.\n",
+ "attachments": [
+  {
+   "type": "image",
+   "file": "/home/user/image2code/rock_pilot/scenes/library_run/photo.png"
+  },
+  {
+   "type": "image",
+   "file": "/home/user/image2code/rock_pilot/scenes/library_run/out/tweak_shots/v_Photo.jpg"
+  }
+ ],
+ "context": [
+  "recipe/SPEC.md"
+ ],
+ "model_reply": "Tuned `window_back`'s `glow` settings to a moderate intensity (`2.8`) and linear luminance threshold (`0.40`) while keeping `\"backdrop\": true` and leaving all lighting and exposure settings unchanged.\n\n<<<<<<< SEARCH\n    {\n      \"name\": \"window_back\",\n      \"file\": \"meshes/window.glb\",\n      \"kind\": \"building\",\n      \"height_m\": 3.05,\n      \"pos\": [0.0, 0.0, -8.08],\n      \"y\": 1.10,\n      \"yaw_deg\": 0,\n      \"glow\": {\n        \"color\": [1.0, 0.97, 0.88],\n        \"intensity\": 10.0,\n        \"threshold\": 0.6,\n        \"backdrop\": true\n      }\n    },\n=======\n    {\n      \"name\": \"window_back\",\n      \"file\": \"meshes/window.glb\",\n      \"kind\": \"building\",\n      \"height_m\": 3.05,\n      \"pos\": [0.0, 0.0, -8.08],\n      \"y\": 1.10,\n      \"yaw_deg\": 0,\n      \"glow\": {\n        \"color\": [1.0, 0.97, 0.88],\n        \"intensity\": 2.8,\n        \"threshold\": 0.40,\n        \"backdrop\": true\n      }\n    },\n>>>>>>> REPLACE",
  "finish_reason": "stop",
  "usage": {
-  "prompt_tokens": 52941,
-  "completion_tokens": 244,
-  "total_tokens": 53185,
-  "cost": 0.162483,
+  "prompt_tokens": 17233,
+  "completion_tokens": 792,
+  "total_tokens": 18025,
+  "cost": 0.063579,
   "is_byok": false,
   "prompt_tokens_details": {
    "cached_tokens": 0,
@@ -24,12 +35,12 @@
    "video_tokens": 0
   },
   "cost_details": {
-   "upstream_inference_cost": 0.162483,
-   "upstream_inference_prompt_cost": 0.158823,
-   "upstream_inference_completions_cost": 0.00366
+   "upstream_inference_cost": 0.063579,
+   "upstream_inference_prompt_cost": 0.051699,
+   "upstream_inference_completions_cost": 0.01188
   },
   "completion_tokens_details": {
-   "reasoning_tokens": 118,
+   "reasoning_tokens": 438,
    "image_tokens": 0,
    "audio_tokens": 0
   }

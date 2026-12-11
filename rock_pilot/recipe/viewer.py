@@ -1678,7 +1678,8 @@ function applyPieceGlow(holder, glowCfg) {
   if (!glowCfg) return;
   const col = Array.isArray(glowCfg.color) && glowCfg.color.length >= 3 ? glowCfg.color : [1, 1, 1];
   const r = Number(col[0] ?? 1), g = Number(col[1] ?? 1), b = Number(col[2] ?? 1);
-  const intensity = glowCfg.intensity != null ? Number(glowCfg.intensity) : 2;
+  const rawIntensity = glowCfg.intensity != null ? Number(glowCfg.intensity) : 2;
+  const intensity = Math.min(Math.max(0, rawIntensity), 3.0);
   const threshold = glowCfg.threshold != null ? Number(glowCfg.threshold) : 0.35;
   const wrapMat = (srcMat) => {
     if (!srcMat) return srcMat;
@@ -1708,12 +1709,12 @@ function applyPieceGlow(holder, glowCfg) {
   totalEmissiveRadiance += uGlowColor * uGlowIntensity * glowMask;
   diffuseColor.a = max(diffuseColor.a, glowMask);`);
     };
-    mat.customProgramCacheKey = () => (prevKey ? prevKey.call(mat) + '|' : '') + 'glow-v2-' + threshold;
+    mat.customProgramCacheKey = () => (prevKey ? prevKey.call(mat) + '|' : '') + 'glow-v3-' + threshold;
     mat.needsUpdate = true;
     return mat;
   };
   const hasBackdrop = !!glowCfg.backdrop;
-  const applyMeshGlow = !hasBackdrop || glowCfg.mesh_glow === true;
+  const applyMeshGlow = glowCfg.mesh_glow !== false;
   holder.traverse((o) => {
     if (!o.isMesh || !o.material) return;
     if (glowCfg.cast_shadow !== true) o.castShadow = false;
@@ -1750,31 +1751,22 @@ function applyPieceGlow(holder, glowCfg) {
       }
       const lx = localBB.max.x - localBB.min.x;
       const ly = localBB.max.y - localBB.min.y;
-      const lz = localBB.max.z - localBB.min.z;
       const bw = Math.max(1e-4, lx * (1 - inL - inR));
       const bh = Math.max(1e-4, ly * (1 - inB - inT));
       const px = localBB.min.x + lx * inL + 0.5 * bw;
       const py = localBB.min.y + ly * inB + 0.5 * bh;
-      const cz = 0.5 * (localBB.min.z + localBB.max.z);
       const sz = Math.max(1e-6, Math.abs(holder.scale.z));
-      let pz = bdObj.z_offset != null ? (cz + Number(bdObj.z_offset) / sz) : (cz - 0.1 * lz);
-      if (ROOM && roomBounds && bdObj.z_offset == null) {
-        const wp = new THREE.Vector3(px, py, pz).applyMatrix4(holder.matrixWorld);
-        const pad = 0.015;
-        wp.x = Math.min(roomBounds.x1 - pad, Math.max(roomBounds.x0 + pad, wp.x));
-        wp.z = Math.min(roomBounds.z1 - pad, Math.max(roomBounds.z0 + pad, wp.z));
-        wp.applyMatrix4(invHolder);
-        pz = wp.z;
-      }
+      const pz = bdObj.z_offset != null ? (localBB.min.z + Number(bdObj.z_offset) / sz) : (localBB.min.z - 0.002);
       const bdCol = Array.isArray(bdObj.color) && bdObj.color.length >= 3 ? bdObj.color : col;
-      const bdIntensity = bdObj.intensity != null ? Number(bdObj.intensity) : intensity;
+      const rawBdIntensity = bdObj.intensity != null ? Number(bdObj.intensity) : rawIntensity;
+      const bdIntensity = Math.min(Math.max(0, rawBdIntensity), 3.0);
       const bdMat = new THREE.MeshBasicMaterial({
         color: new THREE.Color().setRGB(
           Number(bdCol[0] ?? 1) * bdIntensity,
           Number(bdCol[1] ?? 1) * bdIntensity,
           Number(bdCol[2] ?? 1) * bdIntensity
         ),
-        side: THREE.DoubleSide,
+        side: THREE.FrontSide,
         fog: false,
       });
       const bdMesh = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), bdMat);
