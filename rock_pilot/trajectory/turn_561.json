@@ -1,0 +1,43 @@
+{
+ "n": 561,
+ "role": "image",
+ "stage": "photo_steer",
+ "piece": "behind_band1_s2",
+ "started_at": "2026-12-11T10:12:13Z",
+ "ended_at": "2026-12-11T10:12:38Z",
+ "seconds": 25.3,
+ "model": "google/gemini-3-pro-image",
+ "prompt": "In this photograph the magenta area covers things that were close to the camera and have been removed. Fill ALL of the magenta area with what lies BEHIND them: continue the more distant land that is visible around the magenta area (its slopes, ridges, texture, snow, vegetation, haze and light), ending against the sky where that is natural. Do not repaint the removed near objects, and do not put anything new in front. Keep every non-magenta pixel exactly as it is, at the same position and size. No magenta may remain. Scene note: band 0: the nearest large rounded granite boulders at the left and along the bottom edge. Nothing is painted behind this band's own picture; keep the boulder silhouettes crisp. band 1: the middle field of cracked, sloping granite slabs running across the centre. Behind what band 0 hides, paint more of the same warm fractured granite slabs and crevices in sunset light, with no boulder ghosts and no lighthouse.\n",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "picture to complete",
+   "file": "/home/user/image2code/rock_pilot/scenes/lighthouse_photo/relief/inpaint/band_1_in.png"
+  }
+ ],
+ "model_reply": "",
+ "usage": {
+  "prompt_tokens": 762,
+  "completion_tokens": 1448,
+  "total_tokens": 2210,
+  "cost": 0.13986,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.13986,
+   "upstream_inference_prompt_cost": 0.001524,
+   "upstream_inference_completions_cost": 0.138336
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 328,
+   "image_tokens": 1120,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.13986
+}

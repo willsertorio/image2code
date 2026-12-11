@@ -1742,9 +1742,160 @@ function setupSpinningPart(p, holder, sceneAxis) {
   return { pivot, q0, dLocal, h, d };
 }
 
+function arcArrayCount(aa) {
+  if (!aa) return 1;
+  const rows = Math.max(0, Math.floor(Number(aa.rows) || 0));
+  const r0 = Number(aa.r0) || 0, rowSpacing = Number(aa.row_spacing) || 0;
+  const a0 = rad(Number(aa.a0) || 0), a1 = rad(Number(aa.a1) || 0);
+  const spacing = Math.max(1e-3, Number(aa.spacing) || 1);
+  const aisles = Array.isArray(aa.aisles) ? aa.aisles : [];
+  let total = 0;
+  for (let i = 0; i < rows; i++) {
+    const r = r0 + i * rowSpacing;
+    if (r <= 0) continue;
+    const n = Math.max(1, Math.floor((r * Math.abs(a1 - a0)) / spacing) + 1);
+    for (let k = 0; k < n; k++) {
+      const a = n === 1 ? 0.5 * (a0 + a1) : a0 + (a1 - a0) * (k / (n - 1));
+      let skip = false;
+      for (const ai of aisles) {
+        const aaRad = rad(Number(ai.angle) || 0), w = Number(ai.width) || 0;
+        let da = Math.abs(a - aaRad);
+        if (da > Math.PI) da = Math.abs(da - Math.PI * 2);
+        if (da * r < w * 0.5) { skip = true; break; }
+      }
+      if (!skip) total++;
+    }
+  }
+  return total;
+}
+
+function buildArcStepGeometry(cx, cz, rIn, rOut, a0, a1, yTop, groundFn) {
+  const angMin = Math.min(a0, a1), angMax = Math.max(a0, a1), span = angMax - angMin;
+  const segs = Math.max(1, Math.ceil(span / rad(3)));
+  const pos = [];
+  const pushTri = (a, b, c) => { pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); };
+  const pts = [];
+  for (let j = 0; j <= segs; j++) {
+    const a = angMin + (span * j) / segs, ca = Math.cos(a), sa = Math.sin(a);
+    const ix = cx + rIn * ca, iz = cz + rIn * sa, ox = cx + rOut * ca, oz = cz + rOut * sa;
+    pts.push({
+      it: [ix, yTop, iz], ot: [ox, yTop, oz],
+      ib: [ix, Math.min(yTop - 0.01, groundFn(ix, iz) - 0.02), iz],
+      ob: [ox, Math.min(yTop - 0.01, groundFn(ox, oz) - 0.02), oz],
+    });
+  }
+  for (let j = 0; j < segs; j++) {
+    const p0 = pts[j], p1 = pts[j + 1];
+    pushTri(p0.it, p1.it, p0.ot); pushTri(p1.it, p1.ot, p0.ot);
+    pushTri(p0.ot, p1.ot, p0.ob); pushTri(p1.ot, p1.ob, p0.ob);
+    pushTri(p0.it, p0.ib, p1.it); pushTri(p0.ib, p1.ib, p1.it);
+  }
+  pushTri(pts[0].it, pts[0].ot, pts[0].ib); pushTri(pts[0].ot, pts[0].ob, pts[0].ib);
+  const pe = pts[segs];
+  pushTri(pe.it, pe.ib, pe.ot); pushTri(pe.ib, pe.ob, pe.ot);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+async function addArcArrayPiece(p, fileToUse) {
+  const aa = p.arc_array;
+  const cx = Number(aa.center?.[0] ?? 0), cz = Number(aa.center?.[1] ?? 0);
+  const r0 = Number(aa.r0) || 0, rows = Math.max(0, Math.floor(Number(aa.rows) || 0));
+  const rowSpacing = Number(aa.row_spacing) || 0, rowRise = Number(aa.row_rise) || 0;
+  const a0 = rad(Number(aa.a0) || 0), a1 = rad(Number(aa.a1) || 0);
+  const spacing = Math.max(1e-3, Number(aa.spacing) || 1);
+  const aisles = Array.isArray(aa.aisles) ? aa.aisles : [];
+  const faceOut = aa.face === 'out', yawOff = rad(Number(p.yaw_deg) || 0);
+  const groundFn = (x, z) => (ROOM ? floorY(x, z) : (HAS_TERRAIN ? terrainY(x, z) : 0));
+  const baseGroundY = groundFn(cx, cz);
+
+  const instances = [];
+  const holder = new THREE.Group();
+  holder.name = p.name || 'arc_array';
+  const stepMat = rowRise > 0
+    ? new THREE.MeshStandardMaterial({ color: aa.step_color || '#2b2f3a', roughness: 0.9, metalness: 0 })
+    : null;
+
+  for (let i = 0; i < rows; i++) {
+    const r = r0 + i * rowSpacing;
+    if (r <= 0) continue;
+    const yTop = baseGroundY + i * rowRise;
+    if (rowRise > 0 && i >= 1) {
+      const rIn = Math.max(0.01, r - rowSpacing * 0.5), rOut = Math.max(rIn + 0.01, r + rowSpacing * 0.5);
+      const sMesh = new THREE.Mesh(buildArcStepGeometry(cx, cz, rIn, rOut, a0, a1, yTop, groundFn), stepMat);
+      sMesh.receiveShadow = true; sMesh.castShadow = true;
+      holder.add(sMesh);
+    }
+    const n = Math.max(1, Math.floor((r * Math.abs(a1 - a0)) / spacing) + 1);
+    for (let k = 0; k < n; k++) {
+      const a = n === 1 ? 0.5 * (a0 + a1) : a0 + (a1 - a0) * (k / (n - 1));
+      let skip = false;
+      for (const ai of aisles) {
+        const aaRad = rad(Number(ai.angle) || 0), w = Number(ai.width) || 0;
+        let da = Math.abs(a - aaRad);
+        if (da > Math.PI) da = Math.abs(da - Math.PI * 2);
+        if (da * r < w * 0.5) { skip = true; break; }
+      }
+      if (skip) continue;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const fx = faceOut ? ca : -ca, fz = faceOut ? sa : -sa;
+      instances.push({ x: cx + r * ca, y: yTop, z: cz + r * sa, yaw: Math.atan2(fx, fz) + yawOff });
+    }
+  }
+
+  if (instances.length) {
+    const kind = p.kind || 'rock';
+    const src = await loadGLB(fileToUse || p.file);
+    src.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(src), c = bb.getCenter(new THREE.Vector3());
+    const rawH = Math.max(1e-4, bb.max.y - bb.min.y);
+    let sx = 1, sy = 1, sz = 1;
+    if (p.height_m != null && (kind === 'building' || kind === 'person' || p.scale == null)) {
+      sx = sy = sz = Number(p.height_m) / rawH;
+    } else {
+      const s = p.scale ?? 1;
+      if (Array.isArray(s)) { sx = s[0]; sy = s[1]; sz = s[2]; } else { sx = sy = sz = Number(s); }
+    }
+    const mCenter = new THREE.Matrix4().makeTranslation(-c.x, -bb.min.y, -c.z);
+    const prims = []; src.traverse((o) => { if (o.isMesh) prims.push(o); });
+    const mInst = new THREE.Matrix4(), mFull = new THREE.Matrix4(), qY = new THREE.Quaternion();
+    const vP = new THREE.Vector3(), vS = new THREE.Vector3(sx, sy, sz);
+    const seatGroup = new THREE.Group();
+    for (const prim of prims) {
+      if (!prim.geometry.attributes.normal) prim.geometry.computeVertexNormals();
+      let mat = prim.material;
+      if (kind === 'rock' || kind === 'building') {
+        mat = Array.isArray(mat) ? mat.map((m) => styleMaterialForKind(m, kind)) : (mat ? styleMaterialForKind(mat, kind) : mat);
+      }
+      const im = new THREE.InstancedMesh(prim.geometry, mat, instances.length);
+      im.castShadow = true; im.receiveShadow = true;
+      const mPrim = mCenter.clone().multiply(prim.matrixWorld);
+      for (let j = 0; j < instances.length; j++) {
+        const it = instances[j];
+        vP.set(it.x, it.y, it.z); qY.setFromAxisAngle(_up, it.yaw);
+        mInst.compose(vP, qY, vS); mFull.multiplyMatrices(mInst, mPrim);
+        im.setMatrixAt(j, mFull);
+      }
+      im.instanceMatrix.needsUpdate = true;
+      im.computeBoundingBox(); im.computeBoundingSphere();
+      seatGroup.add(im);
+    }
+    if (p.glow) applyPieceGlow(seatGroup, p.glow);
+    holder.add(seatGroup);
+  }
+
+  scene.add(holder); holder.updateMatrixWorld(true);
+  if (p.name) pieces[p.name] = holder;
+  placedPieces.push(holder);
+  sceneBox.expandByObject(holder); piecesBox.expandByObject(holder);
+}
+
 const LH = { base: new THREE.Vector3(0, 10, -100), h: 16 };
 let refBuildingSet = false;
 async function addPiece(p, fileToUse, privateGeo = false) {
+  if (p.arc_array) return addArcArrayPiece(p, fileToUse);
   const kind = p.kind || 'rock';
   if (kind === 'rotor') {
     const g = cloneGLB(await loadGLB(fileToUse || p.file), false);
@@ -2493,6 +2644,8 @@ function setView(name) {
     const prevDamp = controls.enableDamping;
     controls.enableDamping = false;
     controls.update();
+    camera.position.copy(pos); controls.target.copy(tgt);
+    controls.update();
     controls.enableDamping = prevDamp;
     camera.position.copy(pos);
     camera.lookAt(tgt);
@@ -2670,19 +2823,36 @@ function tick() {
     const allPieces = L.pieces || [], TRI_BUDGET = 2500000, camPos = L.camera.pos || [0, 0, 0], pieceFile = new Map();
     for (const p of allPieces) { const farF = D.lod_far && D.lod_far[p.file]; pieceFile.set(p, (p.lod === 'far' && farF) ? farF : p.file); }
     await Promise.all([...new Set(pieceFile.values())].map(getTriCount));
+    for (const p of allPieces) {
+      if (p.arc_array && p.lod !== 'near' && D.lod_far && D.lod_far[p.file]) {
+        const curF = pieceFile.get(p);
+        if (curF !== D.lod_far[p.file] && (triCache.get(curF) || 0) > 20000) {
+          await getTriCount(D.lod_far[p.file]);
+          pieceFile.set(p, D.lod_far[p.file]);
+        }
+      }
+    }
+    const pieceMult = new Map();
     let totalPieceTris = 0;
-    for (const p of allPieces) totalPieceTris += triCache.get(pieceFile.get(p)) || 0;
+    for (const p of allPieces) {
+      const m = p.arc_array ? arcArrayCount(p.arc_array) : 1;
+      pieceMult.set(p, m);
+      totalPieceTris += (triCache.get(pieceFile.get(p)) || 0) * m;
+    }
     if (totalPieceTris > TRI_BUDGET) {
       const candidates = allPieces
         .filter((p) => p.lod !== 'near' && p.lod !== 'far' && D.lod_far && D.lod_far[p.file])
-        .map((p) => { const pos = p.hub || p.pos || [0, 0, 0]; return { p, d: Math.hypot(pos[0] - camPos[0], (p.y != null ? p.y : (pos[1] || 0)) - camPos[1], pos[2] - camPos[2]) }; })
+        .map((p) => {
+          const pos = p.arc_array ? [p.arc_array.center?.[0] ?? 0, 0, p.arc_array.center?.[1] ?? 0] : (p.hub || p.pos || [0, 0, 0]);
+          return { p, d: Math.hypot(pos[0] - camPos[0], (p.y != null ? p.y : (pos[1] || 0)) - camPos[1], pos[2] - camPos[2]) };
+        })
         .sort((a, b) => b.d - a.d);
       for (const { p } of candidates) {
         if (totalPieceTris <= TRI_BUDGET) break;
         const curF = pieceFile.get(p), farF = D.lod_far[p.file];
         if (!farF || curF === farF) continue;
-        const nearT = await getTriCount(curF), farT = await getTriCount(farF);
-        pieceFile.set(p, farF); totalPieceTris = totalPieceTris - nearT + farT;
+        const nearT = await getTriCount(curF), farT = await getTriCount(farF), m = pieceMult.get(p) || 1;
+        pieceFile.set(p, farF); totalPieceTris += (farT - nearT) * m;
       }
     }
     const hostNames = new Set();
@@ -2690,7 +2860,7 @@ function tick() {
       for (const bp of allPieces) if (bp.kind === 'building' && bp.on_piece) hostNames.add(bp.on_piece);
       if (L.assets && L.assets.on_piece) hostNames.add(L.assets.on_piece);
     }
-    const needsPrivateGeo = (p) => !ROOM && (((p.kind || 'rock') === 'rock' && (p.to_sea === true || (p.to_sea !== false && HAS_SEA))) || hostNames.has(p.name));
+    const needsPrivateGeo = (p) => !ROOM && !p.arc_array && (((p.kind || 'rock') === 'rock' && (p.to_sea === true || (p.to_sea !== false && HAS_SEA))) || hostNames.has(p.name));
     const rockPieces = allPieces.filter((p) => (p.kind || 'rock') !== 'building' && p.kind !== 'person' && p.kind !== 'rotor');
     const buildingPieces = allPieces.filter((p) => p.kind === 'building');
     const personPieces = allPieces.filter((p) => p.kind === 'person');

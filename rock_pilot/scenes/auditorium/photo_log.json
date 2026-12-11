@@ -158,5 +158,137 @@
   "cost": 0,
   "turn": null,
   "note": ""
+ },
+ {
+  "step": "shots_s1",
+  "who": "tool",
+  "seconds": 594.8,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "steer1",
+  "who": "steer",
+  "seconds": 49.7,
+  "cost": 0.209,
+  "turn": 565,
+  "note": "",
+  "tokens_in": 8336,
+  "tokens_out": 3559
+ },
+ {
+  "step": "scene_s1",
+  "who": "neon",
+  "seconds": 629.6,
+  "cost": 1.0029,
+  "turn": 453,
+  "note": "",
+  "tokens_in": 14293,
+  "tokens_out": 64000
+ },
+ {
+  "step": "pieces_s1f",
+  "who": "tool",
+  "seconds": 0.2,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "pieces_cost_s1f",
+  "who": "generator",
+  "seconds": 0,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "page_s1f",
+  "who": "tool",
+  "seconds": 0.5,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "shots_s1f",
+  "who": "tool",
+  "seconds": 588.0,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "steer2",
+  "who": "steer",
+  "seconds": 66.4,
+  "cost": 0.293,
+  "turn": 587,
+  "note": "",
+  "tokens_in": 8847,
+  "tokens_out": 5556
+ },
+ {
+  "step": "code_s2",
+  "who": "neon",
+  "seconds": 161.6,
+  "cost": 0.4752,
+  "turn": 454,
+  "note": "",
+  "tokens_in": 66490,
+  "tokens_out": 18385
+ },
+ {
+  "step": "scene_s2",
+  "who": "neon",
+  "seconds": 194.4,
+  "cost": 0.3704,
+  "turn": 455,
+  "note": "",
+  "tokens_in": 14456,
+  "tokens_out": 21799
+ },
+ {
+  "step": "pieces_s3",
+  "who": "tool",
+  "seconds": 0.1,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "pieces_cost_s3",
+  "who": "generator",
+  "seconds": 0,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "page_s3",
+  "who": "tool",
+  "seconds": 0.6,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "shots_s3",
+  "who": "tool",
+  "seconds": 75.5,
+  "cost": 0,
+  "turn": null,
+  "note": ""
+ },
+ {
+  "step": "steer3",
+  "who": "steer",
+  "seconds": 32.5,
+  "cost": 0.1674,
+  "turn": 596,
+  "note": "",
+  "tokens_in": 9376,
+  "tokens_out": 2309
  }
 ]

@@ -1,0 +1,58 @@
+{
+ "n": 588,
+ "role": "steer",
+ "stage": "photo_steer",
+ "piece": "motion2",
+ "started_at": "2026-12-11T10:39:50Z",
+ "ended_at": "2026-12-11T10:40:20Z",
+ "seconds": 30.5,
+ "model": "anthropic/claude-fable-5.2",
+ "prompt": "The still scene is accepted. Now the soft motion. You see the photo view at two moments 2.5 seconds apart, and a picture of where they differ (difference amplified 8 times; black = nothing moved).\n\nMotion strengths used: {\"sky_drift\": 0.3}\nMask fractions: [motionmask] water=0.0066 veg=0.0000 sky=0.5548\n\nJudge: does only the right material move (sky, fog, vegetation, water), is anything solid moving that should not (rock, buildings, people), and is the amount subtle (visible on a second look, never wobbling)? You may adjust the strengths once.\n\n```json\n{\"ok\": true, \"seen\": \"what moves and where\", \"motion\": {\"sky_drift\": 0, \"fog_drift\": 0, \"sway\": 0, \"water\": 0}}\n```\n\n\nFEEDBACK from the person who asked for this scene, after orbiting the published page. Their annotated sheet is attached (crops of the page with red outlines and numbers). It has priority over everything else; the scene is not acceptable until these are fixed. Legend: 1 = fill, 2 = remove, 3 = clean / improve.\n- 1 (fill), three places: empty sky-coloured gaps where a layer ends and nothing is behind it: (a) at the foot of the tower's left side, a wedge of sky colour between the tower base and the rock; (b) along the whole top edge of the rock ridge and grass on the right side of the scene, a band where the rock/grass layer ends in a ragged, smeared edge against the sky; (c) left of the small white shed, a strip of sky where rock should continue behind. These must be filled with the right surface (rock, grass), not sky.\n- 2 (remove): on the dark foreground boulders, a long pale streak like a stretched brush stroke (a sliver of a lighter surface smeared diagonally across the dark rock). It must not exist.\n- 3 (clean / improve), two places: (a) the tower's left edge is ragged and stair-stepped against the sky; it must be a clean straight line; (b) at the base of the shed and the people, the surface is smeared into white streaks running down the rock; clean it so building, people and rock have clean separate edges.\nUse \"look\" to find each of these in the orbited views before acting. Do not accept while any of them remains visible.\n",
+ "attachments": [
+  {
+   "type": "image",
+   "label": "photo view at t = 0",
+   "file": "/home/user/image2code/rock_pilot/scenes/lighthouse_photo/relief/shots/motion2/photo_t0.jpg"
+  },
+  {
+   "type": "image",
+   "label": "photo view at t = 2.5 s",
+   "file": "/home/user/image2code/rock_pilot/scenes/lighthouse_photo/relief/shots/motion2/photo_t1.jpg"
+  },
+  {
+   "type": "image",
+   "label": "difference, amplified 8 times",
+   "file": "/home/user/image2code/rock_pilot/scenes/lighthouse_photo/relief/shots/motion2/diff.jpg"
+  },
+  {
+   "type": "image",
+   "label": "feedback sheet from the person who asked for the scene (feedback_sheet.png)",
+   "file": "/home/user/image2code/rock_pilot/scenes/lighthouse_photo/feedback_sheet.png"
+  }
+ ],
+ "model_reply": "```json\n{\n  \"ok\": false,\n  \"seen\": \"Motion is correct: only the sky moves, as a faint even shimmer across the gradient at about the right subtlety. The tower, lantern, shed, the two people and all rock are pure black in the difference, so nothing solid moves. There are a few bright specks on the skyline (grass tufts at the far left around y=495, the railing beside the lantern) where the sky mask touches the silhouette, which is negligible. The 0.0066 water mask is a false positive on rock, but water strength is 0 so it does nothing. I keep sky_drift at 0.3. The scene is still not acceptable because the client's orbit feedback is open, and none of it can be seen from the photo view shown here: (1) sky-coloured gaps at the tower foot, left of the shed and along the top of the ridge and grass; (2) a pale stretched streak across the dark foreground boulders; (3) a stair-stepped left edge on the tower and white streaks running from the shed and people down the rock. I need to locate each of these in the orbited views before changing anything.\",\n  \"motion\": {\"sky_drift\": 0.3, \"fog_drift\": 0, \"sway\": 0, \"water\": 0},\n  \"action\": \"look\",\n  \"look\": {\n    \"views\": [\"orbit_left_limit\", \"orbit_right_limit\", \"up_limit\"],\n    \"zoom_regions_in_photo_view_px\": [\n      {\"name\": \"tower foot, shed, people (feedback 1a, 1c, 3b)\", \"x0\": 780, \"y0\": 340, \"x1\": 1100, \"y1\": 520},\n      {\"name\": \"tower left edge (feedback 3a)\", \"x0\": 860, \"y0\": 140, \"x1\": 980, \"y1\": 440},\n      {\"name\": \"ridge and grass skyline (feedback 1b)\", \"x0\": 0, \"y0\": 420, \"x1\": 1200, \"y1\": 560},\n      {\"name\": \"foreground boulders (feedback 2)\", \"x0\": 0, \"y0\": 520, \"x1\": 720, \"y1\": 800}\n    ],\n    \"also_show\": [\"per-band alpha masks\", \"per-band painted textures\", \"depth map around the tower silhouette\"],\n    \"questions\": [\n      \"At the tower foot and left of the shed: does the band holding the tower end at the building base with only the sky layer behind it, or was the painted fill behind the nearer rock band painted as sky instead of rock?\",\n      \"Along the ridge and grass top edge: is the smeared band stretched edge triangles of the land band, or a land mask that stops short of the true skyline?\",\n      \"Pale streak on the boulders: is it a sliver of the lighter far rock stretched across a depth jump inside one band, and which band?\",\n      \"Tower left edge: do the stair-steps come from the low-resolution band mask or depth, or from the mesh edge? Is the edge already ragged at the photo view when zoomed?\",\n      \"White streaks below the shed and people: is the building's depth blurred across its base so wall pixels are dragged down the rock?\"\n    ]\n  },\n  \"provisional_plan\": \"After the look, make one aimed change. If the gaps and the streak are uncovered occlusions with no painted layer behind, add a band so the tower ridge and the foreground boulders each get their own painted fill. If the stair-stepped tower edge and the white streaks come from blurred depth or mask at silhouettes, write one general brief for relief.py (split/pack): cut the mesh at strong depth jumps instead of stretching triangles across them, and trim band edges with the full-resolution mask so straight edges stay straight. Narrowing the orbit is the last resort.\"\n}\n```",
+ "usage": {
+  "prompt_tokens": 8891,
+  "completion_tokens": 2472,
+  "total_tokens": 11363,
+  "cost": 0.170008,
+  "is_byok": false,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "audio_tokens": 0,
+   "video_tokens": 0
+  },
+  "cost_details": {
+   "upstream_inference_cost": 0.170008,
+   "upstream_inference_prompt_cost": 0.071128,
+   "upstream_inference_completions_cost": 0.09888
+  },
+  "completion_tokens_details": {
+   "reasoning_tokens": 1268,
+   "image_tokens": 0,
+   "audio_tokens": 0
+  }
+ },
+ "cost": 0.170008
+}
