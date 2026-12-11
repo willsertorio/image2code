@@ -463,5 +463,64 @@
   "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak08.html",
   "seconds": 377.1,
   "cost": 0.8058
+ },
+ {
+  "n": 9,
+  "tweak": "Brightness regression. This auditorium used to be bright; after recent changes to the shared page builder (made for a different scene, a library lit by one window) it is now very dark: the walls and the floor render nearly black and only the seats are readable. In the reference image the room is brightly and evenly lit by many ceiling downlights: light grey walls, a white ceiling, a mid-grey floor, no dark corners. Restore that: bright, even, neutral-white indoor lighting from above, so walls, floor, ceiling and seats all match the brightness of the reference image. Find why this scene went dark (for example wall plaster darkening, ambient or exposure defaults, shadow strength, or light settings that only suit the library) and fix it so that settings meant for one scene do not darken another. Do not change the library scene's look.",
+  "started": "2026-12-11T16:40:51Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 43.5,
+    "cost": 0.1138,
+    "turn": 645
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 239.4,
+    "cost": 0.8002,
+    "turn": 490
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 31.5,
+    "cost": 0.0855,
+    "turn": 491
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.5,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 165.4,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak09.html",
+  "seconds": 480.5,
+  "cost": 0.9995
  }
 ]

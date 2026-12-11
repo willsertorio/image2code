@@ -32,6 +32,25 @@ def far_sibling(f):
     return None
 
 
+def _image_mean_lin(raw_bytes):
+    with Image.open(io.BytesIO(raw_bytes)) as im_c:
+        rgb_im = im_c.convert("RGB")
+        if np is not None:
+            arr = np.asarray(rgb_im, dtype=np.uint8)
+            lut = np.asarray(_SRGB_TO_LIN, dtype=np.float64)
+            lin = lut[arr]
+            return [round(float(lin[:, :, c].mean()), 6) for c in range(3)]
+        raw_rgb = rgb_im.tobytes()
+        lut = _SRGB_TO_LIN
+        n_px = max(1, len(raw_rgb) // 3)
+        sr = sg = sb = 0.0
+        for i in range(0, len(raw_rgb), 3):
+            sr += lut[raw_rgb[i]]
+            sg += lut[raw_rgb[i + 1]]
+            sb += lut[raw_rgb[i + 2]]
+        return [round(sr / n_px, 6), round(sg / n_px, 6), round(sb / n_px, 6)]
+
+
 def _linear_mean_opaque_from_image(im):
     """Return (sum_r, sum_g, sum_b, count) in linear space for pixels with alpha > 128."""
     rgba = im.convert("RGBA")
@@ -442,6 +461,8 @@ def main():
                         raw_m = open(mp, "rb").read()
                         entry[map_key] = f"data:image/jpeg;base64,{b64(raw_m)}"
                         slot_bytes += len(raw_m)
+                        if map_key == "color":
+                            entry["mean_lin"] = _image_mean_lin(raw_m)
                 if entry:
                     room_pbr[slot] = entry
                     total_raw += slot_bytes
@@ -495,6 +516,8 @@ def main():
                         raw_m = open(mp, "rb").read()
                     entry[map_key] = f"data:image/jpeg;base64,{b64(raw_m)}"
                     slot_bytes += len(raw_m)
+                    if map_key == "color":
+                        entry["mean_lin"] = _image_mean_lin(raw_m)
                 if entry:
                     surface_pbr[key] = entry
                     total_raw += slot_bytes
@@ -1126,7 +1149,7 @@ if (ROOM) {
     const wpPanelW = Math.max(0.05, Number(wallPanelsCfg.panel_width_m ?? 0.75));
     const wpSeamW = Math.max(0.001, Number(wallPanelsCfg.seam_width_m ?? 0.014));
     const wpVar = Math.min(0.5, Math.max(0, Number(wallPanelsCfg.panel_variation ?? 0.08)));
-    const wpEnvInt = wallPanelsCfg.env_intensity != null ? Number(wallPanelsCfg.env_intensity) : 0.6;
+    const wpEnvInt = wallPanelsCfg.env_intensity != null ? Number(wallPanelsCfg.env_intensity) : 1.0;
     wallMat = new THREE.MeshStandardMaterial({
       color: wpColor,
       roughness: wpRoughness,
@@ -1888,14 +1911,21 @@ if (ROOM) {
     scene.add(rightWall);
   }
 
+  const lights = ROOM.lights || [];
+  const hasDirOrSpot = lights.some((lt) => {
+    const t = (lt.type || 'point').toLowerCase();
+    return t === 'directional' || t === 'spot';
+  });
+  const isStandardRoom = !hasDirOrSpot && !(L.lighting && (L.lighting.ambient != null || L.lighting.exposure != null));
+
   const amb = ROOM.ambient ?? 0.5;
   hemiIntensity = 0.8 * amb * LIGHT_AMB;
-  const roomHemi = new THREE.HemisphereLight(ROOM.walls || '#e8d8c4', ROOM.floor || '#3a3d42', hemiIntensity);
+  const hemiSky = isStandardRoom ? (ROOM.ceiling || ROOM.walls || '#e8d8c4') : (ROOM.walls || '#e8d8c4');
+  const roomHemi = new THREE.HemisphereLight(hemiSky, ROOM.floor || '#3a3d42', hemiIntensity);
   const roomAmb = new THREE.AmbientLight('#ffffff', 0.6 * amb * LIGHT_AMB);
   scene.add(roomHemi, roomAmb);
   ambientLights.push({ light: roomHemi, base: hemiIntensity }, { light: roomAmb, base: roomAmb.intensity });
 
-  const lights = ROOM.lights || [];
   const roomLightObjs = [];
   lights.forEach((lt, idx) => {
     const ltype = (lt.type || 'point').toLowerCase();
@@ -1944,8 +1974,9 @@ if (ROOM) {
       roomLightObjs.push({ light: sl, type: ltype, castShadow: wantShadow, base: sl.intensity });
     } else {
       const dist = lt.range_m != null ? Number(lt.range_m) : 0;
-      const decay = lt.decay != null ? Number(lt.decay) : 2;
-      const pl = new THREE.PointLight(col, 2.0 * (lt.intensity ?? 1.0), dist, decay);
+      const decay = lt.decay != null ? Number(lt.decay) : (isStandardRoom ? 0 : 2);
+      const plScale = (isStandardRoom && lt.decay == null) ? 1.5 : 2.0;
+      const pl = new THREE.PointLight(col, plScale * (lt.intensity ?? 1.0), dist, decay);
       pl.position.fromArray(lt.pos || [rcx, rh - 0.5, rcz]);
       const wantShadow = lt.cast_shadow != null ? !!lt.cast_shadow : (idx < 2);
       if (wantShadow) {
@@ -2828,7 +2859,7 @@ function loadSurfacePbrMaps(cfg) {
         pbr.normal ? loadMap(pbr.normal, false) : Promise.resolve(null),
         pbr.roughness ? loadMap(pbr.roughness, false) : Promise.resolve(null),
       ]);
-      return { map, normalMap, roughnessMap };
+      return { map, normalMap, roughnessMap, meanLin: pbr.mean_lin || null };
     })());
   }
   return surfacePbrCache.get(key);
@@ -3914,8 +3945,17 @@ async function addArcArrayPiece(p, fileToUse) {
       const sMetal = stepMatCfg.metalness != null ? Math.min(1, Math.max(0, Number(stepMatCfg.metalness))) : 0.0;
       const sNorm = stepMatCfg.normal_scale != null ? Number(stepMatCfg.normal_scale) : 0.6;
       const sMaps = await loadSurfacePbrMaps(stepMatCfg);
+      const sCol = new THREE.Color(stepMatCfg.color || aa.step_color || '#2b2f3a');
+      if (sMaps && sMaps.map && sMaps.meanLin) {
+        const clampM = (v) => Math.min(4.0, Math.max(0.5, v));
+        sCol.setRGB(
+          sCol.r * clampM(1.0 / Math.max(1e-4, sMaps.meanLin[0])),
+          sCol.g * clampM(1.0 / Math.max(1e-4, sMaps.meanLin[1])),
+          sCol.b * clampM(1.0 / Math.max(1e-4, sMaps.meanLin[2]))
+        );
+      }
       stepMat = new THREE.MeshStandardMaterial({
-        color: stepMatCfg.color || aa.step_color || '#2b2f3a',
+        color: sCol,
         map: (sMaps && sMaps.map) || null,
         normalMap: (sMaps && sMaps.normalMap) || null,
         normalScale: new THREE.Vector2(sNorm, sNorm),
@@ -5387,7 +5427,17 @@ function tick() {
   if (ROOM && !D.room_floor_tex && ROOM.floor_material && typeof ROOM.floor_material === 'object' && ROOM.floor_material.texture && roomFloorMatRef) {
     const fMaps = await loadSurfacePbrMaps(ROOM.floor_material);
     if (fMaps) {
-      if (fMaps.map) roomFloorMatRef.map = fMaps.map;
+      if (fMaps.map) {
+        roomFloorMatRef.map = fMaps.map;
+        if (fMaps.meanLin) {
+          const clampM = (v) => Math.min(4.0, Math.max(0.5, v));
+          roomFloorMatRef.color.setRGB(
+            roomFloorMatRef.color.r * clampM(1.0 / Math.max(1e-4, fMaps.meanLin[0])),
+            roomFloorMatRef.color.g * clampM(1.0 / Math.max(1e-4, fMaps.meanLin[1])),
+            roomFloorMatRef.color.b * clampM(1.0 / Math.max(1e-4, fMaps.meanLin[2]))
+          );
+        }
+      }
       if (fMaps.normalMap) roomFloorMatRef.normalMap = fMaps.normalMap;
       if (fMaps.roughnessMap) roomFloorMatRef.roughnessMap = fMaps.roughnessMap;
       roomFloorMatRef.needsUpdate = true;
@@ -5411,9 +5461,19 @@ function tick() {
       img.onerror = () => reject(new Error('room PBR texture load failed'));
       img.src = src;
     });
-    const applyPbrToMat = async (mat, pbr, tileM, normStr) => {
+    const applyPbrToMat = async (mat, pbr, tileM, normStr, normalizeColor = false) => {
       if (!mat || !pbr) return;
-      if (pbr.color) mat.map = await loadPbrTex(pbr.color, true, tileM);
+      if (pbr.color) {
+        mat.map = await loadPbrTex(pbr.color, true, tileM);
+        if (normalizeColor && pbr.mean_lin) {
+          const clampM = (v) => Math.min(4.0, Math.max(0.5, v));
+          mat.color.setRGB(
+            mat.color.r * clampM(1.0 / Math.max(1e-4, pbr.mean_lin[0])),
+            mat.color.g * clampM(1.0 / Math.max(1e-4, pbr.mean_lin[1])),
+            mat.color.b * clampM(1.0 / Math.max(1e-4, pbr.mean_lin[2]))
+          );
+        }
+      }
       if (pbr.normal) {
         mat.normalMap = await loadPbrTex(pbr.normal, false, tileM);
         mat.normalScale = new THREE.Vector2(normStr, normStr);
@@ -5430,17 +5490,17 @@ function tick() {
       : (ROOM.wall_panels ? (Number(ROOM.wall_tile_m) || 1.5) : (Number(ROOM.wall_tile_m) || 2.0));
     await Promise.all([
       (!D.room_wall_tex && D.room_pbr.walls)
-        ? applyPbrToMat(roomWallMatRef, D.room_pbr.walls, Math.max(0.1, wpTileM), ROOM.wall_panels ? 0.35 : 0.45)
+        ? applyPbrToMat(roomWallMatRef, D.room_pbr.walls, Math.max(0.1, wpTileM), ROOM.wall_panels ? 0.35 : 0.45, true)
         : Promise.resolve(),
       (!D.room_floor_tex && !hasRoomPat && !(ROOM.floor_material && ROOM.floor_material.texture) && D.room_pbr.floor)
-        ? applyPbrToMat(roomFloorMatRef, D.room_pbr.floor, Math.max(0.2, Number(ROOM.floor_tile_m) || 1.5), 0.35)
+        ? applyPbrToMat(roomFloorMatRef, D.room_pbr.floor, Math.max(0.2, Number(ROOM.floor_tile_m) || 1.5), 0.35, true)
         : Promise.resolve(),
       (D.room_pbr.ceiling)
-        ? applyPbrToMat(roomCeilMatRef, D.room_pbr.ceiling, 2.0, 0.25)
+        ? applyPbrToMat(roomCeilMatRef, D.room_pbr.ceiling, 2.0, 0.25, true)
         : Promise.resolve(),
       ...glazedWoodMats.map((gw) => {
         const pbr = D.room_pbr['wood:' + gw.woodTex];
-        return pbr ? applyPbrToMat(gw.mat, pbr, 1.0, 0.35) : Promise.resolve();
+        return pbr ? applyPbrToMat(gw.mat, pbr, 1.0, 0.35, false) : Promise.resolve();
       }),
     ]);
   }
@@ -5473,10 +5533,10 @@ function tick() {
           void main(){
             vec3 d = normalize(vDir);
             float y = d.y;
-            vec3 floorCol = vec3(0.06, 0.065, 0.075);
-            vec3 wallLo = vec3(0.22, 0.215, 0.21);
-            vec3 wallHi = vec3(0.36, 0.345, 0.33);
-            vec3 ceilCol = vec3(0.95, 0.89, 0.80);
+            vec3 floorCol = vec3(0.20, 0.21, 0.23);
+            vec3 wallLo = vec3(0.56, 0.56, 0.55);
+            vec3 wallHi = vec3(0.78, 0.77, 0.76);
+            vec3 ceilCol = vec3(1.35, 1.33, 1.30);
             vec3 c = mix(floorCol, wallLo, smoothstep(-0.22, -0.02, y));
             c = mix(c, wallHi, smoothstep(-0.02, 0.32, y));
             float ceilBand = smoothstep(0.28, 0.52, y);
@@ -5484,7 +5544,7 @@ function tick() {
             float az = atan(d.z, d.x);
             float downlightRing = smoothstep(0.38, 0.58, y) * (1.0 - smoothstep(0.75, 0.95, y));
             float lobes = pow(0.5 + 0.5 * cos(az * 8.0), 3.0);
-            c += vec3(1.15, 1.06, 0.94) * downlightRing * (0.45 + 0.55 * lobes);
+            c += vec3(1.60, 1.56, 1.48) * downlightRing * (0.50 + 0.50 * lobes);
             gl_FragColor = vec4(c, 1.0);
           }`,
       })
@@ -5492,7 +5552,7 @@ function tick() {
     const pm = new THREE.PMREMGenerator(renderer);
     scene.environment = pm.fromScene(es, 0.02, 0.1, 100).texture;
     pm.dispose();
-    scene.environmentIntensity = LIGHTING.env_intensity != null ? Number(LIGHTING.env_intensity) : (0.85 * LIGHT_AMB);
+    scene.environmentIntensity = LIGHTING.env_intensity != null ? Number(LIGHTING.env_intensity) : (1.0 * LIGHT_AMB);
   } else if (ROOM && D.photo && D.photo.data) {
     const envTex = await new Promise((resolve, reject) => {
       const img = new Image();
