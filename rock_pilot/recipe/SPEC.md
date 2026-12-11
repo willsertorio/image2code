@@ -158,3 +158,6 @@ A piece entry may carry `"arc_array": {"center": [cx, cz], "r0": m, "rows": n, "
 
 ## Opening view
 The page always opens in the Photo view: camera position, target and fov exactly as given by scene.json `camera`, with no automatic reframing, so the first frame lines up with the reference photograph.
+
+## Light panel additions (hand-written, to be explained to the coder model)
+`light_tweaks` also accepts: `window_outer_glow` (0-2, additive halo plane in front of each `room.openings` entry), `lamp_shadow_strength` (0-1) and `lamp_shadow_dir_deg` (-180..180; planar projected silhouettes of pieces named `*lamp*` on the top of the table piece; those lamps stop casting real shadows), `wood_grain` (0-3, 1 = unchanged; scales fine detail of the colour map on wooden pieces: table, chair, bookcase, window, door), `film_grain` (0-1, animated noise in the grading pass).

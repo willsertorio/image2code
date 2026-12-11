@@ -740,7 +740,8 @@ vec3 sky(vec3 d){
   return skyBase(d) + vec3(1.0, 0.85, 0.60) * (0.25 * pow(s, 200.0) + smoothstep(0.99985, 0.99995, s));
 }`;
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true });
+renderer.localClippingEnabled = true;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -804,6 +805,36 @@ let dome = null, seaMesh = null, seaNormTex = null, farLandMesh = null, sunLight
 let hemiIntensity = 0.7;
 const ambientLights = [], secondaryLights = [], shadowLights = [], glowControls = [], lampEmissives = [];
 const tableReflMats = [], chairReflMats = [], tableReflObjs = [];
+const lampHolders = [], woodRoots = [];
+const uWoodGrain = { value: 1.0 };
+const WOOD_RE = /table|chair|bookcase|shelf|shelves|window|door|desk|bench|cabinet|wood/i;
+function registerWoodGrain(root, fine = false) {
+  const seen = new Set(), wgBias = fine ? '2.0' : '4.5';
+  root.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    const list = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of list) {
+      if (!m || seen.has(m) || m.userData.woodGrain || !m.map || !(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial)) continue;
+      seen.add(m); m.userData.woodGrain = true;
+      if (m.normalScale) m.userData.woodNormalBase = m.normalScale.clone();
+      const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : null;
+      m.onBeforeCompile = (shader, r) => {
+        if (prev) prev(shader, r);
+        shader.uniforms.uWoodGrain = uWoodGrain;
+        shader.fragmentShader = 'uniform float uWoodGrain;\n' + shader.fragmentShader.replace('#include <map_fragment>',
+          `#include <map_fragment>
+          #ifdef USE_MAP
+          { vec3 wgHi = texture2D(map, vMapUv).rgb; vec3 wgLo = texture2D(map, vMapUv, ${wgBias}).rgb;
+            vec3 wgNew = max(wgLo + (wgHi - wgLo) * uWoodGrain, vec3(0.0));
+            diffuseColor.rgb *= wgNew / max(wgHi, vec3(0.002)); }
+          #endif`);
+      };
+      m.customProgramCacheKey = () => (prevKey ? prevKey() : '') + '|woodgrain-v1-' + wgBias;
+      m.needsUpdate = true;
+      woodRoots.push(m);
+    }
+  });
+}
 let primaryLight = null, primaryLightBase = 0, baseEnvIntensity = null;
 let reflCubeRT = null, reflCubeCam = null, reflPmremGen = null, reflPmremRT = null;
 const sceneBox = new THREE.Box3();
@@ -852,9 +883,9 @@ function makeSeaNormalMap() {
 
 // ---------- full-screen grade & colour-adjustment pass ----------
 let gradeRT = null, gradeScene = null, gradeCam = null, gradeMat = null, lutData = null, lutTex = null;
-const postTweaks = { contrast: 1.0, saturation: 1.0, temperature: 0.0 };
+const postTweaks = { contrast: 1.0, saturation: 1.0, temperature: 0.0, grain: 0.0 };
 function isPostActive() {
-  return GRADE_ON || Math.abs(postTweaks.contrast - 1.0) > 1e-4 || Math.abs(postTweaks.saturation - 1.0) > 1e-4 || Math.abs(postTweaks.temperature) > 1e-4;
+  return GRADE_ON || Math.abs(postTweaks.contrast - 1.0) > 1e-4 || Math.abs(postTweaks.saturation - 1.0) > 1e-4 || Math.abs(postTweaks.temperature) > 1e-4 || postTweaks.grain > 1e-4;
 }
 function ensurePostPass() {
   if (gradeRT) return;
@@ -864,6 +895,7 @@ function ensurePostPass() {
   gradeRT = new THREE.WebGLRenderTarget(rw, rh, {
     type: THREE.HalfFloatType,
     samples: renderer.capabilities.isWebGL2 ? 4 : 0,
+    stencilBuffer: true,
   });
   lutData = new Uint8Array(256 * 4);
   for (let i = 0; i < 256; i++) {
@@ -890,12 +922,13 @@ function ensurePostPass() {
       uContrast: { value: postTweaks.contrast },
       uSaturation: { value: postTweaks.saturation },
       uTemperature: { value: postTweaks.temperature },
+      uGrain: { value: 0 }, uGrainTime: { value: 0 },
     },
     depthTest: false, depthWrite: false, toneMapped: false,
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
     fragmentShader: `
       uniform sampler2D tScene; uniform sampler2D tLut; uniform float uExposure; uniform float uStrength; uniform float uVignette;
-      uniform float uContrast; uniform float uSaturation; uniform float uTemperature;
+      uniform float uContrast; uniform float uSaturation; uniform float uTemperature; uniform float uGrain; uniform float uGrainTime;
       varying vec2 vUv;
       float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
       vec3 RRTAndODTFit(vec3 v){ return (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081); }
@@ -925,6 +958,12 @@ function ensurePostPass() {
           col = clamp((col - 0.5) * uContrast + 0.5, 0.0, 1.0);
         }
         if (uVignette > 0.0) { vec2 d = (vUv - 0.5) * 2.0; col *= 1.0 - uVignette * 0.5 * dot(d, d); }
+        if (uGrain > 0.0001) {
+          vec2 gp = floor(gl_FragCoord.xy / 1.5) + floor(uGrainTime * 24.0) * vec2(37.0, 17.0);
+          float g = (hash(gp) + hash(gp + 19.19) + hash(gp + 71.7)) / 3.0 - 0.5;
+          float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+          col += g * uGrain * 0.45 * (0.35 + 0.65 * (1.0 - abs(luma * 2.0 - 1.0)));
+        }
         col += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
         gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
       }`,
@@ -4394,6 +4433,7 @@ async function addArcArrayPiece(p, fileToUse) {
     const isChairArc = /chair/i.test(p.name || '') || /chair/i.test(p.file || '');
     if (isTableArc) { tableReflObjs.push(seatGroup); registerReflMaterials(seatGroup, tableReflMats); }
     if (isChairArc) registerReflMaterials(seatGroup, chairReflMats);
+    if (isChairArc || isTableArc) registerWoodGrain(seatGroup);
   }
 
   scene.add(holder); holder.updateMatrixWorld(true);
@@ -4533,6 +4573,8 @@ async function addPiece(p, fileToUse, privateGeo = false) {
   const isChairPiece = /chair/i.test(p.name || '') || /chair/i.test(p.file || '');
   if (isTablePiece) { tableReflObjs.push(holder); registerReflMaterials(holder, tableReflMats); }
   if (isChairPiece) registerReflMaterials(holder, chairReflMats);
+  if (WOOD_RE.test(p.name || '') || WOOD_RE.test(p.file || '')) registerWoodGrain(holder, /bookcase|shelf|shelves/i.test((p.name || '') + (p.file || '')));
+  if (/lamp/i.test(p.name || '')) lampHolders.push(holder);
   if (ROOM && p.ceiling_pole) {
     const cpCfg = (typeof p.ceiling_pole === 'object' && p.ceiling_pole !== null) ? p.ceiling_pole : {};
     const poleR = Math.max(0.002, Number(cpCfg.radius_m ?? 0.014));
@@ -4964,6 +5006,7 @@ async function addScatter(S) {
       if (isTop) { im.visible = false; staticTopSlabMeshes.push(im); }
       if (/table/i.test(glbFile || '')) { tableReflObjs.push(im); registerReflMaterials(im, tableReflMats); }
       if (/chair/i.test(glbFile || '')) registerReflMaterials(im, chairReflMats);
+      if (WOOD_RE.test(glbFile || '')) registerWoodGrain(im);
       scene.add(im);
     }
     return;
@@ -5024,6 +5067,7 @@ async function addScatter(S) {
       if (isTop) { im.visible = false; staticTopSlabMeshes.push(im); }
       if (/table/i.test(glbFile || '')) { tableReflObjs.push(im); registerReflMaterials(im, tableReflMats); }
       if (/chair/i.test(glbFile || '')) registerReflMaterials(im, chairReflMats);
+      if (WOOD_RE.test(glbFile || '')) registerWoodGrain(im);
       scene.add(im);
     }
   }
@@ -5538,6 +5582,7 @@ function renderFrame() {
     gradeMat.uniforms.uContrast.value = postTweaks.contrast;
     gradeMat.uniforms.uSaturation.value = postTweaks.saturation;
     gradeMat.uniforms.uTemperature.value = postTweaks.temperature;
+    gradeMat.uniforms.uGrain.value = postTweaks.grain; gradeMat.uniforms.uGrainTime.value = U.uTime.value;
     renderer.setRenderTarget(gradeRT);
     renderer.render(scene, camera);
     lastSceneTris = renderer.info.render.triangles;
@@ -5718,6 +5763,79 @@ function initLightTweaks() {
   const initAngleDeg = spotLight ? THREE.MathUtils.radToDeg(initAngleRad) : 45;
   const initPenumbra = spotLight ? spotLight.penumbra : 0.5;
 
+  // --- window outer glow: additive halo planes in front of each wall opening ---
+  const outerGlowMats = [];
+  if (ROOM && Array.isArray(ROOM.openings) && ROOM.openings.length && Array.isArray(ROOM.x) && Array.isArray(ROOM.z)) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+    const cx2 = cv.getContext('2d'), img = cx2.createImageData(256, 256);
+    const haloTexFor = (w, h, m) => {
+      const W = w + 2 * m, H = h + 2 * m;
+      for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) {
+        const px = (i + 0.5) / 256 * W - W / 2, py = (j + 0.5) / 256 * H - H / 2;
+        const dx = Math.max(Math.abs(px) - w / 2, 0), dy = Math.max(Math.abs(py) - h / 2, 0);
+        const d = Math.hypot(dx, dy) / m;
+        const edge = Math.max(0, 1 - d);
+        const a = d <= 0 ? 0.2 : 0.2 * edge * edge * edge + 0.5 * Math.exp(-d * 6.0) * edge;
+        const k = (j * 256 + i) * 4; img.data[k] = img.data[k + 1] = img.data[k + 2] = 255; img.data[k + 3] = Math.round(255 * Math.min(1, a));
+      }
+      cx2.putImageData(img, 0, 0);
+      const c2 = document.createElement('canvas'); c2.width = c2.height = 256; c2.getContext('2d').drawImage(cv, 0, 0);
+      const t = new THREE.CanvasTexture(c2); t.colorSpace = THREE.NoColorSpace; return t;
+    };
+    const xMin = Math.min(ROOM.x[0], ROOM.x[1]), xMax = Math.max(ROOM.x[0], ROOM.x[1]);
+    const zMin = Math.min(ROOM.z[0], ROOM.z[1]), zMax = Math.max(ROOM.z[0], ROOM.z[1]);
+    for (const op of ROOM.openings) {
+      const w = Number(op.width) || 1, h = Number(op.height) || 1, m = Math.max(0.6, Math.min(w, h) * 0.9);
+      const along = Number(op.x ?? op.z ?? 0), yMid = (Number(op.y) || 0) + h / 2, wall = String(op.wall || 'back');
+      const mat = new THREE.MeshBasicMaterial({ map: haloTexFor(w, h, m), color: new THREE.Color(1.0, 0.95, 0.84), transparent: true,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0 });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w + 2 * m, h + 2 * m), mat);
+      const off = 0.06;
+      if (wall === 'front') { mesh.position.set(along, yMid, zMax - off); mesh.rotation.y = Math.PI; }
+      else if (wall === 'left') { mesh.position.set(xMin + off, yMid, along); mesh.rotation.y = Math.PI / 2; }
+      else if (wall === 'right') { mesh.position.set(xMax - off, yMid, along); mesh.rotation.y = -Math.PI / 2; }
+      else { mesh.position.set(along, yMid, zMin + off); }
+      mesh.renderOrder = 50; mesh.visible = false; mesh.castShadow = false; mesh.receiveShadow = false;
+      scene.add(mesh); outerGlowMats.push({ mat, mesh });
+    }
+  }
+  // --- lamp shadows on the table: planar projected silhouettes with their own strength and direction ---
+  const lampShadow = { meshes: [], mat: null, planeY: 0, defAz: 0, el: rad(40) };
+  if (lampHolders.length && tableReflObjs.length) {
+    const tb = new THREE.Box3(); for (const o of tableReflObjs) tb.expandByObject(o);
+    lampShadow.planeY = tb.max.y + 0.004;
+    const tc = tb.getCenter(new THREE.Vector3());
+    if (primaryLight && primaryLight.position) {
+      const d = new THREE.Vector3(tc.x, tb.max.y, tc.z).sub(primaryLight.position);
+      if (d.y < -0.05) { lampShadow.defAz = THREE.MathUtils.radToDeg(Math.atan2(d.x, d.z)); lampShadow.el = Math.max(rad(15), Math.min(rad(75), Math.atan2(-d.y, Math.hypot(d.x, d.z)))); }
+    }
+    lampShadow.mat = new THREE.MeshBasicMaterial({ color: 0x0c0906, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, fog: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp,
+      clippingPlanes: [ new THREE.Plane(new THREE.Vector3(1, 0, 0), -tb.min.x), new THREE.Plane(new THREE.Vector3(-1, 0, 0), tb.max.x),
+                        new THREE.Plane(new THREE.Vector3(0, 0, 1), -tb.min.z), new THREE.Plane(new THREE.Vector3(0, 0, -1), tb.max.z) ] });
+    for (const holder of lampHolders) {
+      holder.updateMatrixWorld(true);
+      holder.traverse((o) => {
+        if (!o.isMesh || o.isInstancedMesh) return;
+        o.castShadow = false;
+        const sm = new THREE.Mesh(o.geometry, lampShadow.mat);
+        sm.matrixAutoUpdate = false; sm.frustumCulled = false; sm.renderOrder = 40; sm.userData.src = o;
+        scene.add(sm); lampShadow.meshes.push(sm);
+      });
+    }
+    for (const sh of shadowLights) if (sh.light.shadow) sh.light.shadow.needsUpdate = true;
+  }
+  const _lsP = new THREE.Matrix4();
+  function updateLampShadows(strength, azDeg) {
+    if (!lampShadow.mat) return;
+    const az = rad(azDeg), ce = Math.cos(lampShadow.el), dy = -Math.sin(lampShadow.el);
+    const kx = Math.sin(az) * ce / dy, kz = Math.cos(az) * ce / dy, h = lampShadow.planeY;
+    _lsP.set(1, -kx, 0, kx * h,  0, 0, 0, h,  0, -kz, 1, kz * h,  0, 0, 0, 1);
+    for (const sm of lampShadow.meshes) { sm.matrix.multiplyMatrices(_lsP, sm.userData.src.matrixWorld); sm.matrixWorldNeedsUpdate = true; sm.visible = strength > 0.001; }
+    lampShadow.mat.opacity = Math.min(0.95, Math.max(0, strength) * 0.8);
+  }
+
   const startExp = pickNum('exposure', renderer.toneMappingExposure, false);
   const startDaylight = pickNum('window_daylight', primaryLight ? primaryLightBase : 1.0, true);
   const defaults = {
@@ -5732,7 +5850,14 @@ function initLightTweaks() {
     shadow_strength: pickNum('shadow_strength', 1.0, true),
     table_reflection: pickNum('table_reflection', 0.0, true),
     chair_reflection: pickNum('chair_reflection', 0.0, true),
+    film_grain: pickNum('film_grain', 0.0, true),
   };
+  if (outerGlowMats.length) defaults.window_outer_glow = pickNum('window_outer_glow', 0.0, true);
+  if (lampShadow.mat) {
+    defaults.lamp_shadow_strength = pickNum('lamp_shadow_strength', 0.6, true);
+    defaults.lamp_shadow_dir_deg = pickNum('lamp_shadow_dir_deg', Math.round(lampShadow.defAz), true);
+  }
+  if (woodRoots.length) defaults.wood_grain = pickNum('wood_grain', 1.0, true);
   if (aimLight) {
     defaults.window_light_dir_deg = pickNum('window_light_dir_deg', initAzDeg, true);
     defaults.window_light_angle_deg = pickNum('window_light_angle_deg', initElDeg, true);
@@ -5761,6 +5886,13 @@ function initLightTweaks() {
     { key: 'table_reflection', label: 'Table reflection', min: 0.0, max: 1.0, step: 0.01, dec: 2 },
     { key: 'chair_reflection', label: 'Chair reflection', min: 0.0, max: 1.0, step: 0.01, dec: 2 },
   ];
+  if (outerGlowMats.length) specs.splice(specs.findIndex((s) => s.key === 'window_glow') + 1, 0,
+    { key: 'window_outer_glow', label: 'Window outer glow', min: 0.0, max: 2.0, step: 0.02, dec: 2 });
+  if (lampShadow.mat) specs.splice(specs.findIndex((s) => s.key === 'shadow_strength') + 1, 0,
+    { key: 'lamp_shadow_strength', label: 'Lamp shadow strength', min: 0.0, max: 1.0, step: 0.02, dec: 2 },
+    { key: 'lamp_shadow_dir_deg', label: 'Lamp shadow direction', min: -180, max: 180, step: 1, dec: 0, unit: '°' });
+  if (woodRoots.length) specs.push({ key: 'wood_grain', label: 'Wood grain', min: 0.0, max: 3.0, step: 0.05, dec: 2 });
+  specs.push({ key: 'film_grain', label: 'Film grain', min: 0.0, max: 1.0, step: 0.01, dec: 2 });
   let insertIdx = 6;
   if (aimLight) {
     const dirMin = Math.min(-70, Math.floor(defaults.window_light_dir_deg - 10));
@@ -5847,6 +5979,13 @@ function initLightTweaks() {
     for (const sl of secondaryLights) sl.light.intensity = sl.base * state.lamp_light;
     for (const le of lampEmissives) le.mat.emissiveIntensity = le.base * state.lamp_light;
     for (const sh of shadowLights) sh.light.shadow.intensity = Math.min(1.0, Math.max(0.0, sh.base * state.shadow_strength));
+    postTweaks.grain = state.film_grain || 0;
+    for (const og of outerGlowMats) { const v = state.window_outer_glow || 0; og.mesh.visible = v > 0.001; og.mat.opacity = Math.min(1, v); og.mat.color.setRGB(1.0 * Math.max(1, v), 0.95 * Math.max(1, v), 0.84 * Math.max(1, v)); }
+    if (lampShadow.mat) updateLampShadows(state.lamp_shadow_strength, state.lamp_shadow_dir_deg);
+    if (woodRoots.length) {
+      uWoodGrain.value = state.wood_grain;
+      for (const m of woodRoots) if (m.userData.woodNormalBase && m.normalScale) m.normalScale.copy(m.userData.woodNormalBase).multiplyScalar(Math.max(0.0, state.wood_grain));
+    }
     const curLightKey = makeLightEnvKey();
     const hasReflTargets = tableReflMats.length > 0 || chairReflMats.length > 0;
     if (hasReflTargets && curLightKey !== lastReflLightKey) {
