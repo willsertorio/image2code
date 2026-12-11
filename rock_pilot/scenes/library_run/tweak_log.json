@@ -843,5 +843,64 @@
   "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak16.html",
   "seconds": 156.1,
   "cost": 0.6497
+ },
+ {
+  "n": 17,
+  "tweak": "Sizes and proportions. Compare the opening view with the reference image and make every object the same size and proportions as in the reference, relative to the room and to each other: the reading table (length, width, height, top thickness, leg thickness), the chairs (height, width, how many per side and their spacing), the green desk lamps (size, how many, where they stand on the table), the bookcases on both side walls and the two at the back (height, depth, shelf count and spacing, how far they reach toward the camera), the radiator under the window, the window (width and height, sill height) and the room itself (width, length, ceiling height, floor tile size). Use real-world sizes as a sanity check (table about 0.76 m high, chair seat about 0.45 m, lamp about 0.4 m). When done, the scene at the opening view should line up with the reference image when the reference is overlaid at 50 %. Change sizes and positions only; do not regenerate models unless a model's own proportions are wrong, and do not change the lighting.",
+  "started": "2026-12-11T17:43:10Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 287.6,
+    "cost": 0.5687,
+    "turn": 651
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 91.0,
+    "cost": 0.547,
+    "turn": 498
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 109.9,
+    "cost": 0.2451,
+    "turn": 499
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.2,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.5,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 67.0,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak17.html",
+  "seconds": 556.8,
+  "cost": 1.3608
  }
 ]

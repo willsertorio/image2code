@@ -772,13 +772,23 @@ const CAM_TGT = CAM.target || CAM.look_at || CAM.lookAt || null;
 const HAS_EXPLICIT_CAM = !!((CAM.position || CAM.pos) && CAM_TGT);
 const _rawFov = CAM.fov ?? CAM.fov_deg ?? CAM.vfov_deg;
 const CAM_FOV = (_rawFov != null && Number(_rawFov) > 0) ? Number(_rawFov) : (HAS_EXPLICIT_CAM ? 55 : 40);
+const CAM_SHIFT_Y = (CAM.shift_y != null && Number.isFinite(Number(CAM.shift_y))) ? Number(CAM.shift_y) : 0;
 if (L.camera && !L.camera.pos) L.camera.pos = CAM_POS;
 const explicitCamDist = HAS_EXPLICIT_CAM
   ? new THREE.Vector3().fromArray(CAM_POS).distanceTo(new THREE.Vector3().fromArray(CAM_TGT))
   : 0;
 let isExplicitPhotoView = false;
+let isPhotoView = false;
 
 const camera = new THREE.PerspectiveCamera(CAM_FOV, innerWidth / innerHeight, HAS_EXPLICIT_CAM ? 0.05 : 0.1, 20000);
+function applyPhotoViewOffset(isPhoto) {
+  if (isPhoto && Math.abs(CAM_SHIFT_Y) > 1e-6) {
+    const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+    camera.setViewOffset(w, h, 0, -CAM_SHIFT_Y * h, w, h);
+  } else {
+    camera.clearViewOffset();
+  }
+}
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.maxDistance = HAS_EXPLICIT_CAM ? Math.max(1200, explicitCamDist * 4) : 1200;
@@ -3919,6 +3929,27 @@ function buildArcStepGeometry(cx, cz, rIn, rOut, a0, a1, yTop, groundFn, tileM =
   return geo;
 }
 
+function computePieceScale(p, bb, kind, heightWhenNoScale = false) {
+  const rawX = Math.max(1e-4, bb.max.x - bb.min.x);
+  const rawY = Math.max(1e-4, bb.max.y - bb.min.y);
+  const rawZ = Math.max(1e-4, bb.max.z - bb.min.z);
+  if (Array.isArray(p.size_m) && p.size_m.length >= 3) {
+    const sxSpec = (p.size_m[0] != null && Number.isFinite(Number(p.size_m[0]))) ? Number(p.size_m[0]) / rawX : null;
+    const sySpec = (p.size_m[1] != null && Number.isFinite(Number(p.size_m[1])))
+      ? Number(p.size_m[1]) / rawY
+      : ((p.height_m != null && Number.isFinite(Number(p.height_m))) ? Number(p.height_m) / rawY : null);
+    const szSpec = (p.size_m[2] != null && Number.isFinite(Number(p.size_m[2]))) ? Number(p.size_m[2]) / rawZ : null;
+    const fallback = sySpec ?? sxSpec ?? szSpec ?? (typeof p.scale === 'number' ? Number(p.scale) : 1);
+    return [sxSpec ?? fallback, sySpec ?? fallback, szSpec ?? fallback];
+  }
+  if (p.height_m != null && (kind === 'building' || kind === 'person' || (heightWhenNoScale && p.scale == null))) {
+    const u = Number(p.height_m) / rawY;
+    return [u, u, u];
+  }
+  const s = p.scale ?? 1;
+  return Array.isArray(s) ? [Number(s[0]), Number(s[1]), Number(s[2])] : [Number(s), Number(s), Number(s)];
+}
+
 async function addArcArrayPiece(p, fileToUse) {
   const aa = p.arc_array;
   const cx = Number(aa.center?.[0] ?? 0), cz = Number(aa.center?.[1] ?? 0);
@@ -4020,13 +4051,7 @@ async function addArcArrayPiece(p, fileToUse) {
     src.updateMatrixWorld(true);
     const bb = new THREE.Box3().setFromObject(src), c = bb.getCenter(new THREE.Vector3());
     const rawH = Math.max(1e-4, bb.max.y - bb.min.y);
-    let sx = 1, sy = 1, sz = 1;
-    if (p.height_m != null && (kind === 'building' || kind === 'person' || p.scale == null)) {
-      sx = sy = sz = Number(p.height_m) / rawH;
-    } else {
-      const s = p.scale ?? 1;
-      if (Array.isArray(s)) { sx = s[0]; sy = s[1]; sz = s[2]; } else { sx = sy = sz = Number(s); }
-    }
+    const [sx, sy, sz] = computePieceScale(p, bb, kind, true);
     const mCenter = new THREE.Matrix4().makeTranslation(-c.x, -bb.min.y, -c.z);
     const prims = []; src.traverse((o) => { if (o.isMesh) prims.push(o); });
     const mInst = new THREE.Matrix4(), mFull = new THREE.Matrix4(), qY = new THREE.Quaternion();
@@ -4115,8 +4140,8 @@ async function addPiece(p, fileToUse, privateGeo = false) {
   }
   g.position.sub(new THREE.Vector3(c.x, bb.min.y, c.z));
   const holder = new THREE.Group(); holder.name = p.name; holder.add(g);
-  if ((kind === 'building' || kind === 'person') && p.height_m != null) holder.scale.setScalar(p.height_m / rawH);
-  else { const s = p.scale ?? 1; Array.isArray(s) ? holder.scale.fromArray(s) : holder.scale.setScalar(s); }
+  const [sx, sy, sz] = computePieceScale(p, bb, kind, false);
+  holder.scale.set(sx, sy, sz);
   holder.rotation.y = rad(p.yaw_deg || 0);
   const pos = p.pos || [0, 0, 0];
   piecePlannedPos[p.name] = new THREE.Vector3(pos[0], p.y != null ? p.y : (pos[1] || 0), pos[2]);
@@ -5044,7 +5069,8 @@ function setView(name) {
       ? new THREE.Vector3().fromArray(CAM_TGT)
       : P.clone().add(new THREE.Vector3(0, Math.sin(p), -Math.cos(p)).multiplyScalar(ROOM ? 10 : 60));
   }
-  isExplicitPhotoView = (name === 'Photo' && HAS_EXPLICIT_CAM);
+  isPhotoView = (name === 'Photo');
+  isExplicitPhotoView = (isPhotoView && HAS_EXPLICIT_CAM);
   camera.fov = fov;
   if (isExplicitPhotoView) {
     const dCam = pos.distanceTo(tgt);
@@ -5053,7 +5079,7 @@ function setView(name) {
     controls.minDistance = Math.min(controls.minDistance || 0, Math.max(0.01, dCam * 0.05));
     controls.maxDistance = Math.max(controls.maxDistance, dCam * 4, 100);
   }
-  camera.updateProjectionMatrix();
+  applyPhotoViewOffset(isPhotoView);
   camera.position.copy(pos); controls.target.copy(tgt);
   if (isExplicitPhotoView) {
     const prevDamp = controls.enableDamping;
@@ -5129,7 +5155,7 @@ if (refCtrl) {
   }
 }
 addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight; applyPhotoViewOffset(isPhotoView); renderer.setSize(innerWidth, innerHeight);
   if (coverState) coverState.dirty = true;
   if (gradeRT) { const dpr = renderer.getPixelRatio(); gradeRT.setSize(Math.max(1, Math.floor(innerWidth * dpr)), Math.max(1, Math.floor(innerHeight * dpr))); }
 });
