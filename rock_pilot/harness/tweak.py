@@ -41,7 +41,11 @@ def main():
     entry = {"n": k, "tweak": a.tweak, "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "steps": []}; T0 = time.time()
     add = lambda step, who, sec, cost=0.0, turn=None: entry["steps"].append({"step": step, "who": who, "seconds": round(sec, 1), "cost": round(cost, 4), "turn": turn})
     ims = [("screenshot from the person", pathlib.Path(i).resolve()) for i in a.images]
+    ims.append(("the reference image", scene / "photo.png"))
     cur = out / "tweak_shots" / "v_Photo.jpg"
+    if not cur.exists():
+        old = sorted((scene / "steer").glob("s*/v_Photo.jpg"), key=lambda f: f.stat().st_mtime)
+        cur = old[-1] if old else cur
     if cur.exists(): ims.append(("the page now, from the photo's viewpoint", cur))
 
     def fail(e):
