@@ -1,0 +1,1 @@
+Room shape. The room is drawn as a square box. In the reference image it is rounded: the back wall curves behind the seating, following the same arc as the seat rows. Rebuild the walls so the back of the room is a curve concentric with the seat rows. Keep the seats, stage and camera where they are.

@@ -493,6 +493,19 @@ canvas{display:block;position:relative;z-index:0}
 #panel button.on{background:#d98a4a;color:#111}
 #panel label{display:block;margin:2px 0 4px;cursor:pointer}
 #stat{opacity:.75;font-size:11px}
+#lightWrap{position:fixed;right:10px;top:10px;z-index:25;display:flex;flex-direction:column;align-items:flex-end;color:#eee;user-select:none}
+#lightToggle{font:inherit;padding:5px 10px;border:1px solid rgba(255,255,255,.16);border-radius:7px;background:rgba(20,22,28,.78);color:#eee;cursor:pointer;backdrop-filter:blur(6px)}
+#lightToggle.on{background:#d98a4a;color:#111;border-color:#d98a4a}
+#lightBody{display:none;margin-top:6px;width:248px;max-height:calc(100vh - 56px);overflow-y:auto;background:rgba(20,22,28,.84);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:9px 11px;backdrop-filter:blur(6px);box-sizing:border-box}
+#lightWrap.open #lightBody{display:block}
+.lt-row{margin-bottom:7px}
+.lt-head{display:flex;justify-content:space-between;align-items:baseline;font-size:11.5px;margin-bottom:2px;gap:8px}
+.lt-head span:first-child{opacity:.9}
+.lt-val{font-variant-numeric:tabular-nums;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;opacity:.85}
+.lt-row input[type=range]{width:100%;margin:0;accent-color:#d98a4a;cursor:pointer}
+.lt-actions{display:flex;gap:6px;margin-top:8px;padding-top:7px;border-top:1px solid rgba(255,255,255,.12)}
+.lt-actions button{flex:1;font:inherit;font-size:12px;padding:5px 8px;border:0;border-radius:5px;background:#3a3f4b;color:#eee;cursor:pointer}
+.lt-actions button:hover{background:#4a5161}
 #cmp{position:fixed;top:0;left:50%;height:100%;transform:translateX(-50%);opacity:.5;pointer-events:none;display:none;z-index:10}
 #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#ddd;z-index:15;pointer-events:none}
 </style>
@@ -500,6 +513,7 @@ canvas{display:block;position:relative;z-index:0}
 </head><body>
 <div id="panel"><div id="btns"></div>
 <label><input type="checkbox" id="cmpBox"> Compare</label><div id="stat">loading</div></div>
+<div id="lightWrap"><button id="lightToggle" type="button" aria-expanded="false">Light</button><div id="lightBody"><div id="lightSliders"></div><div class="lt-actions"><button id="lightReset" type="button">Reset</button><button id="lightCopy" type="button">Copy values</button></div></div></div>
 <img id="cmp" alt=""><div id="load">Loading scene…</div>
 <script>window.__DATA = /*__DATA__*/null;</script>
 <script type="module">
@@ -604,6 +618,8 @@ const U = {
 };
 let dome = null, seaMesh = null, seaNormTex = null, farLandMesh = null, sunLight = null;
 let hemiIntensity = 0.7;
+const ambientLights = [], secondaryLights = [], shadowLights = [], glowControls = [], lampEmissives = [];
+let primaryLight = null, primaryLightBase = 0, baseEnvIntensity = null;
 const sceneBox = new THREE.Box3();
 const piecesBox = new THREE.Box3();
 const scatterBox = new THREE.Box3();
@@ -648,9 +664,14 @@ function makeSeaNormalMap() {
   return t;
 }
 
-// ---------- full-screen grade pass ----------
+// ---------- full-screen grade & colour-adjustment pass ----------
 let gradeRT = null, gradeScene = null, gradeCam = null, gradeMat = null, lutData = null, lutTex = null;
-if (GRADE_ON) {
+const postTweaks = { contrast: 1.0, saturation: 1.0, temperature: 0.0 };
+function isPostActive() {
+  return GRADE_ON || Math.abs(postTweaks.contrast - 1.0) > 1e-4 || Math.abs(postTweaks.saturation - 1.0) > 1e-4 || Math.abs(postTweaks.temperature) > 1e-4;
+}
+function ensurePostPass() {
+  if (gradeRT) return;
   const dpr = renderer.getPixelRatio();
   const rw = Math.max(1, Math.floor(innerWidth * dpr));
   const rh = Math.max(1, Math.floor(innerHeight * dpr));
@@ -680,11 +701,15 @@ if (GRADE_ON) {
       uExposure: { value: renderer.toneMappingExposure },
       uStrength: { value: 0 },
       uVignette: { value: 0 },
+      uContrast: { value: postTweaks.contrast },
+      uSaturation: { value: postTweaks.saturation },
+      uTemperature: { value: postTweaks.temperature },
     },
     depthTest: false, depthWrite: false, toneMapped: false,
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
     fragmentShader: `
       uniform sampler2D tScene; uniform sampler2D tLut; uniform float uExposure; uniform float uStrength; uniform float uVignette;
+      uniform float uContrast; uniform float uSaturation; uniform float uTemperature;
       varying vec2 vUv;
       float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
       vec3 RRTAndODTFit(vec3 v){ return (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081); }
@@ -702,6 +727,17 @@ if (GRADE_ON) {
           texture2D(tLut, vec2((disp.b * 255.0 + 0.5) / 256.0, 0.5)).b
         );
         vec3 col = mix(disp, graded, uStrength);
+        if (abs(uTemperature) > 0.0001) {
+          vec3 tMul = vec3(1.0 + 0.18 * uTemperature, 1.0 + 0.03 * uTemperature, 1.0 - 0.18 * uTemperature);
+          col = clamp(col * tMul, 0.0, 1.0);
+        }
+        if (abs(uSaturation - 1.0) > 0.0001) {
+          float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+          col = clamp(mix(vec3(luma), col, uSaturation), 0.0, 1.0);
+        }
+        if (abs(uContrast - 1.0) > 0.0001) {
+          col = clamp((col - 0.5) * uContrast + 0.5, 0.0, 1.0);
+        }
         if (uVignette > 0.0) { vec2 d = (vUv - 0.5) * 2.0; col *= 1.0 - uVignette * 0.5 * dot(d, d); }
         col += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
         gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
@@ -709,6 +745,7 @@ if (GRADE_ON) {
   });
   gradeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), gradeMat));
 }
+if (GRADE_ON) ensurePostPass();
 
 // ---------- room vs outdoors ----------
 const MAX_WALL_BOXES = 32;
@@ -968,10 +1005,13 @@ if (ROOM) {
 
   const amb = ROOM.ambient ?? 0.5;
   hemiIntensity = 0.8 * amb * LIGHT_AMB;
-  scene.add(new THREE.HemisphereLight(ROOM.walls || '#e8d8c4', ROOM.floor || '#3a3d42', hemiIntensity));
-  scene.add(new THREE.AmbientLight('#ffffff', 0.6 * amb * LIGHT_AMB));
+  const roomHemi = new THREE.HemisphereLight(ROOM.walls || '#e8d8c4', ROOM.floor || '#3a3d42', hemiIntensity);
+  const roomAmb = new THREE.AmbientLight('#ffffff', 0.6 * amb * LIGHT_AMB);
+  scene.add(roomHemi, roomAmb);
+  ambientLights.push({ light: roomHemi, base: hemiIntensity }, { light: roomAmb, base: roomAmb.intensity });
 
   const lights = ROOM.lights || [];
+  const roomLightObjs = [];
   lights.forEach((lt, idx) => {
     const ltype = (lt.type || 'point').toLowerCase();
     const col = lt.color || '#fff1dd';
@@ -995,6 +1035,7 @@ if (ROOM) {
         sc.updateProjectionMatrix();
       }
       scene.add(dl, dl.target);
+      roomLightObjs.push({ light: dl, type: ltype, castShadow: wantShadow, base: dl.intensity });
     } else if (ltype === 'spot') {
       const dist = lt.range_m != null ? Number(lt.range_m) : 0;
       const angle = rad(Math.min(89, Math.max(1, Number(lt.angle_deg ?? 45))));
@@ -1015,6 +1056,7 @@ if (ROOM) {
         sl.shadow.camera.updateProjectionMatrix();
       }
       scene.add(sl, sl.target);
+      roomLightObjs.push({ light: sl, type: ltype, castShadow: wantShadow, base: sl.intensity });
     } else {
       const dist = lt.range_m != null ? Number(lt.range_m) : 0;
       const decay = lt.decay != null ? Number(lt.decay) : 2;
@@ -1029,8 +1071,19 @@ if (ROOM) {
         pl.shadow.radius = 3;
       }
       scene.add(pl);
+      roomLightObjs.push({ light: pl, type: ltype, castShadow: wantShadow, base: pl.intensity });
     }
   });
+  const primaryEntry =
+    roomLightObjs.find((o) => (o.type === 'spot' || o.type === 'directional') && o.castShadow) ||
+    roomLightObjs.find((o) => o.type === 'spot' || o.type === 'directional') ||
+    roomLightObjs.find((o) => o.castShadow) ||
+    roomLightObjs[0] || null;
+  for (const o of roomLightObjs) {
+    if (o === primaryEntry) { primaryLight = o.light; primaryLightBase = o.base; }
+    else { secondaryLights.push({ light: o.light, base: o.base }); }
+    if (o.castShadow) shadowLights.push({ light: o.light, base: o.light.shadow.intensity ?? 1.0 });
+  }
 
   controls.maxDistance = Math.max(0.5 * Math.hypot(rw, rh, rd), HAS_EXPLICIT_CAM ? explicitCamDist * 4 : 0);
   sceneBox.expandByPoint(new THREE.Vector3(rx0, minFloorY, rz0));
@@ -1082,9 +1135,17 @@ if (ROOM) {
   sunLight.shadow.bias = -0.0004; sunLight.shadow.normalBias = 0.10; sunLight.shadow.radius = 2.5;
   if (FOG_MODE) sunLight.shadow.intensity = 0.45;
   scene.add(sunLight, sunLight.target);
+  primaryLight = sunLight; primaryLightBase = sunLight.intensity;
+  shadowLights.push({ light: sunLight, base: sunLight.shadow.intensity ?? 1.0 });
   hemiIntensity = (HDRI_MODE ? 0.7 * 0.35 : (FOG_MODE ? 2.6 : 0.7)) * LIGHT_AMB;
-  scene.add(new THREE.HemisphereLight(FOG_MODE ? fogColor : '#BFC6DD', FOG_MODE ? '#6b7468' : '#5A5048', hemiIntensity));
-  if (FOG_MODE) scene.add(new THREE.AmbientLight('#ffffff', 0.5 * LIGHT_AMB));
+  const outHemi = new THREE.HemisphereLight(FOG_MODE ? fogColor : '#BFC6DD', FOG_MODE ? '#6b7468' : '#5A5048', hemiIntensity);
+  scene.add(outHemi);
+  ambientLights.push({ light: outHemi, base: hemiIntensity });
+  if (FOG_MODE) {
+    const outAmb = new THREE.AmbientLight('#ffffff', 0.5 * LIGHT_AMB);
+    scene.add(outAmb);
+    ambientLights.push({ light: outAmb, base: outAmb.intensity });
+  }
 }
 
 // ---------- terrain ----------
@@ -2053,6 +2114,11 @@ function applyPieceGlow(holder, glowCfg) {
   const outBBSize = (localBB && !localBB.isEmpty())
     ? new THREE.Vector2(Math.max(1e-4, localBB.max.x - localBB.min.x), Math.max(1e-4, localBB.max.y - localBB.min.y))
     : new THREE.Vector2(1, 1);
+  const uOutBrightShared = { value: outBrightness };
+  const uOutSkyBrightShared = { value: outSkyBrightness };
+  const uGlowIntShared = { value: intensity };
+  if (outTex) glowControls.push({ kind: 'outside', uBright: uOutBrightShared, baseBright: outBrightness, uSky: uOutSkyBrightShared, baseSky: outSkyBrightness });
+  else glowControls.push({ kind: 'emissive', uInt: uGlowIntShared, baseInt: intensity });
 
   const wrapMat = (srcMat, meshObj) => {
     if (!srcMat) return srcMat;
@@ -2078,8 +2144,8 @@ function applyPieceGlow(holder, glowCfg) {
         shader.uniforms.uOutTex = { value: outTex };
         shader.uniforms.uOutBBMin = { value: outBBMin };
         shader.uniforms.uOutBBSize = { value: outBBSize };
-        shader.uniforms.uOutBrightness = { value: outBrightness };
-        shader.uniforms.uOutSkyBrightness = { value: outSkyBrightness };
+        shader.uniforms.uOutBrightness = uOutBrightShared;
+        shader.uniforms.uOutSkyBrightness = uOutSkyBrightShared;
         shader.uniforms.uOutParallax = { value: outParallax };
         shader.uniforms.uOutToHolder = { value: toHolder };
         shader.uniforms.uOutFromHolder = { value: fromHolder };
@@ -2137,7 +2203,7 @@ varying vec3 vOutFwdW;`)
       mat.onBeforeCompile = (shader, rdr) => {
         if (prevCompile) prevCompile.call(mat, shader, rdr);
         shader.uniforms.uGlowColor = { value: new THREE.Vector3(r, g, b) };
-        shader.uniforms.uGlowIntensity = { value: intensity };
+        shader.uniforms.uGlowIntensity = uGlowIntShared;
         shader.uniforms.uGlowThreshold = { value: threshold };
         shader.fragmentShader = shader.fragmentShader
           .replace('#include <common>', '#include <common>\nuniform vec3 uGlowColor;\nuniform float uGlowIntensity;\nuniform float uGlowThreshold;')
@@ -2201,8 +2267,8 @@ varying vec3 vOutFwdW;`)
         fog: false,
       });
       bdMat.onBeforeCompile = (shader) => {
-        shader.uniforms.uOutBrightness = { value: outBrightness };
-        shader.uniforms.uOutSkyBrightness = { value: outSkyBrightness };
+        shader.uniforms.uOutBrightness = uOutBrightShared;
+        shader.uniforms.uOutSkyBrightness = uOutSkyBrightShared;
         shader.fragmentShader = shader.fragmentShader
           .replace('#include <common>', '#include <common>\nuniform float uOutBrightness;\nuniform float uOutSkyBrightness;')
           .replace('#include <opaque_fragment>', `{
@@ -2217,15 +2283,13 @@ varying vec3 vOutFwdW;`)
       const bdCol = Array.isArray(bdObj.color) && bdObj.color.length >= 3 ? bdObj.color : col;
       const rawBdIntensity = bdObj.intensity != null ? Number(bdObj.intensity) : rawIntensity;
       const bdIntensity = Math.min(Math.max(0, rawBdIntensity), 3.0);
+      const bdR = Number(bdCol[0] ?? 1), bdG = Number(bdCol[1] ?? 1), bdB = Number(bdCol[2] ?? 1);
       bdMat = new THREE.MeshBasicMaterial({
-        color: new THREE.Color().setRGB(
-          Number(bdCol[0] ?? 1) * bdIntensity,
-          Number(bdCol[1] ?? 1) * bdIntensity,
-          Number(bdCol[2] ?? 1) * bdIntensity
-        ),
+        color: new THREE.Color().setRGB(bdR * bdIntensity, bdG * bdIntensity, bdB * bdIntensity),
         side: THREE.FrontSide,
         fog: false,
       });
+      glowControls.push({ kind: 'backdrop_color', mat: bdMat, r: bdR, g: bdG, b: bdB, baseInt: bdIntensity });
     }
     const bdMesh = new THREE.Mesh(bdGeo, bdMat);
     bdMesh.name = (holder.name || 'piece') + '_glow_backdrop';
@@ -2798,6 +2862,14 @@ async function addPiece(p, fileToUse, privateGeo = false) {
     if (ROOM && o.material) {
       const mList = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of mList) if (m && !isAlphaMasked(m)) m.shadowSide = THREE.DoubleSide;
+    }
+    if (p.name && p.name.toLowerCase().includes('lamp') && o.material) {
+      const mList = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mList) {
+        if (m && m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.01) {
+          lampEmissives.push({ mat: m, base: m.emissiveIntensity ?? 1.0 });
+        }
+      }
     }
   });
   if (p.glow) applyPieceGlow(holder, p.glow);
@@ -3718,7 +3790,14 @@ function updateSceneForCamera() {
 
 function renderFrame() {
   updateSceneForCamera();
-  if (GRADE_ON) {
+  const usePost = isPostActive();
+  U.uLinearOut.value = usePost ? 1 : 0;
+  if (usePost) {
+    ensurePostPass();
+    gradeMat.uniforms.uExposure.value = renderer.toneMappingExposure;
+    gradeMat.uniforms.uContrast.value = postTweaks.contrast;
+    gradeMat.uniforms.uSaturation.value = postTweaks.saturation;
+    gradeMat.uniforms.uTemperature.value = postTweaks.temperature;
     renderer.setRenderTarget(gradeRT);
     renderer.render(scene, camera);
     lastSceneTris = renderer.info.render.triangles;
@@ -3733,6 +3812,7 @@ function renderFrame() {
 
 function measureGradeFromPhotoView() {
   if (!GRADE_ON) return;
+  ensurePostPass();
   const vignette = Number(GRADE.vignette ?? 0) || 0, strength = Number(GRADE.strength ?? 0.75);
   if (!GRADE.match_photo || !D.photo_cdf) {
     gradeMat.uniforms.uStrength.value = 0; gradeMat.uniforms.uVignette.value = vignette;
@@ -3742,8 +3822,11 @@ function measureGradeFromPhotoView() {
   const w = 256, h = Math.max(1, Math.round(w / Math.max(0.1, camera.aspect)));
   const rtSceneSmall = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType });
   const rtDisplaySmall = new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType });
+  U.uLinearOut.value = 1;
   renderer.setRenderTarget(rtSceneSmall); renderer.render(scene, camera);
   gradeMat.uniforms.tScene.value = rtSceneSmall.texture; gradeMat.uniforms.uStrength.value = 0; gradeMat.uniforms.uVignette.value = 0;
+  gradeMat.uniforms.uContrast.value = 1; gradeMat.uniforms.uSaturation.value = 1; gradeMat.uniforms.uTemperature.value = 0;
+  gradeMat.uniforms.uExposure.value = renderer.toneMappingExposure;
   renderer.setRenderTarget(rtDisplaySmall); renderer.render(gradeScene, gradeCam);
   const buf = new Uint8Array(w * h * 4);
   renderer.readRenderTargetPixels(rtDisplaySmall, 0, 0, w, h, buf);
@@ -3760,7 +3843,186 @@ function measureGradeFromPhotoView() {
   }
   lutTex.needsUpdate = true;
   gradeMat.uniforms.tScene.value = gradeRT.texture; gradeMat.uniforms.uStrength.value = strength; gradeMat.uniforms.uVignette.value = vignette;
+  gradeMat.uniforms.uContrast.value = postTweaks.contrast; gradeMat.uniforms.uSaturation.value = postTweaks.saturation; gradeMat.uniforms.uTemperature.value = postTweaks.temperature;
   V.grade = { lut_ready: true, strength };
+}
+
+function initLightTweaks() {
+  const wrap = document.getElementById('lightWrap');
+  const toggleBtn = document.getElementById('lightToggle');
+  const slidersEl = document.getElementById('lightSliders');
+  const resetBtn = document.getElementById('lightReset');
+  const copyBtn = document.getElementById('lightCopy');
+  if (!wrap || !toggleBtn || !slidersEl) return;
+
+  for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchmove', 'wheel', 'keydown', 'keyup', 'click']) {
+    wrap.addEventListener(ev, (e) => e.stopPropagation());
+  }
+  toggleBtn.addEventListener('click', () => {
+    const open = wrap.classList.toggle('open');
+    toggleBtn.classList.toggle('on', open);
+    toggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+
+  baseEnvIntensity = scene.environment ? (scene.environmentIntensity ?? 1.0) : 0;
+  const ltCfg = (L.light_tweaks && typeof L.light_tweaks === 'object') ? L.light_tweaks : {};
+  const pickNum = (k, fallback, alsoLighting = true) => {
+    if (ltCfg[k] != null && Number.isFinite(Number(ltCfg[k]))) return Number(ltCfg[k]);
+    if (alsoLighting && LIGHTING[k] != null && Number.isFinite(Number(LIGHTING[k]))) return Number(LIGHTING[k]);
+    return fallback;
+  };
+
+  const startExp = pickNum('exposure', renderer.toneMappingExposure, false);
+  const startDaylight = pickNum('window_daylight', primaryLight ? primaryLightBase : 1.0, true);
+  const defaults = {
+    exposure: startExp,
+    contrast: pickNum('contrast', 1.0, true),
+    saturation: pickNum('saturation', 1.0, true),
+    temperature: pickNum('temperature', 0.0, true),
+    ambient: pickNum('ambient', 1.0, false),
+    window_daylight: startDaylight,
+    window_glow: pickNum('window_glow', 1.0, true),
+    lamp_light: pickNum('lamp_light', 1.0, true),
+    shadow_strength: pickNum('shadow_strength', 1.0, true),
+  };
+
+  const daylightRef = Math.max(primaryLightBase, startDaylight, 1.0);
+  const daylightMax = daylightRef >= 50 ? Math.ceil(daylightRef * 3 / 10) * 10 : Math.max(10, Math.ceil(daylightRef * 3));
+  const daylightStep = daylightMax >= 100 ? 1 : (daylightMax >= 20 ? 0.2 : 0.05);
+  const daylightDec = daylightStep >= 1 ? 0 : (daylightStep >= 0.1 ? 1 : 2);
+  const expMax = Math.max(3.0, Math.ceil(startExp * 2.5 * 2) / 2);
+
+  const specs = [
+    { key: 'exposure', label: 'Exposure', min: 0.1, max: expMax, step: 0.02, dec: 2 },
+    { key: 'contrast', label: 'Contrast', min: 0.5, max: 2.0, step: 0.02, dec: 2 },
+    { key: 'saturation', label: 'Saturation', min: 0.0, max: 2.0, step: 0.02, dec: 2 },
+    { key: 'temperature', label: 'Temperature (cool/warm)', min: -1.0, max: 1.0, step: 0.02, dec: 2 },
+    { key: 'ambient', label: 'Ambient light', min: 0.0, max: 2.5, step: 0.02, dec: 2 },
+    { key: 'window_daylight', label: ROOM ? 'Window daylight' : 'Sun / daylight', min: 0.0, max: daylightMax, step: daylightStep, dec: daylightDec },
+    { key: 'window_glow', label: 'Window glow', min: 0.0, max: 3.0, step: 0.05, dec: 2 },
+    { key: 'lamp_light', label: 'Lamp light', min: 0.0, max: 3.0, step: 0.05, dec: 2 },
+    { key: 'shadow_strength', label: 'Shadow strength', min: 0.0, max: 1.0, step: 0.02, dec: 2 },
+  ];
+
+  const state = { ...defaults };
+  const controlsMap = {};
+
+  function applyTweaks() {
+    renderer.toneMappingExposure = state.exposure;
+    postTweaks.contrast = state.contrast;
+    postTweaks.saturation = state.saturation;
+    postTweaks.temperature = state.temperature;
+    for (const a of ambientLights) a.light.intensity = a.base * state.ambient;
+    if (scene.environment) scene.environmentIntensity = baseEnvIntensity * state.ambient;
+    if (primaryLight) primaryLight.intensity = state.window_daylight;
+    for (const gc of glowControls) {
+      if (gc.kind === 'outside') {
+        gc.uBright.value = gc.baseBright * state.window_glow;
+        gc.uSky.value = gc.baseSky * state.window_glow;
+      } else if (gc.kind === 'emissive') {
+        gc.uInt.value = gc.baseInt * state.window_glow;
+      } else if (gc.kind === 'backdrop_color') {
+        const s = gc.baseInt * state.window_glow;
+        gc.mat.color.setRGB(gc.r * s, gc.g * s, gc.b * s);
+      }
+    }
+    for (const sl of secondaryLights) sl.light.intensity = sl.base * state.lamp_light;
+    for (const le of lampEmissives) le.mat.emissiveIntensity = le.base * state.lamp_light;
+    for (const sh of shadowLights) sh.light.shadow.intensity = Math.min(1.0, Math.max(0.0, sh.base * state.shadow_strength));
+    if (loaded) renderFrame();
+  }
+
+  function formatVal(v, dec) {
+    return Number(v).toFixed(dec);
+  }
+
+  slidersEl.innerHTML = '';
+  for (const sp of specs) {
+    const row = document.createElement('div');
+    row.className = 'lt-row';
+    const head = document.createElement('div');
+    head.className = 'lt-head';
+    const lbl = document.createElement('span');
+    lbl.textContent = sp.label;
+    const valSpan = document.createElement('span');
+    valSpan.className = 'lt-val';
+    valSpan.textContent = formatVal(state[sp.key], sp.dec);
+    head.append(lbl, valSpan);
+
+    const inp = document.createElement('input');
+    inp.type = 'range';
+    inp.min = String(sp.min);
+    inp.max = String(sp.max);
+    inp.step = String(sp.step);
+    inp.value = String(state[sp.key]);
+    inp.addEventListener('input', () => {
+      const v = Number(inp.value);
+      state[sp.key] = v;
+      valSpan.textContent = formatVal(v, sp.dec);
+      applyTweaks();
+    });
+    row.append(head, inp);
+    slidersEl.appendChild(row);
+    controlsMap[sp.key] = { inp, valSpan, sp };
+  }
+
+  function syncUI() {
+    for (const sp of specs) {
+      const c = controlsMap[sp.key];
+      c.inp.value = String(state[sp.key]);
+      c.valSpan.textContent = formatVal(state[sp.key], sp.dec);
+    }
+  }
+
+  function resetAll() {
+    Object.assign(state, defaults);
+    syncUI();
+    applyTweaks();
+  }
+
+  function getValues() {
+    const out = {};
+    for (const sp of specs) out[sp.key] = Number(Number(state[sp.key]).toFixed(sp.dec));
+    return out;
+  }
+
+  function setValues(obj) {
+    if (!obj || typeof obj !== 'object') return;
+    for (const sp of specs) {
+      if (obj[sp.key] != null && Number.isFinite(Number(obj[sp.key]))) {
+        state[sp.key] = Number(obj[sp.key]);
+      }
+    }
+    syncUI();
+    applyTweaks();
+  }
+
+  resetBtn.addEventListener('click', resetAll);
+  let copyTimer = null;
+  copyBtn.addEventListener('click', async () => {
+    const payload = JSON.stringify({ light_tweaks: getValues() }, null, 2);
+    let ok = false;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try { await navigator.clipboard.writeText(payload); ok = true; } catch (_) {}
+    }
+    if (!ok) {
+      const ta = document.createElement('textarea');
+      ta.value = payload;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { ok = document.execCommand('copy'); } catch (_) {}
+      document.body.removeChild(ta);
+    }
+    copyBtn.textContent = ok ? 'Copied!' : 'Copy failed';
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => { copyBtn.textContent = 'Copy values'; }, 1400);
+  });
+
+  applyTweaks();
+  V.lightTweaks = { getValues, setValues, reset: resetAll };
 }
 
 function tick() {
@@ -4014,6 +4276,7 @@ function tick() {
     }
   }
   if (GRADE_ON) measureGradeFromPhotoView();
+  initLightTweaks();
   const want = new URLSearchParams(location.search).get('view');
   setView(views.find((v) => v.toLowerCase() === (want || '').toLowerCase()) || 'Photo');
   updatePlantLOD(true);

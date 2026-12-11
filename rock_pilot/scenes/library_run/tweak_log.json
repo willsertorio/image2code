@@ -576,5 +576,57 @@
   "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak11.html",
   "seconds": 306.8,
   "cost": 0.7211
+ },
+ {
+  "n": 12,
+  "tweak": "Add a small collapsible \"Light\" tweak panel to the page so the viewer can adjust the look live with sliders until the light is right. Sliders, each with its current numeric value shown: exposure, contrast, saturation, colour temperature (warm/cool), ambient light intensity, window daylight intensity (the main light coming from the window), window glow brightness, lamp light intensity, shadow strength, and bloom if the page has bloom. Changes apply immediately. Include a \"Reset\" button that restores the scene's starting values and a \"Copy values\" button that copies the current values as JSON to the clipboard so they can be pasted back as the new defaults. The panel must not cover the existing controls, must start collapsed, and must work for any scene built with this viewer.",
+  "started": "2026-12-11T15:37:36Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 34.7,
+    "cost": 0.1004,
+    "turn": 636
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 194.0,
+    "cost": 0.6207,
+    "turn": 474
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.2,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.5,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 71.2,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/library_run/out/library_run_tweak12.html",
+  "seconds": 300.6,
+  "cost": 0.7211
  }
 ]
