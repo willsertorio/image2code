@@ -516,6 +516,11 @@ def main():
                 merged = dict(room_fm) if isinstance(room_fm, dict) else {}
                 merged.update(aa["step_material"])
                 _req_surf_pbr(merged)
+            if isinstance(aa, dict):
+                sm_cfg = aa.get("seat_model") if isinstance(aa.get("seat_model"), dict) else {}
+                st_cfg = aa.get("aisle_stairs") if isinstance(aa.get("aisle_stairs"), dict) else {}
+                for sub in (sm_cfg.get("wood"), sm_cfg.get("fabric"), st_cfg.get("material")):
+                    _req_surf_pbr(sub)
 
         if surf_requests:
             tex_root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "textures")
@@ -4552,26 +4557,105 @@ async function addArcArrayPiece(p, fileToUse) {
 
   // aisle_stairs: {carpet_color, nosing_color}: carpeted aisle with one extra step between rows and metal nosing strips on every step edge
   if (aa.aisle_stairs && rowRise > 0 && aisles.length) {
-    const st = aa.aisle_stairs, cv = document.createElement('canvas'); cv.width = cv.height = 128;
-    const c2 = cv.getContext('2d'), idt = c2.createImageData(128, 128); let sd = 77;
-    for (let k = 0; k < 128 * 128; k++) { sd = (sd * 1664525 + 1013904223) >>> 0; const v = 150 + (sd >>> 24) * 0.41; idt.data[k * 4] = idt.data[k * 4 + 1] = idt.data[k * 4 + 2] = v; idt.data[k * 4 + 3] = 255; }
-    c2.putImageData(idt, 0, 0);
-    const ctex = new THREE.CanvasTexture(cv); ctex.wrapS = ctex.wrapT = THREE.RepeatWrapping; ctex.repeat.set(6, 4); ctex.colorSpace = THREE.SRGBColorSpace;
-    const carpetMat = new THREE.MeshStandardMaterial({ color: st.carpet_color || '#3b4156', map: ctex, roughness: 0.97, metalness: 0 });
-    const noseMat = new THREE.MeshStandardMaterial({ color: st.nosing_color || '#c9ccd0', roughness: 0.32, metalness: 0.9 });
-    const addStairBox = (mat, w, h, dpt, rc, y, ang) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, dpt), mat);
+    const st = aa.aisle_stairs, cTile = Number(st.material?.tile_m ?? 0.6);
+    const cMaps = st.material && st.material.texture ? await loadSurfacePbrMaps(st.material) : null, cTex = {};
+    if (cMaps) for (const k of ['map', 'normalMap', 'roughnessMap']) if (cMaps[k]) { cTex[k] = cMaps[k].clone(); cTex[k].needsUpdate = true; }
+    const carpetMat = new THREE.MeshStandardMaterial({ color: st.carpet_color || '#3b4156', roughness: 0.97, metalness: 0, ...cTex });
+    const noseMat = new THREE.MeshStandardMaterial({ color: st.nosing_color || '#c9ccd0', roughness: 0.38, metalness: 0.85 });
+    const addStairBox = (mat, w, h, dpt, rc, y, ang) => { const g = new THREE.BoxGeometry(w, h, dpt), uv = g.attributes.uv;
+      for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * w / cTile, uv.getY(k) * Math.max(dpt, h) / cTile);
+      const m = new THREE.Mesh(g, mat);
       m.position.set(cx + rc * Math.cos(ang), y, cz + rc * Math.sin(ang)); m.rotation.y = Math.PI / 2 - ang; m.castShadow = true; m.receiveShadow = true; holder.add(m); };
     for (const ai of aisles) {
       const ang = rad(Number(ai.angle) || 0), w = Number(ai.width) || 1;
       for (let i = 1; i < rows; i++) {
         const r = r0 + i * rowSpacing, rIn = r - rowSpacing * 0.5, rOut = r + rowSpacing * 0.5 + (i === rows - 1 ? Number(st.top_landing_m ?? 0.6) : 0), yT = baseGroundY + i * rowRise, yPrev = yT - rowRise;
         addStairBox(carpetMat, w, 0.01, rOut - rIn, (rIn + rOut) / 2, yT + 0.005, ang);
-        addStairBox(noseMat, w, 0.016, 0.045, rIn + 0.0225, yT + 0.01, ang);
+        addStairBox(noseMat, w, 0.012, 0.03, rIn + 0.015, yT + 0.008, ang);
         const td = Math.min(0.36, rowSpacing * 0.42), h2 = rowRise / 2;
         addStairBox(carpetMat, w, h2, td, rIn - td / 2, yPrev + h2 / 2, ang);
-        addStairBox(noseMat, w, 0.016, 0.045, rIn - td + 0.0225, yPrev + h2 + 0.006, ang);
+        addStairBox(noseMat, w, 0.012, 0.03, rIn - td + 0.015, yPrev + h2 + 0.004, ang);
       }
     }
+  }
+
+  // seat_model: {type:'tip_up', folded, scale, wood:{texture,color,tile_m}, fabric:{texture,color,tile_m}, metal_color}
+  // A parametric tip-up auditorium seat built from clean panels (wood shell, upholstered pads, steel standards, armrests), instanced over the rows.
+  if (instances.length && aa.seat_model) {
+    const sm = aa.seat_model, sc = Number(sm.scale ?? 1), folded = sm.folded !== false;
+    const mergeGeos = (list) => {
+      const P = [], N = [], U = [], I = []; let off = 0;
+      for (const g of list) {
+        const gp = g.attributes.position, gn = g.attributes.normal, gu = g.attributes.uv;
+        for (let i = 0; i < gp.count; i++) { P.push(gp.getX(i), gp.getY(i), gp.getZ(i)); N.push(gn.getX(i), gn.getY(i), gn.getZ(i)); U.push(gu ? gu.getX(i) : 0, gu ? gu.getY(i) : 0); }
+        if (g.index) for (let i = 0; i < g.index.count; i++) I.push(g.index.getX(i) + off); else for (let i = 0; i < gp.count; i++) I.push(i + off);
+        off += gp.count;
+      }
+      const out = new THREE.BufferGeometry();
+      out.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+      out.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); out.setIndex(I); return out;
+    };
+    // curved panel: width w (x), height h (y from 0), thickness t (z), bowed by `curve` at the side edges, rounded top / bottom corners
+    const slab = (w, h, t, curve, rTop, rBot, tile) => {
+      const rowsY = [];
+      for (let k = 0; k <= 4; k++) { const th = (k / 4) * Math.PI / 2; rowsY.push([rBot * (1 - Math.cos(th)), w / 2 - rBot + rBot * Math.sin(th)]); }
+      for (let k = 1; k <= 3; k++) rowsY.push([rBot + (h - rBot - rTop) * k / 4, w / 2]);
+      for (let k = 0; k <= 5; k++) { const th = (1 - k / 5) * Math.PI / 2; rowsY.push([h - rTop * (1 - Math.cos(th)), w / 2 - rTop + rTop * Math.sin(th)]); }
+      const nx = 12, ny = rowsY.length - 1, zOf = (x) => curve * Math.pow(x / (w / 2), 2);
+      const face = (sign) => {
+        const P = [], U = [], I = [];
+        for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const x = (-1 + 2 * i / nx) * rowsY[j][1], y = rowsY[j][0]; P.push(x, y, zOf(x) + sign * t / 2); U.push(x / tile, y / tile); }
+        for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 2, d = a + nx + 1; if (sign > 0) I.push(a, b, c, a, c, d); else I.push(a, c, b, a, d, c); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g;
+      };
+      // rim: walk the outline counter-clockwise (seen from +z)
+      const ring = [];
+      for (let i = 0; i <= nx; i++) ring.push([(-1 + 2 * i / nx) * rowsY[0][1], rowsY[0][0]]);
+      for (let j = 1; j <= ny; j++) ring.push([rowsY[j][1], rowsY[j][0]]);
+      for (let i = nx - 1; i >= 0; i--) ring.push([(-1 + 2 * i / nx) * rowsY[ny][1], rowsY[ny][0]]);
+      for (let j = ny - 1; j >= 1; j--) ring.push([-rowsY[j][1], rowsY[j][0]]);
+      const RP = [], RU = [], RI = [];
+      ring.forEach(([x, y], k) => { RP.push(x, y, zOf(x) + t / 2, x, y, zOf(x) - t / 2); RU.push(k * 0.02 / tile, 0, k * 0.02 / tile, t / tile); });
+      for (let k = 0; k < ring.length; k++) { const a = k * 2, b = ((k + 1) % ring.length) * 2; RI.push(a, a + 1, b + 1, a, b + 1, b); }
+      const rim = new THREE.BufferGeometry(); rim.setAttribute('position', new THREE.Float32BufferAttribute(RP, 3)); rim.setAttribute('uv', new THREE.Float32BufferAttribute(RU, 2)); rim.setIndex(RI); rim.computeVertexNormals();
+      return mergeGeos([face(1), face(-1), rim]);
+    };
+    const M = (...ms) => ms.reduce((acc, m) => acc.multiply(m), new THREE.Matrix4());
+    const T = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z), RX = (deg) => new THREE.Matrix4().makeRotationX(rad(deg));
+    const box = (w, h, d, x, y, z, rx = 0) => { const g = new THREE.BoxGeometry(w, h, d); g.applyMatrix4(M(T(x, y, z), RX(rx))); return g; };
+    const wTile = Number(sm.wood?.tile_m ?? 0.5), fTile = Number(sm.fabric?.tile_m ?? 0.16);
+    const backTilt = -10, panTilt = folded ? -14 : -84, panBase = folded ? T(0, 0.27, 0.03) : T(0, 0.43, 0.30);
+    const wood = [], fabric = [], metal = [];
+    const backM = M(T(0, 0.40, -0.17), RX(backTilt));
+    wood.push(slab(0.50, 0.50, 0.016, 0.05, 0.10, 0.03, wTile).applyMatrix4(backM));
+    fabric.push(slab(0.455, 0.44, 0.05, 0.05, 0.085, 0.03, fTile).applyMatrix4(M(backM.clone(), T(0, 0.03, 0.032))));
+    wood.push(slab(0.46, 0.43, 0.014, -0.014, 0.05, 0.05, wTile).applyMatrix4(M(panBase.clone(), RX(panTilt))));
+    fabric.push(slab(0.44, 0.40, 0.065, -0.014, 0.05, 0.05, fTile).applyMatrix4(M(panBase.clone(), RX(panTilt), T(0, 0.015, -0.04))));
+    for (const sx of [-1, 1]) {
+      const x = sx * 0.262;
+      wood.push(box(0.05, 0.028, 0.33, x, 0.635, -0.02));
+      metal.push(box(0.028, 0.62, 0.075, x, 0.31, -0.10, -4));
+      metal.push(box(0.028, 0.035, 0.30, x, 0.605, -0.03));
+      metal.push(box(0.05, 0.014, 0.28, x, 0.007, -0.08));
+      const piv = new THREE.CylinderGeometry(0.032, 0.032, 0.02, 14); piv.applyMatrix4(M(T(sx * 0.243, 0.31, 0.0), new THREE.Matrix4().makeRotationZ(Math.PI / 2))); metal.push(piv);
+    }
+    const texSet = async (cfg, nScale) => {
+      const mp = cfg && cfg.texture ? await loadSurfacePbrMaps(cfg) : null, out = {};
+      if (mp) for (const k of ['map', 'normalMap', 'roughnessMap']) if (mp[k]) { out[k] = mp[k].clone(); out[k].needsUpdate = true; }
+      if (out.normalMap) out.normalScale = new THREE.Vector2(nScale, nScale);
+      return out;
+    };
+    const woodMat = new THREE.MeshStandardMaterial({ color: sm.wood?.color || '#e2c08f', roughness: Number(sm.wood?.roughness ?? 0.55), metalness: 0.0, ...(await texSet(sm.wood, Number(sm.wood?.normal_scale ?? 0.15))) });
+    const fabMat = new THREE.MeshStandardMaterial({ color: sm.fabric?.color || '#3558c8', roughness: Number(sm.fabric?.roughness ?? 0.95), metalness: 0.0, ...(await texSet(sm.fabric, Number(sm.fabric?.normal_scale ?? 0.7))) });
+    const metMat = new THREE.MeshStandardMaterial({ color: sm.metal_color || '#1b1c20', roughness: 0.5, metalness: 0.55 });
+    const seatGroup = new THREE.Group(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), vs = new THREE.Vector3(sc, sc, sc);
+    for (const [geos, mat] of [[wood, woodMat], [fabric, fabMat], [metal, metMat]]) {
+      const im = new THREE.InstancedMesh(mergeGeos(geos), mat, instances.length); im.castShadow = true; im.receiveShadow = true;
+      instances.forEach((it, j) => { v.set(it.x, it.y, it.z); q.setFromAxisAngle(_up, it.yaw); m4.compose(v, q, vs); im.setMatrixAt(j, m4); });
+      im.instanceMatrix.needsUpdate = true; im.computeBoundingBox(); im.computeBoundingSphere(); seatGroup.add(im);
+    }
+    holder.add(seatGroup);
+    instances.length = 0;
   }
 
   if (instances.length) {
@@ -5778,7 +5862,7 @@ function renderFrame() {
     gradeMat.uniforms.uSaturation.value = postTweaks.saturation;
     gradeMat.uniforms.uTemperature.value = postTweaks.temperature;
     gradeMat.uniforms.uGrain.value = postTweaks.grain; gradeMat.uniforms.uGrainTime.value = U.uTime.value;
-    gradeMat.uniforms.uDof.value = postTweaks.dof; gradeMat.uniforms.uFocus.value = postTweaks.focus;
+    gradeMat.uniforms.uDof.value = isExplicitPhotoView ? postTweaks.dof : 0.0;  // depth of field belongs to the photo view only gradeMat.uniforms.uFocus.value = postTweaks.focus;
     gradeMat.uniforms.uNearFar.value.set(camera.near, camera.far); gradeMat.uniforms.uRes.value.set(gradeRT.width, gradeRT.height);
     renderer.setRenderTarget(gradeRT);
     renderer.render(scene, camera);
@@ -6927,6 +7011,24 @@ if (L.downlights && Array.isArray(L.downlights.rings)) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
   pts.forEach((pt, i) => { m4.compose(new THREE.Vector3(pt[0], Number(dl.y), pt[1]), q, new THREE.Vector3(1, 1, 1)); im.setMatrixAt(i, m4); });
   im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; scene.add(im);
+  // wall_wash: {radius, n, a0_deg, a1_deg, width_m, height_m, strength, color}: soft scallops of light the downlights throw on a curved wall
+  if (dl.wall_wash) {
+    const ww = dl.wall_wash, cv = document.createElement('canvas'); cv.width = 64; cv.height = 128;
+    const c2 = cv.getContext('2d'), idt = c2.createImageData(64, 128);
+    for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) {
+      const u = (x + 0.5) / 64 * 2 - 1, vv = (y + 0.5) / 128, half = 0.12 + 0.8 * Math.sqrt(vv);
+      const side = Math.max(0, 1 - Math.pow(Math.abs(u) / half, 2)), fall = Math.pow(1 - vv, 1.6) * Math.min(1, vv / 0.05);
+      const k = (y * 64 + x) * 4, val = Math.round(255 * Math.min(1, side * fall)); idt.data[k] = idt.data[k + 1] = idt.data[k + 2] = val; idt.data[k + 3] = 255;
+    }
+    c2.putImageData(idt, 0, 0);
+    const wt = new THREE.CanvasTexture(cv); wt.colorSpace = THREE.SRGBColorSpace;
+    const wMat = new THREE.MeshBasicMaterial({ map: wt, color: new THREE.Color(ww.color || '#ffe6c4').multiplyScalar(Number(ww.strength ?? 0.5)), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide });
+    const n = Math.max(1, ww.n | 0), a0 = rad(ww.a0_deg ?? 0), a1 = rad(ww.a1_deg ?? 180), W = Number(ww.width_m ?? 1.4), H = Number(ww.height_m ?? 2.4), R = Number(ww.radius) - 0.05;
+    const wim = new THREE.InstancedMesh(new THREE.PlaneGeometry(W, H), wMat, n), e = new THREE.Euler();
+    for (let i = 0; i < n; i++) { const a = n > 1 ? a0 + (a1 - a0) * i / (n - 1) : (a0 + a1) / 2;
+      e.set(0, -a - Math.PI / 2, 0); m4.compose(new THREE.Vector3(c[0] + R * Math.cos(a), Number(dl.y) - H / 2 - 0.02, c[1] + R * Math.sin(a)), new THREE.Quaternion().setFromEuler(e), new THREE.Vector3(1, 1, 1)); wim.setMatrixAt(i, m4); }
+    wim.instanceMatrix.needsUpdate = true; wim.frustumCulled = false; wim.renderOrder = 3; scene.add(wim);
+  }
 }
 // floor_shades: [{pos:[x,z], size:[w,d], strength, soft}] soft dark patch on the floor (occlusion under a table)
 if (Array.isArray(L.floor_shades)) {
@@ -6950,7 +7052,7 @@ if (Array.isArray(L.floor_shades)) {
     for (const bx of L.boxes) {
       const sz = bx.size || [1, 1, 1], ps = bx.pos || [0, 0, 0], rt = bx.rot_deg || [0, 0, 0];
       const mat = new THREE.MeshStandardMaterial({ color: bx.color || '#888888', roughness: bx.roughness ?? 0.7, metalness: bx.metalness ?? 0 });
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(sz[0], sz[1], sz[2]), mat);
+      const mesh = new THREE.Mesh(bx.radius ? new THREE.CylinderGeometry(Number(bx.radius), Number(bx.radius), sz[1], 64) : new THREE.BoxGeometry(sz[0], sz[1], sz[2]), mat);
       mesh.position.set(ps[0], ps[1], ps[2]); mesh.rotation.set(rad(rt[0]), rad(rt[1]), rad(rt[2]));
       mesh.castShadow = bx.cast_shadow !== false; mesh.receiveShadow = true; scene.add(mesh);
     }
