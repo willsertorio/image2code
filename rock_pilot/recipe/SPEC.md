@@ -204,4 +204,4 @@ The page always opens in the Photo view: camera position, target and fov exactly
 - The fall leaves from the channel's water level; its streaks stretch as the water speeds up; `bulge` rounds the sheet.
 - `sky.cloud_motion {speed, amount, wisps, wisp_color, still_deg}`: the painted clouds of an `hdri` sky drift and thin wisps cross in front; the patch round the sun stays still.
 - `grass_tint.material {texture, tile_m, mix, normal_scale}`: a PBR grass set over every up-facing part of rock pieces (`cover_from`/`cover_to` set the slope range); `grass_tint.rock_material {...}`: a PBR rock set projected from three sides onto the rest.
-- `pieces[].span {from:[x,z], to:[x,z], lift, overlap, deck}`: the piece (a bridge) is laid between two spots on other pieces — turned along the line, tilted to the height difference, stretched to reach both.
+- `pieces[].span {from:[x,z], to:[x,z], lift, from_lift, to_lift, overlap, deck}`: the piece (a bridge) is laid between two spots on other pieces — turned along the line, tilted to the height difference, stretched to reach both.

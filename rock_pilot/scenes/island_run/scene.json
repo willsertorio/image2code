@@ -228,7 +228,10 @@
     "to": [
      -10.9,
      -34.5
-    ]
+    ],
+    "deck": 0.5,
+    "from_lift": 0.75,
+    "to_lift": 0.05
    }
   },
   {
@@ -679,7 +682,7 @@
    "color": "#b9b4b8",
    "stream_opacity": 1.0,
    "carve_m": 1.1,
-   "bulge": 0.6,
+   "bulge": 0.4,
    "water": {
     "speed": 1.6,
     "sky_low": "#d9ab8c",

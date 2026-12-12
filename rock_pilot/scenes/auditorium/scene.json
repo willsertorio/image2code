@@ -72,7 +72,7 @@
     "frame_color": "#7d8083",
     "wood_texture": "wood_caramel",
     "foyer_depth_m": 6.0,
-    "foyer_brightness": 0.62,
+    "foyer_brightness": 0.48,
     "foyer_image_brightness": 1.7,
     "glass_opacity": 0.1,
     "glass_reflect": 0.9,
@@ -94,7 +94,7 @@
     "frame_color": "#7d8083",
     "wood_texture": "wood_caramel",
     "foyer_depth_m": 3.0,
-    "foyer_brightness": 0.62,
+    "foyer_brightness": 0.48,
     "foyer_image_brightness": 1.7,
     "glass_opacity": 0.1,
     "glass_reflect": 0.9,
@@ -357,7 +357,10 @@
       "tile_m": 0.09,
       "normal_scale": 2.4,
       "brightness": 2.6,
-      "sheen": 0.5
+      "sheen": 0.5,
+      "thread_m": 0.005,
+      "melange": 0.45,
+      "weave": 0.7
      },
      "metal_color": "#303236"
     },
@@ -516,7 +519,10 @@
       "tile_m": 0.09,
       "normal_scale": 2.4,
       "brightness": 2.6,
-      "sheen": 0.5
+      "sheen": 0.5,
+      "thread_m": 0.005,
+      "melange": 0.45,
+      "weave": 0.7
      },
      "metal_color": "#303236",
      "loose": true

@@ -4771,7 +4771,7 @@ async function addArcArrayPiece(p, fileToUse) {
     for (const sx of (sm.loose ? [] : [-1, 1])) {
       const x = sx * 0.262;
       // wooden side panel (paddle) between seats with the armrest on top
-      wood.push(slab(0.32, 0.43, 0.028, 0, 0.14, 0.16, wTile).applyMatrix4(M(T(x, 0.215, 0.05), RX(-6), RY(90))));
+      wood.push(slab(0.30, 0.41, 0.028, 0, 0.13, 0.15, wTile).applyMatrix4(M(T(x, 0.225, 0.05), RX(-6), RY(90))));
       wood.push(box(0.052, 0.026, 0.27, x, 0.655, 0.06, -3));
       metal.push(box(0.03, 0.30, 0.07, x, 0.15, -0.08, -3));
       const piv = new THREE.CylinderGeometry(0.03, 0.03, 0.044, 18); piv.applyMatrix4(M(T(x, 0.37, 0.04), new THREE.Matrix4().makeRotationZ(Math.PI / 2))); metal.push(piv);
@@ -7313,7 +7313,7 @@ if (Array.isArray(L.floor_shades)) {
   for (const p of (L.pieces || [])) { if (!p.span || !pieces[p.name]) continue; const h = pieces[p.name], sp = p.span, rc = new THREE.Raycaster(), dnv = new THREE.Vector3(0, -1, 0);
     scene.updateMatrixWorld(true); const others = placedPieces.filter((o) => o !== h);
     const gy = (q) => { rc.set(new THREE.Vector3(q[0], 500, q[1]), dnv); const hit = rc.intersectObjects(others, true)[0]; return hit ? hit.point.y : h.position.y; };
-    const A = new THREE.Vector3(sp.from[0], gy(sp.from) + Number(sp.lift ?? 0.05), sp.from[1]), B = new THREE.Vector3(sp.to[0], gy(sp.to) + Number(sp.lift ?? 0.05), sp.to[1]), dv = B.clone().sub(A), len = dv.length();
+    const A = new THREE.Vector3(sp.from[0], gy(sp.from) + Number(sp.from_lift ?? sp.lift ?? 0.05), sp.from[1]), B = new THREE.Vector3(sp.to[0], gy(sp.to) + Number(sp.to_lift ?? sp.lift ?? 0.05), sp.to[1]), dv = B.clone().sub(A), len = dv.length();
     h.position.set(0, 0, 0); h.rotation.set(0, 0, 0); h.updateMatrixWorld(true); let b0 = new THREE.Box3().setFromObject(h);
     const along = (b0.max.x - b0.min.x) > (b0.max.z - b0.min.z) ? 'x' : 'z', cur = b0.max[along] - b0.min[along];
     h.scale[along] *= (len + Number(sp.overlap ?? 0.6)) / Math.max(cur, 1e-3); h.updateMatrixWorld(true); b0 = new THREE.Box3().setFromObject(h);
@@ -7340,7 +7340,7 @@ if (Array.isArray(L.floor_shades)) {
           float topK = uFade >= 1.0 ? 0.0 : 1.0 - smoothstep(0.0, 0.3, v);
           float a = edge * strand * mix(mix(0.15, 1.0, smoothstep(0.3, 0.6, s)), 1.0, topK * 0.6) * (1.0 - 0.3 * smoothstep(0.15, 0.7, v)) * (uFade >= 1.0 ? 1.0 : 1.0 - smoothstep(uFade, 1.0, v)) * uOpacity;
           float body = sin(vUv.x * 3.14159); // the sheet is a rounded body of water: lit centre, shaded flanks
-          vec3 c = mix(uColA * (0.62 + 0.38 * body), uColB, clamp(s * s * (0.75 + 0.5 * body) + topK * 0.25, 0.0, 1.0));
+          vec3 c = mix(uColA * (0.7 + 0.3 * body), uColB, clamp(s * s + topK * 0.3, 0.0, 1.0));
           gl_FragColor = vec4(c, a);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -7380,8 +7380,8 @@ if (Array.isArray(L.floor_shades)) {
         const curve = new THREE.CatmullRomCurve3(pts), N = 96, CS = [];
         for (let k = 0; k <= N; k++) { const q = curve.getPoint(k / N), tg = curve.getTangent(k / N); CS.push({ x: q.x, z: q.z, tx: tg.x, tz: tg.z, hw: sw * (0.5 + 0.5 * Math.min(1, k / (N * 0.45))) / 2 }); }
         const prof = (t) => { const e = Math.min(1, Math.max(0, (t - 0.42) / 0.58)); return 1 - e * e * (3 - 2 * e); };
-        const carveAt = (x, z) => { let best = 9; for (let k = 0; k < N; k++) { const a = CS[k], b = CS[k + 1], ex = b.x - a.x, ez = b.z - a.z, f = Math.min(1, Math.max(0, ((x - a.x) * ex + (z - a.z) * ez) / (ex * ex + ez * ez + 1e-9)));
-            const t = Math.hypot(x - a.x - ex * f, z - a.z - ez * f) / (a.hw + (b.hw - a.hw) * f); if (t < best) best = t; } return best >= 1 ? 0 : D0 * prof(best); };
+        const carveAt = (x, z) => { let best = 9, srcK = 1; for (let k = 0; k < N; k++) { const a = CS[k], b = CS[k + 1], ex = b.x - a.x, ez = b.z - a.z, f = Math.min(1, Math.max(0, ((x - a.x) * ex + (z - a.z) * ez) / (ex * ex + ez * ez + 1e-9)));
+            const t = Math.hypot(x - a.x - ex * f, z - a.z - ez * f) / (a.hw + (b.hw - a.hw) * f); if (t < best) { best = t; const e = Math.min(1, (k + f) / (N * 0.14)); srcK = e * e * (3 - 2 * e); } } return best >= 1 ? 0 : D0 * prof(best) * srcK; };
         // bank heights before the cut (the water level follows the lower bank, and only ever runs downhill)
         const bank = CS.map((c) => { const nl = Math.hypot(c.tx, c.tz) || 1, nxv = -c.tz / nl, nzv = c.tx / nl; let m = Infinity; for (const sg of [-1, 0, 1]) { const y = surfY(c.x + sg * nxv * c.hw, c.z + sg * nzv * c.hw, 500); if (y != null && y > lipY - 3) m = Math.min(m, y); } return m; });
         for (let k = 0; k <= N; k++) if (!isFinite(bank[k])) bank[k] = k ? bank[k - 1] : lipY; for (let k = 1; k <= N; k++) bank[k] = Math.min(bank[k], bank[k - 1]);
@@ -7392,15 +7392,16 @@ if (Array.isArray(L.floor_shades)) {
           host.traverse((o) => { if (!o.isMesh || seenG.has(o.geometry)) return; if (o.geometry.attributes.position.count > 0 && o.geometry === o.geometry) seenG.add(o.geometry);
             const g = o.geometry, pa = g.attributes.position, na = g.attributes.normal, mw = o.matrixWorld, inv = mw.clone().invert(), nm3 = new THREE.Matrix3().getNormalMatrix(mw), m3t = new THREE.Matrix3().setFromMatrix4(mw).transpose();
             const ca = new Float32Array(pa.count); let touched = 0;
-            for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(mw); if (v.x < x0 || v.x > x1 || v.z < z0 || v.z > z1 || v.y < yRef - Number(wf.carve_reach_m ?? 1.8)) continue;
-              const c = carveAt(v.x, v.z); if (c <= 0) continue; const e = 0.08, cx = (carveAt(v.x + e, v.z) - carveAt(v.x - e, v.z)) / (2 * e), cz = (carveAt(v.x, v.z + e) - carveAt(v.x, v.z - e)) / (2 * e);
+            for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(mw); if (v.x < x0 || v.x > x1 || v.z < z0 || v.z > z1) continue; const past = (v.x - tx) * dx + (v.z - tz) * dz > -0.35 && v.y > yRef - 5;
+              if (!past && v.y < yRef - Number(wf.carve_reach_m ?? 1.8)) continue;
+              const c = carveAt(v.x, v.z); if (c <= 0) continue; if (past && c > 0.25 * D0) { ca[i] = 3; touched++; continue; } const e = 0.08, cx = (carveAt(v.x + e, v.z) - carveAt(v.x - e, v.z)) / (2 * e), cz = (carveAt(v.x, v.z + e) - carveAt(v.x, v.z - e)) / (2 * e);
               ca[i] = c / D0; touched++; v.y -= c; v.applyMatrix4(inv); pa.setXYZ(i, v.x, v.y, v.z);
               if (na) { nv.fromBufferAttribute(na, i).applyMatrix3(nm3).normalize(); if (nv.y > 0.2) { nv.set(nv.x / nv.y + cx, 1, nv.z / nv.y + cz).normalize().applyMatrix3(m3t).normalize(); na.setXYZ(i, nv.x, nv.y, nv.z); } } }
             if (!touched) return; pa.needsUpdate = true; if (na) na.needsUpdate = true; g.setAttribute('aCarve', new THREE.BufferAttribute(ca, 1)); g.computeBoundingBox(); g.computeBoundingSphere(); if (g.boundsTree && g.computeBoundsTree) g.computeBoundsTree();
             for (const m of (Array.isArray(o.material) ? o.material : [o.material])) { if (!m || seen.has(m)) continue; seen.add(m); const prev = m.onBeforeCompile, pk = m.customProgramCacheKey ? m.customProgramCacheKey() : '', bed = new THREE.Color(wf.bed_color || '#4a4034');
               m.customProgramCacheKey = () => pk + '|carve'; m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r);
                 sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCarve; varying float vCarve;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCarve = aCarve;');
-                sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCarve;').replace('#include <color_fragment>', `#include <color_fragment>\n{ float bk = smoothstep(0.06, 0.5, vCarve); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${bed.r.toFixed(4)}, ${bed.g.toFixed(4)}, ${bed.b.toFixed(4)}) * (0.75 + 0.5 * fract(sin(dot(floor(vViewPosition.xy * 9.0), vec2(12.9898, 78.233))) * 43758.5453)), bk); }`); };
+                sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCarve;').replace('#include <color_fragment>', `#include <color_fragment>\n{ if (vCarve > 1.3) discard; float bk = smoothstep(0.06, 0.5, vCarve); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${bed.r.toFixed(4)}, ${bed.g.toFixed(4)}, ${bed.b.toFixed(4)}) * (0.75 + 0.5 * fract(sin(dot(floor(vViewPosition.xy * 9.0), vec2(12.9898, 78.233))) * 43758.5453)), bk); }`); };
               m.needsUpdate = true; } }); }
         // the water surface
         const NC = 12, SP = [], SU = [], ST = [], SI = [], kEnd = (() => { let bk = N, bd = 1e9; for (let k = 0; k <= N; k++) { const dd = Math.hypot(CS[k].x - tx, CS[k].z - tz); if (dd < bd) { bd = dd; bk = k; } } return bk; })();
@@ -7425,7 +7426,7 @@ if (Array.isArray(L.floor_shades)) {
             // the whole pattern rides downstream at the mean speed; the extra speed mid-channel is added in two overlapping phases so the pattern never smears
             float surf(vec2 q, float vel){ float t = uTime * uSpeed, T = 5.0, p1 = fract(t / T), p2 = fract(t / T + 0.5), sh = vel - 0.6;
               return mix(surf1(q, t * 0.6 + sh * (p1 - 0.5) * T), surf1(q + vec2(3.1, 1.7), t * 0.6 + sh * (p2 - 0.5) * T), abs(2.0 * p1 - 1.0)); }
-            void main(){ float xr = abs(vUv.x * 2.0 - 1.0), depth = uD * prof(xr) - uFree; if (depth < -0.02) discard;
+            void main(){ float xr = abs(vUv.x * 2.0 - 1.0), depth = uD * prof(xr) * smoothstep(0.0, uLen * 0.16, vUv.y) - uFree; if (depth < -0.02) discard;
               float vel = 0.35 + 0.65 * (1.0 - xr * xr), toLip = smoothstep(uLen - 3.0, uLen, vUv.y); vel *= 1.0 + 1.2 * toLip;
               vec3 across = normalize(cross(vec3(0.0, 1.0, 0.0), vT)); vec2 q = vec2((vUv.x - 0.5) * uWid, vUv.y); float e = 0.06;
               float h0 = surf(q, vel), hx = (surf(q + vec2(e, 0.0), vel) - h0) / e, hy = (surf(q + vec2(0.0, e), vel) - h0) / e;
@@ -7463,8 +7464,8 @@ if (Array.isArray(L.floor_shades)) {
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a0 = j * (nx + 1) + i, b0 = a0 + 1, c0 = a0 + nx + 2, d0 = a0 + nx + 1; I.push(a0, d0, c0, a0, c0, b0); }
       const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); fg.setIndex(I);
       const colA = wf.color || '#9fb4c8', colB = wf.foam || '#fff6ea';
-      for (const [k, op] of [[0, 0.95], [1, 0.6], [2, 0.3]]) { const fall = new THREE.Mesh(fg, wfMat({ speed: 0.9 + 0.3 * k, streaks: 16 + 9 * k, fade: Number(wf.fade ?? 0.72), opacity: op * Number(wf.opacity ?? 1), colA, colB }));
-        fall.position.set(tx + dx * (0.12 * k - (wf._lipY != null ? 0.9 : 0)), (wf._lipY ?? lipY) + 0.03, tz + dz * (0.12 * k - (wf._lipY != null ? 0.9 : 0))); fall.rotation.y = Math.atan2(dx, dz); fall.renderOrder = 20 + k; fall.frustumCulled = false; scene.add(fall); }
+      for (const [k, op] of [[0, 0.95], [1, 0.6]]) { const fall = new THREE.Mesh(fg, wfMat({ speed: 0.9 + 0.3 * k, streaks: 16 + 9 * k, fade: Number(wf.fade ?? 0.72), opacity: op * Number(wf.opacity ?? 1), colA, colB }));
+        fall.position.set(tx + dx * (0.12 * k - (wf._lipY != null ? 0.45 : 0)), (wf._lipY ?? lipY) + 0.03, tz + dz * (0.12 * k - (wf._lipY != null ? 0.45 : 0))); fall.rotation.y = Math.atan2(dx, dz); fall.renderOrder = 20 + k; fall.frustumCulled = false; scene.add(fall); }
       const nm = Math.round(Number(wf.mist ?? 26)); let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
       for (let k = 0; k < nm; k++) { const vv = 0.25 + 0.85 * rnd(), w = W * (1 + 0.45 * vv), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: wf.mist_color || '#fff1e2', transparent: true, opacity: (0.06 + 0.16 * rnd()) * (vv > 0.8 ? 1.5 : 1) * Number(wf.mist_opacity ?? 1), depthWrite: false, fog: false }));
         const off = (rnd() - 0.5) * w * 1.3, fw = out * Math.sqrt(Math.min(1, vv)) + (rnd() - 0.3) * W * 0.5;
