@@ -3310,7 +3310,7 @@ function styleRock(mat) {
           float upK = dot(normalize(vNormal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
           gm = max(gm, smoothstep(0.45, 0.8, upK) * smoothstep(-0.10, -0.03, tx.g - tx.r));
           float lum = dot(tx, vec3(0.3, 0.6, 0.1));
-          float blades = 0.55 * gN(vGW.xz * vec2(9.0, 23.0)) + 0.3 * gN(vGW.xz * 3.1) + 0.35 * gN(vGW.zx * vec2(31.0, 12.0));
+          float blades = 0.5 * gN(vGW.xz * vec2(2.6, 7.0)) + 0.35 * gN(vGW.xz * 1.1) + 0.35 * gN(vGW.zx * vec2(9.0, 4.0));
           vec3 grass = vec3(${gc.r.toFixed(4)}, ${gc.g.toFixed(4)}, ${gc.b.toFixed(4)}) * mix(0.3 + 1.7 * lum, 0.75, ${Number(gt.flatten ?? 0).toFixed(3)}) * (0.62 + 0.62 * blades) * ${gs};
           vec3 rk = diffuseColor.rgb * vec3(${rc.r.toFixed(4)}, ${rc.g.toFixed(4)}, ${rc.b.toFixed(4)}); rk = mix(rk, vec3(dot(rk, vec3(0.3, 0.6, 0.1))) * vec3(1.12, 1.0, 0.84), ${Number(gt.rock_desaturate ?? 0).toFixed(3)}) * ${Number(gt.rock_gain ?? 1).toFixed(3)};
           diffuseColor.rgb = mix(rk, grass, gm); }
@@ -4881,6 +4881,7 @@ async function addPiece(p, fileToUse, privateGeo = false) {
       const mList = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of mList) if (m && !isAlphaMasked(m)) m.shadowSide = THREE.DoubleSide;
     }
+    if (p.receive_shadow === false) o.receiveShadow = false;
     if (p.tint != null && o.material) {
       const tc = Array.isArray(p.tint) ? p.tint.map(Number) : new THREE.Color(p.tint).toArray();
       const key = tc.join(',');
@@ -7194,9 +7195,11 @@ if (Array.isArray(L.floor_shades)) {
         float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
         void main(){ float t = uTime * uSpeed, u = vUv.x, v = vUv.y; u += 0.05 * (n(vec2(v * 5.0 - t * 0.4, 3.0)) - 0.5) * min(1.0, v * 6.0);
           float s = n(vec2(u * uStreaks, v * 1.4 - t)) * 0.55 + n(vec2(u * uStreaks * 2.7, v * 5.0 - t * 1.6)) * 0.3 + n(vec2(u * uStreaks * 6.0, v * 14.0 - t * 2.4)) * 0.15;
-          float edge = smoothstep(0.0, 0.14, u) * smoothstep(1.0, 0.86, u);
+          float ew = 0.08 + 0.2 * n(vec2(v * 7.0 - t * 0.6, 1.7)), ew2 = 0.08 + 0.2 * n(vec2(v * 6.0 - t * 0.5, 9.2));
+          float edge = smoothstep(0.0, ew, vUv.x) * smoothstep(1.0, 1.0 - ew2, vUv.x);
+          float strand = uFade >= 1.0 ? 1.0 : mix(1.0, smoothstep(0.3, 0.55, n(vec2(u * 4.5 + 2.0, v * 0.8 - t * 0.15))), 0.75);
           float topK = uFade >= 1.0 ? 0.0 : 1.0 - smoothstep(0.0, 0.3, v);
-          float a = edge * mix(mix(0.15, 1.0, smoothstep(0.3, 0.6, s)), 1.0, topK * 0.6) * (1.0 - 0.3 * smoothstep(0.15, 0.7, v)) * (uFade >= 1.0 ? 1.0 : 1.0 - smoothstep(uFade, 1.0, v)) * uOpacity;
+          float a = edge * strand * mix(mix(0.15, 1.0, smoothstep(0.3, 0.6, s)), 1.0, topK * 0.6) * (1.0 - 0.3 * smoothstep(0.15, 0.7, v)) * (uFade >= 1.0 ? 1.0 : 1.0 - smoothstep(uFade, 1.0, v)) * uOpacity;
           vec3 c = mix(uColA, uColB, s * s);
           gl_FragColor = vec4(c, a);
           #include <tonemapping_fragment>
