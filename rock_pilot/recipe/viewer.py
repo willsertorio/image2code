@@ -3309,7 +3309,7 @@ function styleRock(mat) {
           gm = max(gm, smoothstep(0.45, 0.8, upK) * smoothstep(-0.10, -0.03, tx.g - tx.r));
           float lum = dot(tx, vec3(0.3, 0.6, 0.1));
           vec3 grass = vec3(${gc.r.toFixed(4)}, ${gc.g.toFixed(4)}, ${gc.b.toFixed(4)}) * (0.3 + 1.7 * lum) * ${gs};
-          vec3 rk = diffuseColor.rgb * vec3(${rc.r.toFixed(4)}, ${rc.g.toFixed(4)}, ${rc.b.toFixed(4)}); rk = mix(rk, vec3(dot(rk, vec3(0.3, 0.6, 0.1))) * vec3(1.06, 1.0, 0.9), ${Number(gt.rock_desaturate ?? 0).toFixed(3)});
+          vec3 rk = diffuseColor.rgb * vec3(${rc.r.toFixed(4)}, ${rc.g.toFixed(4)}, ${rc.b.toFixed(4)}); rk = mix(rk, vec3(dot(rk, vec3(0.3, 0.6, 0.1))) * vec3(1.12, 1.0, 0.84), ${Number(gt.rock_desaturate ?? 0).toFixed(3)}) * ${Number(gt.rock_gain ?? 1).toFixed(3)};
           diffuseColor.rgb = mix(rk, grass, gm); }
         #endif`); }; }
     mat.needsUpdate = true; return; }
@@ -5718,6 +5718,8 @@ function setView(name) {
     pos = P.clone();
     tgt = new THREE.Vector3().fromArray(CAM_TGT);
     fov = CAM_FOV;
+  } else if (!ROOM && name !== 'Photo' && L.views && L.views[name] && L.views[name].position) {
+    const vo = L.views[name]; pos = new THREE.Vector3().fromArray(vo.position); tgt = new THREE.Vector3().fromArray(vo.target || [0, 0, 0]); fov = Number(vo.fov || 50);
   } else if (ROOM && name !== 'Photo') {
     const b = roomBounds, midY = floorY(b.cx, b.cz) + 1.5;
     tgt = new THREE.Vector3(b.cx, midY, b.cz);
@@ -6979,6 +6981,10 @@ function tick() {
       const ctr = new THREE.Vector3(P.x, terrainY(P.x, P.z - 150) + 15, P.z - 150), R = 160;
       sunLight.target.position.copy(ctr); sunLight.position.copy(ctr).addScaledVector(SUN, R * 2.5);
       sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 0.5; sc.far = R * 5; sc.updateProjectionMatrix();
+    } else if (SUN_CFG.shadow_focus) { // sun.shadow_focus: {center:[x,y,z], radius}: spend the whole shadow map on the part that matters
+      const ctr = new THREE.Vector3().fromArray(SUN_CFG.shadow_focus.center), R = Number(SUN_CFG.shadow_focus.radius || 40);
+      sunLight.target.position.copy(ctr); sunLight.position.copy(ctr).addScaledVector(SUN, R * 3);
+      sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 0.5; sc.far = R * 6; sc.updateProjectionMatrix();
     } else {
       const sph = sceneBox.getBoundingSphere(new THREE.Sphere()), R = sph.radius * 1.05;
       sunLight.target.position.copy(sph.center); sunLight.position.copy(sph.center).addScaledVector(SUN, R * 2);
@@ -7145,11 +7151,11 @@ if (Array.isArray(L.floor_shades)) {
       const rg = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
       if (!rays) { rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(0.045, 'rgba(255,252,235,1)'); rg.addColorStop(0.11, 'rgba(255,222,150,0.55)'); rg.addColorStop(0.3, 'rgba(255,170,80,0.16)'); rg.addColorStop(0.6, 'rgba(255,140,60,0.04)'); rg.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = rg; g.fillRect(0, 0, S, S); }
       else { let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-        g.translate(S / 2, S / 2);
+        g.translate(S / 2, S / 2); g.filter = 'blur(' + Number(sg.ray_blur ?? 7) + 'px)';
         for (let k = 0; k < Number(sg.rays ?? 26); k++) { const an = rnd() * Math.PI * 2, len = S * (0.22 + 0.28 * rnd()), wd = (0.012 + 0.03 * rnd()) * Number(sg.ray_width ?? 1);
           const lg = g.createLinearGradient(0, 0, Math.cos(an) * len, Math.sin(an) * len); lg.addColorStop(0, 'rgba(255,236,190,' + (0.16 + 0.2 * rnd()).toFixed(3) + ')'); lg.addColorStop(1, 'rgba(255,200,120,0)');
           g.fillStyle = lg; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(an - wd) * len, Math.sin(an - wd) * len); g.lineTo(Math.cos(an + wd) * len, Math.sin(an + wd) * len); g.closePath(); g.fill(); }
-        g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; rg.addColorStop(0, 'rgba(0,0,0,1)'); rg.addColorStop(0.7, 'rgba(0,0,0,0.6)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = rg; g.fillRect(0, 0, S, S); }
+        g.filter = 'none'; g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; rg.addColorStop(0, 'rgba(0,0,0,1)'); rg.addColorStop(0.7, 'rgba(0,0,0,0.6)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = rg; g.fillRect(0, 0, S, S); }
       const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; };
     const DIST = 6000, size = 2 * DIST * Math.tan(rad(Number(sg.size_deg ?? 34)) / 2), str = Number(sg.strength ?? 1);
     const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: mk(false), color: new THREE.Color(sg.color || '#ffffff').multiplyScalar(1.6 * str * Number(sg.core ?? 1)), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: true, fog: false, transparent: true }));
@@ -7157,8 +7163,20 @@ if (Array.isArray(L.floor_shades)) {
     const rays = new THREE.Sprite(new THREE.SpriteMaterial({ map: mk(true), color: new THREE.Color(sg.color || '#ffffff').multiplyScalar(0.9 * str * Number(sg.ray_strength ?? 1)), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false, transparent: true }));
     core.scale.setScalar(size); halo.scale.setScalar(size * 1.5); rays.scale.setScalar(size * 2.2); core.renderOrder = 50; halo.renderOrder = 51; rays.renderOrder = 52;
     for (const s of [core, halo, rays]) { s.frustumCulled = false; scene.add(s); }
-    frameHooks.push(() => { for (const s of [core, halo, rays]) s.position.copy(camera.position).addScaledVector(dir, DIST); });
+    // the bloom and rays wash over things in front of the sun, but must vanish when the sun itself is hidden (behind the ground, a wall)
+    const rcS = new THREE.Raycaster(), lastP = new THREE.Vector3(1e9, 0, 0), baseH = halo.material.color.clone(), baseR = rays.material.color.clone(); let vis = 1, want = 1, lastT = -1;
+    frameHooks.push((t) => { for (const s of [core, halo, rays]) s.position.copy(camera.position).addScaledVector(dir, DIST);
+      if (camera.position.distanceToSquared(lastP) > 0.01 && (t == null || Math.abs(t - lastT) > 0.2 || lastT < 0)) { lastP.copy(camera.position); lastT = t ?? 0; rcS.set(camera.position, dir); rcS.far = 4000; want = rcS.intersectObjects(placedPieces, true).length ? 0 : 1; }
+      vis += (want - vis) * 0.2; halo.material.color.copy(baseH).multiplyScalar(vis); rays.material.color.copy(baseR).multiplyScalar(vis); });
   }
+  // rim_light: {azimuth_deg, elevation_deg, color, intensity}: a second, shadowless warm light (the glow a low sun wraps round objects)
+  if (L.rim_light) { const rl = L.rim_light, ra = rad(Number(rl.azimuth_deg ?? 60)), re = rad(Number(rl.elevation_deg ?? 8)), dl = new THREE.DirectionalLight(rl.color || '#ffb46a', Number(rl.intensity ?? 1.5));
+    dl.position.set(Math.sin(ra) * Math.cos(re) * 100, Math.sin(re) * 100, -Math.cos(ra) * Math.cos(re) * 100); scene.add(dl, dl.target); }
+  // mist: [{pos:[x,y,z], size:[sx,sy,sz], count, puff_m, color, opacity}]: soft haze puffs filling a box (cloud tops under a cliff, spray)
+  if (Array.isArray(L.mist)) { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d'), rg = g.createRadialGradient(64, 64, 0, 64, 64, 64); rg.addColorStop(0, 'rgba(255,255,255,0.9)'); rg.addColorStop(0.5, 'rgba(255,255,255,0.32)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
+    const mt = new THREE.CanvasTexture(cv); let seed = 23; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (const m of L.mist) { const sz = m.size || [10, 4, 10]; for (let k = 0; k < Number(m.count ?? 20); k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: mt, color: m.color || '#e8b890', transparent: true, opacity: Number(m.opacity ?? 0.2) * (0.5 + rnd()), depthWrite: false, fog: false }));
+      sp.position.set(m.pos[0] + (rnd() - 0.5) * sz[0], m.pos[1] + (rnd() - 0.5) * sz[1], m.pos[2] + (rnd() - 0.5) * sz[2]); sp.scale.setScalar(Number(m.puff_m ?? 8) * (0.6 + 0.8 * rnd())); sp.renderOrder = 23; scene.add(sp); } } }
   // waterfalls: [{top:[x,z], dir_deg, width, drop, out_m, y, stream:[[x,z],...], stream_width, mist, color}]: a stream running over the ground to a lip
   // and a falling sheet of water with mist; heights are read from the surface under each point unless `y` is given.
   if (Array.isArray(L.waterfalls) && L.waterfalls.length) {
@@ -7171,10 +7189,11 @@ if (Array.isArray(L.floor_shades)) {
       fragmentShader: `uniform float uTime, uSpeed, uStreaks, uFade, uOpacity; uniform vec3 uColA, uColB; varying vec2 vUv;
         float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
-        void main(){ float t = uTime * uSpeed, u = vUv.x, v = vUv.y;
+        void main(){ float t = uTime * uSpeed, u = vUv.x, v = vUv.y; u += 0.05 * (n(vec2(v * 5.0 - t * 0.4, 3.0)) - 0.5) * min(1.0, v * 6.0);
           float s = n(vec2(u * uStreaks, v * 1.4 - t)) * 0.55 + n(vec2(u * uStreaks * 2.7, v * 5.0 - t * 1.6)) * 0.3 + n(vec2(u * uStreaks * 6.0, v * 14.0 - t * 2.4)) * 0.15;
           float edge = smoothstep(0.0, 0.14, u) * smoothstep(1.0, 0.86, u);
-          float a = edge * mix(0.14, 1.0, smoothstep(0.3, 0.64, s)) * (uFade >= 1.0 ? 1.0 : 1.0 - smoothstep(uFade, 1.0, v)) * uOpacity;
+          float topK = uFade >= 1.0 ? 0.0 : 1.0 - smoothstep(0.0, 0.3, v);
+          float a = edge * mix(mix(0.2, 1.0, smoothstep(0.3, 0.62, s)), 1.0, topK * 0.55) * (uFade >= 1.0 ? 1.0 : 1.0 - smoothstep(uFade, 1.0, v)) * uOpacity;
           vec3 c = mix(uColA, uColB, s * s);
           gl_FragColor = vec4(c, a);
           #include <tonemapping_fragment>
@@ -7205,7 +7224,7 @@ if (Array.isArray(L.floor_shades)) {
       const lipY = wf.y != null ? Number(wf.y) : ((surfY(tx - dx * 0.8, tz - dz * 0.8, 500) ?? 0) + 0.05);
       if (wf.notch_m) { // dark wet rock behind the fall, only as deep as the island is thick there
         const bx = tx - dx * 0.6, bz = tz - dz * 0.6; rcW.set(new THREE.Vector3(bx, lipY - 300, bz), new THREE.Vector3(0, 1, 0)); const uh = rcW.intersectObjects(placedPieces, true)[0];
-        const bh = Math.max(0.5, Math.min(Number(wf.wall_m ?? 30), (uh ? lipY - uh.point.y : 6) - 0.4)), wall = new THREE.Mesh(new THREE.BoxGeometry(W + 0.2, bh, 0.5), new THREE.MeshStandardMaterial({ color: wf.wall_color || '#2e221b', roughness: 0.95 }));
+        const bh = Math.max(0.5, Math.min(Number(wf.wall_m ?? 30), (uh ? lipY - uh.point.y : 6) - 0.4)), wall = new THREE.Mesh(new THREE.BoxGeometry(W + 0.2, bh, 0.5), new THREE.MeshStandardMaterial({ color: wf.wall_color || '#4a3a2c', roughness: 0.95 }));
         wall.position.set(tx - dx * 0.3, lipY - 0.12 - bh / 2, tz - dz * 0.3); wall.rotation.y = Math.atan2(dx, dz); scene.add(wall); }
       const nx = 14, ny = 40, P = [], UV = [], I = [];
       for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const u = i / nx - 0.5, vv = j / ny, w = W * (1 + Number(wf.spread ?? 0.45) * vv);
@@ -7213,17 +7232,18 @@ if (Array.isArray(L.floor_shades)) {
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a0 = j * (nx + 1) + i, b0 = a0 + 1, c0 = a0 + nx + 2, d0 = a0 + nx + 1; I.push(a0, d0, c0, a0, c0, b0); }
       const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); fg.setIndex(I);
       const colA = wf.color || '#9fb4c8', colB = wf.foam || '#fff6ea';
-      for (const [k, op] of [[0, 0.95], [1, 0.6]]) { const fall = new THREE.Mesh(fg, wfMat({ speed: 0.9 + 0.3 * k, streaks: 16 + 9 * k, fade: 0.72, opacity: op * Number(wf.opacity ?? 1), colA, colB }));
+      for (const [k, op] of [[0, 0.95], [1, 0.6]]) { const fall = new THREE.Mesh(fg, wfMat({ speed: 0.9 + 0.3 * k, streaks: 16 + 9 * k, fade: Number(wf.fade ?? 0.72), opacity: op * Number(wf.opacity ?? 1), colA, colB }));
         fall.position.set(tx + dx * 0.12 * k, lipY, tz + dz * 0.12 * k); fall.rotation.y = Math.atan2(dx, dz); fall.renderOrder = 20 + k; fall.frustumCulled = false; scene.add(fall); }
       if (Array.isArray(wf.stream) && wf.stream.length > 1) { const pts = wf.stream.map((q) => new THREE.Vector3(Number(q[0]), 0, Number(q[1]))).concat([new THREE.Vector3(tx, 0, tz)]);
         const curve = new THREE.CatmullRomCurve3(pts), N = 48, SP = [], SU = [], SI = [], sw = Number(wf.stream_width ?? W * 0.8);
+        const NC = 6;
         for (let k = 0; k <= N; k++) { const q = curve.getPoint(k / N), tg = curve.getTangent(k / N), nxv = -tg.z, nzv = tg.x, nl = Math.hypot(nxv, nzv) || 1, ww = sw * (0.45 + 0.55 * k / N) / 2;
-          for (const sgn of [-1, 1]) { const x = q.x + sgn * nxv / nl * ww, z = q.z + sgn * nzv / nl * ww, y = (surfY(x, z, lipY + 60) ?? lipY) + 0.07; SP.push(x, Math.max(y, lipY - 0.4), z); SU.push(sgn < 0 ? 0 : 1, k / N * 3); } }
-        for (let k = 0; k < N; k++) { const a0 = k * 2; SI.push(a0, a0 + 1, a0 + 3, a0, a0 + 3, a0 + 2); }
+          for (let c = 0; c <= NC; c++) { const sgn = c / NC * 2 - 1, x = q.x + sgn * nxv / nl * ww, z = q.z + sgn * nzv / nl * ww, y = (surfY(x, z, lipY + 60) ?? lipY) + 0.16; SP.push(x, Math.max(y, lipY - 0.3), z); SU.push(c / NC, k / N * 3); } }
+        for (let k = 0; k < N; k++) for (let c = 0; c < NC; c++) { const a0 = k * (NC + 1) + c, b0 = a0 + NC + 1; SI.push(a0, a0 + 1, b0 + 1, a0, b0 + 1, b0); }
         const sg2 = new THREE.BufferGeometry(); sg2.setAttribute('position', new THREE.Float32BufferAttribute(SP, 3)); sg2.setAttribute('uv', new THREE.Float32BufferAttribute(SU, 2)); sg2.setIndex(SI);
         const sm = new THREE.Mesh(sg2, wfMat({ speed: 0.5, streaks: 7, fade: 5, opacity: Number(wf.stream_opacity ?? 0.9), colA: wf.stream_color || '#8fa6ba', colB })); sm.renderOrder = 19; sm.frustumCulled = false; scene.add(sm); }
       const nm = Math.round(Number(wf.mist ?? 26)); let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-      for (let k = 0; k < nm; k++) { const vv = 0.25 + 0.85 * rnd(), w = W * (1 + 0.45 * vv), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: wf.mist_color || '#fff1e2', transparent: true, opacity: (0.06 + 0.16 * rnd()) * (vv > 0.8 ? 1.5 : 1), depthWrite: false, fog: false }));
+      for (let k = 0; k < nm; k++) { const vv = 0.25 + 0.85 * rnd(), w = W * (1 + 0.45 * vv), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: wf.mist_color || '#fff1e2', transparent: true, opacity: (0.06 + 0.16 * rnd()) * (vv > 0.8 ? 1.5 : 1) * Number(wf.mist_opacity ?? 1), depthWrite: false, fog: false }));
         const off = (rnd() - 0.5) * w * 1.3, fw = out * Math.sqrt(Math.min(1, vv)) + (rnd() - 0.3) * W * 0.5;
         sp.position.set(tx + dx * fw + dz * off, lipY - drop * vv, tz + dz * fw - dx * off); sp.scale.setScalar(W * (0.9 + 2.4 * vv * rnd() + vv)); sp.renderOrder = 22; scene.add(sp); }
     }

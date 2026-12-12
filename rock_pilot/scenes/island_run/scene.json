@@ -11,10 +11,18 @@
  },
  "sun": {
   "azimuth_deg": 23,
-  "elevation_deg": 27,
-  "color": "#ffd9a8"
+  "elevation_deg": 20,
+  "color": "#ffd09a",
+  "shadow_focus": {
+   "center": [
+    0,
+    8,
+    -46
+   ],
+   "radius": 30
+  }
  },
- "exposure": 1.05,
+ "exposure": 1.15,
  "rock_tint": "#ffffff",
  "sky": {
   "mode": "hdri",
@@ -158,9 +166,9 @@
    "yaw_deg": 0,
    "lod": "near",
    "tint": [
-    1.3,
+    1.25,
     1.4,
-    1.1
+    1.25
    ]
   },
   {
@@ -173,31 +181,35 @@
     12.25,
     -53.8
    ],
-   "yaw_deg": 0,
+   "yaw_deg": 28,
    "lod": "near",
    "tint": [
-    1.2,
+    1.15,
     1.3,
-    1.25
+    1.4
    ]
   },
   {
    "name": "bridge",
    "file": "meshes/bridge.glb",
    "kind": "building",
-   "height_m": 1.7,
    "pos": [
-    -6.9,
-    11.25,
-    -37.35
+    -7.0,
+    11.1,
+    -36.25
    ],
-   "yaw_deg": 126.5,
-   "pitch_deg": -18,
+   "yaw_deg": 110.7,
+   "pitch_deg": -18.2,
    "lod": "near",
    "tint": [
-    1.3,
-    1.25,
-    1.15
+    1.5,
+    1.4,
+    1.2
+   ],
+   "size_m": [
+    2.6,
+    2.0,
+    6.4
    ]
   },
   {
@@ -205,15 +217,15 @@
    "file": "meshes/front_island.glb",
    "kind": "rock",
    "pos": [
-    -10.4,
+    -10.9,
     7.2,
     -33.9
    ],
    "yaw_deg": 0,
    "scale": [
-    4.0,
+    3.8,
     6.5,
-    4.0
+    2.9
    ],
    "lod": "near"
   },
@@ -232,7 +244,12 @@
     9.5,
     6.0
    ],
-   "lod": "near"
+   "lod": "near",
+   "tint": [
+    1.6,
+    1.5,
+    1.45
+   ]
   },
   {
    "name": "mid_r1",
@@ -638,56 +655,141 @@
  "assets": null,
  "sun_glow": {
   "azimuth_deg": 21.4,
-  "elevation_deg": -11.4,
-  "size_deg": 42,
-  "strength": 0.55,
-  "rays": 12,
-  "ray_width": 4.0,
-  "ray_strength": 0.18,
-  "core": 0.4
+  "elevation_deg": -11.95,
+  "size_deg": 54,
+  "strength": 0.45,
+  "rays": 10,
+  "ray_width": 6.0,
+  "ray_strength": 0.7,
+  "core": 0.16,
+  "ray_blur": 8
  },
  "waterfalls": [
   {
    "top": [
     7.6,
-    -40.9
+    -38.3
    ],
    "dir_deg": 180,
    "width": 4.2,
-   "notch_m": 3.6,
-   "drop": 44,
-   "out_m": 1.2,
-   "spread": 0.06,
+   "notch_m": 1.0,
+   "drop": 15,
+   "fade": 0.5,
+   "out_m": 0.9,
+   "spread": 0.08,
+   "opacity": 0.8,
    "stream": [
     [
      3.2,
-     -46.0
+     -45.6
     ],
     [
      5.0,
-     -45.4
+     -44.6
     ],
     [
      6.6,
-     -44.0
+     -42.6
     ],
     [
      7.4,
-     -42.4
+     -40.4
     ]
    ],
-   "stream_width": 3.8,
-   "mist": 30,
-   "opacity": 0.85
+   "stream_width": 4.0,
+   "mist": 16,
+   "mist_opacity": 0.4
   }
  ],
  "grass_tint": {
-  "color": "#84ac28",
-  "strength": 1.05,
-  "rock": "#fff0e0",
-  "rock_desaturate": 0.45
+  "color": "#76a010",
+  "strength": 1.12,
+  "rock": "#ffffff",
+  "rock_desaturate": 0.8,
+  "rock_gain": 2.0
  },
  "lighting": {
-  "ambient": 1.45
- }
+  "ambient": 1.15
+ },
+ "views": {
+  "Orbit": {
+   "position": [
+    -34,
+    22,
+    -14
+   ],
+   "target": [
+    1,
+    9,
+    -50
+   ],
+   "fov": 45
+  },
+  "Drone": {
+   "position": [
+    30,
+    46,
+    -20
+   ],
+   "target": [
+    2,
+    8,
+    -50
+   ],
+   "fov": 50
+  },
+  "Walk": {
+   "position": [
+    -4.6,
+    14.1,
+    -42.5
+   ],
+   "target": [
+    3.5,
+    15.6,
+    -56
+   ],
+   "fov": 62
+  }
+ },
+ "rim_light": {
+  "azimuth_deg": 80,
+  "elevation_deg": 6,
+  "color": "#ffb066",
+  "intensity": 1.7
+ },
+ "mist": [
+  {
+   "pos": [
+    7.8,
+    -4.5,
+    -37.5
+   ],
+   "size": [
+    7,
+    5,
+    4
+   ],
+   "count": 16,
+   "puff_m": 8,
+   "color": "#f0d8c4",
+   "opacity": 0.3
+  },
+  {
+   "pos": [
+    1.5,
+    -6,
+    -48
+   ],
+   "size": [
+    18,
+    6,
+    14
+   ],
+   "count": 26,
+   "puff_m": 12,
+   "color": "#d9a078",
+   "opacity": 0.2
+  }
+ ]
 }
