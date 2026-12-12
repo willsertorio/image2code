@@ -521,6 +521,9 @@ def main():
                 st_cfg = aa.get("aisle_stairs") if isinstance(aa.get("aisle_stairs"), dict) else {}
                 for sub in (sm_cfg.get("wood"), sm_cfg.get("fabric"), st_cfg.get("material")):
                     _req_surf_pbr(sub)
+        for bx in layout.get("boxes", []) or []:
+            if isinstance(bx, dict):
+                _req_surf_pbr(bx.get("material"))
 
         if surf_requests:
             tex_root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "textures")
@@ -1076,7 +1079,7 @@ function floorY(x, z) {
   return (z - z0) * zDir * (ROOM.floor_rise_per_m || 0);
 }
 // Solid furniture the camera may not enter: [{x0,x1,z0,z1,h}] filled from scene.colliders and scene.shelving
-const camColliders = [], camSeatRings = [];
+const camColliders = [], camSeatRings = [], camSeatBowls = [];
 function pushOutOfColliders(v, margin = 0.2) {
   for (const c of camColliders) {
     if (v.y > c.h + margin) continue;
@@ -1086,6 +1089,19 @@ function pushOutOfColliders(v, margin = 0.2) {
     if (m === dl) v.x = x0; else if (m === dr) v.x = x1; else if (m === db) v.z = z0; else v.z = z1;
   }
   // curved seat rows: keep the camera out of each ring of seats (aisles stay open)
+  // seating bowls: over the seats the camera rides above the seat backs (it glides up and over instead of diving between rows); aisles stay open
+  for (const g of camSeatBowls) {
+    if (g.keep && Math.hypot(v.x - g.keep.center[0], v.z - g.keep.center[1]) > Number(g.keep.radius) + 0.3) continue;
+    let wx = 0, wz = 0;
+    if (g.warp) for (let it = 0; it < 4; it++) { const s = g.warp.s(Math.atan2(v.z - wz - g.cz, v.x - wx - g.cx)); wx = s * g.warp.ox; wz = s * g.warp.oz; }
+    const dx = v.x - wx - g.cx, dz = v.z - wz - g.cz, rr = Math.hypot(dx, dz), rLast = g.r0 + (g.rows - 1) * g.sp;
+    if (rr < g.r0 - 0.55 || rr > rLast + 0.55) continue;
+    const ang = Math.atan2(dz, dx); if (ang < g.a0 - 0.03 || ang > g.a1 + 0.03) continue;
+    if (g.aisles.some((ai) => Math.abs(ang - ai.a) * rr < ai.w * 0.5 - 0.15)) continue;
+    const edge = Math.min(1, Math.min(rr - (g.r0 - 0.55), rLast + 0.55 - rr) / 0.3);
+    const yMin = g.y0 + Math.max(0, Math.min(g.rows - 1, (rr - g.r0) / g.sp + 0.5)) * g.rise + 1.28 * edge;
+    if (v.y < yMin) v.y = yMin;
+  }
   for (const g of camSeatRings) {
     if (v.y > g.y + g.h + margin) continue;
     if (g.keep && Math.hypot(v.x - g.keep.center[0], v.z - g.keep.center[1]) > Number(g.keep.radius) + 0.3) continue;
@@ -1806,6 +1822,12 @@ if (ROOM) {
             addBox(grp, 0.115, 0.016, 0.016, hX + 0.05, hY + 0.025, z0 + side * 0.045, handleMat);
           }
 
+          // kick plate, push plate and overhead closer
+          for (const side of [-1, 1]) { const zf = side * (0.5 * leafD + 0.003);
+            addBox(grp, leafW * 0.94, 0.2, 0.004, 0, yBot + 0.13, zf, handleMat);
+            addBox(grp, 0.09, 0.3, 0.004, 0.5 * leafW - 0.5 * stileW, hY + 0.2, zf, handleMat); }
+          addBox(grp, 0.26, 0.055, 0.05, -0.5 * leafW + 0.22, yBot + leafH - 0.05, 0.5 * leafD + 0.028, handleMat);
+          addBox(grp, 0.34, 0.012, 0.012, -0.5 * leafW + 0.5, yBot + leafH + 0.02, 0.5 * leafD + 0.05, handleMat);
           // Narrow gridded glass-block sidelights on left and right of door
           if (actualSideW > 0.04) {
             const cellH = 0.215;
@@ -2009,6 +2031,32 @@ if (ROOM) {
             addCol(openChordW * 0.24, -foyerDepth * 0.52, 0.22);
           }
 
+          // foyer_detail (default on): the lobby reads as a place: tiled floor, ceiling downlights, a brick pier, a counter, doors and a notice board, and a street beyond the far windows
+          if (ge.foyer_detail !== false) {
+            const cvT = (w, h, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; };
+            const tiles = cvT(256, 256, (g, w, h) => { g.fillStyle = '#8f8c84'; g.fillRect(0, 0, w, h); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const v = 150 + ((i * 7 + j * 13) % 5) * 9; g.fillStyle = `rgb(${v + 20},${v + 16},${v + 8})`; g.fillRect(i * 64 + 2, j * 64 + 2, 60, 60); } });
+            tiles.wrapS = tiles.wrapT = THREE.RepeatWrapping; tiles.repeat.set(foyerW / 2.4, foyerDepth / 2.4); foyerFloorMat.map = tiles; foyerFloorMat.color.set('#ffffff'); foyerFloorMat.emissiveMap = tiles; foyerFloorMat.emissive.set('#8a8780'); foyerFloorMat.emissiveIntensity = 0.7; foyerFloorMat.roughness = 0.35; foyerFloorMat.needsUpdate = true;
+            const street = cvT(1024, 256, (g, w, h) => { const sk = g.createLinearGradient(0, 0, 0, h); sk.addColorStop(0, '#cfe0ee'); sk.addColorStop(0.6, '#eef3f4'); sk.addColorStop(1, '#d9d6cf'); g.fillStyle = sk; g.fillRect(0, 0, w, h);
+              let sd = 5; const rn = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+              for (let x = 0; x < w;) { const bw = 60 + rn() * 130, bh = 70 + rn() * 110, v = 150 + rn() * 60; g.fillStyle = `rgb(${v},${v - 4},${v - 12})`; g.fillRect(x, h - bh, bw - 6, bh);
+                g.fillStyle = 'rgba(70,84,100,0.55)'; for (let yy = h - bh + 10; yy < h - 28; yy += 22) for (let xx = x + 8; xx < x + bw - 18; xx += 20) g.fillRect(xx, yy, 11, 13); x += bw; }
+              g.fillStyle = '#8f8d88'; g.fillRect(0, h - 16, w, 16); });
+            extWinMat.map = street; extWinMat.emissiveMap = street; extWinMat.emissive.set('#ffffff'); extWinMat.emissiveIntensity *= Number(ge.exterior_brightness ?? 0.62); extWinMat.needsUpdate = true;
+            const brick = cvT(256, 256, (g, w, h) => { g.fillStyle = '#6d5a50'; g.fillRect(0, 0, w, h); for (let j = 0; j < 16; j++) for (let i = -1; i < 4; i++) { const v = (((i * 5 + j * 3) % 4) + 4) % 4; g.fillStyle = ['#9a4f38', '#a35a40', '#8c4632', '#a8634a'][v]; g.fillRect(i * 64 + (j % 2) * 32 + 2, j * 16 + 2, 60, 12); } });
+            brick.wrapS = brick.wrapT = THREE.RepeatWrapping; brick.repeat.set(1, foyerH / 1.1);
+            const brickMat = new THREE.MeshStandardMaterial({ map: brick, roughness: 0.9, emissiveMap: brick, emissive: '#5a5a5a' });
+            const darkMat = new THREE.MeshStandardMaterial({ color: '#34363b', roughness: 0.5, metalness: 0.2, emissive: '#101114' });
+            const topMat = new THREE.MeshStandardMaterial({ color: '#d8d2c4', roughness: 0.3, emissive: '#6a665c' });
+            const woodD = new THREE.MeshStandardMaterial({ color: '#8a5a38', roughness: 0.6, emissive: '#3a2414' });
+            const spotMat = new THREE.MeshBasicMaterial({ color: '#fffdf2' });
+            addBox(foyerGrp, 0.62, foyerH, 0.62, -halfW * 0.72, yFoyerFloor + 0.5 * foyerH, -foyerDepth * 0.5, brickMat);
+            addBox(foyerGrp, Math.min(2.6, foyerW * 0.3), 1.05, 0.7, halfW * 0.45, yFoyerFloor + 0.525, -foyerDepth * 0.7, darkMat);
+            addBox(foyerGrp, Math.min(2.6, foyerW * 0.3) + 0.1, 0.04, 0.8, halfW * 0.45, yFoyerFloor + 1.07, -foyerDepth * 0.7, topMat);
+            for (const sgn of [-1, 1]) { addBox(foyerGrp, 0.06, 2.1, 0.95, sgn * (halfW - 0.04), yFoyerFloor + 1.05, -foyerDepth * 0.55, woodD); addBox(foyerGrp, 0.05, 0.7, 1.1, sgn * (halfW - 0.04), yFoyerFloor + 1.55, -foyerDepth * 0.25, sgn < 0 ? topMat : darkMat); }
+            for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const d = new THREE.Mesh(new THREE.CircleGeometry(0.07, 14), spotMat); d.rotation.x = Math.PI / 2; d.position.set(-halfW * 0.75 + halfW * 1.5 * i / 3, yFoyerCeil - 0.012, -foyerDepth * (0.18 + 0.3 * j)); foyerGrp.add(d); }
+            addBox(foyerGrp, 1.5, 0.06, 0.42, -halfW * 0.2, yFoyerFloor + 0.45, -foyerDepth * 0.82, topMat); for (const bxx of [-0.65, 0.65]) addBox(foyerGrp, 0.05, 0.45, 0.4, -halfW * 0.2 + bxx, yFoyerFloor + 0.225, -foyerDepth * 0.82, darkMat);
+            foyerCeilMat.emissiveIntensity *= 0.8; foyerWallMat.emissiveIntensity *= 0.85;
+          }
           // Bright interior foyer light
           const foyerLight = new THREE.PointLight('#fffaf0', 4.5, foyerDepth * 2.6, 1.4);
           foyerLight.position.set(0, yFoyerCeil - 0.45, -foyerDepth * 0.45);
@@ -4576,16 +4624,25 @@ async function addArcArrayPiece(p, fileToUse) {
       sMesh.receiveShadow = true; sMesh.castShadow = true;
       holder.add(sMesh);
     }
-    const n = Math.max(1, Math.floor((r * Math.abs(a1 - a0)) / spacing) + 1);
+    if (i === 0) camSeatBowls.push({ warp: wp ? { ox: wp.offset[0], oz: wp.offset[1], s: warpS } : null, keep: aa.keep_inside || null, cx, cz, r0, rows, sp: rowSpacing || 0.8, rise: rowRise, y0: baseGroundY, a0: Math.min(a0, a1), a1: Math.max(a0, a1), aisles: aisles.map((ai) => ({ a: rad(Number(ai.angle) || 0), w: Number(ai.width) || 0 })) });
+    camSeatRings.push({ warp: wp ? { ox: wp.offset[0], oz: wp.offset[1], s: warpS } : null, keep: aa.keep_inside || null, cx, cz, r, y: baseGroundY + i * rowRise, h: 1.0, half: 0.26, a0: Math.min(a0, a1), a1: Math.max(a0, a1), aisles: aisles.map((ai) => ({ a: rad(Number(ai.angle) || 0), w: Number(ai.width) || 0 })) });
+    // walk the row as it really lies (a warp stretches and squeezes it) so seats keep one spacing everywhere
+    const NS = 480, rowPts = []; let rowLen = 0;
+    for (let q = 0; q <= NS; q++) { const aq = a0 + (a1 - a0) * q / NS, wq = warpS(aq), xq = cx + r * Math.cos(aq) + (wp ? wq * wp.offset[0] : 0), zq = cz + r * Math.sin(aq) + (wp ? wq * wp.offset[1] : 0);
+      if (q) rowLen += Math.hypot(xq - rowPts[q - 1].x, zq - rowPts[q - 1].z); rowPts.push({ a: aq, x: xq, z: zq, l: rowLen }); }
+    const n = Math.max(1, Math.floor(rowLen / spacing) + 1); let seg = 1;
     for (let k = 0; k < n; k++) {
-      const a = n === 1 ? 0.5 * (a0 + a1) : a0 + (a1 - a0) * (k / (n - 1));
+      const tl = n === 1 ? rowLen * 0.5 : rowLen * (k / (n - 1));
+      while (seg < NS && rowPts[seg].l < tl) seg++;
+      const pA = rowPts[seg - 1], pB = rowPts[seg], fq = pB.l > pA.l ? (tl - pA.l) / (pB.l - pA.l) : 0, a = pA.a + (pB.a - pA.a) * fq;
       let skip = false;
-      for (const ai of aisles) {
-        const aaRad = rad(Number(ai.angle) || 0), w = Number(ai.width) || 0;
-        let da = Math.abs(a - aaRad);
-        if (da > Math.PI) da = Math.abs(da - Math.PI * 2);
-        if (da * r < w * 0.5) { skip = true; break; }
-      }
+      // aisles are straight lanes in the room: a seat is left out when any part of it would stand in the lane
+      { const sx0 = pA.x + (pB.x - pA.x) * fq, sz0 = pA.z + (pB.z - pA.z) * fq;
+        for (const ai of aisles) {
+          const aaRad = rad(Number(ai.angle) || 0), w = Number(ai.width) || 0, wa = warpS(aaRad), ox = cx + (wp ? wa * wp.offset[0] : 0), oz = cz + (wp ? wa * wp.offset[1] : 0);
+          const dxA = sx0 - ox, dzA = sz0 - oz, along = dxA * Math.cos(aaRad) + dzA * Math.sin(aaRad), perp = Math.abs(-dxA * Math.sin(aaRad) + dzA * Math.cos(aaRad));
+          if (along > 0 && perp < w * 0.5 + Number(aa.aisle_clear_m ?? 0.2)) { skip = true; break; }
+        } }
       // inner_a0_deg: rows other than the last start later round the arc (the camera-side block has only its back row)
       if (aa.inner_a0_deg != null && i < Number(aa.inner_rows ?? rows - 1) && a < rad(Number(aa.inner_a0_deg))) skip = true;
       // clear: [{pos:[x,z], radius}] leaves out seats near a spot (where the photographer stood)
@@ -4599,7 +4656,6 @@ async function addArcArrayPiece(p, fileToUse) {
       if (Array.isArray(aa.face_point)) { const w = 1 - ws, tx = aa.face_point[0] - px, tz = aa.face_point[1] - pz, tl = Math.hypot(tx, tz) || 1;
         fx = fx * (1 - w) + (tx / tl) * w; fz = fz * (1 - w) + (tz / tl) * w; }
       instances.push({ x: px, y: yTop, z: pz, yaw: Math.atan2(fx, fz) + yawOff });
-      if (k === 0) camSeatRings.push({ warp: wp ? { ox: wp.offset[0], oz: wp.offset[1], s: warpS } : null, keep: aa.keep_inside || null, cx, cz, r, y: yTop, h: 1.0, half: 0.26, a0: Math.min(a0, a1), a1: Math.max(a0, a1), aisles: aisles.map((ai) => ({ a: rad(Number(ai.angle) || 0), w: Number(ai.width) || 0 })) });
     }
   }
 
@@ -4622,11 +4678,11 @@ async function addArcArrayPiece(p, fileToUse) {
       m.position.set(cx + rc * Math.cos(ang) + (wp ? warpS(ang) * wp.offset[0] : 0), y, cz + rc * Math.sin(ang) + (wp ? warpS(ang) * wp.offset[1] : 0)); m.rotation.y = Math.PI / 2 - ang; m.castShadow = true; m.receiveShadow = true; holder.add(m); };
     for (const ai of aisles) {
       const ang = rad(Number(ai.angle) || 0), w = Number(ai.width) || 1;
-      for (let i = 1; i < rows; i++) {
-        const r = r0 + i * rowSpacing, rIn = r - rowSpacing * 0.5, rOut = r + rowSpacing * 0.5 + (i === rows - 1 ? Number(st.top_landing_m ?? 0.6) : 0), yT = baseGroundY + i * rowRise, yPrev = yT - rowRise;
+      for (let i = (Number(aa.base_y) > 0 ? 0 : 1); i < rows; i++) {
+        const r = r0 + i * rowSpacing, rIn = r - rowSpacing * 0.5, rOut = r + rowSpacing * 0.5 + (i === rows - 1 ? Number(st.top_landing_m ?? 0.6) : 0), yT = baseGroundY + i * rowRise, yPrev = i === 0 ? baseGroundY - Number(aa.base_y) : yT - rowRise;
         addStairBox(carpetMat, w, 0.01, rOut - rIn, (rIn + rOut) / 2, yT + 0.005, ang);
         addStairBox(noseMat, w, 0.012, 0.03, rIn + 0.015, yT + 0.008, ang);
-        const td = Math.min(0.36, rowSpacing * 0.42), h2 = rowRise / 2;
+        const td = Math.min(0.36, rowSpacing * 0.42), h2 = (yT - yPrev) / 2;
         addStairBox(carpetMat, w, h2, td, rIn - td / 2, yPrev + h2 / 2, ang);
         addStairBox(noseMat, w, 0.012, 0.03, rIn - td + 0.015, yPrev + h2 + 0.004, ang);
       }
@@ -4690,10 +4746,10 @@ async function addArcArrayPiece(p, fileToUse) {
     for (const sx of (sm.loose ? [] : [-1, 1])) {
       const x = sx * 0.262;
       // wooden side panel (paddle) between seats with the armrest on top
-      wood.push(slab(0.30, 0.40, 0.026, 0, 0.05, 0.14, wTile).applyMatrix4(M(T(x, 0.25, 0.045), RX(-6), RY(90))));
+      wood.push(slab(0.32, 0.43, 0.028, 0, 0.14, 0.16, wTile).applyMatrix4(M(T(x, 0.215, 0.05), RX(-6), RY(90))));
       wood.push(box(0.052, 0.026, 0.27, x, 0.655, 0.06, -3));
       metal.push(box(0.03, 0.30, 0.07, x, 0.15, -0.08, -3));
-      const piv = new THREE.CylinderGeometry(0.026, 0.026, 0.034, 14); piv.applyMatrix4(M(T(x, 0.36, 0.03), new THREE.Matrix4().makeRotationZ(Math.PI / 2))); metal.push(piv);
+      const piv = new THREE.CylinderGeometry(0.03, 0.03, 0.044, 18); piv.applyMatrix4(M(T(x, 0.37, 0.04), new THREE.Matrix4().makeRotationZ(Math.PI / 2))); metal.push(piv);
     }
     if (sm.loose) for (const sx of [-1, 1]) for (const sz of [-1, 1]) metal.push(box(0.022, 0.44, 0.022, sx * 0.21, 0.22, sz * 0.17 + 0.05));
     const texSet = async (cfg, nScale) => {
@@ -4711,7 +4767,19 @@ async function addArcArrayPiece(p, fileToUse) {
       return out;
     };
     const woodMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(sm.wood?.color || '#e2c08f').multiplyScalar(Number(sm.wood?.brightness ?? 1)), roughness: Number(sm.wood?.roughness ?? 0.55), metalness: 0.0, ...(await texSet(sm.wood, Number(sm.wood?.normal_scale ?? 0.15))) });
-    const fabMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(sm.fabric?.color || '#3558c8').multiplyScalar(Number(sm.fabric?.brightness ?? 1)), roughness: Number(sm.fabric?.roughness ?? 0.95), metalness: 0.0, ...(await texSet(sm.fabric, Number(sm.fabric?.normal_scale ?? 0.7))) });
+    const fabMat = new THREE.MeshPhysicalMaterial({ sheen: Number(sm.fabric?.sheen ?? 0.5), sheenRoughness: 0.55, sheenColor: new THREE.Color(sm.fabric?.sheen_color || '#8fa6e8'), color: new THREE.Color(sm.fabric?.color || '#3558c8').multiplyScalar(Number(sm.fabric?.brightness ?? 1)), roughness: Number(sm.fabric?.roughness ?? 0.95), metalness: 0.0, ...(await texSet(sm.fabric, Number(sm.fabric?.normal_scale ?? 0.7))) });
+    // woven cloth: threads drawn in the shader (fading out before they would shimmer) plus a soft melange that still reads from across the room
+    fabMat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFabP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFabP = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFabP;\nfloat fabH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat fabN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(fabH(i), fabH(i + vec2(1.0, 0.0)), f.x), mix(fabH(i + vec2(0.0, 1.0)), fabH(i + vec2(1.0, 1.0)), f.x), f.y); }')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+        { vec2 q = vec2(vFabP.x + vFabP.z * 0.71, vFabP.y - vFabP.z * 0.71) / ${Number(sm.fabric?.thread_m ?? 0.0032).toFixed(5)};
+          float chk = mod(floor(q.x) + floor(q.y), 2.0);
+          float th = mix(0.5 + 0.5 * sin(q.x * 6.2832), 0.5 + 0.5 * sin(q.y * 6.2832), chk);
+          float fade = clamp(1.0 - max(fwidth(q.x), fwidth(q.y)) * 1.1, 0.0, 1.0);
+          float mel = fabN(q * 0.11) * 0.6 + fabN(q * 0.031) * 0.4;
+          diffuseColor.rgb *= 1.0 + fade * (th - 0.55) * ${Number(sm.fabric?.weave ?? 0.55).toFixed(3)} + (mel - 0.5) * ${Number(sm.fabric?.melange ?? 0.3).toFixed(3)}; }`);
+    };
     const metMat = new THREE.MeshStandardMaterial({ color: sm.metal_color || '#1b1c20', roughness: 0.5, metalness: 0.55 });
     const seatGroup = new THREE.Group(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), vs = new THREE.Vector3(sc, sc, sc);
     for (const [geos, mat] of [[wood, woodMat], [fabric, fabMat], [metal, metMat]]) {
@@ -7141,6 +7209,10 @@ if (Array.isArray(L.floor_shades)) {
     for (const bx of L.boxes) {
       const sz = bx.size || [1, 1, 1], ps = bx.pos || [0, 0, 0], rt = bx.rot_deg || [0, 0, 0];
       const mat = new THREE.MeshStandardMaterial({ color: bx.color || '#888888', roughness: bx.roughness ?? 0.7, metalness: bx.metalness ?? 0 });
+      // material: {texture, desaturate, tile_m, normal_scale}: a PBR set from recipe/textures on the box (carpet on a stage)
+      if (bx.material && bx.material.texture) { const mp = await loadSurfacePbrMaps(bx.material), tile = Number(bx.material.tile_m ?? 0.8), span = bx.radius ? 2 * Number(bx.radius) : Math.max(sz[0], sz[2]);
+        if (mp) for (const k of ['map', 'normalMap', 'roughnessMap']) if (mp[k]) { const t = mp[k].clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(span / tile, span / tile); t.needsUpdate = true; mat[k] = t; }
+        if (mat.normalMap) mat.normalScale.setScalar(Number(bx.material.normal_scale ?? 0.9)); mat.needsUpdate = true; }
       const mesh = new THREE.Mesh(bx.radius ? new THREE.CylinderGeometry(Number(bx.radius), Number(bx.radius), sz[1], 64) : new THREE.BoxGeometry(sz[0], sz[1], sz[2]), mat);
       mesh.position.set(ps[0], ps[1], ps[2]); mesh.rotation.set(rad(rt[0]), rad(rt[1]), rad(rt[2]));
       mesh.castShadow = bx.cast_shadow !== false; mesh.receiveShadow = true; scene.add(mesh);
