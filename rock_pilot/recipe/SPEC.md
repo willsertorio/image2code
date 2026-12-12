@@ -238,3 +238,8 @@ With `match_river` the sheet has many more rows near the top, so it leaves the l
 ## One ribbon of water
 `waterfalls[].one_ribbon: true` (needs `stream` + `carve_m`): the river surface itself continues past the lip, bends over and falls (`drop`, `out_m`, `spread`, `fade`), drawn by the river's own shader, so river and cascade are one piece of water: same colour, same flow lines, whitening and breaking into strands as it drops. No separate fall sheet is drawn; mist and particles still apply.
 With `water.calm` 1 the flow lines move at one speed across the whole stream (speed that varies across the channel shears the pattern into rings over time). `carve_discard`: fraction of the channel depth above which rock past the lip is cut away (default 0.25; raise to ~0.8 so the cut stays hidden behind the water, `false` for none).
+
+## Interior daylight: one sun, soft shadows, glass
+`room.window_light_through: {distance_m, directional: true, cover_m}` lights the room with ONE directional sun placed outside (parallel rays), let in only through the window opening by hidden blockers; fill comes from ambient only. Do not stack a second spot/point light, fake lamp shadows, floor shade patches or a floor reflection overlay on top: they read as extra lights and cross the real shadows.
+`room.soft_shadows: {type: 'pcss', sun_size_deg, samples, map, bias, normal_bias, search_m}` gives contact-hardening shadows (crisp at the legs, wider with distance from the caster).
+`glass_panes[].fresnel` (max opacity at a glancing angle, default 0.8), `smudge` (faint uneven film) and no direct light glint on the pane.

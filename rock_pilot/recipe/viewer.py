@@ -798,7 +798,7 @@ renderer.toneMappingExposure = (L.exposure ?? 1.0) * LIGHT_EXP;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const SOFT_SHADOWS = !!(L.room && L.room.soft_shadows);
-if (SOFT_SHADOWS) renderer.shadowMap.type = L.room.soft_shadows.type === 'vsm' ? THREE.VSMShadowMap : THREE.PCFShadowMap;
+if (SOFT_SHADOWS) renderer.shadowMap.type = L.room.soft_shadows.type === 'vsm' ? THREE.VSMShadowMap : (L.room.soft_shadows.type === 'pcss' ? THREE.BasicShadowMap : THREE.PCFShadowMap);
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -6622,7 +6622,7 @@ void main() { float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0
     };
     aimLight.map = tex; aimLight.distance = 0; aimLight.shadow.camera.far = 40;
     { // hidden shadow casters outside the wall: only the window opening lets the light in
-      const bm = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), zb = pivot.z - 0.35, big = 9, pad = 0.12;
+      const bm = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), zb = pivot.z - 0.35, big = cfg.directional ? 30 : 9, pad = 0.12;
       const x0 = Number(op.x || 0) - ow / 2 - pad, x1 = Number(op.x || 0) + ow / 2 + pad, yb = Number(op.y || 0) - pad, yt = Number(op.y || 0) + oh + pad;
       const addB = (cx, cy, sx, sy) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, 0.05), bm); m.position.set(cx, cy, zb); m.castShadow = true; m.frustumCulled = false; scene.add(m); };
       addB(x0 - big / 2, (yb + yt) / 2, big, (yt - yb) + 2 * big); addB(x1 + big / 2, (yb + yt) / 2, big, (yt - yb) + 2 * big);
@@ -6634,6 +6634,28 @@ void main() { float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0
         if ((sz.x > 0.8 * rw && sz.z > 0.8 * rd) || (sz.y > 0.8 * rhh && (sz.x > 0.8 * rw || sz.z > 0.8 * rd))) o.castShadow = false; });
     }
     const oldD = aimDist * 0.75; winThrough = { pivot, dist, coneDeg, draw, gain: Math.pow((dist + oldD) / oldD, 2) };
+    // directional: ONE sun outside (parallel rays, as real sunlight) instead of the spot: shadows of every object agree and keep their shape across the room
+    if (cfg.directional) { const dl = new THREE.DirectionalLight(aimLight.color.clone(), 1), ss = ROOM.soft_shadows || {}, sm = Number(ss.map ?? 2048), half = Number(cfg.cover_m ?? 9), sc = dl.shadow.camera;
+      dl.castShadow = true; dl.shadow.mapSize.set(sm, sm); dl.shadow.radius = Number(ss.radius ?? 4); dl.shadow.blurSamples = 25; dl.shadow.bias = Number(ss.bias ?? -0.0008); dl.shadow.normalBias = Number(ss.normal_bias ?? 0.02);
+      sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.near = 0.5; sc.far = dist + 30; sc.updateProjectionMatrix();
+      scene.add(dl, dl.target); aimLight.castShadow = false; aimLight.visible = false; winThrough.dl = dl; winThrough.lux = 1 / (oldD * oldD);
+      // soft_shadows.type 'pcss': contact-hardening shadows from a sun of `sun_size_deg`: crisp where an object touches the floor, wider the farther the shadow falls
+      if (ss.type === 'pcss') { const N = Math.round(Number(ss.samples ?? 32)), K = ((sc.far - sc.near) * Math.tan(rad(Number(ss.sun_size_deg ?? 2.5) / 2)) / (2 * half)).toFixed(6), SR = (Number(ss.search_m ?? 0.35) / (2 * half)).toFixed(6), MN = (Number(ss.min_m ?? 0.006) / (2 * half)).toFixed(6);
+        const code = `
+          vec2 pcssV(int i, float ang){ float r = sqrt((float(i) + 0.5) / float(${N})), t = float(i) * 2.39996323 + ang; return r * vec2(cos(t), sin(t)); }
+          float PCSS(sampler2D sm, vec3 c){ float ang = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831853;
+            vec3 ddx = dFdx(c), ddy = dFdy(c); float det = ddx.x * ddy.y - ddx.y * ddy.x; vec2 g = abs(det) > 1e-12 ? vec2(ddy.y * ddx.z - ddx.y * ddy.z, ddx.x * ddy.z - ddy.x * ddx.z) / det : vec2(0.0);
+            g = clamp(g, vec2(-0.6), vec2(0.6)); // the receiver's own slope in the map: a wide filter must not make a tilted floor shadow itself
+            float sum = 0.0, n = 0.0;
+            for (int i = 0; i < ${N}; i++) { vec2 o = pcssV(i, ang) * ${SR}; float d = unpackRGBAToDepth(texture2D(sm, c.xy + o)); if (d < c.z + dot(g, o) - 0.0004) { sum += d; n += 1.0; } }
+            if (n < 0.5) return 1.0;
+            float r = clamp((c.z - sum / n) * ${K}, ${MN}, ${SR}), lit = 0.0;
+            for (int i = 0; i < ${N}; i++) { vec2 o = pcssV(i, ang + 1.3) * r; lit += step(c.z + dot(g, o) - 0.0002, unpackRGBAToDepth(texture2D(sm, c.xy + o))); }
+            return lit / float(${N}); }
+        `;
+        const ch = THREE.ShaderChunk.shadowmap_pars_fragment, a1 = 'float getShadow(', a2 = 'return mix( 1.0, shadow, shadowIntensity );';
+        if (ch.includes(a1) && ch.includes(a2)) THREE.ShaderChunk.shadowmap_pars_fragment = ch.replace(a1, code + '\n' + a1).replace(a2, 'if ( frustumTest ) shadow = PCSS( shadowMap, shadowCoord.xyz );\n' + a2);
+        else console.error('pcss: shadow chunk not as expected'); } }
   }
   const state = { ...defaults };
   const controlsMap = {};
@@ -6659,7 +6681,8 @@ void main() { float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0
       aimLight.target.position.copy(winThrough.pivot).addScaledVector(dir, 6);
       aimLight.intensity = state.window_daylight * winThrough.gain;
       aimLight.target.updateMatrixWorld(true); aimLight.updateMatrixWorld(true);
-      if (spotLight) {
+      if (winThrough.dl) { const dl = winThrough.dl; dl.position.copy(aimLight.position); dl.target.position.copy(aimLight.target.position); dl.intensity = state.window_daylight * winThrough.lux; aimLight.intensity = 0; dl.target.updateMatrixWorld(true); dl.updateMatrixWorld(true); dl.shadow.needsUpdate = true; }
+      if (spotLight && !winThrough.dl) {
         spotLight.angle = rad(Math.min(60, Math.max(8, winThrough.coneDeg))); spotLight.penumbra = 0.05;
         winThrough.draw((state.window_light_width_deg ?? 22) / 22, state.window_light_edge_softness ?? 0.3);
       }
@@ -7335,6 +7358,13 @@ if (Array.isArray(L.glass_panes)) for (const gp of L.glass_panes) {
   const gm = new THREE.MeshPhysicalMaterial({ color: gp.color || '#ffffff', roughness: Number(gp.roughness ?? 0.05), metalness: Number(gp.metalness ?? 0.15),
     transparent: true, opacity: Number(gp.opacity ?? 0.16), envMapIntensity: Number(gp.reflection ?? 1.6), depthWrite: false, clearcoat: 1.0, clearcoatRoughness: 0.03 });
   const gmesh = new THREE.Mesh(new THREE.PlaneGeometry(gp.size[0], gp.size[1]), gm);
+  // fresnel: real glass is nearly clear face-on and turns mirror-like at a glancing angle; `smudge` adds faint uneven film so it does not read as a hole
+  if (gp.fresnel !== false) { const fmax = Number(gp.fresnel ?? 0.8).toFixed(3), smu = Number(gp.smudge ?? 0).toFixed(3); gm.side = THREE.DoubleSide;
+    gm.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGuv;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGuv = uv;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGuv; float gh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh(i), gh(i + vec2(1, 0)), f.x), mix(gh(i + vec2(0, 1)), gh(i + vec2(1, 1)), f.x), f.y); }')
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n// no glint of the lights themselves on the pane (it read as a lamp inside the window); the glass only mirrors the room\nreflectedLight.directSpecular = vec3(0.0);\n#ifdef USE_CLEARCOAT\nclearcoatSpecularDirect = vec3(0.0);\n#endif')
+        .replace('#include <opaque_fragment>', `{ float fr = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 4.0); float sg = ${smu} * (0.6 * gn(vGuv * vec2(5.0, 9.0)) + 0.4 * gn(vGuv * vec2(23.0, 31.0)));
+          diffuseColor.a = clamp(mix(diffuseColor.a + sg * 0.35, ${fmax}, fr), 0.0, 1.0); outgoingLight = min(outgoingLight, vec3(${Number(gp.reflect_cap ?? 0.6).toFixed(3)})) + vec3(0.9, 0.95, 1.0) * sg * 0.06; }\n#include <opaque_fragment>`); }; }
   gmesh.position.fromArray(gp.pos); gmesh.rotation.y = rad(gp.yaw_deg || 0); gmesh.renderOrder = 5; scene.add(gmesh); glassMats.push(gm);
 }
 // downlights: {y, radius_m, color, intensity, rings:[{r, n, a0_deg, a1_deg}], center:[x,z]} glowing recessed ceiling spots

@@ -31,24 +31,24 @@
   "contrast": 1.0,
   "saturation": 1,
   "temperature": 0,
-  "ambient": 1.9,
-  "window_daylight": 480,
+  "ambient": 2.4,
+  "window_daylight": 420,
   "window_light_dir_deg": 17,
   "window_light_angle_deg": 38.4,
   "window_light_width_deg": 22,
   "window_light_edge_softness": 0.47,
-  "window_glow": 0.55,
-  "window_outer_glow": 0.3,
+  "window_glow": 0.4,
+  "window_outer_glow": 0,
   "lamp_light": 0.35,
   "shadow_strength": 1,
-  "lamp_shadow_strength": 0.6,
+  "lamp_shadow_strength": 0,
   "lamp_shadow_dir_deg": -6,
   "table_reflection": 0.18,
   "chair_reflection": 0,
   "wood_grain": 1.65,
   "film_grain": 0.05,
   "dust": 0.8,
-  "floor_reflection": 0.6
+  "floor_reflection": 0
  },
  "sea": false,
  "terrain": null,
@@ -107,28 +107,21 @@
     "angle_deg": 48,
     "penumbra": 0.55,
     "cast_shadow": true
-   },
-   {
-    "pos": [
-     0.0,
-     4.6,
-     -5.0
-    ],
-    "color": "#ffe8c8",
-    "intensity": 42.0,
-    "range_m": 18,
-    "cast_shadow": false
    }
   ],
   "floor_tint": "#9a958c",
   "soft_shadows": {
-   "type": "vsm",
-   "radius": 4,
-   "map": 2048,
-   "bias": -0.002
+   "type": "pcss",
+   "sun_size_deg": 2.6,
+   "samples": 32,
+   "map": 4096,
+   "bias": -0.0002,
+   "normal_bias": 0.01
   },
   "window_light_through": {
-   "distance_m": 6.0
+   "distance_m": 14,
+   "directional": true,
+   "cover_m": 7.5
   }
  },
  "generate": [
@@ -1845,20 +1838,7 @@
    "desaturate": 0.2
   }
  ],
- "floor_shades": [
-  {
-   "pos": [
-    0,
-    -4.95
-   ],
-   "size": [
-    2.3,
-    4.3
-   ],
-   "strength": 0.22,
-   "soft": 0.22
-  }
- ],
+ "floor_shades": [],
  "shelving": {
   "rows": 8,
   "wood_color": "#8a6a4c",
@@ -3185,10 +3165,13 @@
     1.42,
     3.2
    ],
-   "opacity": 0.14,
-   "roughness": 0.05,
+   "opacity": 0.1,
+   "roughness": 0.03,
    "metalness": 0.15,
-   "reflection": 1.8
+   "reflection": 2.2,
+   "color": "#eef7f3",
+   "fresnel": 0.85,
+   "smudge": 0.3
   }
  ]
 }
