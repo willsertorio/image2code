@@ -253,7 +253,7 @@
  "pieces": [
   {
    "name": "seat",
-   "file": "meshes/seat.glb",
+   "file": "meshes/chair_tipup.glb",
    "kind": "building",
    "height_m": 0.84,
    "pos": [
@@ -339,18 +339,19 @@
      }
     },
     "seat_model": {
-     "type": "tip_up",
+     "type": "mesh",
      "folded": true,
      "scale": 0.82,
      "wood": {
       "texture": "wood_caramel",
       "color": "#ffe6c8",
       "tile_m": 0.35,
-      "roughness": 0.82,
+      "roughness": 0.6,
       "normal_scale": 0.06,
       "brightness": 1.75,
       "grain": 0.15,
-      "desaturate": 0.1
+      "desaturate": 0.1,
+      "mesh_tint": "#c4b6a6"
      },
      "fabric": {
       "texture": "fabric_weave_grey",
@@ -361,7 +362,8 @@
       "sheen": 0.5,
       "thread_m": 0.005,
       "melange": 0.45,
-      "weave": 0.7
+      "weave": 0.7,
+      "mesh_color": "#163088"
      },
      "metal_color": "#303236",
      "tablets": true

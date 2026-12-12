@@ -4717,7 +4717,7 @@ async function addArcArrayPiece(p, fileToUse) {
   // seat_model: {type:'tip_up', folded, scale, wood:{texture,color,tile_m}, fabric:{texture,color,tile_m}, metal_color}
   // A parametric tip-up auditorium seat built from clean panels (wood shell, upholstered pads, steel standards, armrests), instanced over the rows.
   if (instances.length && aa.seat_model) {
-    const sm = aa.seat_model, sc = Number(sm.scale ?? 1), folded = sm.folded !== false;
+    const sm = aa.seat_model, meshSeat = sm.type === 'mesh', sc = meshSeat ? spacing / 0.524 : Number(sm.scale ?? 1), folded = sm.folded !== false;
     const mergeGeos = (list) => {
       const P = [], N = [], U = [], I = []; let off = 0;
       for (const g of list) {
@@ -4809,7 +4809,55 @@ async function addArcArrayPiece(p, fileToUse) {
     };
     const metMat = new THREE.MeshStandardMaterial({ color: sm.metal_color || '#1b1c20', roughness: 0.5, metalness: 0.55 });
     const seatGroup = new THREE.Group(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), vs = new THREE.Vector3(sc, sc, sc), vsI = new THREE.Vector3();
-    for (const [geos, mat] of [[wood, woodMat], [fabric, fabMat], [metal, metMat]]) {
+    // run ends: a seat with no neighbour on one side (beside an aisle or at the end of a row); sgn = which local side is open
+    const runEnds = []; { const gapMax0 = spacing * 1.6;
+      instances.forEach((it, j) => { for (const dj of [-1, 1]) { const o = instances[j + dj]; if (o && o.row === it.row && Math.hypot(o.x - it.x, o.z - it.z) < gapMax0 * (it.s || 1)) continue;
+          const nb = instances[j - dj]; if (!nb || nb.row !== it.row) continue; const lx = Math.cos(it.yaw), lz = -Math.sin(it.yaw), sgn = ((it.x - nb.x) * lx + (it.z - nb.z) * lz) > 0 ? 1 : -1; runEnds.push({ it, sgn }); } }); }
+    // type:'mesh': the seat is a generated mesh (the piece's file). It is cut into body / left panel / right panel so neighbours share one side panel:
+    // every seat carries its body and left panel, only the seat at the open end of a run adds the right one. The baked texture stays as the colour of the wood and
+    // steel and as a mask: wherever it is blue the shader draws the woven cloth instead (fabric colour, threads, melange, sheen), so baked scratches never show.
+    if (meshSeat) {
+      const src = await loadGLB(sm.file || p.file); src.updateMatrixWorld(true);
+      const yawM = new THREE.Matrix4().makeRotationY(rad(Number(sm.yaw_deg || 0))); let tex = null; const gs = [];
+      src.traverse((o) => { if (!o.isMesh) return; const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); if (!g.attributes.normal) g.computeVertexNormals(); g.applyMatrix4(yawM.clone().multiply(o.matrixWorld)); gs.push(g); if (o.material && o.material.map) tex = o.material.map; });
+      const bb = new THREE.Box3(); for (const g of gs) { g.computeBoundingBox(); bb.union(g.boundingBox); }
+      const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, halfW = (bb.max.x - bb.min.x) / 2;
+      const cut = Number(sm.panel_cut ?? 0.775) * halfW, k = spacing / (2 * Number(sm.panel_center ?? 0.915) * halfW), zOff = Number(sm.z_offset ?? 0);
+      const parts = { body: [[], [], []], L: [[], [], []], R: [[], [], []] };
+      for (const g of gs) { const gp = g.attributes.position, gn = g.attributes.normal, gu = g.attributes.uv;
+        for (let i = 0; i < gp.count; i += 3) { const xc = (gp.getX(i) + gp.getX(i + 1) + gp.getX(i + 2)) / 3 - cx, t = parts[xc > cut ? 'R' : xc < -cut ? 'L' : 'body'];
+          for (let q2 = i; q2 < i + 3; q2++) { t[0].push((gp.getX(q2) - cx) * k, (gp.getY(q2) - bb.min.y) * k, (gp.getZ(q2) - cz) * k + zOff); t[1].push(gn.getX(q2), gn.getY(q2), gn.getZ(q2)); t[2].push(gu ? gu.getX(q2) : 0, gu ? gu.getY(q2) : 0); } } }
+      const fc = new THREE.Color(sm.fabric?.mesh_color || '#2a50b4'), wc = new THREE.Color(sm.wood?.mesh_tint || '#ffffff'); // mesh_color: cloth colour; mesh_tint: multiplies the baked wood colour
+      const v3 = (c) => `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
+      const mm = new THREE.MeshPhysicalMaterial({ map: tex, color: '#ffffff', roughness: 1, metalness: 0, sheen: Number(sm.fabric?.sheen ?? 0.5), sheenRoughness: 0.55, sheenColor: new THREE.Color(sm.fabric?.sheen_color || '#8fa6e8') });
+      mm.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFabP;\nvarying float vBackK;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFabP = position; vBackK = 1.0 - smoothstep(-0.5, -0.15, normal.z);');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFabP;\nvarying float vBackK;\nfloat seatFab = 0.0, seatMet = 0.0;\nfloat fabH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat fabN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(fabH(i), fabH(i + vec2(1.0, 0.0)), f.x), mix(fabH(i + vec2(0.0, 1.0)), fabH(i + vec2(1.0, 1.0)), f.x), f.y); }')
+          .replace('#include <map_fragment>', `#include <map_fragment>
+          { vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
+            seatFab = smoothstep(0.015, 0.06, c.b - max(c.r, c.g));
+            seatMet = (1.0 - seatFab) * (1.0 - smoothstep(0.03, 0.09, mx - mn)) * smoothstep(0.10, 0.22, mx);
+            vec2 q = vec2(vFabP.x + vFabP.z * 0.71, vFabP.y - vFabP.z * 0.71) / ${Number(sm.fabric?.thread_m ?? 0.0032).toFixed(5)};
+            float chk = mod(floor(q.x) + floor(q.y), 2.0);
+            float th = mix(0.5 + 0.5 * sin(q.x * 6.2832), 0.5 + 0.5 * sin(q.y * 6.2832), chk);
+            float fade = clamp(1.0 - max(fwidth(q.x), fwidth(q.y)) * 1.1, 0.0, 1.0);
+            float mel = fabN(q * 0.11) * 0.6 + fabN(q * 0.031) * 0.4;
+            vec3 fab = ${v3(fc)} * (1.0 + fade * (th - 0.55) * ${Number(sm.fabric?.weave ?? 0.55).toFixed(3)} + (mel - 0.5) * ${Number(sm.fabric?.melange ?? 0.3).toFixed(3)});
+            // the rear of the back shell is plain wood: cloth that the bake smeared over its edge is painted out
+            vec3 wd = mix(c, vec3(0.66, 0.40, 0.18), seatFab * vBackK); seatFab *= 1.0 - vBackK;
+            diffuseColor.rgb = mix(wd * mix(${v3(wc)}, vec3(1.0), seatMet), fab, seatFab); }`)
+          .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n roughnessFactor = mix(mix(${Number(sm.wood?.roughness ?? 0.6).toFixed(3)}, 0.45, seatMet), 0.97, seatFab);`)
+          .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = seatMet * 0.55;')
+          .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_SHEEN\n material.sheenColor *= seatFab;\n#endif');
+      };
+      const endsR = runEnds.filter((e) => e.sgn > 0).map((e) => e.it);
+      for (const [key, list] of [['body', instances], ['L', instances], ['R', endsR]]) { const t = parts[key]; if (!t[0].length || !list.length) continue;
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(t[0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(t[1], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(t[2], 2));
+        const im = new THREE.InstancedMesh(g, mm, list.length); im.castShadow = true; im.receiveShadow = true;
+        list.forEach((it, j) => { v.set(it.x, it.y, it.z); q.setFromAxisAngle(_up, it.yaw); const s1 = it.s || 1; m4.compose(v, q, vsI.set(s1, s1, s1)); im.setMatrixAt(j, m4); });
+        im.instanceMatrix.needsUpdate = true; im.computeBoundingBox(); im.computeBoundingSphere(); seatGroup.add(im); }
+    }
+    for (const [geos, mat] of (meshSeat ? [] : [[wood, woodMat], [fabric, fabMat], [metal, metMat]])) {
       const im = new THREE.InstancedMesh(mergeGeos(geos), mat, instances.length); im.castShadow = true; im.receiveShadow = true;
       instances.forEach((it, j) => { v.set(it.x, it.y, it.z); q.setFromAxisAngle(_up, it.yaw); m4.compose(v, q, vsI.copy(vs).multiplyScalar(it.s || 1)); im.setMatrixAt(j, m4); });
       im.instanceMatrix.needsUpdate = true; im.computeBoundingBox(); im.computeBoundingSphere(); seatGroup.add(im);

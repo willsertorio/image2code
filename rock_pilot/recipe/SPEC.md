@@ -205,3 +205,10 @@ The page always opens in the Photo view: camera position, target and fov exactly
 - `sky.cloud_motion {speed, amount, wisps, wisp_color, still_deg}`: the painted clouds of an `hdri` sky drift and thin wisps cross in front; the patch round the sun stays still.
 - `grass_tint.material {texture, tile_m, mix, normal_scale}`: a PBR grass set over every up-facing part of rock pieces (`cover_from`/`cover_to` set the slope range); `grass_tint.rock_material {...}`: a PBR rock set projected from three sides onto the rest.
 - `pieces[].span {from:[x,z], to:[x,z], lift, from_lift, to_lift, overlap, deck}`: the piece (a bridge) is laid between two spots on other pieces — turned along the line, tilted to the height difference, stretched to reach both.
+
+## Generated-mesh seats (`seat_model.type: "mesh"`)
+
+`arc_array.seat_model.type: "mesh"` instances the piece's own GLB (made from a clean reference picture of the chair, then image-to-3D) instead of the parametric seat.
+- The mesh is cut at `panel_cut` (fraction of half width, default 0.775) into body / left panel / right panel; every seat carries body + left panel, only the seat at the open end of a run adds the right panel, so neighbours share one side panel. `panel_center` (default 0.915) scales the mesh so panel centres are exactly one `spacing` apart.
+- The baked texture colours wood and steel and acts as a mask: where it is blue the shader draws the cloth (`fabric.mesh_color`, `thread_m`, `weave`, `melange`, `sheen`); `wood.mesh_tint` multiplies the baked wood. The rear of the back shell is always wood.
+- `tablets: true`, `row_scale`, `yaw_deg`, `z_offset` work as before. Standalone chair pages: `chair_lab/build_glb.py`.
