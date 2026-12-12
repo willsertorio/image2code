@@ -11,7 +11,7 @@
  },
  "sun": {
   "azimuth_deg": 23,
-  "elevation_deg": 20,
+  "elevation_deg": 18,
   "color": "#ffd09a",
   "shadow_focus": {
    "center": [
@@ -21,9 +21,9 @@
    ],
    "radius": 30
   },
-  "shadow_softness": 6
+  "shadow_softness": 3.5
  },
- "exposure": 1.1,
+ "exposure": 1.2,
  "rock_tint": "#ffffff",
  "sky": {
   "mode": "hdri",
@@ -167,9 +167,9 @@
    "yaw_deg": 0,
    "lod": "near",
    "tint": [
-    1.3,
-    1.6,
-    1.5
+    1.9,
+    2.1,
+    1.7
    ]
   },
   {
@@ -184,9 +184,9 @@
    "yaw_deg": 28,
    "lod": "near",
    "tint": [
-    1.15,
-    1.35,
-    1.65
+    1.45,
+    1.6,
+    1.9
    ],
    "size_m": [
     4.8,
@@ -200,23 +200,23 @@
    "kind": "building",
    "pos": [
     -6.48,
-    11.1,
+    10.65,
     -36.25
    ],
    "yaw_deg": 107.5,
-   "pitch_deg": -15.6,
+   "pitch_deg": -22,
    "lod": "near",
    "tint": [
-    1.3,
-    1.4,
-    1.3
+    1.6,
+    1.6,
+    1.4
    ],
    "size_m": [
     3.8,
-    2.0,
+    1.3,
     7.4
    ],
-   "roll_deg": 20
+   "roll_deg": 8
   },
   {
    "name": "front_island",
@@ -233,7 +233,12 @@
     7.35,
     2.9
    ],
-   "lod": "near"
+   "lod": "near",
+   "tint": [
+    1.4,
+    1.5,
+    1.5
+   ]
   },
   {
    "name": "back_island",
@@ -252,27 +257,10 @@
    ],
    "lod": "near",
    "tint": [
-    1.6,
-    1.5,
-    1.45
+    2.6,
+    2.4,
+    2.3
    ]
-  },
-  {
-   "name": "mid_r1",
-   "file": "meshes/floating_mesa.glb",
-   "kind": "rock",
-   "pos": [
-    135,
-    8,
-    -115
-   ],
-   "yaw_deg": 35,
-   "scale": [
-    26,
-    17,
-    24
-   ],
-   "lod": "near"
   },
   {
    "name": "mid_r2",
@@ -470,23 +458,6 @@
    "lod": "near"
   },
   {
-   "name": "far_1",
-   "file": "meshes/floating_mesa.glb",
-   "kind": "rock",
-   "pos": [
-    230,
-    14,
-    -180
-   ],
-   "yaw_deg": 45,
-   "scale": [
-    55,
-    36,
-    48
-   ],
-   "lod": "far"
-  },
-  {
    "name": "far_2",
    "file": "meshes/floating_crag.glb",
    "kind": "rock",
@@ -623,23 +594,6 @@
    "lod": "far"
   },
   {
-   "name": "far_10",
-   "file": "meshes/floating_crag.glb",
-   "kind": "rock",
-   "pos": [
-    210,
-    -8,
-    -240
-   ],
-   "yaw_deg": 70,
-   "scale": [
-    40,
-    46,
-    38
-   ],
-   "lod": "far"
-  },
-  {
    "name": "far_11",
    "file": "meshes/floating_crag.glb",
    "kind": "rock",
@@ -663,26 +617,27 @@
   "azimuth_deg": 21.4,
   "elevation_deg": -11.95,
   "size_deg": 44,
-  "strength": 0.95,
-  "rays": 14,
-  "ray_width": 2.2,
-  "ray_strength": 1.0,
-  "ray_blur": 7,
-  "core": 0.8
+  "strength": 1.25,
+  "rays": 18,
+  "ray_width": 1.0,
+  "ray_strength": 1.3,
+  "ray_blur": 4,
+  "core": 1.5,
+  "color": "#fff2c4"
  },
  "waterfalls": [
   {
    "top": [
-    7.3,
+    7.05,
     -40.0
    ],
    "dir_deg": 180,
-   "width": 3.5,
+   "width": 4.0,
    "drop": 12,
    "fade": 0.25,
    "out_m": 0.9,
    "spread": 0.0,
-   "opacity": 0.85,
+   "opacity": 1.0,
    "foam": "#e8dfd6",
    "stream": [
     [
@@ -702,21 +657,23 @@
      -41.0
     ]
    ],
-   "stream_width": 5.6,
-   "stream_color": "#8a93a0",
-   "mist": 10,
+   "stream_width": 4.6,
+   "stream_color": "#b4acac",
+   "mist": 0,
    "mist_opacity": 0.15,
    "color": "#b9b4b8",
-   "stream_opacity": 0.75
+   "stream_opacity": 0.8
   }
  ],
  "grass_tint": {
-  "color": "#a2b00a",
-  "strength": 1.55,
+  "color": "#8fb000",
+  "strength": 1.5,
   "rock": "#ffffff",
   "rock_desaturate": 0.85,
-  "rock_gain": 1.35,
-  "env": 0.15
+  "rock_gain": 1.5,
+  "env": 0.05,
+  "bump": 0.5,
+  "flatten": 0.6
  },
  "lighting": {
   "ambient": 0.7
@@ -764,9 +721,9 @@
  },
  "rim_light": {
   "azimuth_deg": 80,
-  "elevation_deg": 6,
+  "elevation_deg": 0.5,
   "color": "#ffb066",
-  "intensity": 2.3
+  "intensity": 1.7
  },
  "mist": [
   {
@@ -783,7 +740,7 @@
    "count": 14,
    "puff_m": 7,
    "color": "#e6d6cc",
-   "opacity": 0.09
+   "opacity": 0.07
   },
   {
    "pos": [
@@ -804,7 +761,7 @@
  ],
  "grade": {
   "match_photo": true,
-  "strength": 0.6,
-  "vignette": 0.35
+  "strength": 0.4,
+  "vignette": 0.2
  }
 }

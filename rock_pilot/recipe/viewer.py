@@ -3302,13 +3302,16 @@ function styleRock(mat) {
     // grass_tint: {color, strength, rock}: the green parts of a rock piece's own texture take this tint (lush lit grass); `rock` tints the rest
     if (L.grass_tint) { mat.roughness = 1; mat.envMapIntensity = Number(L.grass_tint.env ?? 0.2); const gt = L.grass_tint, gc = new THREE.Color(gt.color || '#9fd23c'), rc = new THREE.Color(gt.rock || '#ffffff'), gs = Number(gt.strength ?? 1).toFixed(3);
       mat.customProgramCacheKey = () => 'grass-tint-v1';
-      mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      if (mat.normalScale) mat.normalScale.multiplyScalar(Number(gt.bump ?? 1));
+      mat.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW;').replace('#include <project_vertex>', '#include <project_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW;\nfloat gH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat gN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gH(i), gH(i + vec2(1, 0)), f.x), mix(gH(i + vec2(0, 1)), gH(i + vec2(1, 1)), f.x), f.y); }').replace('#include <map_fragment>', `#include <map_fragment>
         #ifdef USE_MAP
         { vec3 tx = sampledDiffuseColor.rgb; float gm = smoothstep(0.0, 0.035, tx.g - max(tx.r * 0.9, tx.b * 1.15));
           float upK = dot(normalize(vNormal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
           gm = max(gm, smoothstep(0.45, 0.8, upK) * smoothstep(-0.10, -0.03, tx.g - tx.r));
           float lum = dot(tx, vec3(0.3, 0.6, 0.1));
-          vec3 grass = vec3(${gc.r.toFixed(4)}, ${gc.g.toFixed(4)}, ${gc.b.toFixed(4)}) * (0.3 + 1.7 * lum) * ${gs};
+          float blades = 0.55 * gN(vGW.xz * vec2(9.0, 23.0)) + 0.3 * gN(vGW.xz * 3.1) + 0.35 * gN(vGW.zx * vec2(31.0, 12.0));
+          vec3 grass = vec3(${gc.r.toFixed(4)}, ${gc.g.toFixed(4)}, ${gc.b.toFixed(4)}) * mix(0.3 + 1.7 * lum, 0.75, ${Number(gt.flatten ?? 0).toFixed(3)}) * (0.62 + 0.62 * blades) * ${gs};
           vec3 rk = diffuseColor.rgb * vec3(${rc.r.toFixed(4)}, ${rc.g.toFixed(4)}, ${rc.b.toFixed(4)}); rk = mix(rk, vec3(dot(rk, vec3(0.3, 0.6, 0.1))) * vec3(1.12, 1.0, 0.84), ${Number(gt.rock_desaturate ?? 0).toFixed(3)}) * ${Number(gt.rock_gain ?? 1).toFixed(3)};
           diffuseColor.rgb = mix(rk, grass, gm); }
         #endif`); }; }
@@ -7193,7 +7196,7 @@ if (Array.isArray(L.floor_shades)) {
           float s = n(vec2(u * uStreaks, v * 1.4 - t)) * 0.55 + n(vec2(u * uStreaks * 2.7, v * 5.0 - t * 1.6)) * 0.3 + n(vec2(u * uStreaks * 6.0, v * 14.0 - t * 2.4)) * 0.15;
           float edge = smoothstep(0.0, 0.14, u) * smoothstep(1.0, 0.86, u);
           float topK = uFade >= 1.0 ? 0.0 : 1.0 - smoothstep(0.0, 0.3, v);
-          float a = edge * mix(mix(0.12, 1.0, smoothstep(0.32, 0.62, s)), 1.0, topK * 0.25) * (1.0 - 0.45 * smoothstep(0.1, 0.6, v)) * (uFade >= 1.0 ? 1.0 : 1.0 - smoothstep(uFade, 1.0, v)) * uOpacity;
+          float a = edge * mix(mix(0.15, 1.0, smoothstep(0.3, 0.6, s)), 1.0, topK * 0.6) * (1.0 - 0.3 * smoothstep(0.15, 0.7, v)) * (uFade >= 1.0 ? 1.0 : 1.0 - smoothstep(uFade, 1.0, v)) * uOpacity;
           vec3 c = mix(uColA, uColB, s * s);
           gl_FragColor = vec4(c, a);
           #include <tonemapping_fragment>
