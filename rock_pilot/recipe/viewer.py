@@ -828,7 +828,7 @@ function applyPhotoViewOffset(isPhoto) {
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.maxDistance = HAS_EXPLICIT_CAM ? Math.max(1200, explicitCamDist * 4) : 1200;
-controls.addEventListener('start', () => { isExplicitPhotoView = false; });
+controls.addEventListener('start', () => { isExplicitPhotoView = false; camera.up.set(0, 1, 0); });
 
 const fogSrgb = new THREE.Vector3();
 { const c = horizonColor.clone().convertLinearToSRGB(); fogSrgb.set(c.r, c.g, c.b); }
@@ -4481,7 +4481,7 @@ async function addArcArrayPiece(p, fileToUse) {
   const aisles = Array.isArray(aa.aisles) ? aa.aisles : [];
   const faceOut = aa.face === 'out', yawOff = rad(Number(p.yaw_deg) || 0);
   const groundFn = (x, z) => (ROOM ? floorY(x, z) : (HAS_TERRAIN ? terrainY(x, z) : 0));
-  const baseGroundY = groundFn(cx, cz);
+  const baseGroundY = groundFn(cx, cz) + Number(aa.base_y || 0);
 
   const instances = [];
   const holder = new THREE.Group();
@@ -4636,21 +4636,25 @@ async function addArcArrayPiece(p, fileToUse) {
     const T = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z), RX = (deg) => new THREE.Matrix4().makeRotationX(rad(deg));
     const box = (w, h, d, x, y, z, rx = 0) => { const g = new THREE.BoxGeometry(w, h, d); g.applyMatrix4(M(T(x, y, z), RX(rx))); return g; };
     const wTile = Number(sm.wood?.tile_m ?? 0.5), fTile = Number(sm.fabric?.tile_m ?? 0.16);
-    const backTilt = -10, panTilt = folded ? -14 : -84, panBase = folded ? T(0, 0.27, 0.03) : T(0, 0.43, 0.30);
+    const RY = (deg) => new THREE.Matrix4().makeRotationY(rad(deg));
+    const backTilt = -9, panTilt = folded ? -12 : -84, panBase = folded ? T(0, 0.26, 0.05) : T(0, 0.43, 0.30);
     const wood = [], fabric = [], metal = [];
-    const backM = M(T(0, 0.40, -0.17), RX(backTilt));
-    wood.push(slab(0.50, 0.50, 0.016, 0.05, 0.10, 0.03, wTile).applyMatrix4(backM));
-    fabric.push(slab(0.455, 0.44, 0.05, 0.05, 0.085, 0.03, fTile).applyMatrix4(M(backM.clone(), T(0, 0.03, 0.032))));
-    wood.push(slab(0.46, 0.43, 0.014, -0.014, 0.05, 0.05, wTile).applyMatrix4(M(panBase.clone(), RX(panTilt))));
-    fabric.push(slab(0.44, 0.40, 0.065, -0.014, 0.05, 0.05, fTile).applyMatrix4(M(panBase.clone(), RX(panTilt), T(0, 0.015, -0.04))));
-    for (const sx of [-1, 1]) {
+    // backrest: thin wood shell wrapped round a deep upholstered pad that covers nearly the whole face
+    const backM = M(T(0, 0.38, -0.17), RX(backTilt));
+    wood.push(slab(0.50, 0.58, 0.014, 0.06, 0.13, 0.03, wTile).applyMatrix4(backM));
+    fabric.push(slab(0.475, 0.555, 0.075, 0.06, 0.12, 0.03, fTile).applyMatrix4(M(backM.clone(), T(0, 0.012, 0.042))));
+    // seat pan: upholstered on both faces (the tipped-up underside reads as fabric, as in the photo)
+    fabric.push(slab(0.455, 0.42, 0.085, -0.012, 0.06, 0.06, fTile).applyMatrix4(M(panBase.clone(), RX(panTilt))));
+    for (const sx of (sm.loose ? [] : [-1, 1])) {
       const x = sx * 0.262;
-      wood.push(box(0.05, 0.028, 0.33, x, 0.635, -0.02));
-      metal.push(box(0.028, 0.62, 0.075, x, 0.31, -0.10, -4));
-      metal.push(box(0.028, 0.035, 0.30, x, 0.605, -0.03));
-      metal.push(box(0.05, 0.014, 0.28, x, 0.007, -0.08));
-      const piv = new THREE.CylinderGeometry(0.032, 0.032, 0.02, 14); piv.applyMatrix4(M(T(sx * 0.243, 0.31, 0.0), new THREE.Matrix4().makeRotationZ(Math.PI / 2))); metal.push(piv);
+      // wooden side panel (paddle) between seats with the armrest on top
+      wood.push(slab(0.36, 0.40, 0.026, 0, 0.05, 0.16, wTile).applyMatrix4(M(T(x, 0.25, -0.02), RX(-6), RY(90))));
+      wood.push(box(0.052, 0.026, 0.34, x, 0.655, -0.02, -3));
+      metal.push(box(0.03, 0.30, 0.07, x, 0.15, -0.08, -3));
+      metal.push(box(0.05, 0.012, 0.26, x, 0.006, -0.08));
+      const piv = new THREE.CylinderGeometry(0.026, 0.026, 0.034, 14); piv.applyMatrix4(M(T(x, 0.36, 0.03), new THREE.Matrix4().makeRotationZ(Math.PI / 2))); metal.push(piv);
     }
+    if (sm.loose) for (const sx of [-1, 1]) for (const sz of [-1, 1]) metal.push(box(0.022, 0.44, 0.022, sx * 0.21, 0.22, sz * 0.17 + 0.05));
     const texSet = async (cfg, nScale) => {
       const mp = cfg && cfg.texture ? await loadSurfacePbrMaps(cfg) : null, out = {};
       if (mp) for (const k of ['map', 'normalMap', 'roughnessMap']) if (mp[k]) { out[k] = mp[k].clone(); out[k].needsUpdate = true; }
@@ -5746,6 +5750,8 @@ function setView(name) {
     controls.maxDistance = Math.max(controls.maxDistance, dCam * 4, 100);
   }
   applyPhotoViewOffset(isPhotoView);
+  // camera.roll_deg: the photo camera was not held level; roll applies to the photo view only
+  { const rl = isExplicitPhotoView ? rad(Number(L.camera.roll_deg) || 0) : 0; camera.up.set(0, 1, 0); if (rl) camera.up.applyAxisAngle(tgt.clone().sub(pos).normalize(), rl); }
   camera.position.copy(pos); controls.target.copy(tgt);
   if (isExplicitPhotoView) {
     const prevDamp = controls.enableDamping;
@@ -7050,6 +7056,17 @@ if (L.downlights && Array.isArray(L.downlights.rings)) {
     for (let i = 0; i < n; i++) { const a = n > 1 ? a0 + (a1 - a0) * i / (n - 1) : (a0 + a1) / 2;
       e.set(0, -a - Math.PI / 2, 0); m4.compose(new THREE.Vector3(c[0] + R * Math.cos(a), Number(dl.y) - H / 2 - 0.02, c[1] + R * Math.sin(a)), new THREE.Quaternion().setFromEuler(e), new THREE.Vector3(1, 1, 1)); wim.setMatrixAt(i, m4); }
     wim.instanceMatrix.needsUpdate = true; wim.frustumCulled = false; wim.renderOrder = 3; scene.add(wim);
+  }
+}
+// rails: [{center:[x,z], radius, a0_deg, a1_deg, y, tube_m, color, post_every_deg, post_h}] curved handrail with posts
+if (Array.isArray(L.rails)) {
+  for (const rl of L.rails) {
+    const c = rl.center || [0, 0], R = Number(rl.radius), a0 = rad(rl.a0_deg ?? 0), a1 = rad(rl.a1_deg ?? 180), tube = Number(rl.tube_m ?? 0.02), y = Number(rl.y ?? 1);
+    const mat = new THREE.MeshStandardMaterial({ color: rl.color || '#b9bcc0', roughness: 0.35, metalness: 0.85 });
+    const g = new THREE.TorusGeometry(R, tube, 8, 120, a1 - a0); g.rotateX(Math.PI / 2); g.rotateY(-a0);
+    const m = new THREE.Mesh(g, mat); m.position.set(c[0], y, c[1]); m.castShadow = true; scene.add(m);
+    const step = rad(rl.post_every_deg ?? 6), ph = Number(rl.post_h ?? 0.9);
+    for (let a = a0; a <= a1 + 1e-6; a += step) { const pm = new THREE.Mesh(new THREE.CylinderGeometry(tube * 0.8, tube * 0.8, ph, 8), mat); pm.position.set(c[0] + R * Math.cos(a), y - ph / 2, c[1] + R * Math.sin(a)); scene.add(pm); }
   }
 }
 // floor_shades: [{pos:[x,z], size:[w,d], strength, soft}] soft dark patch on the floor (occlusion under a table)
