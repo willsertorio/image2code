@@ -4538,7 +4538,7 @@ async function addArcArrayPiece(p, fileToUse) {
     if (rowRise > 0 && i >= 1) {
       const rIn = Math.max(0.01, r - rowSpacing * 0.5);
       let rOut = Math.max(rIn + 0.01, r + rowSpacing * 0.5);
-      if (i === rows - 1) {
+      if (i === rows - 1 && !aa.back_tier) {
         if (explicitOuterR != null && explicitOuterR > rOut) {
           rOut = (backArcR != null && Math.abs(explicitOuterR - backArcR) < 0.02) ? (backArcR + 0.02) : explicitOuterR;
         } else if (explicitOuterR == null && backArcR != null && backArcR > rOut) {
@@ -4567,6 +4567,12 @@ async function addArcArrayPiece(p, fileToUse) {
     }
   }
 
+  // back_tier: {rise}: the walkway behind the last row is one more step up, out to the wall
+  if (aa.back_tier && rowRise > 0) {
+    const rIn = r0 + (rows - 1) * rowSpacing + rowSpacing * 0.5, rOut = (explicitOuterR ?? backArcR ?? (rIn + 1.5)) + 0.02;
+    const bMesh = new THREE.Mesh(buildArcStepGeometry(cx, cz, rIn, rOut, a0, a1, baseGroundY + (rows - 1) * rowRise + Number(aa.back_tier.rise ?? 0.2), groundFn, stepTileM), stepMat);
+    bMesh.receiveShadow = true; bMesh.castShadow = true; holder.add(bMesh);
+  }
   // aisle_stairs: {carpet_color, nosing_color}: carpeted aisle with one extra step between rows and metal nosing strips on every step edge
   if (aa.aisle_stairs && rowRise > 0 && aisles.length) {
     const st = aa.aisle_stairs, cTile = Number(st.material?.tile_m ?? 0.6);
@@ -4642,7 +4648,7 @@ async function addArcArrayPiece(p, fileToUse) {
     // backrest: thin wood shell wrapped round a deep upholstered pad that covers nearly the whole face
     const backM = M(T(0, 0.38, -0.17), RX(backTilt));
     wood.push(slab(0.50, 0.58, 0.014, 0.06, 0.13, 0.03, wTile).applyMatrix4(backM));
-    fabric.push(slab(0.475, 0.555, 0.075, 0.06, 0.12, 0.03, fTile).applyMatrix4(M(backM.clone(), T(0, 0.012, 0.042))));
+    fabric.push(slab(0.47, 0.525, 0.07, 0.06, 0.12, 0.03, fTile).applyMatrix4(M(backM.clone(), T(0, 0.012, 0.04))));
     // seat pan: upholstered on both faces (the tipped-up underside reads as fabric, as in the photo)
     fabric.push(slab(0.455, 0.42, 0.085, -0.012, 0.06, 0.06, fTile).applyMatrix4(M(panBase.clone(), RX(panTilt))));
     for (const sx of (sm.loose ? [] : [-1, 1])) {
