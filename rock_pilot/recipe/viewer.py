@@ -1088,11 +1088,14 @@ function pushOutOfColliders(v, margin = 0.2) {
   // curved seat rows: keep the camera out of each ring of seats (aisles stay open)
   for (const g of camSeatRings) {
     if (v.y > g.y + g.h + margin) continue;
-    const dx = v.x - g.cx, dz = v.z - g.cz, rr = Math.hypot(dx, dz), half = g.half + margin;
+    if (g.keep && Math.hypot(v.x - g.keep.center[0], v.z - g.keep.center[1]) > Number(g.keep.radius) + 0.3) continue;
+    let wx = 0, wz = 0;
+    if (g.warp) for (let it = 0; it < 4; it++) { const s = g.warp.s(Math.atan2(v.z - wz - g.cz, v.x - wx - g.cx)); wx = s * g.warp.ox; wz = s * g.warp.oz; }
+    const dx = v.x - wx - g.cx, dz = v.z - wz - g.cz, rr = Math.hypot(dx, dz), half = g.half + margin;
     if (rr < 1e-4 || Math.abs(rr - g.r) >= half) continue;
     const ang = Math.atan2(dz, dx); if (ang < g.a0 - 0.02 || ang > g.a1 + 0.02) continue;
     if (g.aisles.some((ai) => Math.abs(ang - ai.a) * g.r < ai.w * 0.5 - margin)) continue;
-    const nr = rr >= g.r ? g.r + half : g.r - half; v.x = g.cx + dx / rr * nr; v.z = g.cz + dz / rr * nr;
+    const nr = rr >= g.r ? g.r + half : g.r - half; v.x = g.cx + wx + dx / rr * nr; v.z = g.cz + wz + dz / rr * nr;
   }
   return v;
 }
@@ -4482,6 +4485,13 @@ async function addArcArrayPiece(p, fileToUse) {
   const faceOut = aa.face === 'out', yawOff = rad(Number(p.yaw_deg) || 0);
   const groundFn = (x, z) => (ROOM ? floorY(x, z) : (HAS_TERRAIN ? terrainY(x, z) : 0));
   const baseGroundY = groundFn(cx, cz) + Number(aa.base_y || 0);
+  // warp: {offset:[dx,dz], a_full_deg, a_none_deg}: rows are not one circle; round the arc the row centre slides by `offset`
+  // (full shift up to a_full_deg, none from a_none_deg on), so one side of the hall curves about a different point than the other.
+  const wp = aa.warp || null, wA = wp ? rad(Number(wp.a_full_deg ?? 0)) : 0, wB = wp ? rad(Number(wp.a_none_deg ?? 90)) : 0;
+  const warpS = (a) => { if (!wp) return 0; const t = Math.min(1, Math.max(0, (a - wA) / (wB - wA))); return 1 - t * t * (3 - 2 * t); };
+  const warpGeo = (g) => { if (!wp) return g; const q = g.attributes.position;
+    for (let k = 0; k < q.count; k++) { const s = warpS(Math.atan2(q.getZ(k) - cz, q.getX(k) - cx)); q.setX(k, q.getX(k) + s * wp.offset[0]); q.setZ(k, q.getZ(k) + s * wp.offset[1]); }
+    q.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox(); return g; };
 
   const instances = [];
   const holder = new THREE.Group();
@@ -4535,7 +4545,7 @@ async function addArcArrayPiece(p, fileToUse) {
     const r = r0 + i * rowSpacing;
     if (r <= 0) continue;
     const yTop = baseGroundY + i * rowRise;
-    if (rowRise > 0 && i >= 1) {
+    if (rowRise > 0 && (i >= 1 || Number(aa.base_y) > 0)) {
       const rIn = Math.max(0.01, r - rowSpacing * 0.5);
       let rOut = Math.max(rIn + 0.01, r + rowSpacing * 0.5);
       if (i === rows - 1 && !aa.back_tier) {
@@ -4545,7 +4555,7 @@ async function addArcArrayPiece(p, fileToUse) {
           rOut = backArcR + 0.02;
         }
       }
-      const sMesh = new THREE.Mesh(buildArcStepGeometry(cx, cz, rIn, rOut, a0, a1, yTop, groundFn, stepTileM), stepMat);
+      const sMesh = new THREE.Mesh(warpGeo(buildArcStepGeometry(cx, cz, rIn, rOut, a0, a1, yTop, groundFn, stepTileM)), stepMat);
       sMesh.receiveShadow = true; sMesh.castShadow = true;
       holder.add(sMesh);
     }
@@ -4559,18 +4569,24 @@ async function addArcArrayPiece(p, fileToUse) {
         if (da > Math.PI) da = Math.abs(da - Math.PI * 2);
         if (da * r < w * 0.5) { skip = true; break; }
       }
+      // inner_a0_deg: rows other than the last start later round the arc (the camera-side block has only its back row)
+      if (aa.inner_a0_deg != null && i < rows - 1 && a < rad(Number(aa.inner_a0_deg))) skip = true;
+      // clear: [{pos:[x,z], radius}] leaves out seats near a spot (where the photographer stood)
+      const ca = Math.cos(a), sa = Math.sin(a), ws = warpS(a), px = cx + r * ca + (wp ? ws * wp.offset[0] : 0), pz = cz + r * sa + (wp ? ws * wp.offset[1] : 0);
+      // keep_inside: {center:[x,z], radius}: rows are cut where they would run into the wall
+      if (!skip && aa.keep_inside && Math.hypot(px - aa.keep_inside.center[0], pz - aa.keep_inside.center[1]) > Number(aa.keep_inside.radius)) skip = true;
+      if (!skip && Array.isArray(aa.clear)) for (const cl of aa.clear) if (Math.hypot(px - cl.pos[0], pz - cl.pos[1]) < Number(cl.radius || 1)) { skip = true; break; }
       if (skip) continue;
-      const ca = Math.cos(a), sa = Math.sin(a);
       const fx = faceOut ? ca : -ca, fz = faceOut ? sa : -sa;
-      instances.push({ x: cx + r * ca, y: yTop, z: cz + r * sa, yaw: Math.atan2(fx, fz) + yawOff });
-      if (k === 0) camSeatRings.push({ cx, cz, r, y: yTop, h: 1.0, half: 0.26, a0: Math.min(a0, a1), a1: Math.max(a0, a1), aisles: aisles.map((ai) => ({ a: rad(Number(ai.angle) || 0), w: Number(ai.width) || 0 })) });
+      instances.push({ x: px, y: yTop, z: pz, yaw: Math.atan2(fx, fz) + yawOff });
+      if (k === 0) camSeatRings.push({ warp: wp ? { ox: wp.offset[0], oz: wp.offset[1], s: warpS } : null, keep: aa.keep_inside || null, cx, cz, r, y: yTop, h: 1.0, half: 0.26, a0: Math.min(a0, a1), a1: Math.max(a0, a1), aisles: aisles.map((ai) => ({ a: rad(Number(ai.angle) || 0), w: Number(ai.width) || 0 })) });
     }
   }
 
   // back_tier: {rise}: the walkway behind the last row is one more step up, out to the wall
   if (aa.back_tier && rowRise > 0) {
     const rIn = r0 + (rows - 1) * rowSpacing + rowSpacing * 0.5, rOut = (explicitOuterR ?? backArcR ?? (rIn + 1.5)) + 0.02;
-    const bMesh = new THREE.Mesh(buildArcStepGeometry(cx, cz, rIn, rOut, a0, a1, baseGroundY + (rows - 1) * rowRise + Number(aa.back_tier.rise ?? 0.2), groundFn, stepTileM), stepMat);
+    const bMesh = new THREE.Mesh(warpGeo(buildArcStepGeometry(cx, cz, rIn, rOut, a0, a1, baseGroundY + (rows - 1) * rowRise + Number(aa.back_tier.rise ?? 0.2), groundFn, stepTileM)), stepMat);
     bMesh.receiveShadow = true; bMesh.castShadow = true; holder.add(bMesh);
   }
   // aisle_stairs: {carpet_color, nosing_color}: carpeted aisle with one extra step between rows and metal nosing strips on every step edge
@@ -4583,7 +4599,7 @@ async function addArcArrayPiece(p, fileToUse) {
     const addStairBox = (mat, w, h, dpt, rc, y, ang) => { const g = new THREE.BoxGeometry(w, h, dpt), uv = g.attributes.uv;
       for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * w / cTile, uv.getY(k) * Math.max(dpt, h) / cTile);
       const m = new THREE.Mesh(g, mat);
-      m.position.set(cx + rc * Math.cos(ang), y, cz + rc * Math.sin(ang)); m.rotation.y = Math.PI / 2 - ang; m.castShadow = true; m.receiveShadow = true; holder.add(m); };
+      m.position.set(cx + rc * Math.cos(ang) + (wp ? warpS(ang) * wp.offset[0] : 0), y, cz + rc * Math.sin(ang) + (wp ? warpS(ang) * wp.offset[1] : 0)); m.rotation.y = Math.PI / 2 - ang; m.castShadow = true; m.receiveShadow = true; holder.add(m); };
     for (const ai of aisles) {
       const ang = rad(Number(ai.angle) || 0), w = Number(ai.width) || 1;
       for (let i = 1; i < rows; i++) {
@@ -4647,8 +4663,8 @@ async function addArcArrayPiece(p, fileToUse) {
     const wood = [], fabric = [], metal = [];
     // backrest: thin wood shell wrapped round a deep upholstered pad that covers nearly the whole face
     const backM = M(T(0, 0.38, -0.17), RX(backTilt));
-    wood.push(slab(0.50, 0.58, 0.014, 0.06, 0.13, 0.03, wTile).applyMatrix4(backM));
-    fabric.push(slab(0.47, 0.525, 0.07, 0.06, 0.12, 0.03, fTile).applyMatrix4(M(backM.clone(), T(0, 0.012, 0.04))));
+    wood.push(slab(0.50, 0.58, 0.014, 0.075, 0.14, 0.03, wTile).applyMatrix4(backM));
+    fabric.push(slab(0.484, 0.535, 0.07, 0.075, 0.13, 0.03, fTile).applyMatrix4(M(backM.clone(), T(0, 0.012, 0.04))));
     // seat pan: upholstered on both faces (the tipped-up underside reads as fabric, as in the photo)
     fabric.push(slab(0.455, 0.42, 0.085, -0.012, 0.06, 0.06, fTile).applyMatrix4(M(panBase.clone(), RX(panTilt))));
     for (const sx of (sm.loose ? [] : [-1, 1])) {
