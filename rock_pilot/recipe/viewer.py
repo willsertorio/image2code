@@ -1076,7 +1076,7 @@ function floorY(x, z) {
   return (z - z0) * zDir * (ROOM.floor_rise_per_m || 0);
 }
 // Solid furniture the camera may not enter: [{x0,x1,z0,z1,h}] filled from scene.colliders and scene.shelving
-const camColliders = [];
+const camColliders = [], camSeatRings = [];
 function pushOutOfColliders(v, margin = 0.2) {
   for (const c of camColliders) {
     if (v.y > c.h + margin) continue;
@@ -1084,6 +1084,15 @@ function pushOutOfColliders(v, margin = 0.2) {
     if (v.x <= x0 || v.x >= x1 || v.z <= z0 || v.z >= z1) continue;
     const dl = v.x - x0, dr = x1 - v.x, db = v.z - z0, df = z1 - v.z, m = Math.min(dl, dr, db, df);
     if (m === dl) v.x = x0; else if (m === dr) v.x = x1; else if (m === db) v.z = z0; else v.z = z1;
+  }
+  // curved seat rows: keep the camera out of each ring of seats (aisles stay open)
+  for (const g of camSeatRings) {
+    if (v.y > g.y + g.h + margin) continue;
+    const dx = v.x - g.cx, dz = v.z - g.cz, rr = Math.hypot(dx, dz), half = g.half + margin;
+    if (rr < 1e-4 || Math.abs(rr - g.r) >= half) continue;
+    const ang = Math.atan2(dz, dx); if (ang < g.a0 - 0.02 || ang > g.a1 + 0.02) continue;
+    if (g.aisles.some((ai) => Math.abs(ang - ai.a) * g.r < ai.w * 0.5 - margin)) continue;
+    const nr = rr >= g.r ? g.r + half : g.r - half; v.x = g.cx + dx / rr * nr; v.z = g.cz + dz / rr * nr;
   }
   return v;
 }
@@ -1394,6 +1403,8 @@ if (ROOM) {
   }
   roomWallMatRef = wallMat;
   roomCeilMatRef = ceilMat;
+  // room.ceiling_glow: bounce light a bright ceiling gives back (emissive share of its own colour)
+  if (ROOM.ceiling_glow && ceilMat) { ceilMat.emissive = new THREE.Color(ROOM.ceiling || '#ffffff'); ceilMat.emissiveIntensity = Number(ROOM.ceiling_glow); }
 
   if (backArc) {
     // D-shaped footprint boundary: semicircle (a = 0..PI) + straight front closure at z = zFront
@@ -4552,6 +4563,7 @@ async function addArcArrayPiece(p, fileToUse) {
       const ca = Math.cos(a), sa = Math.sin(a);
       const fx = faceOut ? ca : -ca, fz = faceOut ? sa : -sa;
       instances.push({ x: cx + r * ca, y: yTop, z: cz + r * sa, yaw: Math.atan2(fx, fz) + yawOff });
+      if (k === 0) camSeatRings.push({ cx, cz, r, y: yTop, h: 1.0, half: 0.26, a0: Math.min(a0, a1), a1: Math.max(a0, a1), aisles: aisles.map((ai) => ({ a: rad(Number(ai.angle) || 0), w: Number(ai.width) || 0 })) });
     }
   }
 
@@ -4604,7 +4616,7 @@ async function addArcArrayPiece(p, fileToUse) {
       const nx = 12, ny = rowsY.length - 1, zOf = (x) => curve * Math.pow(x / (w / 2), 2);
       const face = (sign) => {
         const P = [], U = [], I = [];
-        for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const x = (-1 + 2 * i / nx) * rowsY[j][1], y = rowsY[j][0]; P.push(x, y, zOf(x) + sign * t / 2); U.push(x / tile, y / tile); }
+        for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const x = (-1 + 2 * i / nx) * rowsY[j][1], y = rowsY[j][0]; P.push(x, y, zOf(x) + sign * t / 2); U.push(y / tile, x / tile); }
         for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 2, d = a + nx + 1; if (sign > 0) I.push(a, b, c, a, c, d); else I.push(a, c, b, a, d, c); }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g;
       };
@@ -4643,10 +4655,18 @@ async function addArcArrayPiece(p, fileToUse) {
       const mp = cfg && cfg.texture ? await loadSurfacePbrMaps(cfg) : null, out = {};
       if (mp) for (const k of ['map', 'normalMap', 'roughnessMap']) if (mp[k]) { out[k] = mp[k].clone(); out[k].needsUpdate = true; }
       if (out.normalMap) out.normalScale = new THREE.Vector2(nScale, nScale);
+      // grain < 1 fades the colour texture toward its own average (a calm veneer instead of bold figure)
+      const gr = Number(cfg?.grain ?? 1);
+      if (out.map && gr < 0.999 && out.map.image) {
+        const im = out.map.image, cv = document.createElement('canvas'); cv.width = Math.min(1024, im.width); cv.height = Math.min(1024, im.height);
+        const c2 = cv.getContext('2d'); c2.drawImage(im, 0, 0, 1, 1); const px = c2.getImageData(0, 0, 1, 1).data;
+        c2.fillStyle = `rgb(${px[0]},${px[1]},${px[2]})`; c2.fillRect(0, 0, cv.width, cv.height); c2.globalAlpha = gr; c2.drawImage(im, 0, 0, cv.width, cv.height);
+        const ct = new THREE.CanvasTexture(cv); ct.colorSpace = THREE.SRGBColorSpace; ct.wrapS = ct.wrapT = THREE.RepeatWrapping; ct.anisotropy = out.map.anisotropy; out.map = ct;
+      }
       return out;
     };
-    const woodMat = new THREE.MeshStandardMaterial({ color: sm.wood?.color || '#e2c08f', roughness: Number(sm.wood?.roughness ?? 0.55), metalness: 0.0, ...(await texSet(sm.wood, Number(sm.wood?.normal_scale ?? 0.15))) });
-    const fabMat = new THREE.MeshStandardMaterial({ color: sm.fabric?.color || '#3558c8', roughness: Number(sm.fabric?.roughness ?? 0.95), metalness: 0.0, ...(await texSet(sm.fabric, Number(sm.fabric?.normal_scale ?? 0.7))) });
+    const woodMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(sm.wood?.color || '#e2c08f').multiplyScalar(Number(sm.wood?.brightness ?? 1)), roughness: Number(sm.wood?.roughness ?? 0.55), metalness: 0.0, ...(await texSet(sm.wood, Number(sm.wood?.normal_scale ?? 0.15))) });
+    const fabMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(sm.fabric?.color || '#3558c8').multiplyScalar(Number(sm.fabric?.brightness ?? 1)), roughness: Number(sm.fabric?.roughness ?? 0.95), metalness: 0.0, ...(await texSet(sm.fabric, Number(sm.fabric?.normal_scale ?? 0.7))) });
     const metMat = new THREE.MeshStandardMaterial({ color: sm.metal_color || '#1b1c20', roughness: 0.5, metalness: 0.55 });
     const seatGroup = new THREE.Group(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), vs = new THREE.Vector3(sc, sc, sc);
     for (const [geos, mat] of [[wood, woodMat], [fabric, fabMat], [metal, metMat]]) {
@@ -5659,7 +5679,9 @@ function setView(name) {
   } else if (ROOM && name !== 'Photo') {
     const b = roomBounds, midY = floorY(b.cx, b.cz) + 1.5;
     tgt = new THREE.Vector3(b.cx, midY, b.cz);
-    if (name === 'Orbit') { pos = clampToRoom(new THREE.Vector3(b.cx + b.w * 0.35, Math.min(b.h - 0.6, midY + b.h * 0.35), b.cz + b.d * 0.35), 0.5); fov = 50; }
+    // views: {Walk|Orbit|Drone|Top: {position, target, fov}} lets a scene place its own preset cameras
+    if (L.views && L.views[name] && L.views[name].position) { const vo = L.views[name]; pos = new THREE.Vector3().fromArray(vo.position); tgt = new THREE.Vector3().fromArray(vo.target || [b.cx, midY, b.cz]); fov = Number(vo.fov || 50); }
+    else if (name === 'Orbit') { pos = clampToRoom(new THREE.Vector3(b.cx + b.w * 0.35, Math.min(b.h - 0.6, midY + b.h * 0.35), b.cz + b.d * 0.35), 0.5); fov = 50; }
     else if (name === 'Drone') { pos = clampToRoom(new THREE.Vector3(b.cx, b.h - 0.4, b.cz + b.d * 0.32), 0.4); tgt = new THREE.Vector3(b.cx, floorY(b.cx, b.cz - b.d * 0.15) + 1.0, b.cz - b.d * 0.15); fov = 55; }
     else if (name === 'Walk') { const wx = b.cx, wz = b.cz + b.d * 0.25; pos = clampToRoom(new THREE.Vector3(wx, floorY(wx, wz) + 1.6, wz), 0.5); tgt = new THREE.Vector3(b.cx, floorY(b.cx, b.cz - b.d * 0.25) + 1.6, b.cz - b.d * 0.25); fov = 50; }
     else if (name === 'Top') { pos = clampToRoom(new THREE.Vector3(b.cx, b.h - 0.35, b.cz + 0.1), 0.35); tgt = new THREE.Vector3(b.cx, floorY(b.cx, b.cz), b.cz); fov = 65; }
