@@ -7555,7 +7555,7 @@ if (Array.isArray(L.floor_shades)) {
             const ca = new Float32Array(pa.count); let touched = 0;
             for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(mw); if (v.x < x0 || v.x > x1 || v.z < z0 || v.z > z1) continue; const past = (v.x - tx) * dx + (v.z - tz) * dz > -0.35 && v.y > yRef - 5;
               if (!past && v.y < yRef - Number(wf.carve_reach_m ?? 1.8)) continue;
-              const c = carveAt(v.x, v.z); if (c <= 0) continue; if (past && c > 0.25 * D0) { ca[i] = 3; touched++; continue; } const e = 0.08, cx = (carveAt(v.x + e, v.z) - carveAt(v.x - e, v.z)) / (2 * e), cz = (carveAt(v.x, v.z + e) - carveAt(v.x, v.z - e)) / (2 * e);
+              const c = carveAt(v.x, v.z); if (c <= 0) continue; if (past && wf.carve_discard !== false && c > (typeof wf.carve_discard === 'number' ? wf.carve_discard : 0.25) * D0) { ca[i] = 3; touched++; continue; } const e = 0.08, cx = (carveAt(v.x + e, v.z) - carveAt(v.x - e, v.z)) / (2 * e), cz = (carveAt(v.x, v.z + e) - carveAt(v.x, v.z - e)) / (2 * e);
               ca[i] = c / D0; touched++; v.y -= c; v.applyMatrix4(inv); pa.setXYZ(i, v.x, v.y, v.z);
               if (na) { nv.fromBufferAttribute(na, i).applyMatrix3(nm3).normalize(); if (nv.y > 0.2) { nv.set(nv.x / nv.y + cx, 1, nv.z / nv.y + cz).normalize().applyMatrix3(m3t).normalize(); na.setXYZ(i, nv.x, nv.y, nv.z); } } }
             if (!touched) return; pa.needsUpdate = true; if (na) na.needsUpdate = true; g.setAttribute('aCarve', new THREE.BufferAttribute(ca, 1)); g.computeBoundingBox(); g.computeBoundingSphere(); if (g.boundsTree && g.computeBoundsTree) g.computeBoundsTree();
@@ -7596,7 +7596,7 @@ if (Array.isArray(L.floor_shades)) {
               float vel = 0.35 + 0.65 * (1.0 - xr * xr), toLip = smoothstep(uLen - 3.0, uLen, vUv.y); vel *= 1.0 + 1.2 * toLip;
               vec3 across = normalize(cross(vec3(0.0, 1.0, 0.0), vT)); vec2 q = vec2((vUv.x - 0.5) * uWid, vUv.y); float e = 0.06;
               float h0 = surf(q, vel), hx = (surf(q + vec2(e, 0.0), vel) - h0) / e, hy = (surf(q + vec2(0.0, e), vel) - h0) / e;
-              vec3 N = normalize(vec3(0.0, 1.0, 0.0) - 0.22 * (1.0 - 0.8 * uCalm) * (hx * across + hy * vT)) /* calm: fewer ripples, long flow lines instead */, V = normalize(cameraPosition - vW);
+              vec3 N = normalize(vec3(0.0, 1.0, 0.0) - 0.22 * (1.0 - 0.97 * uCalm) * (hx * across + hy * vT)) /* calm: fewer ripples, long flow lines instead */, V = normalize(cameraPosition - vW);
               float fres = (0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0)) * uRefl;
               vec3 R = reflect(-V, N); vec3 sky = mix(uSkyLo, uSkyHi, pow(clamp(R.y, 0.0, 1.0), 0.6));
               float sd = max(dot(R, normalize(uSun)), 0.0); vec3 spec = uSunCol * (pow(sd, 260.0) * 4.0 + pow(sd, 18.0) * 0.18);
@@ -7606,8 +7606,8 @@ if (Array.isArray(L.floor_shades)) {
               vec3 bed = uBed * (0.55 + 0.6 * peb) * (1.0 + 0.5 * caus * uClar); vec3 tr = exp(-max(depth, 0.0) * vec3(2.6, 1.1, 0.9) / max(uClar, 0.05));
               vec3 body = mix(uDeep, bed, tr);
               float shore = 1.0 - smoothstep(0.0, 0.1, depth), fn = n(vec2(q.x * 7.0, q.y * 3.0 - uTime * uSpeed * vel * 1.3)) * 0.6 + n(vec2(q.x * 15.0, q.y * 8.0 - uTime * uSpeed * vel * 2.0)) * 0.4;
-              float toLipW = smoothstep(uLen * 0.15, uLen, vUv.y), stq = n(vec2(q.x * 7.0, q.y * 0.7 - uTime * uSpeed * vel * 1.5)) * 0.6 + n(vec2(q.x * 17.0, q.y * 1.9 - uTime * uSpeed * vel * 2.4)) * 0.4;
-              float foam = clamp(shore * (0.3 + 0.8 * fn) + smoothstep(0.66, 0.84, fn) * (0.05 + 0.95 * toLip) * (1.0 - uCalm) + toLip * toLip * 0.45 * (1.0 - 0.6 * uCalm) + smoothstep(0.5 - 0.08 * uCalm, 0.78, stq) * mix(0.12 + 0.75 * toLipW, 0.5 + 0.45 * toLipW, uCalm) * max(uStreak, uCalm), 0.0, 1.0) * uFoamK;
+              float toLipW = smoothstep(uLen * 0.15, uLen, vUv.y), sv = mix(vel, 0.7, step(0.001, uCalm)), stq = n(vec2(q.x * 7.0, q.y * mix(0.7, 0.3, uCalm) - uTime * uSpeed * sv * 1.5 * mix(0.7, 0.3, uCalm) / 0.7)) * 0.6 + n(vec2(q.x * 17.0, q.y * mix(1.9, 0.8, uCalm) - uTime * uSpeed * sv * 1.5 * mix(1.9, 0.8, uCalm) / 0.7)) * 0.4; // calm: one speed across the whole stream, so the lines never shear into rings
+              float foam = clamp(shore * mix(0.3 + 0.8 * fn, 0.7, uCalm) + smoothstep(0.66, 0.84, fn) * (0.05 + 0.95 * toLip) * (1.0 - uCalm) + toLip * toLip * 0.45 * (1.0 - 0.6 * uCalm) + smoothstep(0.5 - 0.08 * uCalm, 0.78, stq) * mix(0.12 + 0.75 * toLipW, 0.5 + 0.45 * toLipW, uCalm) * max(uStreak, uCalm), 0.0, 1.0) * uFoamK;
               vec3 col = mix(body, sky, fres) + spec; col = mix(col, uFoam, foam);
               float al = smoothstep(-0.02, 0.05, depth) * mix(0.9, 1.0, max(fres, foam)) * smoothstep(0.0, 0.8, vUv.y) * mix(1.0 - smoothstep(uLen - 0.9, uLen - 0.1, vUv.y), 1.0, uRib) * uOp;
               if (vF > 0.0) { // past the lip: the same water speeds up, whitens along its own flow lines, breaks into strands and thins out

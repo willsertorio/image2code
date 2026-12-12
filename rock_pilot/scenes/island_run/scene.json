@@ -351,12 +351,13 @@
     "reflect": 0.65,
     "foam": 0.9,
     "streaks": 0.4,
-    "calm": 0.85
+    "calm": 1.0
    },
    "mist_from": 0.62,
    "match_river": 0.88,
    "fall_shift_m": -0.2,
-   "one_ribbon": true
+   "one_ribbon": true,
+   "carve_discard": 0.8
   }
  ],
  "grass_tint": {

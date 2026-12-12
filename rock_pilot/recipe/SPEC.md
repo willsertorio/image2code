@@ -237,3 +237,4 @@ With `match_river` the sheet has many more rows near the top, so it leaves the l
 
 ## One ribbon of water
 `waterfalls[].one_ribbon: true` (needs `stream` + `carve_m`): the river surface itself continues past the lip, bends over and falls (`drop`, `out_m`, `spread`, `fade`), drawn by the river's own shader, so river and cascade are one piece of water: same colour, same flow lines, whitening and breaking into strands as it drops. No separate fall sheet is drawn; mist and particles still apply.
+With `water.calm` 1 the flow lines move at one speed across the whole stream (speed that varies across the channel shears the pattern into rings over time). `carve_discard`: fraction of the channel depth above which rock past the lip is cut away (default 0.25; raise to ~0.8 so the cut stays hidden behind the water, `false` for none).
