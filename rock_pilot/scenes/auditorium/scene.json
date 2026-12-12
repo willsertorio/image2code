@@ -35,11 +35,11 @@
    "segments": 96
   },
   "height_m": 5.57,
-  "floor": "#101116",
+  "floor": "#10101c",
   "floor_material": {
    "texture": "carpet_beige",
    "desaturate": 1.0,
-   "color": "#101116",
+   "color": "#10101c",
    "tile_m": 0.9,
    "roughness": 0.95,
    "normal_scale": 0.85,
@@ -48,8 +48,8 @@
   "walls": "#6e6d69",
   "wall_panels": {
    "texture": "metal_brushed",
-   "color": "#5c554e",
-   "panel_width_m": 0.28,
+   "color": "#4d4741",
+   "panel_width_m": 0.36,
    "seam_width_m": 0.014,
    "metalness": 0.5,
    "roughness": 0.42,
@@ -73,8 +73,8 @@
     "wood_texture": "wood_caramel",
     "foyer_depth_m": 6.0,
     "foyer_image": "meshes/foyer_view.png",
-    "foyer_brightness": 0.55,
-    "foyer_image_brightness": 1.0,
+    "foyer_brightness": 1.0,
+    "foyer_image_brightness": 1.7,
     "glass_opacity": 0.05,
     "glass_reflect": 0.35,
     "door_color": "#c9a682",
@@ -95,11 +95,11 @@
     "wood_texture": "wood_caramel",
     "foyer_depth_m": 3.0,
     "foyer_image": "meshes/foyer_view.png",
-    "foyer_brightness": 0.55,
-    "foyer_image_brightness": 1.0,
+    "foyer_brightness": 1.0,
+    "foyer_image_brightness": 1.7,
     "glass_opacity": 0.05,
     "glass_reflect": 0.35,
-    "door_color": "#c9a682",
+    "door_color": "#9c7d60",
     "door_strip_color": "#3a3d42",
     "door_strip_opacity": 0.7
    }
@@ -130,8 +130,8 @@
     "style": "exit"
    }
   ],
-  "ceiling": "#dccbc0",
-  "ambient": 0.12,
+  "ceiling": "#c6b6ab",
+  "ambient": 0.07,
   "floor_rise_per_m": 0.0,
   "lights": [
    {
@@ -196,13 +196,13 @@
    },
    {
     "pos": [
-     7.6,
-     4.2,
-     2.2
+     7.9,
+     3.3,
+     3.3
     ],
-    "color": "#fff3e2",
-    "intensity": 0.3,
-    "range_m": 8
+    "color": "#fff1dc",
+    "intensity": 0.55,
+    "range_m": 4.5
    }
   ],
   "ceiling_glow": 0.45
@@ -297,11 +297,11 @@
      }
     ],
     "face": "center",
-    "step_color": "#1b1c21",
+    "step_color": "#26272c",
     "step_material": {
      "texture": "carpet_beige",
      "desaturate": 1.0,
-     "color": "#1b1c21",
+     "color": "#26272c",
      "tile_m": 0.9,
      "roughness": 0.95,
      "normal_scale": 0.85,
@@ -327,15 +327,15 @@
       "tile_m": 0.35,
       "roughness": 0.7,
       "normal_scale": 0.06,
-      "brightness": 2.45,
+      "brightness": 2.7,
       "grain": 0.15
      },
      "fabric": {
       "texture": "fabric_weave_grey",
-      "color": "#2a50c0",
+      "color": "#2456b4",
       "tile_m": 0.16,
       "normal_scale": 0.7,
-      "brightness": 2.4
+      "brightness": 2.5
      },
      "metal_color": "#303236"
     },
@@ -362,7 +362,7 @@
       0,
       0
      ],
-     "radius": 11.15
+     "radius": 11.45
     },
     "warp": {
      "offset": [
@@ -373,7 +373,11 @@
      "a_none_deg": 88
     },
     "inner_a0_deg": 72,
-    "inner_rows": 3
+    "inner_rows": 4,
+    "face_point": [
+     -3.5,
+     -2.5
+    ]
    }
   },
   {
@@ -383,10 +387,10 @@
    "height_m": 0.6,
    "pos": [
     -1.38,
-    3.5700000000000003,
+    3.4600000000000004,
     3.38
    ],
-   "y": 3.5700000000000003,
+   "y": 3.4600000000000004,
    "yaw_deg": 120,
    "ceiling_pole": {
     "radius_m": 0.014,
@@ -442,7 +446,7 @@
      0.0,
      0.0
     ],
-    "r0": 11.62,
+    "r0": 11.72,
     "rows": 1,
     "row_spacing": 0.88,
     "row_rise": 0,
@@ -474,27 +478,27 @@
     "seat_model": {
      "type": "tip_up",
      "folded": false,
-     "scale": 0.78,
+     "scale": 0.9,
      "wood": {
       "texture": "wood_caramel",
       "color": "#ffe2bc",
       "tile_m": 0.35,
       "roughness": 0.7,
       "normal_scale": 0.06,
-      "brightness": 2.45,
+      "brightness": 2.7,
       "grain": 0.15
      },
      "fabric": {
       "texture": "fabric_weave_grey",
-      "color": "#2a50c0",
+      "color": "#2456b4",
       "tile_m": 0.16,
       "normal_scale": 0.7,
-      "brightness": 2.4
+      "brightness": 2.5
      },
      "metal_color": "#303236",
      "loose": true
     },
-    "base_y": 2.71
+    "base_y": 2.9
    }
   }
  ],
@@ -537,13 +541,14 @@
    "a1_deg": 177,
    "width_m": 1.1,
    "height_m": 1.3,
-   "strength": 0.5,
+   "strength": 1.0,
    "color": "#fff1dc"
   }
  },
  "light_tweaks": {
-  "depth_of_field": 0.28,
-  "focus_distance_m": 12
+  "depth_of_field": 0.34,
+  "focus_distance_m": 13,
+  "contrast": 1.2
  },
  "boxes": [
   {
@@ -559,7 +564,7 @@
     0.25,
     9.2
    ],
-   "color": "#0b0b10",
+   "color": "#0d0d18",
    "roughness": 0.9
   },
   {
@@ -582,63 +587,47 @@
   {
    "name": "av_stand0",
    "pos": [
-    1.15,
     0.85,
-    2.44
+    0.85,
+    2.75
    ],
    "size": [
-    0.028,
+    0.05,
     1.2,
-    0.028
+    0.05
    ],
-   "color": "#08080a",
+   "color": "#060608",
+   "roughness": 0.6
+  },
+  {
+   "name": "av_head0",
+   "pos": [
+    0.85,
+    1.2,
+    2.75
+   ],
+   "size": [
+    0.09,
+    0.5,
+    0.09
+   ],
+   "color": "#060608",
    "roughness": 0.6
   },
   {
    "name": "av_foot0",
    "pos": [
-    1.15,
-    0.27,
-    2.44
-   ],
-   "size": [
-    0.4,
-    0.03,
-    0.4
-   ],
-   "radius": 0.2,
-   "color": "#08080a",
-   "roughness": 0.6
-  },
-  {
-   "name": "av_stand1",
-   "pos": [
-    1.0,
     0.85,
-    2.75
-   ],
-   "size": [
-    0.028,
-    1.2,
-    0.028
-   ],
-   "color": "#08080a",
-   "roughness": 0.6
-  },
-  {
-   "name": "av_foot1",
-   "pos": [
-    1.0,
     0.27,
     2.75
    ],
    "size": [
-    0.4,
+    0.5,
     0.03,
-    0.4
+    0.5
    ],
-   "radius": 0.2,
-   "color": "#08080a",
+   "radius": 0.25,
+   "color": "#060608",
    "roughness": 0.6
   }
  ],

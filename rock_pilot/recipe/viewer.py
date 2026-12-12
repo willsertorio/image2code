@@ -4577,7 +4577,10 @@ async function addArcArrayPiece(p, fileToUse) {
       if (!skip && aa.keep_inside && Math.hypot(px - aa.keep_inside.center[0], pz - aa.keep_inside.center[1]) > Number(aa.keep_inside.radius)) skip = true;
       if (!skip && Array.isArray(aa.clear)) for (const cl of aa.clear) if ((cl.row == null || Number(cl.row) === i) && Math.hypot(px - cl.pos[0], pz - cl.pos[1]) < Number(cl.radius || 1)) { skip = true; break; }
       if (skip) continue;
-      const fx = faceOut ? ca : -ca, fz = faceOut ? sa : -sa;
+      let fx = faceOut ? ca : -ca, fz = faceOut ? sa : -sa;
+      // face_point: [x,z]: seats turn toward this spot (the lectern) instead of their row's centre; with a warp, only on the unwarped side
+      if (Array.isArray(aa.face_point)) { const w = 1 - ws, tx = aa.face_point[0] - px, tz = aa.face_point[1] - pz, tl = Math.hypot(tx, tz) || 1;
+        fx = fx * (1 - w) + (tx / tl) * w; fz = fz * (1 - w) + (tz / tl) * w; }
       instances.push({ x: px, y: yTop, z: pz, yaw: Math.atan2(fx, fz) + yawOff });
       if (k === 0) camSeatRings.push({ warp: wp ? { ox: wp.offset[0], oz: wp.offset[1], s: warpS } : null, keep: aa.keep_inside || null, cx, cz, r, y: yTop, h: 1.0, half: 0.26, a0: Math.min(a0, a1), a1: Math.max(a0, a1), aisles: aisles.map((ai) => ({ a: rad(Number(ai.angle) || 0), w: Number(ai.width) || 0 })) });
     }
@@ -4663,8 +4666,8 @@ async function addArcArrayPiece(p, fileToUse) {
     const wood = [], fabric = [], metal = [];
     // backrest: thin wood shell wrapped round a deep upholstered pad that covers nearly the whole face
     const backM = M(T(0, 0.38, -0.17), RX(backTilt));
-    wood.push(slab(0.53, 0.82, 0.014, 0.075, 0.14, 0.03, wTile).applyMatrix4(M(T(0, 0.143, -0.133), RX(backTilt))));
-    fabric.push(slab(0.425, 0.535, 0.05, 0.075, 0.13, 0.03, fTile).applyMatrix4(M(backM.clone(), T(0, 0.012, 0.03))));
+    wood.push(slab(0.53, 0.82, 0.014, 0.075, 0.2, 0.03, wTile).applyMatrix4(M(T(0, 0.143, -0.133), RX(backTilt))));
+    fabric.push(slab(0.47, 0.55, 0.036, 0.075, 0.18, 0.03, fTile).applyMatrix4(M(backM.clone(), T(0, 0.012, 0.024))));
     // seat pan: upholstered on both faces (the tipped-up underside reads as fabric, as in the photo)
     fabric.push(slab(0.455, 0.42, 0.085, -0.012, 0.06, 0.06, fTile).applyMatrix4(M(panBase.clone(), RX(panTilt))));
     for (const sx of (sm.loose ? [] : [-1, 1])) {
