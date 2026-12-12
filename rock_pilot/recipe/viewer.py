@@ -343,6 +343,9 @@ def main():
                 if has_far:
                     lod_far[f] = far_f
                     files.append(far_f)
+            tab_f = ((p.get("arc_array") or {}).get("seat_model") or {}).get("tablet_file")
+            if tab_f:
+                files.append(tab_f)
         for g in layout.get("scatter", []) or []:
             for f in g.get("files", []):
                 files.append(f)
@@ -1786,10 +1789,20 @@ if (ROOM) {
           const leafD = 0.048;
           const stileW = Math.min(0.14, leafW * 0.16);
           const innerW = Math.max(0.2, leafW - 2 * stileW);
-          addBox(grp, stileW, leafH, leafD, -0.5 * leafW + 0.5 * stileW, yBot + 0.5 * leafH, 0, doorWoodMat, true);
-          addBox(grp, stileW, leafH, leafD, 0.5 * leafW - 0.5 * stileW, yBot + 0.5 * leafH, 0, doorWoodMat, true);
+          if (!(Number(ge.door_bands ?? 0) > 0)) { addBox(grp, stileW, leafH, leafD, -0.5 * leafW + 0.5 * stileW, yBot + 0.5 * leafH, 0, doorWoodMat, true);
+          addBox(grp, stileW, leafH, leafD, 0.5 * leafW - 0.5 * stileW, yBot + 0.5 * leafH, 0, doorWoodMat, true); }
 
-          const nStrips = 3;
+          const nBands = Math.max(0, Math.floor(Number(ge.door_bands ?? 0)));
+          if (nBands) { const sW = Math.min(0.075, leafW * 0.09), iW = leafW - 2 * sW, topR = leafH * 0.035, bh = (leafH - topR) / (2 * nBands);
+            addBox(grp, sW, leafH, leafD * 1.02, -0.5 * leafW + 0.5 * sW, yBot + 0.5 * leafH, 0, doorWoodMat, true); addBox(grp, sW, leafH, leafD * 1.02, 0.5 * leafW - 0.5 * sW, yBot + 0.5 * leafH, 0, doorWoodMat, true);
+            addBox(grp, iW, topR, leafD, 0, yBot + leafH - 0.5 * topR, 0, doorWoodMat, true);
+            for (let b2 = 0; b2 < nBands; b2++) { const yW = yBot + (2 * b2) * bh, yG = yW + bh;
+              addBox(grp, iW, bh, leafD, 0, yW + 0.5 * bh, 0, doorWoodMat, true);
+              const gS = new THREE.Mesh(new THREE.BoxGeometry(iW, bh, 0.012), frostedGlassMat); gS.position.set(0, yG + 0.5 * bh, 0); gS.renderOrder = 2; grp.add(gS); }
+            // wooden frame around the leaf
+            const fw = 0.055; addBox(grp, fw, doorH + fw, mD * 1.05, -0.5 * actualDoorW - 0.5 * fw + 0.012, yBot + 0.5 * (doorH + fw), 0, doorWoodMat, true); addBox(grp, fw, doorH + fw, mD * 1.05, 0.5 * actualDoorW + 0.5 * fw - 0.012, yBot + 0.5 * (doorH + fw), 0, doorWoodMat, true);
+            addBox(grp, actualDoorW + 2 * fw - 0.024, fw, mD * 1.05, 0, yBot + doorH + 0.5 * fw - 0.005, 0, doorWoodMat, true); }
+          const nStrips = nBands ? 0 : 3;
           const botRailH = leafH * 0.24;
           const topRailH = leafH * 0.14;
           const midSpan = leafH - botRailH - topRailH;
@@ -1797,7 +1810,7 @@ if (ROOM) {
           const midRailH = (midSpan * 0.70) / (nStrips - 1);
 
           let curY = yBot;
-          addBox(grp, innerW, botRailH, leafD, 0, curY + 0.5 * botRailH, 0, doorWoodMat, true);
+          if (!nBands) addBox(grp, innerW, botRailH, leafD, 0, curY + 0.5 * botRailH, 0, doorWoodMat, true);
           curY += botRailH;
           for (let s = 0; s < nStrips; s++) {
             const gStrip = new THREE.Mesh(new THREE.PlaneGeometry(innerW, stripH), frostedGlassMat);
@@ -1813,7 +1826,7 @@ if (ROOM) {
               curY += midRailH;
             }
           }
-          addBox(grp, innerW, topRailH, leafD, 0, yBot + leafH - 0.5 * topRailH, 0, doorWoodMat, true);
+          if (!nBands) addBox(grp, innerW, topRailH, leafD, 0, yBot + leafH - 0.5 * topRailH, 0, doorWoodMat, true);
 
           // Brushed-metal door handle (both sides)
           const hX = -0.5 * leafW + 0.5 * stileW;
@@ -1826,7 +1839,7 @@ if (ROOM) {
           }
 
           // kick plate, push plate and overhead closer
-          for (const side of [-1, 1]) { const zf = side * (0.5 * leafD + 0.003);
+          if (ge.door_plates !== false) for (const side of [-1, 1]) { const zf = side * (0.5 * leafD + 0.003);
             addBox(grp, leafW * 0.94, 0.2, 0.004, 0, yBot + 0.13, zf, handleMat);
             addBox(grp, 0.09, 0.3, 0.004, 0.5 * leafW - 0.5 * stileW, hY + 0.2, zf, handleMat); }
           addBox(grp, 0.26, 0.055, 0.05, -0.5 * leafW + 0.22, yBot + leafH - 0.05, 0.5 * leafD + 0.028, handleMat);
@@ -4701,15 +4714,34 @@ async function addArcArrayPiece(p, fileToUse) {
       for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * w / cTile, uv.getY(k) * Math.max(dpt, h) / cTile);
       const m = new THREE.Mesh(g, mat);
       m.position.set(cx + rc * Math.cos(ang) + (wp ? warpS(ang) * wp.offset[0] : 0), y, cz + rc * Math.sin(ang) + (wp ? warpS(ang) * wp.offset[1] : 0)); m.rotation.y = Math.PI / 2 - ang; m.castShadow = true; m.receiveShadow = true; holder.add(m); };
+    // every step is built on the tiers' real edges inside the lane (a warp skews them), so step and tier never cut through each other;
+    // metal nosing runs along the front edge and both side edges of each tread
+    const laneStrip = (mat, ang, w, rA, rB, u0, u1, yTop, h) => {
+      const ca = Math.cos(ang), sa = Math.sin(ang), wa = warpS(ang), ox = cx + (wp ? wa * wp.offset[0] : 0), oz = cz + (wp ? wa * wp.offset[1] : 0);
+      const pt = (r, u) => { let a = ang + u / r, x = 0, z = 0; for (let it = 0; it < 5; it++) { const ws = warpS(a); x = cx + r * Math.cos(a) + (wp ? ws * wp.offset[0] : 0); z = cz + r * Math.sin(a) + (wp ? ws * wp.offset[1] : 0); const perp = -(x - ox) * sa + (z - oz) * ca; a += (u - perp) / r; } return [x, z]; };
+      const P = [], U = [], nU = 8;
+      const quad = (A, B, C, Dd, hint, uvs) => { const e1 = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], e2 = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+        const nx = e1[1] * e2[2] - e1[2] * e2[1], ny = e1[2] * e2[0] - e1[0] * e2[2], nz = e1[0] * e2[1] - e1[1] * e2[0], ok = nx * hint[0] + ny * hint[1] + nz * hint[2] >= 0;
+        const order = ok ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2], V = [A, B, C, Dd]; for (const k of order) { P.push(...V[k]); U.push(...uvs[k]); } };
+      for (let k = 0; k < nU; k++) { const ua = u0 + (u1 - u0) * k / nU, ub = u0 + (u1 - u0) * (k + 1) / nU, a1 = pt(rA, ua), b1 = pt(rA, ub), a2 = pt(rB, ua), b2 = pt(rB, ub);
+        quad([a1[0], yTop, a1[1]], [b1[0], yTop, b1[1]], [b2[0], yTop, b2[1]], [a2[0], yTop, a2[1]], [0, 1, 0], [[ua / cTile, rA / cTile], [ub / cTile, rA / cTile], [ub / cTile, rB / cTile], [ua / cTile, rB / cTile]]);
+        if (h > 0) quad([a1[0], yTop, a1[1]], [b1[0], yTop, b1[1]], [b1[0], yTop - h, b1[1]], [a1[0], yTop - h, a1[1]], [-ca, 0, -sa], [[ua / cTile, 0], [ub / cTile, 0], [ub / cTile, h / cTile], [ua / cTile, h / cTile]]); }
+      if (h > 0) for (const [u, sg] of [[u0, -1], [u1, 1]]) { const a1 = pt(rA, u), a2 = pt(rB, u);
+        quad([a1[0], yTop, a1[1]], [a2[0], yTop, a2[1]], [a2[0], yTop - h, a2[1]], [a1[0], yTop - h, a1[1]], [-sa * sg, 0, ca * sg], [[rA / cTile, 0], [rB / cTile, 0], [rB / cTile, h / cTile], [rA / cTile, h / cTile]]); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; holder.add(m);
+    };
+    const tread = (ang, w, rA, rB, yTop, h) => { const nw = Number(st.nosing_width_m ?? 0.03), nt = 0.012;
+      laneStrip(carpetMat, ang, w, rA, rB, -w / 2, w / 2, yTop, h);
+      laneStrip(noseMat, ang, w, rA - 0.003, rA + nw, -w / 2 - 0.003, w / 2 + 0.003, yTop + 0.004, nt);
+      if (st.side_nosing !== false) for (const sg of [-1, 1]) laneStrip(noseMat, ang, w, rA + nw, rB, sg > 0 ? w / 2 - nw : -w / 2 - 0.003, sg > 0 ? w / 2 + 0.003 : -w / 2 + nw, yTop + 0.004, nt); };
     for (const ai of aisles) {
       const ang = rad(Number(ai.angle) || 0), w = Number(ai.width) || 1;
       for (let i = (Number(aa.base_y) > 0 ? 0 : 1); i < rows; i++) {
         const r = r0 + i * rowSpacing, rIn = r - rowSpacing * 0.5, rOut = r + rowSpacing * 0.5 + (i === rows - 1 ? Number(st.top_landing_m ?? 0.6) : 0), yT = baseGroundY + i * rowRise, yPrev = i === 0 ? baseGroundY - Number(aa.base_y) : yT - rowRise;
-        addStairBox(carpetMat, w, 0.01, rOut - rIn, (rIn + rOut) / 2, yT + 0.005, ang);
-        addStairBox(noseMat, w, 0.012, 0.03, rIn + 0.015, yT + 0.008, ang);
         const td = Math.min(0.36, rowSpacing * 0.42), h2 = (yT - yPrev) / 2;
-        addStairBox(carpetMat, w, h2, td, rIn - td / 2, yPrev + h2 / 2, ang);
-        addStairBox(noseMat, w, 0.012, 0.03, rIn - td + 0.015, yPrev + h2 + 0.004, ang);
+        tread(ang, w, rIn, rOut, yT + 0.008, h2 + 0.008);
+        tread(ang, w, rIn - td, rIn, yPrev + h2, h2);
       }
     }
   }
@@ -4823,13 +4855,14 @@ async function addArcArrayPiece(p, fileToUse) {
       const bb = new THREE.Box3(); for (const g of gs) { g.computeBoundingBox(); bb.union(g.boundingBox); }
       const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, halfW = (bb.max.x - bb.min.x) / 2;
       const cut = Number(sm.panel_cut ?? 0.775) * halfW, k = spacing / (2 * Number(sm.panel_center ?? 0.915) * halfW), zOff = Number(sm.z_offset ?? 0);
-      const parts = { body: [[], [], []], L: [[], [], []], R: [[], [], []] };
+      const parts = { body: [[], [], []], L: [[], [], []], R: [[], [], []] }; let armTop = bb.min.y;
+      for (const g of gs) { const gp = g.attributes.position; for (let i = 0; i < gp.count; i++) if (Math.abs(gp.getX(i) - cx) > 0.95 * halfW) armTop = Math.max(armTop, gp.getY(i)); } armTop += 0.01 * (bb.max.y - bb.min.y);
       for (const g of gs) { const gp = g.attributes.position, gn = g.attributes.normal, gu = g.attributes.uv;
-        for (let i = 0; i < gp.count; i += 3) { const xc = (gp.getX(i) + gp.getX(i + 1) + gp.getX(i + 2)) / 3 - cx, t = parts[xc > cut ? 'R' : xc < -cut ? 'L' : 'body'];
+        for (let i = 0; i < gp.count; i += 3) { const xc = (gp.getX(i) + gp.getX(i + 1) + gp.getX(i + 2)) / 3 - cx, low = Math.max(gp.getY(i), gp.getY(i + 1), gp.getY(i + 2)) <= armTop, t = parts[low && xc > cut ? 'R' : low && xc < -cut ? 'L' : 'body'];
           for (let q2 = i; q2 < i + 3; q2++) { t[0].push((gp.getX(q2) - cx) * k, (gp.getY(q2) - bb.min.y) * k, (gp.getZ(q2) - cz) * k + zOff); t[1].push(gn.getX(q2), gn.getY(q2), gn.getZ(q2)); t[2].push(gu ? gu.getX(q2) : 0, gu ? gu.getY(q2) : 0); } } }
       const fc = new THREE.Color(sm.fabric?.mesh_color || '#2a50b4'), wc = new THREE.Color(sm.wood?.mesh_tint || '#ffffff'); // mesh_color: cloth colour; mesh_tint: multiplies the baked wood colour
       const v3 = (c) => `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
-      const mm = new THREE.MeshPhysicalMaterial({ map: tex, color: '#ffffff', roughness: 1, metalness: 0, sheen: Number(sm.fabric?.sheen ?? 0.5), sheenRoughness: 0.55, sheenColor: new THREE.Color(sm.fabric?.sheen_color || '#8fa6e8') });
+      const mkSeatMat = (tex) => { const mm = new THREE.MeshPhysicalMaterial({ map: tex, color: '#ffffff', roughness: 1, metalness: 0, sheen: Number(sm.fabric?.sheen ?? 0.5), sheenRoughness: 0.55, sheenColor: new THREE.Color(sm.fabric?.sheen_color || '#8fa6e8') });
       mm.onBeforeCompile = (sh) => {
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFabP;\nvarying float vBackK;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFabP = position; vBackK = 1.0 - smoothstep(-0.5, -0.15, normal.z);');
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFabP;\nvarying float vBackK;\nfloat seatFab = 0.0, seatMet = 0.0;\nfloat fabH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat fabN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(fabH(i), fabH(i + vec2(1.0, 0.0)), f.x), mix(fabH(i + vec2(0.0, 1.0)), fabH(i + vec2(1.0, 1.0)), f.x), f.y); }')
@@ -4849,7 +4882,32 @@ async function addArcArrayPiece(p, fileToUse) {
           .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n roughnessFactor = mix(mix(${Number(sm.wood?.roughness ?? 0.6).toFixed(3)}, 0.45, seatMet), 0.97, seatFab);`)
           .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = seatMet * 0.55;')
           .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_SHEEN\n material.sheenColor *= seatFab;\n#endif');
-      };
+      }; return mm; };
+      const mm = mkSeatMat(tex);
+      // tablet_file: a second generated mesh of the same chair carrying a folded writing tablet on one side. Only what lies outside the side panel
+      // (the tablet and its arm) is taken from it and hung on the open side of every run-end seat, mirrored for the other side.
+      if (sm.tablet_file) {
+        const src2 = await loadGLB(sm.tablet_file); src2.updateMatrixWorld(true); let tex2 = null; const g2 = [];
+        src2.traverse((o) => { if (!o.isMesh) return; const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); if (!g.attributes.normal) g.computeVertexNormals(); g.applyMatrix4(yawM.clone().multiply(o.matrixWorld)); g2.push(g); if (o.material && o.material.map) tex2 = o.material.map; });
+        const b2 = new THREE.Box3(); for (const g of g2) { g.computeBoundingBox(); b2.union(g.boundingBox); }
+        const H2 = b2.max.y - b2.min.y, kT = k * (bb.max.y - bb.min.y) / H2; let sx = 0, n = 0;
+        for (const g of g2) { const gp = g.attributes.position; for (let i = 0; i < gp.count; i++) if (gp.getY(i) - b2.min.y > 0.72 * H2) { sx += gp.getX(i); n++; } }
+        const xc2 = sx / Math.max(1, n), sideT = (xc2 - b2.min.x) > (b2.max.x - xc2) ? -1 : 1, lim = halfW * k * Number(sm.tablet_from ?? 1.0), cz2 = (b2.min.z + b2.max.z) / 2;
+        const TP = [[], [], []];
+        for (const g of g2) { const gp = g.attributes.position, gn = g.attributes.normal, gu = g.attributes.uv;
+          for (let i = 0; i < gp.count; i += 3) { const xm = Math.min(...[0, 1, 2].map((d) => sideT * (gp.getX(i + d) - xc2) * kT)); if (xm < lim) continue;
+            for (let q2 = i; q2 < i + 3; q2++) { TP[0].push((gp.getX(q2) - xc2) * kT, (gp.getY(q2) - b2.min.y) * kT, (gp.getZ(q2) - cz2) * kT + zOff + Number(sm.tablet_z ?? 0)); TP[1].push(gn.getX(q2), gn.getY(q2), gn.getZ(q2)); TP[2].push(gu ? gu.getX(q2) : 0, gu ? gu.getY(q2) : 0); } } }
+        if (TP[0].length) { const mt = mkSeatMat(tex2);
+          for (const sg of [1, -1]) { const list = runEnds.filter((e) => e.sgn === sg).map((e) => e.it); if (!list.length) continue; const flip = sg !== sideT;
+            const Pp = TP[0].slice(), Nn = TP[1].slice(), Uu = TP[2].slice();
+            if (flip) { for (let i = 0; i < Pp.length; i += 3) { Pp[i] = -Pp[i]; Nn[i] = -Nn[i]; }
+              for (let i = 0; i < Pp.length; i += 9) for (const [A, n3] of [[Pp, 3], [Nn, 3]]) for (let d = 0; d < n3; d++) { const t = A[i + 3 + d]; A[i + 3 + d] = A[i + 6 + d]; A[i + 6 + d] = t; }
+              for (let i = 0; i < Uu.length; i += 6) for (let d = 0; d < 2; d++) { const t = Uu[i + 2 + d]; Uu[i + 2 + d] = Uu[i + 4 + d]; Uu[i + 4 + d] = t; } }
+            const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(Pp, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(Uu, 2));
+            const im = new THREE.InstancedMesh(g, mt, list.length); im.castShadow = true; im.receiveShadow = true;
+            list.forEach((it, j) => { v.set(it.x, it.y, it.z); q.setFromAxisAngle(_up, it.yaw); const s1 = it.s || 1; m4.compose(v, q, vsI.set(s1, s1, s1)); im.setMatrixAt(j, m4); });
+            im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; seatGroup.add(im); } }
+      }
       const endsR = runEnds.filter((e) => e.sgn > 0).map((e) => e.it);
       for (const [key, list] of [['body', instances], ['L', instances], ['R', endsR]]) { const t = parts[key]; if (!t[0].length || !list.length) continue;
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(t[0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(t[1], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(t[2], 2));
@@ -4863,7 +4921,7 @@ async function addArcArrayPiece(p, fileToUse) {
       im.instanceMatrix.needsUpdate = true; im.computeBoundingBox(); im.computeBoundingSphere(); seatGroup.add(im);
     }
     // tablets: true: the seat at each end of a run (beside an aisle) carries a folded writing tablet hanging on its open side
-    if (sm.tablets) { const ends = [], gapMax0 = spacing * 1.6;
+    if (sm.tablets && !(meshSeat && sm.tablet_file)) { const ends = [], gapMax0 = spacing * 1.6;
       instances.forEach((it, j) => { for (const dj of [-1, 1]) { const o = instances[j + dj]; if (o && o.row === it.row && Math.hypot(o.x - it.x, o.z - it.z) < gapMax0 * (it.s || 1)) continue;
           const nb = instances[j - dj]; if (!nb || nb.row !== it.row) continue; const lx = Math.cos(it.yaw), lz = -Math.sin(it.yaw), sgn = ((it.x - nb.x) * lx + (it.z - nb.z) * lz) > 0 ? 1 : -1; ends.push({ it, sgn }); } });
       if (ends.length) { const tg = slab(0.27, 0.30, 0.018, 0, 0.045, 0.045, wTile).applyMatrix4(M(T(0.262 + 0.05, 0.31, 0.10), RX(-20), RY(90)));

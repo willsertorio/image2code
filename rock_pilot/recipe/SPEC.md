@@ -212,3 +212,10 @@ The page always opens in the Photo view: camera position, target and fov exactly
 - The mesh is cut at `panel_cut` (fraction of half width, default 0.775) into body / left panel / right panel; every seat carries body + left panel, only the seat at the open end of a run adds the right panel, so neighbours share one side panel. `panel_center` (default 0.915) scales the mesh so panel centres are exactly one `spacing` apart.
 - The baked texture colours wood and steel and acts as a mask: where it is blue the shader draws the cloth (`fabric.mesh_color`, `thread_m`, `weave`, `melange`, `sheen`); `wood.mesh_tint` multiplies the baked wood. The rear of the back shell is always wood.
 - `tablets: true`, `row_scale`, `yaw_deg`, `z_offset` work as before. Standalone chair pages: `chair_lab/build_glb.py`.
+- Only geometry below the armrest top is treated as a side panel, so the back shell stays whole. `tablet_file`: a second generated mesh of the same chair carrying a folded writing tablet; only what lies outside the side panel is used, hung on the open side of each run-end seat (mirrored as needed). `tablet_from` (default 1.0, fraction of half width) and `tablet_z` tune the cut and position.
+
+## Aisle stairs and doors
+
+- Aisle stair treads are built on the tiers' real edges inside the lane (they follow a warp), so step and tier never intersect. Metal nosing runs along the front and both side edges of every tread (`aisle_stairs.side_nosing: false` turns the sides off, `nosing_width_m` sets the width).
+- `glazed_entrances[].door_bands: n` makes the door leaf n frosted glass bands alternating with n wood bands inside a wooden frame (glass at the top, wood at the bottom); `door_plates: false` removes kick and push plates.
+- To make an aisle face a door, give the aisle the door's bearing from the seating centre: `atan2(doorZ - centerZ, doorX - centerX)`.

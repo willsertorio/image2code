@@ -76,10 +76,12 @@
     "foyer_image_brightness": 1.7,
     "glass_opacity": 0.1,
     "glass_reflect": 0.9,
-    "door_color": "#f0d8b8",
-    "door_strip_color": "#3a3d42",
-    "door_strip_opacity": 0.7,
-    "exterior_brightness": 0.6
+    "door_color": "#e8c9a0",
+    "door_strip_color": "#9aa1a8",
+    "door_strip_opacity": 0.8,
+    "exterior_brightness": 0.6,
+    "door_bands": 4,
+    "door_plates": false
    },
    {
     "a0_deg": 168.0,
@@ -98,10 +100,12 @@
     "foyer_image_brightness": 1.7,
     "glass_opacity": 0.1,
     "glass_reflect": 0.9,
-    "door_color": "#f0d8b8",
-    "door_strip_color": "#3a3d42",
-    "door_strip_opacity": 0.7,
-    "exterior_brightness": 0.6
+    "door_color": "#e8c9a0",
+    "door_strip_color": "#9aa1a8",
+    "door_strip_opacity": 0.8,
+    "exterior_brightness": 0.6,
+    "door_bands": 4,
+    "door_plates": false
    }
   ],
   "exit_signs": [
@@ -312,19 +316,19 @@
       "width": 1.05
      },
      {
-      "angle": 124,
+      "angle": 112.8,
       "width": 1.0
      }
     ],
     "face": "center",
-    "step_color": "#0e0f11",
+    "step_color": "#2c2e34",
     "step_material": {
      "texture": "carpet_beige",
      "desaturate": 1.0,
-     "color": "#0e0f11",
-     "tile_m": 0.9,
+     "color": "#2c2e34",
+     "tile_m": 0.55,
      "roughness": 0.95,
-     "normal_scale": 0.85,
+     "normal_scale": 2.2,
      "metalness": 0.0
     },
     "outer_radius": 14.6,
@@ -359,11 +363,11 @@
       "tile_m": 0.09,
       "normal_scale": 2.4,
       "brightness": 1.6,
-      "sheen": 0.5,
+      "sheen": 0.3,
       "thread_m": 0.005,
-      "melange": 0.45,
+      "melange": 0.18,
       "weave": 0.7,
-      "mesh_color": "#163088"
+      "mesh_color": "#182c66"
      },
      "metal_color": "#303236",
      "tablets": true
@@ -401,7 +405,6 @@
      "a_full_deg": 42,
      "a_none_deg": 88
     },
-    "inner_a0_deg": 72,
     "inner_rows": 5,
     "row_scale": {
      "5": 1.22
