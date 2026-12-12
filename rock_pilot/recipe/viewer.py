@@ -1051,7 +1051,7 @@ function ensurePostPass() {
         // bloom: {strength, radius, threshold}: a soft glow gathered from the bright parts of the picture around each pixel
         if (uBloom.x > 0.0001) { vec3 acc = vec3(0.0); float ws = 0.0, rot = hash(gl_FragCoord.xy) * 6.2832;
           for (int i = 0; i < 44; i++) { float fi = float(i) + 0.5, rr = sqrt(fi / 44.0), an = fi * 2.39996323 + rot; vec2 o = vec2(cos(an), sin(an)) * rr * uBloom.y * vec2(uRes.y / uRes.x, 1.0);
-            float w = exp(-rr * rr * 2.5); vec3 c = min(max(texture2D(tScene, vUv + o).rgb, vec3(0.0)), vec3(12.0)); acc += max(c - uBloom.z, vec3(0.0)) * w; ws += w; }
+            float w = exp(-rr * rr * 2.5); vec3 c = min(max(texture2D(tScene, vUv + o).rgb, vec3(0.0)), vec3(12.0)); float kn = clamp((dot(c, vec3(0.3, 0.6, 0.1)) - uBloom.z * 0.5) / (uBloom.z * 1.5), 0.0, 1.0); acc += c * kn * kn * w; ws += w; } // soft knee: no visible edge where the glow starts
           hdr += acc / ws * uBloom.x; }
         vec3 disp = toSrgb(ACESFilmic(hdr));
         vec3 graded = vec3(
