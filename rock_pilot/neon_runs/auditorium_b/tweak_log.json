@@ -1,0 +1,1514 @@
+[
+ {
+  "n": 1,
+  "tweak": "Room shape. The room is drawn as a square box. In the reference image it is rounded: the back wall curves behind the seating, following the same arc as the seat rows. Rebuild the walls so the back of the room is a curve concentric with the seat rows. Keep the seats, stage and camera where they are.",
+  "started": "2026-12-11T15:42:46Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 106.9,
+    "cost": 0.2021,
+    "turn": 637
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 151.8,
+    "cost": 0.5472,
+    "turn": 475
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 11.0,
+    "cost": 0.0565,
+    "turn": 476
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.5,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 91.0,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak01.html",
+  "seconds": 361.4,
+  "cost": 0.8058
+ },
+ {
+  "n": 2,
+  "tweak": "Gap behind the seats (see the attached screenshot). There is an empty strip of floor between the outermost seat row and the wall. Close it: the curved wall should sit directly behind the last seat row with only a narrow walkway, as in the reference image. Do not move the seats.",
+  "started": "2026-12-11T15:48:48Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 807.2,
+    "cost": 0.7237,
+    "turn": 638
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 109.7,
+    "cost": 0.4827,
+    "turn": 477
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 17.6,
+    "cost": 0.0721,
+    "turn": 478
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.2,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.5,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 90.5,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak02.html",
+  "seconds": 1025.6,
+  "cost": 1.2785
+ },
+ {
+  "n": 3,
+  "tweak": "Wall panels. The walls are plain flat paint. In the reference image they are covered in tall vertical grey metallic panels with thin dark seams between them. Give the walls that finish: brushed-metal panels with visible vertical seams and soft reflections, matching the reference's grey colour and panel width. Use a PBR texture set for the metal.",
+  "started": "2026-12-11T16:05:54Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 33.5,
+    "cost": 0.0952,
+    "turn": 639
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 171.9,
+    "cost": 0.6162,
+    "turn": 479
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 9.4,
+    "cost": 0.0534,
+    "turn": 480
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.5,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 87.7,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak03.html",
+  "seconds": 303.2,
+  "cost": 0.7648
+ },
+ {
+  "n": 4,
+  "tweak": "Glass door. In the reference image, behind the seats there is a glazed entrance: a wooden door with glass panels beside and above it, and through the glass you can see a bright space outside the room. Replace the current door behind the seats with this: a wooden door set in a glazed wall section with thin frames, clear glass, and a bright view of the outside behind the glass. Place it where the reference has it, in the wall behind the seats.",
+  "started": "2026-12-11T16:10:57Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 79.9,
+    "cost": 0.1763,
+    "turn": 640
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 205.4,
+    "cost": 0.6591,
+    "turn": 481
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 12.4,
+    "cost": 0.0597,
+    "turn": 482
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.2,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.6,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 90.0,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak04.html",
+  "seconds": 388.4,
+  "cost": 0.8951
+ },
+ {
+  "n": 5,
+  "tweak": "Seat model. Regenerate the seat. Its wood shell is too pale and cream-coloured; in the reference image it is a warmer caramel (honey-brown) wood with visible grain. Its blue upholstery looks like flat plastic; it should read as woven blue fabric. Keep the seat's shape, size and the row layout exactly as they are; only the materials of the seat change.",
+  "started": "2026-12-11T16:17:25Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 122.0,
+    "cost": 0.2313,
+    "turn": 641
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 242.7,
+    "cost": 0.7081,
+    "turn": 483
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 13.5,
+    "cost": 0.064,
+    "turn": 484
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.2,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.6,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 161.5,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak05.html",
+  "seconds": 540.4,
+  "cost": 1.0034
+ },
+ {
+  "n": 6,
+  "tweak": "Projector size. The ceiling projector is far too big. Scale it down so it matches its size in the reference image relative to the seats and ceiling (a normal ceiling-mounted video projector, roughly 0.4 m wide on a thin pole). Keep its position and direction.",
+  "started": "2026-12-11T16:26:26Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 89.0,
+    "cost": 0.1927,
+    "turn": 642
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 34.3,
+    "cost": 0.4065,
+    "turn": 485
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 8.7,
+    "cost": 0.055,
+    "turn": 486
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.5,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 163.7,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak06.html",
+  "seconds": 296.4,
+  "cost": 0.6542
+ },
+ {
+  "n": 7,
+  "tweak": "Remove an object (see the attached screenshot). Remove the black lectern with its black metal railings from the scene entirely. Change nothing else.",
+  "started": "2026-12-11T16:31:22Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 12.7,
+    "cost": 0.055,
+    "turn": 643
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 14.1,
+    "cost": 0.0663,
+    "turn": 487
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.4,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 161.9,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak07.html",
+  "seconds": 189.5,
+  "cost": 0.1213
+ },
+ {
+  "n": 8,
+  "tweak": "Floor material. The floor and the seating tiers are a flat grey colour with no texture. Give them a real material using a PBR texture set (colour, normal and roughness maps) that matches the reference image floor: dark grey carpet. Tile it at a realistic scale. Tint the colour map if needed to match the reference grey.",
+  "started": "2026-12-11T16:34:32Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 41.3,
+    "cost": 0.096,
+    "turn": 644
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 157.1,
+    "cost": 0.6452,
+    "turn": 488
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 14.6,
+    "cost": 0.0646,
+    "turn": 489
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.5,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 163.5,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak08.html",
+  "seconds": 377.1,
+  "cost": 0.8058
+ },
+ {
+  "n": 9,
+  "tweak": "Brightness regression. This auditorium used to be bright; after recent changes to the shared page builder (made for a different scene, a library lit by one window) it is now very dark: the walls and the floor render nearly black and only the seats are readable. In the reference image the room is brightly and evenly lit by many ceiling downlights: light grey walls, a white ceiling, a mid-grey floor, no dark corners. Restore that: bright, even, neutral-white indoor lighting from above, so walls, floor, ceiling and seats all match the brightness of the reference image. Find why this scene went dark (for example wall plaster darkening, ambient or exposure defaults, shadow strength, or light settings that only suit the library) and fix it so that settings meant for one scene do not darken another. Do not change the library scene's look.",
+  "started": "2026-12-11T16:40:51Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 43.5,
+    "cost": 0.1138,
+    "turn": 645
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 239.4,
+    "cost": 0.8002,
+    "turn": 490
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 31.5,
+    "cost": 0.0855,
+    "turn": 491
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.5,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 165.4,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak09.html",
+  "seconds": 480.5,
+  "cost": 0.9995
+ },
+ {
+  "n": 10,
+  "tweak": "Brightness correction. The last brightness fix overshot: the auditorium is now overexposed. The walls, the floor, the ceiling and the glazed door section render almost pure white, the wall panels show only as faint lines, and the seats look pale and washed out. Bring it back to the reference image: a well-lit room that is NOT blown out. Walls are mid-to-light grey metallic panels with clearly visible seams, the floor is a dark-to-mid grey carpet, the ceiling is white, the seat fabric is a saturated royal blue and the wood a warm caramel. Nothing in the room except the ceiling, the outside seen through the glass and the downlights should be near white. Lower exposure, ambient and light intensities as needed (roughly halfway between the previous too-dark state and the current too-bright state), and keep soft contact shadows under the seats so the rows have depth. Make these the scene's starting values in the Light panel. Do not change the library scene's look.",
+  "started": "2026-12-11T17:04:04Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 110.2,
+    "cost": 0.2336,
+    "turn": 647
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 28.8,
+    "cost": 0.0909,
+    "turn": 493
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.6,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 169.5,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak10.html",
+  "seconds": 309.9,
+  "cost": 0.3245
+ },
+ {
+  "n": 11,
+  "tweak": "Room size. The auditorium feels smaller than in the reference image. Compare the opening view with the reference and enlarge the room to match: in the reference the hall is wide and deep, with many more seat rows receding into the distance (roughly 12 or more curved rows, about 25 to 30 seats visible per row in the back rows), a long curved back wall far behind the last row, and a high ceiling. Increase the room's width, depth and ceiling height and the number and length of seat rows so the seating fills the frame the way it does in the reference. Keep each seat at its real size (about 0.88 m high); do not scale the seats up. Keep the opening camera framing matched to the reference.",
+  "started": "2026-12-11T18:03:12Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 119.3,
+    "cost": 0.2562,
+    "turn": 654
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 95.3,
+    "cost": 0.2049,
+    "turn": 504
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.5,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 237.9,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak11.html",
+  "seconds": 453.1,
+  "cost": 0.4611
+ },
+ {
+  "n": 12,
+  "tweak": "Door proportions. The doors are too tall. In the reference image each door is a normal single wooden door, about 2.1 m high and 0.9 m wide, with three small horizontal glass slots, set in a frame with glazed panels beside and above it. Fix the height and width of both doors (the one in the glazed section behind the seats on the left, and the one on the right wall) so they match the reference relative to the seats and the wall height. The right-hand door should be the same door design as the left one.",
+  "started": "2026-12-11T18:10:45Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 241.6,
+    "cost": 0.4346,
+    "turn": 655
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 177.3,
+    "cost": 0.6821,
+    "turn": 505
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 13.8,
+    "cost": 0.0633,
+    "turn": 506
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.4,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 229.7,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak12.html",
+  "seconds": 662.9,
+  "cost": 1.18
+ },
+ {
+  "n": 13,
+  "tweak": "Wall panels. The wall panels are too wide and look like painted boards. In the reference image the walls are clad in narrower vertical metal panels (each roughly 0.6 m wide), mid-grey, with a brushed, slightly reflective metallic finish and thin dark shadow gaps between them. Make the panels narrower to match the reference and make them read clearly as metal: higher metalness, brushed roughness, soft reflections of the ceiling lights. Use a PBR metal texture set.",
+  "started": "2026-12-11T18:21:48Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 32.0,
+    "cost": 0.0935,
+    "turn": 656
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 135.4,
+    "cost": 0.6257,
+    "turn": 507
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 10.7,
+    "cost": 0.0584,
+    "turn": 508
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.4,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 228.7,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak13.html",
+  "seconds": 407.3,
+  "cost": 0.7776
+ },
+ {
+  "n": 14,
+  "tweak": "Ceiling. The ceiling does not appear in the scene. In the reference image the top of the frame shows a white suspended ceiling with a grid of square tiles and many small round recessed downlights that glow bright white, and the projector hangs from it on a pole. Add that ceiling so it is visible from the opening view: white tile grid, rows of small glowing round downlights, and make those downlights the visible source of the room's light. Keep the room's overall brightness as it is now.",
+  "started": "2026-12-11T18:28:36Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 92.2,
+    "cost": 0.1904,
+    "turn": 657
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 85.1,
+    "cost": 0.3743,
+    "turn": 509
+   }
+  ],
+  "failed": "coder call failed on viewer.py:  /local/lib/python3.13/http/client.py\", line 554, in _read_next_chunk_size\n    line = self.fp.readline(_MAXLINE + 1)\n  File \"/usr/local/lib/python3.13/socket.py\", line 723, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\n  File \"/usr/local/lib/python3.13/ssl.py\", line 1327, in recv_into\n    return self.read(nbytes, buffer)\n           ~~~~~~~~~^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/ssl.py\", line 1161, in read\n    return self._sslobj.read(len, buffer)\n           ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\nConnectionResetError: [Errno 104] Connection reset by peer\n",
+  "seconds": 177.4,
+  "cost": 0.5647
+ },
+ {
+  "n": 15,
+  "tweak": "Exit signs. The reference image has three small green illuminated emergency exit signs (green rectangle with white pictogram/arrow) that are missing from the scene: one above the glazed door section behind the seats on the left, one on the back wall to the right of centre near the projector, and one above the door on the right wall. Add all three at those places, small (about 0.3 m wide), slightly glowing green.",
+  "started": "2026-12-11T18:31:33Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 72.9,
+    "cost": 0.1778,
+    "turn": 658
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 58.8,
+    "cost": 0.4999,
+    "turn": 510
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 31.8,
+    "cost": 0.0555,
+    "turn": 511
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.4,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 225.2,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "/home/user/image2code/rock_pilot/scenes/auditorium/out/auditorium_tweak15.html",
+  "seconds": 389.2,
+  "cost": 0.7332
+ },
+ {
+  "n": 16,
+  "tweak": "SECTION 1 of a rebuild of the auditorium scene: THE ROOM SHELL (size, walls, ceiling, lights, signs, camera, projector).\n\nImages attached: the first two screenshots (labelled \"screenshot from the person\") show the approved room this section must reproduce (ignore the chairs and stairs in them; those come in later sections). The reference photo is the real hall.\n\nWHAT THE APPROVED ROOM LOOKS LIKE\nA compact half-round lecture hall, much smaller than the present one: the curved back wall has a radius of 11.96 m about the point (0, 0) and the ceiling is 5.57 m high. The wall is clad in narrow vertical brushed-metal panels, mid-dark grey, softly lit from above. The ceiling is a plain warm beige-grey surface that is clearly lit (it must not be dark), with small round white downlights glowing in it in four half-rings. Under the ceiling, on the curved wall near the doors, each wall-side downlight throws a soft warm scallop of light on the wall. The carpet is very dark blue-black. Three small green exit signs hang high on the wall. A white projector hangs on a thin ceiling pole right of the main door, lens turned toward the stage.\n\nA. NEW in the page builder (recipe/viewer.py). Other scenes that do not use these keys must look exactly as before.\n\nA1. `room.ceiling_glow` (number, 0 = off). The ceiling gives back bounce light: its material gets an emissive colour equal to `room.ceiling` with emissive intensity = this number. Apply it to the room's ceiling material after the room is built.\n\nA2. Top-level `downlights`: `{\"y\": m, \"radius_m\": m, \"color\": \"#hex\", \"intensity\": k, \"center\": [x, z], \"rings\": [{\"r\": m, \"n\": count, \"a0_deg\": d, \"a1_deg\": d}], \"wall_wash\": {...}}`.\nEvery ring puts `n` flat glowing discs at height `y`, facing down (visible from below), evenly spread on a circle of radius `r` about `center` (default [0, 0]) from angle `a0_deg` to `a1_deg` (angles measured like everywhere else: from +X toward +Z; a ring with one disc puts it in the middle). All discs are ONE instanced mesh: a circle of radius `radius_m` (default 0.07) with an unlit (basic) material whose colour is `color` (default #fff6e6) multiplied by `intensity` (default 4), drawn on both sides, no fog, never frustum-culled. They add no real light; `room.lights` does the lighting.\n\nA3. `downlights.wall_wash`: `{\"radius\": m, \"n\": count, \"a0_deg\": d, \"a1_deg\": d, \"width_m\": w, \"height_m\": h, \"strength\": s, \"color\": \"#hex\"}`. `n` upright planes of size `width_m` x `height_m` stand just inside a round wall of that radius (use radius minus 0.05 m) about the downlights' `center`, evenly spread from `a0_deg` to `a1_deg`, each facing the room centre, with its top edge 0.02 m below `downlights.y`. They are drawn additively (additive blending, transparent, no depth write, no fog, both sides, one instanced mesh, drawn after the wall) with colour = `color` (default #ffe6c4) times `strength` (default 0.5) and a small generated greyscale texture (64 x 128 is enough) that is the scallop of a downlight on a wall: bright near the top, fading to nothing toward the bottom, narrow at the top and widening downward. A good formula, with u from -1 to 1 across and v from 0 at the top to 1 at the bottom: half-width = 0.12 + 0.8*sqrt(v); side = max(0, 1 - (|u|/half-width)^2); fall = (1 - v)^1.6 * min(1, v/0.05); brightness = side * fall.\n\nPut a one-line comment above each of the three additions that names the key and its fields (SPEC.md cannot be edited in this workflow, so the comment and this text are the contract).\n\nB. scene.json: set exactly these values (keys that already exist keep their names; do NOT touch `generate`, and do not add keys that are not listed here).\n\ncamera: position [7.28, 2.5, 2.54], target [-1.91, 1.4, 6.32], fov 37.1\nexposure: 0.9\nroom.x [-11.96, 11.96]; room.z [-6.6, 11.96]; room.back_arc {center [0, 0], radius 11.96, segments 96}; room.height_m 5.57\nroom.floor \"#10101c\"; room.floor_material.color \"#10101c\" (its other fields stay)\nroom.walls \"#6e6d69\"\nroom.wall_panels: texture \"metal_brushed\", color \"#555453\", panel_width_m 0.36, seam_width_m 0.014, metalness 0.5, roughness 0.42, tile_m 1.2, panel_variation 0.04, normal_scale 0.65, env_map_intensity 0.5\nroom.ceiling \"#b5a398\"; room.ambient 0.07; room.ceiling_glow 0.45\nroom.lights (replace the list; every colour \"#fbfaf8\" and range_m 30 unless stated):\n  [0, 5.27, 3.96] intensity 0.975; [-6.51, 5.27, 6.79] 0.895; [6.51, 5.27, 6.79] 0.803; [0, 5.27, 9.62] 0.803; [-8.49, 5.27, 2.83] 0.711; [8.49, 5.27, 2.83] 0.711;\n  [7.9, 3.3, 3.3] colour \"#fff1dc\" intensity 0.3 range_m 4.5; [6.5, 2.3, 4.0] colour \"#ffeedd\" intensity 2.0 range_m 2.6; [6.2, 3.0, 1.6] colour \"#fff1dc\" intensity 0.9 range_m 3.0\nroom.exit_signs (width_m 0.3, height_m 0.15, depth_m 0.04 each): angle_deg 118.9, y 5.47, style \"exit\"; angle_deg 145.7, y 5.43, style \"arrow_left\"; angle_deg 172.0, y 5.27, style \"exit\"\nroom.glazed_entrances[0]: a0_deg 106.2, a1_deg 130.3, door_angle_deg 117.5, y_bottom 2.71, y_top 5.45, door_width_m 0.9, door_height_m 2.2, left_bays 2, right_bays 2, frame_color \"#7d8083\", foyer_depth_m 6.0\nroom.glazed_entrances[1]: a0_deg 168.0, a1_deg 174.6, door_angle_deg 171.3, y_bottom 2.71, y_top 5.45, door_width_m 0.9, door_height_m 2.2, left_bays 0, right_bays 0, frame_color \"#7d8083\", foyer_depth_m 3.0\n(new top-level) downlights: y 5.55, radius_m 0.06, intensity 5, rings [{r 4.0, n 8, a0_deg 10, a1_deg 170}, {r 7.0, n 14, a0_deg 6, a1_deg 174}, {r 10.0, n 20, a0_deg 4, a1_deg 176}, {r 11.4, n 26, a0_deg 3, a1_deg 177}], wall_wash {radius 11.96, n 26, a0_deg 108, a1_deg 177, width_m 1.1, height_m 1.3, strength 0.4, color \"#fff1dc\"}\n(new top-level) light_tweaks: {\"contrast\": 1.25}\npieces \"projector\": height_m 0.6, pos [-1.38, 3.55, 3.38], y 3.55, yaw_deg 175, \"lod\": \"near\" (so the detailed mesh is used), ceiling_pole unchanged\npieces \"seat\" (only so the seats fit the smaller room for now; the seating itself is rebuilt in the next section): height_m 0.84; arc_array.center [0, -2.5], r0 5.8, rows 12, row_spacing 0.66, row_rise 0.213, a0 1.1, a1 176, spacing 0.5, aisles [{angle 62, width 1.05}, {angle 112.8, width 1.0}], step_color \"#2c2e34\", step_material {texture \"carpet_beige\", desaturate 1.0, color \"#2c2e34\", tile_m 0.55, roughness 0.95, normal_scale 2.2, metalness 0.0}, outer_radius 14.6\n\nRESULT TO CHECK\nFrom the photo viewpoint: the grey panelled curved wall close behind the seats, the glazed main entrance upper left, the second door at the far right edge, the white projector on its pole in the upper right, a lit beige ceiling with rows of small bright white dots, warm light scallops on the wall beside the entrances, three green exit signs.",
+  "started": "2026-12-12T19:20:28Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 58.1,
+    "cost": 0.1462,
+    "turn": 660
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 58.3,
+    "cost": 0.5169,
+    "turn": 514
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 60.3,
+    "cost": 0.1733,
+    "turn": 515
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 372.2,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 4.2,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.4,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 221.6,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "scenes/auditorium/out/auditorium_tweak16.html",
+  "seconds": 770.9,
+  "cost": 5.0364
+ },
+ {
+  "n": 17,
+  "tweak": "SECTION 2 of a rebuild of the auditorium scene: THE SEATING LAYOUT (where the rows, tiers and seats are; the chair itself comes in section 3).\n\nImages attached: the first two screenshots (labelled \"screenshot from the person\") show the approved hall from above the right side and from the middle looking at the stage. Look at the LAYOUT only.\n\nWHAT THE APPROVED LAYOUT LOOKS LIKE\nTwelve curved, stepped rows wrap round a circular stage. The rows are not one set of concentric circles: on the camera side (small angles, the right of the hall seen from the stage) the rows are pushed toward the stage side and outward, so that side curves about a different point than the left side, and the blend between the two is smooth. Seats keep one even gap everywhere along every row. Two straight aisles (constant width from bottom to top, like a corridor, not a pie slice) cut through the rows. Rows end cleanly where they would run into the round wall. The first row already stands on a low platform (0.276 m), each following tier is 0.213 m higher, and the tiers are dark grey carpet. One row (index 5, the one right in front of the photographer) has larger seats, and no seat stands where the photographer stood.\n\nA. NEW options of `arc_array` in recipe/viewer.py (function addArcArrayPiece). Without these keys an arc array must come out exactly as before.\n\nA1. `base_y` (metres, default 0): height of row 0 above the local ground. Row i stands at ground + base_y + i*row_rise. When base_y > 0, row 0 gets its own tier slab as well (today only rows 1.. get one).\n\nA2. `warp`: `{\"offset\": [dx, dz], \"a_full_deg\": A, \"a_none_deg\": B}`. The centre of the rows slides with the angle round the arc. Weight s(a) = 1 for a <= A, 0 for a >= B, and in between 1 - smoothstep (t = (a - A)/(B - A); s = 1 - t*t*(3 - 2t)). A point of a row at angle a and radius r lies at centre + r*(cos a, sin a) + s(a)*offset. Apply the same shift to: every seat position, every vertex of the tier slabs (move each vertex by s(angle of that vertex about the unwarped centre)*offset, then recompute normals and bounds), and later anything else built on the rows. Seats still face the way they would without warp.\n\nA3. Seat spacing by real length. Walk each row as it really lies (sample the warped row finely, about 480 segments from a0 to a1, and accumulate the length). The number of seats is floor(length / (spacing * k)) + 1 and they are placed at equal distances ALONG THAT LENGTH (interpolating the angle between samples), so a warped row never squeezes or stretches the gaps. k is the row's `row_scale` (A6), 1 by default. Without warp this gives the same result as today.\n\nA4. Aisles are straight lanes. For an aisle {angle, width}: the lane starts at the (warped) centre for that angle, i.e. centre + s(angle)*offset, runs outward in direction (cos angle, sin angle), and is `width` wide. A seat is left out when it lies ahead of the lane origin (positive distance along the lane direction) and its sideways distance from the lane's centre line is less than width/2 + `aisle_clear_m` (new key, default 0.2 m). This replaces the present test by arc distance.\n\nA5. `keep_inside`: `{\"center\": [x, z], \"radius\": m}`: a seat whose position is farther than `radius` from `center` is left out (rows stop at a round wall).\n    `clear`: `[{\"pos\": [x, z], \"radius\": m, \"row\": i}]`: a seat closer than `radius` (default 1) to `pos` is left out; when `row` is given only in that row.\n\nA6. `row_scale`: `{\"<row index>\": k}`: in that row seats are k times larger (uniform scale of each copy, standing on the same tier) and k times farther apart. Store the scale and the row index with every seat instance and apply the scale when the instance matrices are composed.\n\nPut a one-line comment naming the key and its fields above each addition (SPEC.md cannot be edited in this workflow; the comments and this text are the contract).\n\nB. scene.json, piece \"seat\" \u2192 arc_array: keep what section 1 set (center [0, -2.5], r0 5.8, rows 12, row_spacing 0.66, row_rise 0.213, a0 1.1, a1 176, aisles 62 deg / 1.05 m and 112.8 deg / 1.0 m, face \"center\", step_color, step_material, outer_radius 14.6) and set:\n  spacing 0.45\n  base_y 0.276\n  warp {\"offset\": [-2.16, 1.75], \"a_full_deg\": 42, \"a_none_deg\": 88}\n  keep_inside {\"center\": [0, 0], \"radius\": 11.45}\n  clear [{\"pos\": [7.28, 2.54], \"radius\": 1.3, \"row\": 6}, {\"pos\": [7.28, 2.54], \"radius\": 0.3}]\n  row_scale {\"5\": 1.22}\nDo NOT touch `generate`. Change nothing else.\n\nRESULT TO CHECK\nFrom above: 12 tiers; the right-hand (camera-side) half of the rows visibly shifted compared with the left half, with a smooth transition; both aisles are parallel-sided corridors running straight up the tiers; no seat pokes through the curved wall; seats evenly spaced in every row; the photo view is no longer blocked by a seat standing in the camera.",
+  "started": "2026-12-12T19:34:45Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 29.5,
+    "cost": 0.0952,
+    "turn": 661
+   }
+  ],
+  "failed": "Expecting ',' delimiter: line 5 column 1725 (char 1774)",
+  "seconds": 29.5,
+  "cost": 0.0952
+ },
+ {
+  "n": 18,
+  "tweak": "SECTION 2 of a rebuild of the auditorium scene: THE SEATING LAYOUT (where the rows, tiers and seats are; the chair itself comes in section 3).\n\nImages attached: the first two screenshots (labelled \"screenshot from the person\") show the approved hall from above the right side and from the middle looking at the stage. Look at the LAYOUT only.\n\nWHAT THE APPROVED LAYOUT LOOKS LIKE\nTwelve curved, stepped rows wrap round a circular stage. The rows are not one set of concentric circles: on the camera side (small angles, the right of the hall seen from the stage) the rows are pushed toward the stage side and outward, so that side curves about a different point than the left side, and the blend between the two is smooth. Seats keep one even gap everywhere along every row. Two straight aisles (constant width from bottom to top, like a corridor, not a pie slice) cut through the rows. Rows end cleanly where they would run into the round wall. The first row already stands on a low platform (0.276 m), each following tier is 0.213 m higher, and the tiers are dark grey carpet. One row (index 5, the one right in front of the photographer) has larger seats, and no seat stands where the photographer stood.\n\nA. NEW options of `arc_array` in recipe/viewer.py (function addArcArrayPiece). Without these keys an arc array must come out exactly as before.\n\nA1. `base_y` (metres, default 0): height of row 0 above the local ground. Row i stands at ground + base_y + i*row_rise. When base_y > 0, row 0 gets its own tier slab as well (today only rows 1.. get one).\n\nA2. `warp`: `{\"offset\": [dx, dz], \"a_full_deg\": A, \"a_none_deg\": B}`. The centre of the rows slides with the angle round the arc. Weight s(a) = 1 for a <= A, 0 for a >= B, and in between 1 - smoothstep (t = (a - A)/(B - A); s = 1 - t*t*(3 - 2t)). A point of a row at angle a and radius r lies at centre + r*(cos a, sin a) + s(a)*offset. Apply the same shift to: every seat position, every vertex of the tier slabs (move each vertex by s(angle of that vertex about the unwarped centre)*offset, then recompute normals and bounds), and later anything else built on the rows. Seats still face the way they would without warp.\n\nA3. Seat spacing by real length. Walk each row as it really lies (sample the warped row finely, about 480 segments from a0 to a1, and accumulate the length). The number of seats is floor(length / (spacing * k)) + 1 and they are placed at equal distances ALONG THAT LENGTH (interpolating the angle between samples), so a warped row never squeezes or stretches the gaps. k is the row's `row_scale` (A6), 1 by default. Without warp this gives the same result as today.\n\nA4. Aisles are straight lanes. For an aisle {angle, width}: the lane starts at the (warped) centre for that angle, i.e. centre + s(angle)*offset, runs outward in direction (cos angle, sin angle), and is `width` wide. A seat is left out when it lies ahead of the lane origin (positive distance along the lane direction) and its sideways distance from the lane's centre line is less than width/2 + `aisle_clear_m` (new key, default 0.2 m). This replaces the present test by arc distance.\n\nA5. `keep_inside`: `{\"center\": [x, z], \"radius\": m}`: a seat whose position is farther than `radius` from `center` is left out (rows stop at a round wall).\n    `clear`: `[{\"pos\": [x, z], \"radius\": m, \"row\": i}]`: a seat closer than `radius` (default 1) to `pos` is left out; when `row` is given only in that row.\n\nA6. `row_scale`: `{\"<row index>\": k}`: in that row seats are k times larger (uniform scale of each copy, standing on the same tier) and k times farther apart. Store the scale and the row index with every seat instance and apply the scale when the instance matrices are composed.\n\nPut a one-line comment naming the key and its fields above each addition (SPEC.md cannot be edited in this workflow; the comments and this text are the contract).\n\nB. scene.json, piece \"seat\" \u2192 arc_array: keep what section 1 set (center [0, -2.5], r0 5.8, rows 12, row_spacing 0.66, row_rise 0.213, a0 1.1, a1 176, aisles 62 deg / 1.05 m and 112.8 deg / 1.0 m, face \"center\", step_color, step_material, outer_radius 14.6) and set:\n  spacing 0.45\n  base_y 0.276\n  warp {\"offset\": [-2.16, 1.75], \"a_full_deg\": 42, \"a_none_deg\": 88}\n  keep_inside {\"center\": [0, 0], \"radius\": 11.45}\n  clear [{\"pos\": [7.28, 2.54], \"radius\": 1.3, \"row\": 6}, {\"pos\": [7.28, 2.54], \"radius\": 0.3}]\n  row_scale {\"5\": 1.22}\nDo NOT touch `generate`. Change nothing else.\n\nRESULT TO CHECK\nFrom above: 12 tiers; the right-hand (camera-side) half of the rows visibly shifted compared with the left half, with a smooth transition; both aisles are parallel-sided corridors running straight up the tiers; no seat pokes through the curved wall; seats evenly spaced in every row; the photo view is no longer blocked by a seat standing in the camera.",
+  "started": "2026-12-12T19:35:29Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 19.2,
+    "cost": 0.037,
+    "turn": 662
+   }
+  ],
+  "failed": "Expecting ',' delimiter: line 5 column 1705 (char 1754)",
+  "seconds": 19.2,
+  "cost": 0.037
+ },
+ {
+  "n": 19,
+  "tweak": "SECTION 2 of a rebuild of the auditorium scene: THE SEATING LAYOUT (where the rows, tiers and seats are; the chair itself comes in section 3).\n\n(Note for the step that chooses the files: the whole text of this tweak is handed to every edit anyway, so keep each per-file brief to two or three short sentences and use no double-quote characters inside it.)\n\nImages attached: the first two screenshots (labelled \"screenshot from the person\") show the approved hall from above the right side and from the middle looking at the stage. Look at the LAYOUT only.\n\nWHAT THE APPROVED LAYOUT LOOKS LIKE\nTwelve curved, stepped rows wrap round a circular stage. The rows are not one set of concentric circles: on the camera side (small angles, the right of the hall seen from the stage) the rows are pushed toward the stage side and outward, so that side curves about a different point than the left side, and the blend between the two is smooth. Seats keep one even gap everywhere along every row. Two straight aisles (constant width from bottom to top, like a corridor, not a pie slice) cut through the rows. Rows end cleanly where they would run into the round wall. The first row already stands on a low platform (0.276 m), each following tier is 0.213 m higher, and the tiers are dark grey carpet. One row (index 5, the one right in front of the photographer) has larger seats, and no seat stands where the photographer stood.\n\nA. NEW options of `arc_array` in recipe/viewer.py (function addArcArrayPiece). Without these keys an arc array must come out exactly as before.\n\nA1. `base_y` (metres, default 0): height of row 0 above the local ground. Row i stands at ground + base_y + i*row_rise. When base_y > 0, row 0 gets its own tier slab as well (today only rows 1.. get one).\n\nA2. `warp`: `{\"offset\": [dx, dz], \"a_full_deg\": A, \"a_none_deg\": B}`. The centre of the rows slides with the angle round the arc. Weight s(a) = 1 for a <= A, 0 for a >= B, and in between 1 - smoothstep (t = (a - A)/(B - A); s = 1 - t*t*(3 - 2t)). A point of a row at angle a and radius r lies at centre + r*(cos a, sin a) + s(a)*offset. Apply the same shift to: every seat position, every vertex of the tier slabs (move each vertex by s(angle of that vertex about the unwarped centre)*offset, then recompute normals and bounds), and later anything else built on the rows. Seats still face the way they would without warp.\n\nA3. Seat spacing by real length. Walk each row as it really lies (sample the warped row finely, about 480 segments from a0 to a1, and accumulate the length). The number of seats is floor(length / (spacing * k)) + 1 and they are placed at equal distances ALONG THAT LENGTH (interpolating the angle between samples), so a warped row never squeezes or stretches the gaps. k is the row's `row_scale` (A6), 1 by default. Without warp this gives the same result as today.\n\nA4. Aisles are straight lanes. For an aisle {angle, width}: the lane starts at the (warped) centre for that angle, i.e. centre + s(angle)*offset, runs outward in direction (cos angle, sin angle), and is `width` wide. A seat is left out when it lies ahead of the lane origin (positive distance along the lane direction) and its sideways distance from the lane's centre line is less than width/2 + `aisle_clear_m` (new key, default 0.2 m). This replaces the present test by arc distance.\n\nA5. `keep_inside`: `{\"center\": [x, z], \"radius\": m}`: a seat whose position is farther than `radius` from `center` is left out (rows stop at a round wall).\n    `clear`: `[{\"pos\": [x, z], \"radius\": m, \"row\": i}]`: a seat closer than `radius` (default 1) to `pos` is left out; when `row` is given only in that row.\n\nA6. `row_scale`: an object whose keys are row indices (as strings) and whose values are a factor k, e.g. row 5 \u2192 1.22: in that row seats are k times larger (uniform scale of each copy, standing on the same tier) and k times farther apart. Store the scale and the row index with every seat instance and apply the scale when the instance matrices are composed.\n\nPut a one-line comment naming the key and its fields above each addition (SPEC.md cannot be edited in this workflow; the comments and this text are the contract).\n\nB. scene.json, piece \"seat\" \u2192 arc_array: keep what section 1 set (center [0, -2.5], r0 5.8, rows 12, row_spacing 0.66, row_rise 0.213, a0 1.1, a1 176, aisles 62 deg / 1.05 m and 112.8 deg / 1.0 m, face \"center\", step_color, step_material, outer_radius 14.6) and set:\n  spacing 0.45\n  base_y 0.276\n  warp {\"offset\": [-2.16, 1.75], \"a_full_deg\": 42, \"a_none_deg\": 88}\n  keep_inside {\"center\": [0, 0], \"radius\": 11.45}\n  clear [{\"pos\": [7.28, 2.54], \"radius\": 1.3, \"row\": 6}, {\"pos\": [7.28, 2.54], \"radius\": 0.3}]\n  row_scale {\"5\": 1.22}\nDo NOT touch `generate`. Change nothing else.\n\nRESULT TO CHECK\nFrom above: 12 tiers; the right-hand (camera-side) half of the rows visibly shifted compared with the left half, with a smooth transition; both aisles are parallel-sided corridors running straight up the tiers; no seat pokes through the curved wall; seats evenly spaced in every row; the photo view is no longer blocked by a seat standing in the camera.",
+  "started": "2026-12-12T19:46:06Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 11.3,
+    "cost": 0.0718,
+    "turn": 663
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 125.8,
+    "cost": 0.6256,
+    "turn": 516
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 19.6,
+    "cost": 0.0847,
+    "turn": 517
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.3,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 224.2,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "scenes/auditorium/out/auditorium_tweak19.html",
+  "seconds": 381.4,
+  "cost": 0.7821
+ },
+ {
+  "n": 20,
+  "tweak": "SECTION 3 of a rebuild of the auditorium scene: THE CHAIR (a generated tip-up chair mesh, instanced with shared side panels and shader-drawn cloth).\n\n(Note for the step that chooses the files: the whole text of this tweak is handed to every edit anyway, so keep each per-file brief to two or three short sentences and use no double-quote characters inside it.)\n\nImages attached: the first two screenshots (labelled \"screenshot from the person\") show the approved chairs close up and across the hall.\n\nWHAT THE APPROVED CHAIRS LOOK LIKE\nReal fixed auditorium seating: every chair has a rounded royal-blue upholstered back in a light oak shell, the seat pan tipped up, slim wooden armrests on wooden side panels that go down to small steel feet. Neighbouring chairs SHARE one side panel: between two seats there is exactly one panel with one armrest, never two panels side by side and never a gap. The blue is woven cloth: seen close it shows a fine thread pattern and a soft mottling, with a slight sheen; no baked scratches or stains. Seen from behind (the photo view looks over the backs of the nearest row) the back shells are plain light wood, never blue.\n\nASSET: `meshes/chair_tipup.glb` (already in the scene's meshes folder; one chair, front toward +Z, one baked colour texture: blue cloth, oak wood, grey steel). Its side panels are the outermost parts in X.\n\nA. NEW in recipe/viewer.py: `arc_array.seat_model` with `\"type\": \"mesh\"`. When present, the seats of that arc array are drawn by this block INSTEAD of the generic instancing of the piece (the generic path stays for arrays without seat_model). Keys:\n`seat_model: {\"type\": \"mesh\", \"file\": optional (default: the piece's `file`), \"yaw_deg\": 0, \"panel_cut\": 0.775, \"panel_center\": 0.915, \"z_offset\": 0, \"wood\": {\"mesh_tint\": \"#hex\", \"roughness\": 0.6}, \"fabric\": {\"mesh_color\": \"#hex\", \"thread_m\": 0.0032, \"weave\": 0.55, \"melange\": 0.3, \"sheen\": 0.5, \"sheen_color\": \"#8fa6e8\"}}`\n\nA1. Prepare the geometry once. Load the GLB, bake each mesh's world matrix (and `yaw_deg` about Y) into a non-indexed copy of its geometry (positions, normals, uvs), keep its colour texture. Take the bounding box of all of it: centre in X and Z, half width halfW (half the X size), bottom minY.\n  Scale k = spacing / (2 * panel_center * halfW): the side panels' centre lines sit at panel_center * halfW from the middle, so after scaling they are exactly one seat `spacing` apart and a neighbour's panel lands exactly on this seat's panel.\n  Armrest top: the highest Y among all vertices whose |x - centreX| > 0.95 * halfW, plus 1 % of the mesh height.\n  Split the triangles into three sets by triangle centroid: RIGHT panel = centroid x beyond +panel_cut*halfW AND the whole triangle at or below the armrest top; LEFT panel = the same on the -x side; BODY = everything else (so the back shell, which is wide but higher than the armrests, stays whole in the body).\n  Write each set as its own geometry with positions re-based and scaled: ((x - centreX)*k, (y - minY)*k, (z - centreZ)*k + z_offset): the chair then stands on y = 0 centred on its seat position, in metres. `height_m` of the piece is not used for mesh seats.\n\nA2. Instancing. Body and LEFT panel: one instance per seat. RIGHT panel: only for seats that are the open end of a run on their right-hand side. A \"run end\" is a seat that has no neighbour in the same row within 1.6 * spacing (times the seat's row scale) on one side but has one on the other; which local side is open is found by projecting the vector from the neighbour to the seat on the seat's local +X axis (for a seat with yaw y that axis is (cos y, 0, -sin y)): positive = its +X side is open. Keep this list of run ends with their open side (+1 / -1); section 4 will use it. Every instance: position of the seat, rotation about Y by the seat's yaw, uniform scale = the seat's row scale. Cast and receive shadows.\n\nA3. One material for all three parts: a physical material with the baked texture as colour map, white base colour, sheen from `fabric.sheen` (sheen roughness 0.55, sheen colour `fabric.sheen_color`). Its shader is extended (onBeforeCompile) so the texture acts as a MASK:\n  - c = the base colour right after the map is applied. Cloth mask F = smoothstep(0.015, 0.06, c.b - max(c.r, c.g)) (where the bake is blue). Steel mask M = (1 - F) * (1 - smoothstep(0.03, 0.09, max(c) - min(c))) * smoothstep(0.10, 0.22, max(c)) (grey and not dark).\n  - Woven cloth, computed from the seat's own local position P (pass the object-space position from the vertex shader, so the pattern is fixed to each seat): q = (P.x + 0.71*P.z, P.y - 0.71*P.z) / thread_m. The weave is a checkerboard of over/under threads: where floor(q.x) + floor(q.y) is even use 0.5 + 0.5*sin(2*pi*q.x), where odd use 0.5 + 0.5*sin(2*pi*q.y); call it th. Fade it out before it would shimmer: fade = clamp(1 - 1.1*max(fwidth(q.x), fwidth(q.y)), 0, 1). Melange (soft mottling that still reads from across the room): mel = 0.6*valueNoise(q*0.11) + 0.4*valueNoise(q*0.031), a smooth 2-D value noise in 0..1. Cloth colour = mesh_color * (1 + fade*(th - 0.55)*weave + (mel - 0.5)*melange).\n  - Rear of the back shell is always wood: in the vertex shader B = 1 - smoothstep(-0.5, -0.15, local normal.z) (1 where the surface faces backward). Where F and B are both high, replace the bake's blue by a plain oak colour (0.66, 0.40, 0.18 linear) and then multiply F by (1 - B), so cloth that the bake smeared round the edge onto the back is painted out.\n  - Final base colour = mix(woodColour * mix(mesh_tint, white, M), clothColour, F), where woodColour is the baked colour (or the oak replacement just described).\n  - Roughness = mix(mix(wood.roughness, 0.45, M), 0.97, F); metalness = 0.55 * M; the sheen colour is multiplied by F so only cloth has sheen.\n\nA4. Python side of viewer.py: `seat_model.file` (when given and different from the piece's file) must be embedded in the page like any piece file.\n\nPut a short comment above the block that names the keys (SPEC.md cannot be edited in this workflow; the comment and this text are the contract).\n\nB. scene.json, piece \"seat\": file \"meshes/chair_tipup.glb\"; add inside arc_array:\n  \"seat_model\": {\"type\": \"mesh\", \"folded\": true, \"scale\": 0.82,\n    \"wood\": {\"texture\": \"wood_caramel\", \"color\": \"#ffe6c8\", \"tile_m\": 0.35, \"roughness\": 0.6, \"normal_scale\": 0.06, \"brightness\": 1.75, \"grain\": 0.15, \"desaturate\": 0.1, \"mesh_tint\": \"#c4b6a6\"},\n    \"fabric\": {\"texture\": \"fabric_weave_grey\", \"color\": \"#2a50b4\", \"tile_m\": 0.09, \"normal_scale\": 2.4, \"brightness\": 1.6, \"sheen\": 0.3, \"thread_m\": 0.005, \"melange\": 0.18, \"weave\": 0.7, \"mesh_color\": \"#1f305f\"},\n    \"metal_color\": \"#303236\"}\n(Only type, wood.mesh_tint, wood.roughness and the fabric fields mesh_color, thread_m, weave, melange, sheen are read by the mesh seat; the others are kept for the record.) Do NOT touch `generate`. Change nothing else.\n\nRESULT TO CHECK\nRows of chairs standing shoulder to shoulder with ONE wooden side panel and armrest between neighbours, a panel on both outer ends of every run, royal-blue woven backs and tipped-up seats, light oak shells; from the photo viewpoint the nearest row shows plain light-wood backs with a thin blue rim on top.",
+  "started": "2026-12-12T19:58:45Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 12.1,
+    "cost": 0.076,
+    "turn": 664
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 139.3,
+    "cost": 0.6833,
+    "turn": 518
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 18.3,
+    "cost": 0.0874,
+    "turn": 519
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.3,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 198.8,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "scenes/auditorium/out/auditorium_tweak20.html",
+  "seconds": 369.1,
+  "cost": 0.8467
+ },
+ {
+  "n": 21,
+  "tweak": "SECTION 4 of a rebuild of the auditorium scene: WRITING TABLETS on the aisle-side seats.\n\n(Note for the step that chooses the files: the whole text of this tweak is handed to every edit anyway, so keep each per-file brief to two or three short sentences and use no double-quote characters inside it.)\n\nImages attached: the first two screenshots (labelled \"screenshot from the person\") show the approved result: beside each aisle, the last seat of every run carries a folded wooden writing tablet hanging on the outside of its side panel.\n\nWHAT IT LOOKS LIKE\nOnly the seat at the end of a run (next to an aisle, or at the end of a row) has a tablet, and only on its open side, outside the wooden side panel. The tablet is a rounded light-oak board on a small steel hinge arm; stowed, it hangs from its top edge beside the panel, swung a little away from the panel at the bottom and tipped a little forward. Seats inside a run have none. Left ends and right ends are mirror images.\n\nASSET: `meshes/chair_tablet.glb` (already in the meshes folder): a second generated mesh of the SAME chair that carries the folded tablet on one of its sides. Same orientation as the chair mesh (front +Z), own baked texture. Only its tablet is wanted, never its chair.\n\nA. NEW in recipe/viewer.py, inside the mesh seat block of section 3 (`arc_array.seat_model.type \"mesh\"`):\n`seat_model.tablets: true` with `seat_model.tablet_file: \"meshes/\u2026glb\"`, `tablet_from` (default 1.0), `tablet_z` (default 0), `tablet_tilt_deg` (default 0), `tablet_pitch_deg` (default 0).\n\nA1. Load `tablet_file` the same way as the chair (non-indexed geometry with world matrix and seat yaw baked in, its texture kept). Take its bounding box: bottom minY2, height H2, middle of Z.\n  Scale kT = k * (chair mesh height / H2), with k the chair's scale from section 3 \u2014 both meshes are the same chair, so equal heights mean equal size.\n  Chair middle in X: this mesh is lopsided because of the tablet, so do not use its box centre. Use xc = the mean x of all vertices higher than 0.72 * H2 above the bottom (the back shell, which is symmetric).\n  Tablet side T: +1 when the box reaches farther from xc on the +X side than on the -X side, else -1.\nA2. Keep only the tablet: a triangle is kept when ALL three of its vertices lie farther out than the chair's outer face on the tablet side, i.e. T * (x - xc) * kT >= tablet_from * halfW * k (halfW and k are the chair's from section 3). Re-base kept vertices like the chair: ((x - xc)*kT, (y - minY2)*kT, (z - midZ)*kT + z_offset + tablet_z).\nA3. Stowed pose: pivot point = (T * tablet_from * halfW * k, the highest y of the kept geometry, the mean z of the kept geometry). Rotate the kept geometry (positions and normals) about that pivot: first about the Z axis by T * tablet_tilt_deg (the bottom swings away from the panel), then about the X axis by tablet_pitch_deg (it tips forward).\nA4. Instances: use the run-end list of section 3 (seat + which local side is open). For run ends whose open side equals T use the geometry as is; for the others use a mirrored copy (negate x of positions and normals and swap two vertices of every triangle, with their normals and uvs, so the faces still point outward). One instanced mesh for each of the two groups, placed like the seats (position, yaw, row scale). Material: the same kind of masked seat material as section 3 but built with the tablet mesh's own texture, drawn double-sided. These instances must not be frustum-culled as a group.\nA5. Python side of viewer.py: every `arc_array.seat_model.tablet_file` must be added to the list of mesh files embedded in the page.\n\nPut a short comment above the block naming the keys (SPEC.md cannot be edited in this workflow).\n\nB. scene.json, piece \"seat\" \u2192 arc_array.seat_model: add \"tablets\": true, \"tablet_file\": \"meshes/chair_tablet.glb\", \"tablet_from\": 0.94, \"tablet_tilt_deg\": 14, \"tablet_pitch_deg\": -16. Do NOT touch `generate`. Change nothing else.\n\nRESULT TO CHECK\nAlong both aisles every row ends in a seat with a small light-wood tablet hanging outside its side panel, on the aisle side, on both sides of the aisle (mirrored); no tablets in the middle of rows; no second chair appearing beside the end seats.",
+  "started": "2026-12-12T20:07:29Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 12.7,
+    "cost": 0.0719,
+    "turn": 665
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 106.8,
+    "cost": 0.6305,
+    "turn": 520
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 8.5,
+    "cost": 0.0677,
+    "turn": 521
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.3,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 203.8,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "scenes/auditorium/out/auditorium_tweak21.html",
+  "seconds": 332.3,
+  "cost": 0.7701
+ },
+ {
+  "n": 22,
+  "tweak": "SECTION 5 of a rebuild of the auditorium scene: AISLE STAIRS.\n\n(Note for the step that chooses the files: the whole text of this tweak is handed to every edit anyway, so keep each per-file brief to two or three short sentences and use no double-quote characters inside it.)\n\nImages attached: the first two screenshots (labelled \"screenshot from the person\") show the approved stairs in the aisles.\n\nWHAT THEY LOOK LIKE\nEach aisle is a carpeted stair running straight up through the tiers, exactly as wide as the aisle lane. Between two tiers there is one extra half-height step, so every riser is half a tier (about 0.107 m): walking up, you step on a small intermediate tread, then on the tier level, and so on. The carpet is dark blue-grey with a visible pile texture. Every tread has a bright brushed-metal nosing: a thin strip (about 3 cm wide) along its front edge and along both side edges, so each tread reads as a dark rectangle outlined in metal on three sides. The treads follow the tiers exactly, also where the rows are warped: a step never cuts through a tier and a tier never pokes through a step.\n\nA. NEW in recipe/viewer.py (addArcArrayPiece): `arc_array.aisle_stairs`: `{\"carpet_color\": \"#hex\", \"nosing_color\": \"#hex\", \"material\": {\"texture\", \"desaturate\", \"tile_m\", \"normal_scale\"}, \"nosing_width_m\": 0.03, \"side_nosing\": true, \"top_landing_m\": 0.6}`. Built only when row_rise > 0 and the array has aisles.\n\nA1. Materials: carpet = standard material, colour `carpet_color` (default #3b4156), roughness 0.97, with the PBR set of `material` (colour, normal and roughness maps from recipe/textures, loaded like `step_material`, textures cloned so the repeat can differ) tiled every `tile_m` metres (default 0.6). Nosing = standard material, colour `nosing_color` (default #c9ccd0), roughness 0.38, metalness 0.85.\nA2. Lane coordinates. For an aisle {angle, width}: lane origin = the warped centre for that angle (centre + s(angle)*offset, see `warp`), direction = (cos angle, sin angle), u = signed sideways distance from the lane centre line. A tier edge inside the lane is NOT a straight line: it is the row circle of radius r, warped. So define a helper point(r, u) = the point on the warped circle of radius r whose sideways distance from the lane centre line is u: start with the angle angle + u/r, compute the warped point, measure its sideways distance, correct the angle by (u - measured)/r, and repeat about 5 times.\nA3. A lane strip (ang, rA, rB, u0, u1, yTop, h) is a small mesh: split u0..u1 into about 8 slices; the top face spans, per slice, point(rA, ua), point(rA, ub), point(rB, ub), point(rB, ua) at height yTop (facing up); when h > 0 add a front face from the rA edge down to yTop - h (facing the stage, i.e. toward the lane origin) and the two side faces at u0 and u1 down to yTop - h (facing sideways outward). UVs in metres divided by the carpet tile size. Make sure every face points outward (check the winding against the wanted normal).\nA4. A tread (ang, w, rA, rB, yTop, h) = the carpet lane strip from u = -w/2 to +w/2, plus the nosing: a strip 0.012 m thick lying 0.004 m above the tread, from radius rA - 0.003 to rA + nosing width across the full width (front edge), and, unless `side_nosing` is false, one strip along each side from rA + nosing width to rB, nosing-width wide, at the two edges u = \u00b1w/2.\nA5. Steps, for every aisle and every row i (starting at row 0 when base_y > 0, else at row 1): r = r0 + i*row_spacing, rIn = r - row_spacing/2, rOut = r + row_spacing/2 (for the last row add `top_landing_m`, default 0.6), yT = top of tier i, yPrev = top of the tier below (for row 0: the floor, i.e. yT - base_y), half = (yT - yPrev)/2, intermediate tread depth td = min(0.36, 0.42*row_spacing).\n   - tier-level tread: from rIn to rOut, top at yT + 0.008, height half + 0.008;\n   - intermediate tread: from rIn - td to rIn, top at yPrev + half, height half.\nA6. Python side of viewer.py: `arc_array.aisle_stairs.material` must be added to the surface PBR sets that are embedded in the page (the same request that `step_material` makes).\n\nPut a short comment above the block naming the keys (SPEC.md cannot be edited in this workflow).\n\nB. scene.json, piece \"seat\" \u2192 arc_array: add\n  \"aisle_stairs\": {\"carpet_color\": \"#23273a\", \"nosing_color\": \"#8a8d92\", \"material\": {\"texture\": \"carpet_beige\", \"desaturate\": 1.0, \"tile_m\": 0.45, \"normal_scale\": 1.2}}\nDo NOT touch `generate`. Change nothing else.\n\nRESULT TO CHECK\nBoth aisles show a flight of dark carpeted steps, two treads per tier, each tread outlined by a light metal strip at its front and both sides; the steps meet the tiers flush on both sides of the lane from the floor up to the top walkway.",
+  "started": "2026-12-12T20:15:03Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 10.2,
+    "cost": 0.0698,
+    "turn": 666
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 140.7,
+    "cost": 0.6756,
+    "turn": 522
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 12.9,
+    "cost": 0.0702,
+    "turn": 523
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.3,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 204.4,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "scenes/auditorium/out/auditorium_tweak22.html",
+  "seconds": 368.7,
+  "cost": 0.8156
+ },
+ {
+  "n": 23,
+  "tweak": "SECTION 6 of a rebuild of the auditorium scene: THE STAGE and small stage furniture.\n\n(Note for the step that chooses the files: the whole text of this tweak is handed to every edit anyway, so keep each per-file brief to two or three short sentences and use no double-quote characters inside it.)\n\nImages attached: the first screenshot (labelled \"screenshot from the person\") shows the approved stage from the middle of the hall.\n\nWHAT IT LOOKS LIKE\nIn front of the rows lies a large, very low ROUND stage: a disc 9.2 m across and 6 cm high, covered in blue-violet carpet with a visible pile, edged by a thin light metal trim ring that peeks out 1.5 cm all round its rim. On the floor between the stage and the first row stands one small black AV stand: a round foot plate, a thin post, a thicker head.\n\nA. NEW in recipe/viewer.py: top-level `boxes`: `[{\"name\", \"pos\": [x, y, z] (centre), \"size\": [sx, sy, sz], \"rot_deg\": [rx, ry, rz], \"color\": \"#hex\", \"roughness\": 0.7, \"metalness\": 0, \"radius\": m, \"cast_shadow\": true, \"material\": {\"texture\", \"desaturate\", \"tile_m\", \"normal_scale\"}}]`.\n  - Each entry is one mesh with a standard material (colour, roughness, metalness), centred at `pos`, rotated by `rot_deg`, casting (unless cast_shadow is false) and receiving shadows.\n  - Without `radius` it is a box of `size`. With `radius` it is an upright cylinder (disc) of that radius and height size[1], 64 segments.\n  - `material`: a PBR set from recipe/textures (colour, normal and roughness maps, loaded like the floor material, textures cloned) laid on the mesh, repeating every `tile_m` metres (default 0.8) across the larger horizontal extent (the diameter for a disc); normal strength `normal_scale` (default 0.9). The box colour multiplies the texture.\n  - Python side of viewer.py: every `boxes[].material` must be added to the surface PBR sets embedded in the page.\n  Build the boxes where the other room extras are built, after the room exists. Put a one-line comment naming the keys above the block (SPEC.md cannot be edited in this workflow).\n\nB. scene.json: add top-level \"boxes\":\n  {\"name\": \"stage\", \"radius\": 4.6, \"pos\": [-0.9, 0.03, -1.8], \"size\": [9.2, 0.06, 9.2], \"color\": \"#3a3c74\", \"roughness\": 0.9, \"material\": {\"texture\": \"carpet_beige\", \"desaturate\": 1.0, \"tile_m\": 0.6, \"normal_scale\": 1.2}}\n  {\"name\": \"stage_trim\", \"radius\": 4.615, \"pos\": [-0.9, 0.052, -1.8], \"size\": [9.23, 0.012, 9.23], \"color\": \"#b9bcc2\", \"roughness\": 0.35, \"metalness\": 0.2}\n  {\"name\": \"av_stand0\", \"pos\": [-0.6, 0.42, 2.5], \"size\": [0.05, 0.7, 0.05], \"color\": \"#060608\", \"roughness\": 0.6}\n  {\"name\": \"av_head0\", \"pos\": [-0.6, 0.62, 2.5], \"size\": [0.09, 0.3, 0.09], \"color\": \"#060608\", \"roughness\": 0.6}\n  {\"name\": \"av_foot0\", \"pos\": [-0.6, 0.075, 2.5], \"size\": [0.24, 0.03, 0.24], \"radius\": 0.12, \"color\": \"#060608\", \"roughness\": 0.6}\nDo NOT touch `generate`. Change nothing else.\n\nRESULT TO CHECK\nA big blue-violet carpeted disc with a thin bright rim in front of the first row, partly visible at the lower right of the photo view, and a small black stand on the dark floor in front of it.",
+  "started": "2026-12-12T20:21:19Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 12.1,
+    "cost": 0.0692,
+    "turn": 667
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 43.3,
+    "cost": 0.5261,
+    "turn": 524
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 20.0,
+    "cost": 0.0806,
+    "turn": 525
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.3,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 210.1,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "scenes/auditorium/out/auditorium_tweak23.html",
+  "seconds": 286.1,
+  "cost": 0.6759
+ },
+ {
+  "n": 24,
+  "tweak": "SECTION 7 of a rebuild of the auditorium scene: GLAZED ENTRANCES AND THE LOBBY behind them.\n\n(Note for the step that chooses the files: the whole text of this tweak is handed to every edit anyway, so keep each per-file brief to two or three short sentences and use no double-quote characters inside it.)\n\nImages attached: the first two screenshots (labelled \"screenshot from the person\") show the approved main entrance from the top walkway and from farther away.\n\nWHAT IT LOOKS LIKE\nThe main entrance is a wide glazed wall section at the top of the left aisle: clear glass bays in slim grey metal frames, glass-block style small panes beside and above the door, and in the middle ONE door leaf in a wooden frame. The leaf is banded: four horizontal frosted-glass bands alternating with four oak bands (glass band at the very top under a thin wooden top rail, oak band at the bottom), between two slim oak stiles. No metal kick plate or push plate. Through the glass one sees a bright but not blown-out lobby that reads as a real place: a pale tiled floor, small ceiling spots, a red-brick pier, a dark counter with a light top, wooden doors on the side walls, a low bench, and beyond the lobby's far windows a pale street with simple buildings. A second, narrow entrance of the same kind (door only, no side bays) sits at the far right end of the wall. The left aisle leads straight to the main door.\n\nA. NEW options of `room.glazed_entrances[]` in recipe/viewer.py. Defaults must reproduce today's look.\n  - `glass_opacity` (default 0.14) and `glass_reflect` (default 1.2): opacity and environment-reflection strength of the clear glass panes.\n  - `door_strip_color` (default #f2f6f8), `door_strip_opacity` (default 0.26): the frosted glass in the door leaf.\n  - `door_color`: colour of the door wood (default: what it is today).\n  - `door_bands: n` (default 0 = today's leaf). With n > 0 the leaf is rebuilt: two slim wooden stiles (width = min(0.075 m, 9 % of the leaf width), full leaf height); a thin wooden top rail (3.5 % of the leaf height) between them; the rest of the height is divided into 2n equal bands between the stiles, alternating from the bottom: wood, frosted glass, wood, glass \u2026 so a glass band is on top. Glass bands are thin (12 mm) panes of the frosted door glass. Today's stiles, rails and three glass strips are NOT built in this mode. Around the leaf add a wooden frame in the door wood: two jambs 5.5 cm wide just outside the door opening, as tall as the door plus the head, and a head piece across the top, slightly deeper than the metal mullions.\n  - `door_plates` (default true): on both faces of the leaf a metal kick plate (94 % of the leaf width, 0.2 m high, near the bottom) and a push plate (0.09 x 0.3 m above the handle on the lock side), in the handle metal. `false` leaves them out. In both cases add an overhead door closer on the room side: a small metal body (0.26 x 0.055 x 0.05 m) near the top of the leaf on the hinge side and a thin arm (0.34 m) just above the leaf.\n  - `foyer_brightness` (default 1): multiplies the emissive intensity of all the lobby's own materials (floor, ceiling, walls, light panels, far exterior window, lobby columns).\n  - `foyer_detail` (default true): the lobby reads as a place. All of it is built inside the existing foyer group, in its local frame (x across from -halfW to +halfW, floor to ceiling in y, z from the glass (0) back to -foyer depth), with small generated canvas textures:\n      \u00b7 floor: a 4 x 4 grid of pale warm-grey tiles with slightly varying brightness and darker joints, repeated every 2.4 m, used as colour and emissive map of the foyer floor (emissive about 0.7 of a mid grey, roughness 0.35);\n      \u00b7 far windows: a street picture (pale blue sky fading to off-white, a row of light grey building blocks of random width and height each with a grid of small dark windows, a grey road strip along the bottom) as colour and emissive map of the exterior window plane; its emissive intensity is multiplied by `exterior_brightness` (default 0.62);\n      \u00b7 a red-brick pier 0.62 m square, floor to ceiling, at x = -0.72 halfW, half way back (brick canvas: staggered courses in four brick reds on dark mortar, slightly emissive so it is readable);\n      \u00b7 a counter on the right at x = +0.45 halfW, 70 % back: dark body about min(2.6 m, 30 % of the foyer width) wide, 1.05 m high, 0.7 m deep, with a light top slab;\n      \u00b7 on each side wall a wooden door slab (0.95 m wide, 2.1 m high) and a notice board;\n      \u00b7 a 4 x 3 grid of small bright ceiling spots (discs of 0.07 m radius just under the foyer ceiling);\n      \u00b7 a low bench with a light top near the far wall;\n      \u00b7 the foyer ceiling and walls a little less bright than today (emissive x 0.8 and x 0.85).\nPut a one-line comment naming each new key where it is read (SPEC.md cannot be edited in this workflow).\n\nB. scene.json: add to BOTH entries of room.glazed_entrances:\n  \"foyer_brightness\": 0.48, \"foyer_image_brightness\": 1.7, \"glass_opacity\": 0.1, \"glass_reflect\": 0.9, \"door_color\": \"#e8c9a0\", \"door_strip_color\": \"#9aa1a8\", \"door_strip_opacity\": 0.8, \"exterior_brightness\": 0.6, \"door_bands\": 4, \"door_plates\": false\n(the angles, heights, bays, frame_color, wood_texture and foyer_depth_m stay as section 1 set them: main entrance door at 117.5 deg, second at 171.3 deg).\nThe left aisle must face the main door: the aisle angle is the door's bearing from the SEATING centre (0, -2.5): the door stands at 11.96*(cos 117.5\u00b0, sin 117.5\u00b0) = (-5.52, 10.61), so angle = atan2(10.61 + 2.5, -5.52) = 112.8 deg. Check that the seat array's second aisle is 112.8 with width 1.0 and leave it so.\nDo NOT touch `generate`. Change nothing else.\n\nRESULT TO CHECK\nFrom the top walkway: a banded oak-and-frosted-glass door in an oak frame, glass bays left and right, a bright lobby with tiled floor, brick pier, counter and a pale street beyond; nothing blown out to pure white over large areas; from the photo viewpoint the entrance upper left shows the banded door clearly.",
+  "started": "2026-12-12T20:26:13Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 15.2,
+    "cost": 0.0811,
+    "turn": 668
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 195.0,
+    "cost": 0.8211,
+    "turn": 526
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 15.3,
+    "cost": 0.0842,
+    "turn": 527
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.3,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 205.6,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "scenes/auditorium/out/auditorium_tweak24.html",
+  "seconds": 431.8,
+  "cost": 0.9864
+ },
+ {
+  "n": 25,
+  "tweak": "SECTION 8 of a rebuild of the auditorium scene: THE BACK WALKWAY: handrail and a row of loose chairs.\n\n(Note for the step that chooses the files: the whole text of this tweak is handed to every edit anyway, so keep each per-file brief to two or three short sentences and use no double-quote characters inside it.)\n\nImages attached: the first two screenshots (labelled \"screenshot from the person\") show the approved walkway at the top of the hall, seen toward the main entrance.\n\nWHAT IT LOOKS LIKE\nBehind the last fixed row, along the curved back wall, runs a slim round steel handrail on thin posts, about 0.9 m above the walkway. Behind the rail, against the wall, stands a single curved row of simple loose chairs (not the fixed tip-up seating): each has a light oak back shell with a blue pad, a flat blue seat cushion and four thin dark metal legs; no armrests, no side panels. The row is interrupted in front of both doors and beside the main entrance.\n\nA. NEW in recipe/viewer.py.\nA1. Top-level `rails`: `[{\"center\": [x, z], \"radius\": m, \"a0_deg\", \"a1_deg\", \"y\": m (height of the rail's centre line), \"tube_m\": tube radius (default 0.02), \"color\": \"#hex\", \"post_every_deg\": 6, \"post_h\": 0.9}]`: a horizontal round tube following the arc of that radius about `center` from a0 to a1 (angles as everywhere: from +X toward +Z), in brushed steel (colour default #b9bcc0, roughness 0.35, metalness 0.85), casting shadows; plus a thin vertical post (radius 0.8 x tube) every `post_every_deg` from a0 to a1 inclusive, hanging from the rail down `post_h`.\nA2. `arc_array.seat_model` with `\"type\": \"tip_up\"` and `\"loose\": true`: a simple PARAMETRIC chair built from a few clean shapes and instanced over the array's seat positions instead of the piece's mesh (so the piece's GLB is not drawn for this array). Dimensions for scale 1, chair facing +Z, origin on the floor under its middle; the whole chair is multiplied by `seat_model.scale` (and by the row scale):\n   - back shell (wood): a thin panel 0.50 m wide, 0.80 m tall, 14 mm thick, with generously rounded top corners (radius about 0.21 m) and gently bowed so its side edges come about 0.07 m forward; its bottom edge at height 0.155 m, about 0.14 m behind the origin, leaning back 9 degrees;\n   - back pad (fabric): the same shape a little smaller (0.455 x 0.58 m, 55 mm thick), lying on the front of the shell, bottom at 0.36 m;\n   - seat cushion (fabric): 0.45 m wide, 0.43 m deep, 0.11 m thick with rounded corners; with `folded: false` it lies nearly flat (front edge slightly higher) at about 0.43 to 0.47 m height, reaching from 0.30 m in front of the origin back to the backrest; with `folded: true` it would stand tipped up against the back (not needed here);\n   - four legs (metal): square 22 mm bars 0.44 m tall at x = \u00b10.21 m and z = +0.22 m and -0.12 m.\n   Materials: wood = standard material, colour `wood.color` times `wood.brightness`, roughness `wood.roughness`, with the PBR set `wood.texture` (tile `wood.tile_m`, normal strength `wood.normal_scale`); fabric = physical material, colour `fabric.color` times `fabric.brightness`, roughness 0.95, sheen `fabric.sheen`, with the PBR set `fabric.texture` (tile `fabric.tile_m`, normal strength `fabric.normal_scale`); metal = `metal_color`, roughness 0.5, metalness 0.55. Three instanced meshes (wood, fabric, metal), cast and receive shadows.\n   Python side of viewer.py: `seat_model.wood` and `seat_model.fabric` must be added to the surface PBR sets embedded in the page.\nPut a one-line comment naming the keys above each block (SPEC.md cannot be edited in this workflow).\n\nB. scene.json.\nB1. Add top-level \"rails\": [{\"center\": [0, 0], \"radius\": 11.5, \"a0_deg\": 62, \"a1_deg\": 176, \"y\": 3.6, \"tube_m\": 0.02, \"post_every_deg\": 14, \"post_h\": 0.9, \"color\": \"#8a8c8e\"}]\nB2. Add a third entry to `pieces` (do NOT add anything to `generate`): name \"loose_chairs\", file \"meshes/seat.glb\", kind \"building\", height_m 0.84, pos [0, 0, 0], yaw_deg 0, with\n  \"arc_array\": {\"center\": [0.0, 0.0], \"r0\": 11.72, \"rows\": 1, \"row_spacing\": 0.88, \"row_rise\": 0, \"a0\": 68, \"a1\": 176, \"spacing\": 0.5,\n    \"aisles\": [{\"angle\": 117.5, \"width\": 2.2}, {\"angle\": 171.3, \"width\": 2.0}, {\"angle\": 130.8, \"width\": 1.7}], \"face\": \"center\", \"base_y\": 2.9, \"outer_radius\": 11.96, \"step_color\": \"#0e0f11\",\n    \"seat_model\": {\"type\": \"tip_up\", \"folded\": false, \"scale\": 0.7, \"loose\": true, \"metal_color\": \"#303236\",\n      \"wood\": {\"texture\": \"wood_caramel\", \"color\": \"#ffe6c8\", \"tile_m\": 0.35, \"roughness\": 0.82, \"normal_scale\": 0.06, \"brightness\": 1.75, \"grain\": 0.15, \"desaturate\": 0.1},\n      \"fabric\": {\"texture\": \"fabric_weave_grey\", \"color\": \"#2a50b4\", \"tile_m\": 0.09, \"normal_scale\": 2.4, \"brightness\": 1.6, \"sheen\": 0.5, \"thread_m\": 0.005, \"melange\": 0.45, \"weave\": 0.7}}}\nChange nothing else.\n\nRESULT TO CHECK\nA thin steel rail with posts along the back of the seating from the right aisle round to the far left; behind it a row of small blue-and-oak chairs on thin legs against the wall, with gaps in front of both doors.",
+  "started": "2026-12-12T20:33:33Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 10.9,
+    "cost": 0.0751,
+    "turn": 669
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 134.2,
+    "cost": 0.7285,
+    "turn": 528
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 25.1,
+    "cost": 0.0973,
+    "turn": 529
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.4,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 222.9,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "scenes/auditorium/out/auditorium_tweak25.html",
+  "seconds": 393.6,
+  "cost": 0.9009
+ },
+ {
+  "n": 26,
+  "tweak": "SECTION 9 of a rebuild of the auditorium scene: CAMERA AND VIEWS.\n\n(Note for the step that chooses the files: the whole text of this tweak is handed to every edit anyway, so keep each per-file brief to two or three short sentences and use no double-quote characters inside it.)\n\nImage attached: the first screenshot (labelled \"screenshot from the person\") is the approved scene from the photo viewpoint; compare its framing with the reference photo.\n\nWHAT IS WANTED\nThe photo view must line up with the reference photograph: the photographer stood in the seats on the right side of the hall, held the camera slightly tilted (rolled), and looked across the rows toward the main entrance. The other view buttons must show this hall well (a view from the upper left walkway down to the stage, a three-quarter view over the seats, a high view down onto the stage). And when someone orbits or walks the camera over the seating, it must never dive into the chairs: over the seats it glides above the seat backs; the aisles stay walkable at stair level.\n\nA. NEW in recipe/viewer.py.\nA1. `camera.roll_deg` (default 0): the photo camera was not held level. In the explicit photo view only, the camera's up vector is the world up rotated about the viewing direction (from position to target) by this angle; in every other view, and as soon as the user moves the camera, up is plain world up again. Set the up vector before the camera is aimed in setView.\nA2. `views` for rooms too: `views: {\"Orbit\" | \"Drone\" | \"Walk\" | \"Top\": {\"position\": [x, y, z], \"target\": [x, y, z], \"fov\": deg}}`. When a room scene gives a view of that name with a position, setView uses it verbatim (target default: the room's middle, fov default 50) instead of the computed preset. Views not listed keep their presets.\nA3. Camera kept out of the seats. Every arc array registers its \"bowl\" when it is built: centre, r0, number of rows, row_spacing, row_rise, height of row 0 (ground + base_y), a0 and a1 in radians, its aisles (angle, width), its warp (offset and the weight function) and keep_inside. Wherever the camera position is constrained each frame for rooms (where it is clamped to the room, never in the explicit photo view), also apply for every bowl, to the camera position v:\n   - skip when keep_inside is set and v is farther than its radius + 0.3 from its centre;\n   - undo the warp: start with shift w = 0; four times: s = warp weight at the angle of (v - w - centre), w = s*offset; then work with d = v - w - centre, rr = its horizontal length, ang = its angle;\n   - skip when rr < r0 - 0.55 or rr > rLast + 0.55 (rLast = radius of the last row), or ang is outside a0 - 0.03 .. a1 + 0.03;\n   - skip when v is in an aisle: |ang - aisle angle| * rr < aisle width/2 - 0.15;\n   - otherwise the lowest allowed height is yMin = y0 + clamp((rr - r0)/row_spacing + 0.5, 0, rows - 1) * row_rise + 1.28 * edge, where edge = min(1, min(rr - (r0 - 0.55), rLast + 0.55 - rr) / 0.3) ramps the lift in at the bowl's inner and outer rim; if v.y < yMin set v.y = yMin.\nPut a one-line comment naming the keys above each addition (SPEC.md cannot be edited in this workflow).\n\nB. scene.json:\n  camera: add \"roll_deg\": -1.2 (position [7.28, 2.5, 2.54], target [-1.91, 1.4, 6.32], fov 37.1 stay)\n  add top-level \"views\": {\"Walk\": {\"position\": [-6.37, 4.31, 6.95], \"target\": [-1, 0.6, -1.5], \"fov\": 55}, \"Orbit\": {\"position\": [5.5, 4.9, 8.6], \"target\": [-1.5, 1.0, 0.5], \"fov\": 55}, \"Drone\": {\"position\": [-0.5, 5.35, 3.2], \"target\": [-0.8, 0.0, 1.6], \"fov\": 80}}\nDo NOT touch `generate`. Change nothing else.\n\nRESULT TO CHECK\nPhoto view: slightly rolled horizon, framing like the reference photo (entrance upper left, projector upper right, wooden seat backs across the bottom). Walk: from the upper left walkway over the seats down to the round stage. Orbit: three-quarter view over the right-hand seats. Drone: from just under the ceiling down onto the stage and front rows.",
+  "started": "2026-12-12T20:40:20Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 11.6,
+    "cost": 0.0738,
+    "turn": 670
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 88.9,
+    "cost": 0.6454,
+    "turn": 530
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 13.7,
+    "cost": 0.0758,
+    "turn": 531
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.3,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 221.4,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "scenes/auditorium/out/auditorium_tweak26.html",
+  "seconds": 336.2,
+  "cost": 0.795
+ },
+ {
+  "n": 27,
+  "tweak": "SECTION 10 of a rebuild of the auditorium scene: DEPTH OF FIELD in the photo view.\n\n(Note for the step that chooses the files: the whole text of this tweak is handed to every edit anyway, so keep each per-file brief to two or three short sentences and use no double-quote characters inside it.)\n\nImage attached: the first screenshot (labelled \"screenshot from the person\") is the approved scene from the photo viewpoint: the wooden seat backs right in front of the lens are softly out of focus, the middle and far rows and the back wall are sharp, exactly as in the reference photograph.\n\nA. NEW in recipe/viewer.py: two more `light_tweaks` values, handled by the existing grading pass (the full-screen pass that already applies contrast, saturation and temperature).\n  - `depth_of_field` (0 to 3, default 0 = off): strength of the blur. `focus_distance_m` (default 8): distance from the camera that is perfectly sharp.\n  - The grading pass must run whenever depth_of_field > 0 (add it to the test that decides whether the pass is needed), and its render target needs a depth texture attached (keep the target's multisampling and stencil as they are; use a depth-stencil texture format if the target has a stencil buffer).\n  - New uniforms for the grading shader: the depth texture, the blur strength, the focus distance, the camera's near and far, and the target's size in pixels. Update near/far, strength and focus every frame before the pass is drawn. The blur strength sent to the shader is the tweak value ONLY in the explicit photo view; in every other view, and once the user moves the camera, it is 0.\n  - In the shader, wherever the scene colour is read, read it through a function that blurs by depth when the strength is above 0: linear depth d from the depth texture (perspective depth to view distance using near and far); circle of confusion in pixels coc(d) = min(strength * 0.012 * heightPx * |d - focus| / max(d, 0.05), 0.03 * heightPx). Gather about 40 samples on a golden-angle spiral disc of radius R = 0.03 * heightPx * min(1, strength) around the pixel (sample i at radius sqrt(i/40)*R, angle i*2.39996 rad). Each sample has its own depth and coc; a sample that is FARTHER than the centre pixel may contribute at most with twice the centre's coc (so a sharp background does not bleed over a foreground edge, while a blurred foreground still spreads over what is behind it); its weight is a smooth step that is 1 when its coc reaches its distance from the centre and 0 when not (smoothstep(radius - 1, radius + 1, coc)). Clamp very bright samples (to about 8) before adding. Result = weighted mean including the centre pixel with weight 1.\n  - Add both values to the on-page light panel as sliders next to contrast (\"Depth of field (blur)\" 0..3 step 0.01, \"Focus distance\" 0.3..40 m step 0.1), read their start values from scene.json `light_tweaks`, and include them in what the panel exports.\nPut a one-line comment naming the two keys where they are read (SPEC.md cannot be edited in this workflow).\n\nB. scene.json: light_tweaks becomes {\"depth_of_field\": 0.34, \"focus_distance_m\": 13, \"contrast\": 1.25}. Do NOT touch `generate`. Change nothing else.\n\nRESULT TO CHECK\nIn the photo view the nearest seat backs along the bottom of the frame are clearly blurred while the seats from the middle of the hall to the back wall, the door and the projector stay crisp; the other views are entirely sharp.",
+  "started": "2026-12-12T20:46:00Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 12.0,
+    "cost": 0.0736,
+    "turn": 671
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 96.4,
+    "cost": 0.6688,
+    "turn": 532
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 10.4,
+    "cost": 0.0674,
+    "turn": 533
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.4,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 225.0,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "scenes/auditorium/out/auditorium_tweak27.html",
+  "seconds": 344.5,
+  "cost": 0.8098
+ },
+ {
+  "n": 28,
+  "tweak": "CORRECTIONS after comparing the rebuilt auditorium with the approved scene (sections 2, 5, 6, 8 and 10). Four small things are off; everything else is right and must stay exactly as it is.\n\n(Note for the step that chooses the files: the whole text of this tweak is handed to every edit anyway, so keep each per-file brief to two or three short sentences and use no double-quote characters inside it.)\n\nImages attached, in this order (each labelled \"screenshot from the person\"): 1 approved hall, 2 the rebuilt hall from the same spot; 3 approved main door seen from the walkway, 4 the rebuilt one from the same spot.\n\n1. Stage carpet and aisle-stair carpet are too light and too blue (viewer.py). Compare images 1 and 2: the approved stage is a deep, dark blue-violet and the approved stair treads are near-black charcoal; the rebuilt ones are clearly lighter. Cause: for `boxes[].material` and for `arc_array.aisle_stairs.material` the surface colour is divided by the texture's mean brightness before it is used, so the texture no longer darkens it. For these two (and only these two; the tier `step_material` and the room floor stay as they are) the stated colour (`boxes[].color`, `aisle_stairs.carpet_color`) must simply be the material colour, multiplied by the texture as it is: no compensation by the texture's mean.\n\n2. A dark raised platform appears under the loose chairs on the top walkway (viewer.py). Compare images 3 and 4: in the rebuilt scene a black riser about 0.3 m high runs across in front of the main door, under the rail. Cause: an arc array with `base_y` above 0 gets a tier slab for its row 0 even when its `row_rise` is 0. Rule: tier slabs are built only when `row_rise` > 0 (row 0 gets one when `base_y` > 0 AND `row_rise` > 0). The loose-chair row (row_rise 0, base_y 2.9) must have no slab at all; the main seating keeps its row-0 platform.\n\n3. Depth of field (scene.json): in the photo view the middle rows, the back wall and the projector are slightly soft; in the approved scene everything from about the fifth row in front of the camera to the back wall is crisp and only the nearest seat backs are blurred. Set light_tweaks.focus_distance_m to 8 (depth_of_field stays 0.34, contrast stays 1.25).\n\n4. Lobby brightness (scene.json): the lobby behind both glazed entrances is a little too white. Set \"foyer_brightness\" to 0.42 in both entries of room.glazed_entrances.\n\nDo NOT touch `generate`. Change nothing else.\n\nRESULT TO CHECK\nDark blue-violet stage and near-black stair treads with bright metal edges; no black step under the rail in front of the main door; in the photo view sharp seats and wall from the middle of the hall to the back, blurred seat backs only at the very front.",
+  "started": "2026-12-12T20:56:51Z",
+  "steps": [
+   {
+    "step": "route",
+    "who": "neon",
+    "seconds": 14.9,
+    "cost": 0.0881,
+    "turn": 672
+   },
+   {
+    "step": "edit viewer.py",
+    "who": "neon",
+    "seconds": 28.3,
+    "cost": 0.5506,
+    "turn": 534
+   },
+   {
+    "step": "edit scene.json",
+    "who": "neon",
+    "seconds": 8.9,
+    "cost": 0.0794,
+    "turn": 535
+   },
+   {
+    "step": "pieces",
+    "who": "tool",
+    "seconds": 0.1,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "pieces cost",
+    "who": "generator",
+    "seconds": 0,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "page",
+    "who": "tool",
+    "seconds": 0.4,
+    "cost": 0.0,
+    "turn": null
+   },
+   {
+    "step": "shots",
+    "who": "tool",
+    "seconds": 223.3,
+    "cost": 0.0,
+    "turn": null
+   }
+  ],
+  "page": "scenes/auditorium/out/auditorium_tweak28.html",
+  "seconds": 275.8,
+  "cost": 0.7181
+ }
+]

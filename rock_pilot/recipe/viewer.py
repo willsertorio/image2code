@@ -6622,15 +6622,15 @@ void main() { float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0
     };
     aimLight.map = tex; aimLight.distance = 0; aimLight.shadow.camera.far = 40;
     { // hidden shadow casters outside the wall: only the window opening lets the light in
-      const bm = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), zb = pivot.z - 0.35, big = cfg.directional ? 30 : 9, pad = 0.12;
+      const bm = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), zb = cfg.directional ? pivot.z + Number(cfg.z_offset ?? 0.2) - 0.03 : pivot.z - 0.35, big = cfg.directional ? 30 : 9, pad = cfg.directional ? 0 : 0.12; // directional: the blockers stand in the wall's inner face, so light spreads no wider than the real opening
       const x0 = Number(op.x || 0) - ow / 2 - pad, x1 = Number(op.x || 0) + ow / 2 + pad, yb = Number(op.y || 0) - pad, yt = Number(op.y || 0) + oh + pad;
-      const addB = (cx, cy, sx, sy) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, 0.05), bm); m.position.set(cx, cy, zb); m.castShadow = true; m.frustumCulled = false; scene.add(m); };
+      const addB = (cx, cy, sx, sy) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, 0.05), bm); m.position.set(cx, cy, zb); m.castShadow = true; m.frustumCulled = false; m.userData.lightBlocker = true; scene.add(m); };
       addB(x0 - big / 2, (yb + yt) / 2, big, (yt - yb) + 2 * big); addB(x1 + big / 2, (yb + yt) / 2, big, (yt - yb) + 2 * big);
       addB((x0 + x1) / 2, yt + big / 2, x1 - x0, big); addB((x0 + x1) / 2, yb - big / 2, x1 - x0, big);
     }
     { // the light now sits outside: the room shell (walls, ceiling) must not shadow the whole room
       const rw = Math.abs(ROOM.x[1] - ROOM.x[0]), rd = Math.abs(ROOM.z[1] - ROOM.z[0]), rhh = Number(ROOM.height_m || 3), bb = new THREE.Box3(), sz = new THREE.Vector3();
-      scene.traverse((o) => { if (!o.isMesh || !o.castShadow || o.isInstancedMesh) return; bb.setFromObject(o).getSize(sz);
+      scene.traverse((o) => { if (!o.isMesh || !o.castShadow || o.isInstancedMesh || o.userData.lightBlocker) return; bb.setFromObject(o).getSize(sz);
         if ((sz.x > 0.8 * rw && sz.z > 0.8 * rd) || (sz.y > 0.8 * rhh && (sz.x > 0.8 * rw || sz.z > 0.8 * rd))) o.castShadow = false; });
     }
     const oldD = aimDist * 0.75; winThrough = { pivot, dist, coneDeg, draw, gain: Math.pow((dist + oldD) / oldD, 2) };
