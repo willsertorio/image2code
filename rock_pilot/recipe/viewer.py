@@ -3298,7 +3298,21 @@ function makeAlphaDepthMaterial(mat) {
 function styleRock(mat) {
   mat.metalness = 0; mat.envMapIntensity = 0.5;
   if (L.rock_tint) mat.color.set(L.rock_tint);
-  if (!HAS_SEA) { mat.roughness = Math.max(mat.roughness, 0.8); mat.needsUpdate = true; return; }
+  if (!HAS_SEA) { mat.roughness = Math.max(mat.roughness, 0.8);
+    // grass_tint: {color, strength, rock}: the green parts of a rock piece's own texture take this tint (lush lit grass); `rock` tints the rest
+    if (L.grass_tint) { const gt = L.grass_tint, gc = new THREE.Color(gt.color || '#9fd23c'), rc = new THREE.Color(gt.rock || '#ffffff'), gs = Number(gt.strength ?? 1).toFixed(3);
+      mat.customProgramCacheKey = () => 'grass-tint-v1';
+      mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        #ifdef USE_MAP
+        { vec3 tx = sampledDiffuseColor.rgb; float gm = smoothstep(0.0, 0.035, tx.g - max(tx.r * 0.9, tx.b * 1.15));
+          float upK = dot(normalize(vNormal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+          gm = max(gm, smoothstep(0.45, 0.8, upK) * smoothstep(-0.10, -0.03, tx.g - tx.r));
+          float lum = dot(tx, vec3(0.3, 0.6, 0.1));
+          vec3 grass = vec3(${gc.r.toFixed(4)}, ${gc.g.toFixed(4)}, ${gc.b.toFixed(4)}) * (0.3 + 1.7 * lum) * ${gs};
+          vec3 rk = diffuseColor.rgb * vec3(${rc.r.toFixed(4)}, ${rc.g.toFixed(4)}, ${rc.b.toFixed(4)}); rk = mix(rk, vec3(dot(rk, vec3(0.3, 0.6, 0.1))) * vec3(1.06, 1.0, 0.9), ${Number(gt.rock_desaturate ?? 0).toFixed(3)});
+          diffuseColor.rgb = mix(rk, grass, gm); }
+        #endif`); }; }
+    mat.needsUpdate = true; return; }
   const wetLo = (SEA_Y + 0.15).toFixed(3), wetHi = (SEA_Y + 0.9).toFixed(3);
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWetY;')
@@ -4676,7 +4690,6 @@ async function addArcArrayPiece(p, fileToUse) {
       wood.push(slab(0.30, 0.40, 0.026, 0, 0.05, 0.14, wTile).applyMatrix4(M(T(x, 0.25, 0.045), RX(-6), RY(90))));
       wood.push(box(0.052, 0.026, 0.27, x, 0.655, 0.06, -3));
       metal.push(box(0.03, 0.30, 0.07, x, 0.15, -0.08, -3));
-      metal.push(box(0.05, 0.012, 0.26, x, 0.006, -0.08));
       const piv = new THREE.CylinderGeometry(0.026, 0.026, 0.034, 14); piv.applyMatrix4(M(T(x, 0.36, 0.03), new THREE.Matrix4().makeRotationZ(Math.PI / 2))); metal.push(piv);
     }
     if (sm.loose) for (const sx of [-1, 1]) for (const sz of [-1, 1]) metal.push(box(0.022, 0.44, 0.022, sx * 0.21, 0.22, sz * 0.17 + 0.05));
@@ -4809,7 +4822,7 @@ async function addPiece(p, fileToUse, privateGeo = false) {
   const holder = new THREE.Group(); holder.name = p.name; holder.add(g);
   const [sx, sy, sz] = computePieceScale(p, bb, kind, false);
   holder.scale.set(sx, sy, sz);
-  holder.rotation.y = rad(p.yaw_deg || 0);
+  holder.rotation.order = 'YXZ'; holder.rotation.y = rad(p.yaw_deg || 0); if (p.pitch_deg) holder.rotation.x = rad(p.pitch_deg); if (p.roll_deg) holder.rotation.z = rad(p.roll_deg);
   const pos = p.pos || [0, 0, 0];
   piecePlannedPos[p.name] = new THREE.Vector3(pos[0], p.y != null ? p.y : (pos[1] || 0), pos[2]);
   if (ROOM) {
@@ -5862,14 +5875,16 @@ function setRotorRpm(rpm) {
   for (let i = 0; i < rotorEntries.length; i++) rotorEntries[i].info.rpm = r;
 }
 
-const V = window.__viewer = { scene, camera, renderer, controls, ready: false, error: null, setView, views, setCompare, grade: null, rotors: [], setRotorRpm };
+const V = window.__viewer = { scene, camera, renderer, controls, ready: false, error: null, setView, views, setCompare, grade: null, rotors: [], setRotorRpm, pieces, placedPieces, THREE };
 let loaded = false, frames = 0, t0 = performance.now(), fps = 0, lastSceneTris = 0;
 const clock = new THREE.Clock(), stat = document.getElementById('stat');
+const frameHooks = [];
 const showStat = () => { stat.textContent = lastSceneTris.toLocaleString() + ' triangles · ' + fps.toFixed(0) + ' fps'; };
 
 const _qRotorSpin = new THREE.Quaternion();
 function updateSceneForCamera() {
   U.uTime.value = clock.getElapsedTime();
+  for (const fh of frameHooks) fh(U.uTime.value);
   controls.update();
   if (ROOM) {
     if (!isExplicitPhotoView) { clampToRoom(camera.position, 0.2); pushOutOfColliders(camera.position, 0.22); }
@@ -7119,6 +7134,98 @@ if (Array.isArray(L.floor_shades)) {
       const mesh = new THREE.Mesh(bx.radius ? new THREE.CylinderGeometry(Number(bx.radius), Number(bx.radius), sz[1], 64) : new THREE.BoxGeometry(sz[0], sz[1], sz[2]), mat);
       mesh.position.set(ps[0], ps[1], ps[2]); mesh.rotation.set(rad(rt[0]), rad(rt[1]), rad(rt[2]));
       mesh.castShadow = bx.cast_shadow !== false; mesh.receiveShadow = true; scene.add(mesh);
+    }
+  }
+  // sun_glow: {azimuth_deg, elevation_deg, size_deg, strength, rays, color}: the visible sun as a glowing disc with rays, infinitely far
+  // (it may sit below the horizon of the light direction in `sun`, as in a painted sunset); the core hides behind objects, the rays wash over them.
+  if (L.sun_glow) {
+    const sg = L.sun_glow, saz = rad(Number(sg.azimuth_deg ?? SUN_CFG.azimuth_deg ?? 0)), sel = rad(Number(sg.elevation_deg ?? SUN_CFG.elevation_deg ?? 5));
+    const dir = new THREE.Vector3(Math.sin(saz) * Math.cos(sel), Math.sin(sel), -Math.cos(saz) * Math.cos(sel)).normalize();
+    const mk = (rays) => { const S = 1024, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d');
+      const rg = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+      if (!rays) { rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(0.045, 'rgba(255,252,235,1)'); rg.addColorStop(0.11, 'rgba(255,222,150,0.55)'); rg.addColorStop(0.3, 'rgba(255,170,80,0.16)'); rg.addColorStop(0.6, 'rgba(255,140,60,0.04)'); rg.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = rg; g.fillRect(0, 0, S, S); }
+      else { let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+        g.translate(S / 2, S / 2);
+        for (let k = 0; k < Number(sg.rays ?? 26); k++) { const an = rnd() * Math.PI * 2, len = S * (0.22 + 0.28 * rnd()), wd = (0.012 + 0.03 * rnd()) * Number(sg.ray_width ?? 1);
+          const lg = g.createLinearGradient(0, 0, Math.cos(an) * len, Math.sin(an) * len); lg.addColorStop(0, 'rgba(255,236,190,' + (0.16 + 0.2 * rnd()).toFixed(3) + ')'); lg.addColorStop(1, 'rgba(255,200,120,0)');
+          g.fillStyle = lg; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(an - wd) * len, Math.sin(an - wd) * len); g.lineTo(Math.cos(an + wd) * len, Math.sin(an + wd) * len); g.closePath(); g.fill(); }
+        g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; rg.addColorStop(0, 'rgba(0,0,0,1)'); rg.addColorStop(0.7, 'rgba(0,0,0,0.6)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = rg; g.fillRect(0, 0, S, S); }
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; };
+    const DIST = 6000, size = 2 * DIST * Math.tan(rad(Number(sg.size_deg ?? 34)) / 2), str = Number(sg.strength ?? 1);
+    const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: mk(false), color: new THREE.Color(sg.color || '#ffffff').multiplyScalar(1.6 * str * Number(sg.core ?? 1)), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: true, fog: false, transparent: true }));
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: mk(false), color: new THREE.Color(sg.color || '#ffffff').multiplyScalar(0.55 * str), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false, transparent: true }));
+    const rays = new THREE.Sprite(new THREE.SpriteMaterial({ map: mk(true), color: new THREE.Color(sg.color || '#ffffff').multiplyScalar(0.9 * str * Number(sg.ray_strength ?? 1)), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false, transparent: true }));
+    core.scale.setScalar(size); halo.scale.setScalar(size * 1.5); rays.scale.setScalar(size * 2.2); core.renderOrder = 50; halo.renderOrder = 51; rays.renderOrder = 52;
+    for (const s of [core, halo, rays]) { s.frustumCulled = false; scene.add(s); }
+    frameHooks.push(() => { for (const s of [core, halo, rays]) s.position.copy(camera.position).addScaledVector(dir, DIST); });
+  }
+  // waterfalls: [{top:[x,z], dir_deg, width, drop, out_m, y, stream:[[x,z],...], stream_width, mist, color}]: a stream running over the ground to a lip
+  // and a falling sheet of water with mist; heights are read from the surface under each point unless `y` is given.
+  if (Array.isArray(L.waterfalls) && L.waterfalls.length) {
+    scene.updateMatrixWorld(true);
+    const rcW = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0);
+    const surfY = (x, z, yFrom) => { rcW.set(new THREE.Vector3(x, yFrom, z), dn); const h = rcW.intersectObjects(placedPieces, true); return h.length ? h[0].point.y : null; };
+    const wfMat = (o) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { uTime: U.uTime, uSpeed: { value: o.speed }, uStreaks: { value: o.streaks }, uFade: { value: o.fade }, uOpacity: { value: o.opacity }, uColA: { value: new THREE.Color(o.colA) }, uColB: { value: new THREE.Color(o.colB) } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uTime, uSpeed, uStreaks, uFade, uOpacity; uniform vec3 uColA, uColB; varying vec2 vUv;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+        void main(){ float t = uTime * uSpeed, u = vUv.x, v = vUv.y;
+          float s = n(vec2(u * uStreaks, v * 1.4 - t)) * 0.55 + n(vec2(u * uStreaks * 2.7, v * 5.0 - t * 1.6)) * 0.3 + n(vec2(u * uStreaks * 6.0, v * 14.0 - t * 2.4)) * 0.15;
+          float edge = smoothstep(0.0, 0.14, u) * smoothstep(1.0, 0.86, u);
+          float a = edge * mix(0.14, 1.0, smoothstep(0.3, 0.64, s)) * (uFade >= 1.0 ? 1.0 : 1.0 - smoothstep(uFade, 1.0, v)) * uOpacity;
+          vec3 c = mix(uColA, uColB, s * s);
+          gl_FragColor = vec4(c, a);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }` });
+    const puffCv = document.createElement('canvas'); puffCv.width = puffCv.height = 128; { const g = puffCv.getContext('2d'), rg = g.createRadialGradient(64, 64, 0, 64, 64, 64); rg.addColorStop(0, 'rgba(255,255,255,0.9)'); rg.addColorStop(0.5, 'rgba(255,255,255,0.35)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(0, 0, 128, 128); }
+    const puffTex = new THREE.CanvasTexture(puffCv);
+    for (const wf of L.waterfalls) {
+      let tx = Number(wf.top[0]), tz = Number(wf.top[1]); const d = rad(Number(wf.dir_deg ?? 0)), dx = Math.sin(d), dz = -Math.cos(d);
+      const W = Number(wf.width ?? 4), drop = Number(wf.drop ?? 40), out = Number(wf.out_m ?? 2.5);
+      // unless edge:false, walk from `top` along the flow direction to where the ground ends: that is the lip
+      if (wf.notch_m) { // the lip sits inside the island's outline: cut a notch through the host from the lip outward
+        rcW.set(new THREE.Vector3(tx, 500, tz), dn); const hit = rcW.intersectObjects(placedPieces, true)[0];
+        let host = hit ? hit.object : null; while (host && host.parent && !placedPieces.includes(host)) host = host.parent;
+        if (host) { const len = (Number(wf.notch_m) + 4).toFixed(2), hw = (W / 2 + 0.05).toFixed(2), seen = new Set();
+          host.traverse((o) => { if (!o.isMesh) return; for (const m of (Array.isArray(o.material) ? o.material : [o.material])) { if (!m || seen.has(m)) continue; seen.add(m);
+            const prev = m.onBeforeCompile, pk = m.customProgramCacheKey ? m.customProgramCacheKey() : '';
+            m.side = THREE.DoubleSide; m.customProgramCacheKey = () => pk + '|notch' + [tx, tz, dx, dz, len, hw].join(',');
+            m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r);
+              sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCutW;').replace('#include <project_vertex>', '#include <project_vertex>\nvCutW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+              sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCutW;')
+                .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+                  { vec2 q = vCutW.xz - vec2(${tx.toFixed(3)}, ${tz.toFixed(3)}); float al = dot(q, vec2(${dx.toFixed(4)}, ${dz.toFixed(4)})), pr = dot(q, vec2(${(-dz).toFixed(4)}, ${dx.toFixed(4)}));
+                    if (al > 0.0 && al < ${len} && abs(pr) < ${hw}) discard; }`)
+                .replace('#include <opaque_fragment>', 'if (!gl_FrontFacing) outgoingLight = vec3(0.05, 0.034, 0.024);\n#include <opaque_fragment>'); };
+            m.needsUpdate = true; } }); }
+      } else if (wf.edge !== false) { const y0 = surfY(tx, tz, 500); if (y0 != null) for (let s = 0.25; s < 40; s += 0.25) { const yy = surfY(tx + dx * s, tz + dz * s, 500); if (yy == null || yy < y0 - 1.5) { tx += dx * (s - 0.25); tz += dz * (s - 0.25); break; } } }
+      const lipY = wf.y != null ? Number(wf.y) : ((surfY(tx - dx * 0.8, tz - dz * 0.8, 500) ?? 0) + 0.05);
+      if (wf.notch_m) { // dark wet rock behind the fall, only as deep as the island is thick there
+        const bx = tx - dx * 0.6, bz = tz - dz * 0.6; rcW.set(new THREE.Vector3(bx, lipY - 300, bz), new THREE.Vector3(0, 1, 0)); const uh = rcW.intersectObjects(placedPieces, true)[0];
+        const bh = Math.max(0.5, Math.min(Number(wf.wall_m ?? 30), (uh ? lipY - uh.point.y : 6) - 0.4)), wall = new THREE.Mesh(new THREE.BoxGeometry(W + 0.2, bh, 0.5), new THREE.MeshStandardMaterial({ color: wf.wall_color || '#2e221b', roughness: 0.95 }));
+        wall.position.set(tx - dx * 0.3, lipY - 0.12 - bh / 2, tz - dz * 0.3); wall.rotation.y = Math.atan2(dx, dz); scene.add(wall); }
+      const nx = 14, ny = 40, P = [], UV = [], I = [];
+      for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const u = i / nx - 0.5, vv = j / ny, w = W * (1 + Number(wf.spread ?? 0.45) * vv);
+        P.push(u * w, -drop * vv, out * Math.sqrt(vv) + 0.25 * W * Math.cos(u * Math.PI) * Math.min(1, vv * 4) * 0.3); UV.push(i / nx, vv); }
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a0 = j * (nx + 1) + i, b0 = a0 + 1, c0 = a0 + nx + 2, d0 = a0 + nx + 1; I.push(a0, d0, c0, a0, c0, b0); }
+      const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); fg.setIndex(I);
+      const colA = wf.color || '#9fb4c8', colB = wf.foam || '#fff6ea';
+      for (const [k, op] of [[0, 0.95], [1, 0.6]]) { const fall = new THREE.Mesh(fg, wfMat({ speed: 0.9 + 0.3 * k, streaks: 16 + 9 * k, fade: 0.72, opacity: op * Number(wf.opacity ?? 1), colA, colB }));
+        fall.position.set(tx + dx * 0.12 * k, lipY, tz + dz * 0.12 * k); fall.rotation.y = Math.atan2(dx, dz); fall.renderOrder = 20 + k; fall.frustumCulled = false; scene.add(fall); }
+      if (Array.isArray(wf.stream) && wf.stream.length > 1) { const pts = wf.stream.map((q) => new THREE.Vector3(Number(q[0]), 0, Number(q[1]))).concat([new THREE.Vector3(tx, 0, tz)]);
+        const curve = new THREE.CatmullRomCurve3(pts), N = 48, SP = [], SU = [], SI = [], sw = Number(wf.stream_width ?? W * 0.8);
+        for (let k = 0; k <= N; k++) { const q = curve.getPoint(k / N), tg = curve.getTangent(k / N), nxv = -tg.z, nzv = tg.x, nl = Math.hypot(nxv, nzv) || 1, ww = sw * (0.45 + 0.55 * k / N) / 2;
+          for (const sgn of [-1, 1]) { const x = q.x + sgn * nxv / nl * ww, z = q.z + sgn * nzv / nl * ww, y = (surfY(x, z, lipY + 60) ?? lipY) + 0.07; SP.push(x, Math.max(y, lipY - 0.4), z); SU.push(sgn < 0 ? 0 : 1, k / N * 3); } }
+        for (let k = 0; k < N; k++) { const a0 = k * 2; SI.push(a0, a0 + 1, a0 + 3, a0, a0 + 3, a0 + 2); }
+        const sg2 = new THREE.BufferGeometry(); sg2.setAttribute('position', new THREE.Float32BufferAttribute(SP, 3)); sg2.setAttribute('uv', new THREE.Float32BufferAttribute(SU, 2)); sg2.setIndex(SI);
+        const sm = new THREE.Mesh(sg2, wfMat({ speed: 0.5, streaks: 7, fade: 5, opacity: Number(wf.stream_opacity ?? 0.9), colA: wf.stream_color || '#8fa6ba', colB })); sm.renderOrder = 19; sm.frustumCulled = false; scene.add(sm); }
+      const nm = Math.round(Number(wf.mist ?? 26)); let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      for (let k = 0; k < nm; k++) { const vv = 0.25 + 0.85 * rnd(), w = W * (1 + 0.45 * vv), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: wf.mist_color || '#fff1e2', transparent: true, opacity: (0.06 + 0.16 * rnd()) * (vv > 0.8 ? 1.5 : 1), depthWrite: false, fog: false }));
+        const off = (rnd() - 0.5) * w * 1.3, fw = out * Math.sqrt(Math.min(1, vv)) + (rnd() - 0.3) * W * 0.5;
+        sp.position.set(tx + dx * fw + dz * off, lipY - drop * vv, tz + dz * fw - dx * off); sp.scale.setScalar(W * (0.9 + 2.4 * vv * rnd() + vv)); sp.renderOrder = 22; scene.add(sp); }
     }
   }
   if (GRADE_ON) measureGradeFromPhotoView();

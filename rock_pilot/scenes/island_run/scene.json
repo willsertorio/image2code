@@ -1,374 +1,693 @@
 {
-  "photo": "photo.png",
-  "camera": {
-    "pos": [0, 23.0, 0],
-    "pitch_up_deg": -13.0,
-    "vfov_deg": 34
-  },
-  "sun": {
-    "azimuth_deg": 24,
-    "elevation_deg": 7,
-    "color": "#ffae5c"
-  },
-  "exposure": 1.05,
-  "rock_tint": "#ffe0ba",
-  "sky": {
-    "mode": "hdri",
-    "file": "meshes/sky.jpg",
-    "rotation_deg": 205,
-    "intensity": 0.95,
-    "color": "#d98b54",
-    "density": 0.0020
-  },
-  "sea": false,
-  "terrain": null,
-  "library": [
-    {
-      "name": "sky",
-      "source": "polyhaven",
-      "asset": "belfast_sunset_puresky",
-      "as": "sky"
-    }
+ "photo": "photo.png",
+ "camera": {
+  "pos": [
+   0,
+   23.0,
+   0
   ],
-  "generate": [
-    {
-      "name": "main_island",
-      "kind": "rock",
-      "desc": "the large central floating rocky island with its gently undulating warm olive-green grassy top surface and its steep craggy brown rocky underside tapering downward to a jagged point; leave out the stone tower, the gnarled tree, the rope bridge, the waterfall mist, and the smaller floating islands",
-      "faces": 600000,
-      "tris": 180000,
-      "target_rgb": [0.38, 0.34, 0.22]
-    },
-    {
-      "name": "tower",
-      "kind": "building",
-      "desc": "the small cylindrical medieval stone tower standing left of centre on the main island, with rough grey-brown stone masonry walls, an arched wooden door at the base, a small arched upper window, and a steep conical purple-tiled roof; leave out the grass, island, tree, and sky",
-      "faces": 400000,
-      "tris": 40000
-    },
-    {
-      "name": "gnarled_tree",
-      "kind": "building",
-      "desc": "the twisted, gnarled, leafless dead tree standing right of centre on the main island, with thick spiralling dark brown bark trunk, exposed roots, and spreading bare crooked branches; leave out the grass, island, tower, and sky",
-      "faces": 400000,
-      "tris": 50000
-    },
-    {
-      "name": "bridge",
-      "kind": "building",
-      "desc": "the sagging wooden-plank and rope suspension bridge in the lower-left midground connecting the small foreground island to the main island, including its weathered timber deck planks, rope handrails, and wooden end posts; leave out both islands and the background",
-      "faces": 400000,
-      "tris": 40000
-    },
-    {
-      "name": "front_island",
-      "kind": "rock",
-      "desc": "the small floating rocky island in the lower-left foreground with a flat green grassy top, a small grey stone patch, and a rugged brown rocky underside tapering to a point; leave out the rope bridge, wooden posts, and background clouds",
-      "faces": 400000,
-      "tris": 60000,
-      "target_rgb": [0.38, 0.34, 0.22]
-    },
-    {
-      "name": "back_island",
-      "kind": "rock",
-      "desc": "the small floating rocky island on the far left of the frame with a flat grassy top and a narrow brown craggy underside tapering downward to a point; leave out the tiny loose pebbles and background sky",
-      "faces": 400000,
-      "tris": 60000,
-      "target_rgb": [0.38, 0.34, 0.22]
-    },
-    {
-      "name": "floating_crag",
-      "source": "invented",
-      "kind": "rock",
-      "desc": "one whole free-standing tall narrow floating rocky pinnacle island with a small flat tuft of warm olive-green grass on its top rim and a long craggy brown stone spire tapering cleanly to a rugged point underneath, complete on all sides",
-      "faces": 400000,
-      "tris": 60000,
-      "target_rgb": [0.38, 0.34, 0.22]
-    },
-    {
-      "name": "floating_mesa",
-      "source": "invented",
-      "kind": "rock",
-      "desc": "one whole free-standing broad flat-topped floating island with warm olive-green grass across its undulating upper plateau and steep layered brown rocky cliff faces tapering inward to a rough conical stone base underneath, complete on all sides",
-      "faces": 400000,
-      "tris": 80000,
-      "target_rgb": [0.38, 0.34, 0.22]
-    },
-    {
-      "name": "floating_shrine",
-      "source": "invented",
-      "kind": "building",
-      "desc": "one whole free-standing small rustic medieval stone cottage with rough weathered grey-brown masonry walls, a small arched wooden door, and a steep pitched purple-shingled roof matching the tower in the photograph, complete on all sides",
-      "faces": 400000,
-      "tris": 30000
-    }
-  ],
-  "pieces": [
-    {
-      "name": "main_island",
-      "file": "meshes/main_island.glb",
-      "kind": "rock",
-      "pos": [1.2, -2.0, -50.0],
-      "yaw_deg": 0,
-      "scale": [25.5, 22.0, 25.5],
-      "lod": "near"
-    },
-    {
-      "name": "gnarled_tree",
-      "file": "meshes/gnarled_tree.glb",
-      "kind": "building",
-      "height_m": 13.5,
-      "pos": [1.8, 11.8, -53.5],
-      "yaw_deg": 180,
-      "lod": "near"
-    },
-    {
-      "name": "front_island",
-      "file": "meshes/front_island.glb",
-      "kind": "rock",
-      "pos": [-11.4, 6.6, -35.0],
-      "yaw_deg": 0,
-      "scale": [3.8, 5.0, 3.8],
-      "lod": "near"
-    },
-    {
-      "name": "bridge",
-      "file": "meshes/bridge.glb",
-      "kind": "building",
-      "height_m": 3.9,
-      "pos": [-6.6, 10.3, -41.0],
-      "yaw_deg": 0,
-      "lod": "near"
-    },
-    {
-      "name": "back_island",
-      "file": "meshes/back_island.glb",
-      "kind": "rock",
-      "pos": [-31.0, -1.8, -85.0],
-      "yaw_deg": 0,
-      "scale": [6.0, 9.5, 6.0],
-      "lod": "near"
-    },
-    {
-      "name": "mid_r1",
-      "file": "meshes/floating_mesa.glb",
-      "kind": "rock",
-      "pos": [135, 8, -115],
-      "yaw_deg": 35,
-      "scale": [26, 17, 24],
-      "lod": "near"
-    },
-    {
-      "name": "mid_r2",
-      "file": "meshes/floating_crag.glb",
-      "kind": "rock",
-      "pos": [145, -14, -45],
-      "yaw_deg": 110,
-      "scale": [18, 22, 17],
-      "lod": "near"
-    },
-    {
-      "name": "mid_r3",
-      "file": "meshes/back_island.glb",
-      "kind": "rock",
-      "pos": [125, -18, 25],
-      "yaw_deg": 205,
-      "scale": [14, 18, 13],
-      "lod": "near"
-    },
-    {
-      "name": "mid_r4",
-      "file": "meshes/floating_mesa.glb",
-      "kind": "rock",
-      "pos": [105, 8, 75],
-      "yaw_deg": 270,
-      "scale": [26, 17, 24],
-      "lod": "near"
-    },
-    {
-      "name": "mid_b1",
-      "file": "meshes/floating_crag.glb",
-      "kind": "rock",
-      "pos": [25, -22, 115],
-      "yaw_deg": 50,
-      "scale": [19, 22, 18],
-      "lod": "near"
-    },
-    {
-      "name": "mid_b2",
-      "file": "meshes/floating_mesa.glb",
-      "kind": "rock",
-      "pos": [-45, 4, 105],
-      "yaw_deg": 140,
-      "scale": [30, 19, 27],
-      "lod": "near"
-    },
-    {
-      "name": "mid_b3",
-      "file": "meshes/front_island.glb",
-      "kind": "rock",
-      "pos": [-110, 12, 65],
-      "yaw_deg": 310,
-      "scale": [15, 16, 15],
-      "lod": "near"
-    },
-    {
-      "name": "mid_l1",
-      "file": "meshes/floating_mesa.glb",
-      "kind": "rock",
-      "pos": [-135, -6, -15],
-      "yaw_deg": 190,
-      "scale": [28, 18, 25],
-      "lod": "near"
-    },
-    {
-      "name": "mid_l2",
-      "file": "meshes/floating_crag.glb",
-      "kind": "rock",
-      "pos": [-150, 16, -75],
-      "yaw_deg": 25,
-      "scale": [19, 23, 18],
-      "lod": "near"
-    },
-    {
-      "name": "mid_l3",
-      "file": "meshes/floating_mesa.glb",
-      "kind": "rock",
-      "pos": [-135, 2, -135],
-      "yaw_deg": 165,
-      "scale": [25, 17, 23],
-      "lod": "near"
-    },
-    {
-      "name": "shrine_1",
-      "file": "meshes/floating_shrine.glb",
-      "kind": "building",
-      "height_m": 7.5,
-      "pos": [-45, 14, 105],
-      "yaw_deg": 165,
-      "on_piece": "mid_b2",
-      "lod": "near"
-    },
-    {
-      "name": "shrine_2",
-      "file": "meshes/floating_shrine.glb",
-      "kind": "building",
-      "height_m": 6.5,
-      "pos": [-135, 5, -15],
-      "yaw_deg": 80,
-      "on_piece": "mid_l1",
-      "lod": "near"
-    },
-    {
-      "name": "shrine_3",
-      "file": "meshes/floating_shrine.glb",
-      "kind": "building",
-      "height_m": 7.0,
-      "pos": [105, 18, 75],
-      "yaw_deg": 250,
-      "on_piece": "mid_r4",
-      "lod": "near"
-    },
-    {
-      "name": "far_1",
-      "file": "meshes/floating_mesa.glb",
-      "kind": "rock",
-      "pos": [230, 14, -180],
-      "yaw_deg": 45,
-      "scale": [55, 36, 48],
-      "lod": "far"
-    },
-    {
-      "name": "far_2",
-      "file": "meshes/floating_crag.glb",
-      "kind": "rock",
-      "pos": [250, 22, -60],
-      "yaw_deg": 120,
-      "scale": [38, 44, 36],
-      "lod": "far"
-    },
-    {
-      "name": "far_3",
-      "file": "meshes/floating_mesa.glb",
-      "kind": "rock",
-      "pos": [215, 6, 75],
-      "yaw_deg": 210,
-      "scale": [60, 38, 52],
-      "lod": "far"
-    },
-    {
-      "name": "far_4",
-      "file": "meshes/floating_crag.glb",
-      "kind": "rock",
-      "pos": [125, 18, 175],
-      "yaw_deg": 300,
-      "scale": [40, 46, 38],
-      "lod": "far"
-    },
-    {
-      "name": "far_5",
-      "file": "meshes/floating_mesa.glb",
-      "kind": "rock",
-      "pos": [10, 8, 210],
-      "yaw_deg": 15,
-      "scale": [70, 40, 60],
-      "lod": "far"
-    },
-    {
-      "name": "far_6",
-      "file": "meshes/floating_crag.glb",
-      "kind": "rock",
-      "pos": [-120, 20, 175],
-      "yaw_deg": 95,
-      "scale": [42, 48, 40],
-      "lod": "far"
-    },
-    {
-      "name": "far_7",
-      "file": "meshes/floating_mesa.glb",
-      "kind": "rock",
-      "pos": [-210, 8, 80],
-      "yaw_deg": 175,
-      "scale": [58, 36, 50],
-      "lod": "far"
-    },
-    {
-      "name": "far_8",
-      "file": "meshes/floating_crag.glb",
-      "kind": "rock",
-      "pos": [-245, 20, -55],
-      "yaw_deg": 260,
-      "scale": [38, 44, 36],
-      "lod": "far"
-    },
-    {
-      "name": "far_9",
-      "file": "meshes/floating_mesa.glb",
-      "kind": "rock",
-      "pos": [-230, 12, -185],
-      "yaw_deg": 335,
-      "scale": [54, 34, 48],
-      "lod": "far"
-    },
-    {
-      "name": "far_10",
-      "file": "meshes/floating_crag.glb",
-      "kind": "rock",
-      "pos": [210, -8, -240],
-      "yaw_deg": 70,
-      "scale": [40, 46, 38],
-      "lod": "far"
-    },
-    {
-      "name": "far_11",
-      "file": "meshes/floating_crag.glb",
-      "kind": "rock",
-      "pos": [-210, -4, -235],
-      "yaw_deg": 225,
-      "scale": [42, 46, 38],
-      "lod": "far"
-    }
-  ],
-  "scatter": [],
-  "assets": null
+  "pitch_up_deg": -13.0,
+  "vfov_deg": 34
+ },
+ "sun": {
+  "azimuth_deg": 23,
+  "elevation_deg": 27,
+  "color": "#ffd9a8"
+ },
+ "exposure": 1.05,
+ "rock_tint": "#ffffff",
+ "sky": {
+  "mode": "hdri",
+  "file": "meshes/sky.jpg",
+  "rotation_deg": 21,
+  "intensity": 1.0,
+  "color": "#e0a070",
+  "density": 0.0012
+ },
+ "sea": false,
+ "terrain": null,
+ "library": [
+  {
+   "name": "sky",
+   "source": "polyhaven",
+   "asset": "belfast_sunset_puresky",
+   "as": "sky"
+  }
+ ],
+ "generate": [
+  {
+   "name": "main_island",
+   "kind": "rock",
+   "desc": "the large central floating rocky island with its gently undulating warm olive-green grassy top surface and its steep craggy brown rocky underside tapering downward to a jagged point; leave out the stone tower, the gnarled tree, the rope bridge, the waterfall mist, and the smaller floating islands",
+   "faces": 600000,
+   "tris": 180000,
+   "target_rgb": [
+    0.38,
+    0.34,
+    0.22
+   ]
+  },
+  {
+   "name": "tower",
+   "kind": "building",
+   "desc": "the small cylindrical medieval stone tower standing left of centre on the main island, with rough grey-brown stone masonry walls, an arched wooden door at the base, a small arched upper window, and a steep conical purple-tiled roof; leave out the grass, island, tree, and sky",
+   "faces": 400000,
+   "tris": 40000
+  },
+  {
+   "name": "gnarled_tree",
+   "kind": "building",
+   "desc": "the twisted, gnarled, leafless dead tree standing right of centre on the main island, with thick spiralling dark brown bark trunk, exposed roots, and spreading bare crooked branches; leave out the grass, island, tower, and sky",
+   "faces": 400000,
+   "tris": 50000
+  },
+  {
+   "name": "bridge",
+   "kind": "building",
+   "desc": "the sagging wooden-plank and rope suspension bridge in the lower-left midground connecting the small foreground island to the main island, including its weathered timber deck planks, rope handrails, and wooden end posts; leave out both islands and the background",
+   "faces": 400000,
+   "tris": 40000
+  },
+  {
+   "name": "front_island",
+   "kind": "rock",
+   "desc": "the small floating rocky island in the lower-left foreground with a flat green grassy top, a small grey stone patch, and a rugged brown rocky underside tapering to a point; leave out the rope bridge, wooden posts, and background clouds",
+   "faces": 400000,
+   "tris": 60000,
+   "target_rgb": [
+    0.38,
+    0.34,
+    0.22
+   ]
+  },
+  {
+   "name": "back_island",
+   "kind": "rock",
+   "desc": "the small floating rocky island on the far left of the frame with a flat grassy top and a narrow brown craggy underside tapering downward to a point; leave out the tiny loose pebbles and background sky",
+   "faces": 400000,
+   "tris": 60000,
+   "target_rgb": [
+    0.38,
+    0.34,
+    0.22
+   ]
+  },
+  {
+   "name": "floating_crag",
+   "source": "invented",
+   "kind": "rock",
+   "desc": "one whole free-standing tall narrow floating rocky pinnacle island with a small flat tuft of warm olive-green grass on its top rim and a long craggy brown stone spire tapering cleanly to a rugged point underneath, complete on all sides",
+   "faces": 400000,
+   "tris": 60000,
+   "target_rgb": [
+    0.38,
+    0.34,
+    0.22
+   ]
+  },
+  {
+   "name": "floating_mesa",
+   "source": "invented",
+   "kind": "rock",
+   "desc": "one whole free-standing broad flat-topped floating island with warm olive-green grass across its undulating upper plateau and steep layered brown rocky cliff faces tapering inward to a rough conical stone base underneath, complete on all sides",
+   "faces": 400000,
+   "tris": 80000,
+   "target_rgb": [
+    0.38,
+    0.34,
+    0.22
+   ]
+  },
+  {
+   "name": "floating_shrine",
+   "source": "invented",
+   "kind": "building",
+   "desc": "one whole free-standing small rustic medieval stone cottage with rough weathered grey-brown masonry walls, a small arched wooden door, and a steep pitched purple-shingled roof matching the tower in the photograph, complete on all sides",
+   "faces": 400000,
+   "tris": 30000
+  }
+ ],
+ "pieces": [
+  {
+   "name": "main_island",
+   "file": "meshes/main_island.glb",
+   "kind": "rock",
+   "pos": [
+    1.2,
+    -2.0,
+    -50.6
+   ],
+   "yaw_deg": 0,
+   "scale": [
+    26.3,
+    22.0,
+    30.0
+   ],
+   "lod": "near"
+  },
+  {
+   "name": "tree",
+   "file": "meshes/tree_only.glb",
+   "kind": "building",
+   "height_m": 12.4,
+   "pos": [
+    8.2,
+    12.2,
+    -56.5
+   ],
+   "yaw_deg": 0,
+   "lod": "near",
+   "tint": [
+    1.3,
+    1.4,
+    1.1
+   ]
+  },
+  {
+   "name": "tower",
+   "file": "meshes/tower_stone.glb",
+   "kind": "building",
+   "height_m": 11.4,
+   "pos": [
+    -3.93,
+    12.25,
+    -53.8
+   ],
+   "yaw_deg": 0,
+   "lod": "near",
+   "tint": [
+    1.2,
+    1.3,
+    1.25
+   ]
+  },
+  {
+   "name": "bridge",
+   "file": "meshes/bridge.glb",
+   "kind": "building",
+   "height_m": 1.7,
+   "pos": [
+    -6.9,
+    11.25,
+    -37.35
+   ],
+   "yaw_deg": 126.5,
+   "pitch_deg": -18,
+   "lod": "near",
+   "tint": [
+    1.3,
+    1.25,
+    1.15
+   ]
+  },
+  {
+   "name": "front_island",
+   "file": "meshes/front_island.glb",
+   "kind": "rock",
+   "pos": [
+    -10.4,
+    7.2,
+    -33.9
+   ],
+   "yaw_deg": 0,
+   "scale": [
+    4.0,
+    6.5,
+    4.0
+   ],
+   "lod": "near"
+  },
+  {
+   "name": "back_island",
+   "file": "meshes/back_island.glb",
+   "kind": "rock",
+   "pos": [
+    -31.0,
+    -1.8,
+    -85.0
+   ],
+   "yaw_deg": 0,
+   "scale": [
+    6.0,
+    9.5,
+    6.0
+   ],
+   "lod": "near"
+  },
+  {
+   "name": "mid_r1",
+   "file": "meshes/floating_mesa.glb",
+   "kind": "rock",
+   "pos": [
+    135,
+    8,
+    -115
+   ],
+   "yaw_deg": 35,
+   "scale": [
+    26,
+    17,
+    24
+   ],
+   "lod": "near"
+  },
+  {
+   "name": "mid_r2",
+   "file": "meshes/floating_crag.glb",
+   "kind": "rock",
+   "pos": [
+    145,
+    -14,
+    -45
+   ],
+   "yaw_deg": 110,
+   "scale": [
+    18,
+    22,
+    17
+   ],
+   "lod": "near"
+  },
+  {
+   "name": "mid_r3",
+   "file": "meshes/back_island.glb",
+   "kind": "rock",
+   "pos": [
+    125,
+    -18,
+    25
+   ],
+   "yaw_deg": 205,
+   "scale": [
+    14,
+    18,
+    13
+   ],
+   "lod": "near"
+  },
+  {
+   "name": "mid_r4",
+   "file": "meshes/floating_mesa.glb",
+   "kind": "rock",
+   "pos": [
+    105,
+    8,
+    75
+   ],
+   "yaw_deg": 270,
+   "scale": [
+    26,
+    17,
+    24
+   ],
+   "lod": "near"
+  },
+  {
+   "name": "mid_b1",
+   "file": "meshes/floating_crag.glb",
+   "kind": "rock",
+   "pos": [
+    25,
+    -22,
+    115
+   ],
+   "yaw_deg": 50,
+   "scale": [
+    19,
+    22,
+    18
+   ],
+   "lod": "near"
+  },
+  {
+   "name": "mid_b2",
+   "file": "meshes/floating_mesa.glb",
+   "kind": "rock",
+   "pos": [
+    -45,
+    4,
+    105
+   ],
+   "yaw_deg": 140,
+   "scale": [
+    30,
+    19,
+    27
+   ],
+   "lod": "near"
+  },
+  {
+   "name": "mid_b3",
+   "file": "meshes/front_island.glb",
+   "kind": "rock",
+   "pos": [
+    -110,
+    12,
+    65
+   ],
+   "yaw_deg": 310,
+   "scale": [
+    15,
+    16,
+    15
+   ],
+   "lod": "near"
+  },
+  {
+   "name": "mid_l1",
+   "file": "meshes/floating_mesa.glb",
+   "kind": "rock",
+   "pos": [
+    -135,
+    -6,
+    -15
+   ],
+   "yaw_deg": 190,
+   "scale": [
+    28,
+    18,
+    25
+   ],
+   "lod": "near"
+  },
+  {
+   "name": "mid_l2",
+   "file": "meshes/floating_crag.glb",
+   "kind": "rock",
+   "pos": [
+    -150,
+    16,
+    -75
+   ],
+   "yaw_deg": 25,
+   "scale": [
+    19,
+    23,
+    18
+   ],
+   "lod": "near"
+  },
+  {
+   "name": "mid_l3",
+   "file": "meshes/floating_mesa.glb",
+   "kind": "rock",
+   "pos": [
+    -135,
+    2,
+    -135
+   ],
+   "yaw_deg": 165,
+   "scale": [
+    25,
+    17,
+    23
+   ],
+   "lod": "near"
+  },
+  {
+   "name": "shrine_1",
+   "file": "meshes/floating_shrine.glb",
+   "kind": "building",
+   "height_m": 7.5,
+   "pos": [
+    -45,
+    14,
+    105
+   ],
+   "yaw_deg": 165,
+   "on_piece": "mid_b2",
+   "lod": "near"
+  },
+  {
+   "name": "shrine_2",
+   "file": "meshes/floating_shrine.glb",
+   "kind": "building",
+   "height_m": 6.5,
+   "pos": [
+    -135,
+    5,
+    -15
+   ],
+   "yaw_deg": 80,
+   "on_piece": "mid_l1",
+   "lod": "near"
+  },
+  {
+   "name": "shrine_3",
+   "file": "meshes/floating_shrine.glb",
+   "kind": "building",
+   "height_m": 7.0,
+   "pos": [
+    105,
+    18,
+    75
+   ],
+   "yaw_deg": 250,
+   "on_piece": "mid_r4",
+   "lod": "near"
+  },
+  {
+   "name": "far_1",
+   "file": "meshes/floating_mesa.glb",
+   "kind": "rock",
+   "pos": [
+    230,
+    14,
+    -180
+   ],
+   "yaw_deg": 45,
+   "scale": [
+    55,
+    36,
+    48
+   ],
+   "lod": "far"
+  },
+  {
+   "name": "far_2",
+   "file": "meshes/floating_crag.glb",
+   "kind": "rock",
+   "pos": [
+    250,
+    22,
+    -60
+   ],
+   "yaw_deg": 120,
+   "scale": [
+    38,
+    44,
+    36
+   ],
+   "lod": "far"
+  },
+  {
+   "name": "far_3",
+   "file": "meshes/floating_mesa.glb",
+   "kind": "rock",
+   "pos": [
+    215,
+    6,
+    75
+   ],
+   "yaw_deg": 210,
+   "scale": [
+    60,
+    38,
+    52
+   ],
+   "lod": "far"
+  },
+  {
+   "name": "far_4",
+   "file": "meshes/floating_crag.glb",
+   "kind": "rock",
+   "pos": [
+    125,
+    18,
+    175
+   ],
+   "yaw_deg": 300,
+   "scale": [
+    40,
+    46,
+    38
+   ],
+   "lod": "far"
+  },
+  {
+   "name": "far_5",
+   "file": "meshes/floating_mesa.glb",
+   "kind": "rock",
+   "pos": [
+    10,
+    8,
+    210
+   ],
+   "yaw_deg": 15,
+   "scale": [
+    70,
+    40,
+    60
+   ],
+   "lod": "far"
+  },
+  {
+   "name": "far_6",
+   "file": "meshes/floating_crag.glb",
+   "kind": "rock",
+   "pos": [
+    -120,
+    20,
+    175
+   ],
+   "yaw_deg": 95,
+   "scale": [
+    42,
+    48,
+    40
+   ],
+   "lod": "far"
+  },
+  {
+   "name": "far_7",
+   "file": "meshes/floating_mesa.glb",
+   "kind": "rock",
+   "pos": [
+    -210,
+    8,
+    80
+   ],
+   "yaw_deg": 175,
+   "scale": [
+    58,
+    36,
+    50
+   ],
+   "lod": "far"
+  },
+  {
+   "name": "far_8",
+   "file": "meshes/floating_crag.glb",
+   "kind": "rock",
+   "pos": [
+    -245,
+    20,
+    -55
+   ],
+   "yaw_deg": 260,
+   "scale": [
+    38,
+    44,
+    36
+   ],
+   "lod": "far"
+  },
+  {
+   "name": "far_9",
+   "file": "meshes/floating_mesa.glb",
+   "kind": "rock",
+   "pos": [
+    -230,
+    12,
+    -185
+   ],
+   "yaw_deg": 335,
+   "scale": [
+    54,
+    34,
+    48
+   ],
+   "lod": "far"
+  },
+  {
+   "name": "far_10",
+   "file": "meshes/floating_crag.glb",
+   "kind": "rock",
+   "pos": [
+    210,
+    -8,
+    -240
+   ],
+   "yaw_deg": 70,
+   "scale": [
+    40,
+    46,
+    38
+   ],
+   "lod": "far"
+  },
+  {
+   "name": "far_11",
+   "file": "meshes/floating_crag.glb",
+   "kind": "rock",
+   "pos": [
+    -210,
+    -4,
+    -235
+   ],
+   "yaw_deg": 225,
+   "scale": [
+    42,
+    46,
+    38
+   ],
+   "lod": "far"
+  }
+ ],
+ "scatter": [],
+ "assets": null,
+ "sun_glow": {
+  "azimuth_deg": 21.4,
+  "elevation_deg": -11.4,
+  "size_deg": 42,
+  "strength": 0.55,
+  "rays": 12,
+  "ray_width": 4.0,
+  "ray_strength": 0.18,
+  "core": 0.4
+ },
+ "waterfalls": [
+  {
+   "top": [
+    7.6,
+    -40.9
+   ],
+   "dir_deg": 180,
+   "width": 4.2,
+   "notch_m": 3.6,
+   "drop": 44,
+   "out_m": 1.2,
+   "spread": 0.06,
+   "stream": [
+    [
+     3.2,
+     -46.0
+    ],
+    [
+     5.0,
+     -45.4
+    ],
+    [
+     6.6,
+     -44.0
+    ],
+    [
+     7.4,
+     -42.4
+    ]
+   ],
+   "stream_width": 3.8,
+   "mist": 30,
+   "opacity": 0.85
+  }
+ ],
+ "grass_tint": {
+  "color": "#84ac28",
+  "strength": 1.05,
+  "rock": "#fff0e0",
+  "rock_desaturate": 0.45
+ },
+ "lighting": {
+  "ambient": 1.45
+ }
 }
