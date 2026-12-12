@@ -2539,7 +2539,7 @@ if (ROOM) {
   }
   sunLight = new THREE.DirectionalLight(FOG_MODE ? '#F4F6F0' : (SUN_CFG.color || (SUN_CFG.elevation_deg >= 30 ? '#FFF6EC' : '#FFBE8A')), FOG_MODE ? 0.9 : 4.2);
   sunLight.castShadow = true; sunLight.shadow.mapSize.set(4096, 4096);
-  sunLight.shadow.bias = -0.0004; sunLight.shadow.normalBias = 0.10; sunLight.shadow.radius = 2.5;
+  sunLight.shadow.bias = -0.0004; sunLight.shadow.normalBias = 0.10; sunLight.shadow.radius = Number(SUN_CFG.shadow_softness ?? 2.5);
   if (FOG_MODE) sunLight.shadow.intensity = 0.45;
   scene.add(sunLight, sunLight.target);
   primaryLight = sunLight; primaryLightBase = sunLight.intensity;
@@ -3300,7 +3300,7 @@ function styleRock(mat) {
   if (L.rock_tint) mat.color.set(L.rock_tint);
   if (!HAS_SEA) { mat.roughness = Math.max(mat.roughness, 0.8);
     // grass_tint: {color, strength, rock}: the green parts of a rock piece's own texture take this tint (lush lit grass); `rock` tints the rest
-    if (L.grass_tint) { const gt = L.grass_tint, gc = new THREE.Color(gt.color || '#9fd23c'), rc = new THREE.Color(gt.rock || '#ffffff'), gs = Number(gt.strength ?? 1).toFixed(3);
+    if (L.grass_tint) { mat.roughness = 1; mat.envMapIntensity = Number(L.grass_tint.env ?? 0.2); const gt = L.grass_tint, gc = new THREE.Color(gt.color || '#9fd23c'), rc = new THREE.Color(gt.rock || '#ffffff'), gs = Number(gt.strength ?? 1).toFixed(3);
       mat.customProgramCacheKey = () => 'grass-tint-v1';
       mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
         #ifdef USE_MAP
@@ -7193,7 +7193,7 @@ if (Array.isArray(L.floor_shades)) {
           float s = n(vec2(u * uStreaks, v * 1.4 - t)) * 0.55 + n(vec2(u * uStreaks * 2.7, v * 5.0 - t * 1.6)) * 0.3 + n(vec2(u * uStreaks * 6.0, v * 14.0 - t * 2.4)) * 0.15;
           float edge = smoothstep(0.0, 0.14, u) * smoothstep(1.0, 0.86, u);
           float topK = uFade >= 1.0 ? 0.0 : 1.0 - smoothstep(0.0, 0.3, v);
-          float a = edge * mix(mix(0.2, 1.0, smoothstep(0.3, 0.62, s)), 1.0, topK * 0.55) * (uFade >= 1.0 ? 1.0 : 1.0 - smoothstep(uFade, 1.0, v)) * uOpacity;
+          float a = edge * mix(mix(0.12, 1.0, smoothstep(0.32, 0.62, s)), 1.0, topK * 0.25) * (1.0 - 0.45 * smoothstep(0.1, 0.6, v)) * (uFade >= 1.0 ? 1.0 : 1.0 - smoothstep(uFade, 1.0, v)) * uOpacity;
           vec3 c = mix(uColA, uColB, s * s);
           gl_FragColor = vec4(c, a);
           #include <tonemapping_fragment>
@@ -7238,7 +7238,7 @@ if (Array.isArray(L.floor_shades)) {
         const curve = new THREE.CatmullRomCurve3(pts), N = 48, SP = [], SU = [], SI = [], sw = Number(wf.stream_width ?? W * 0.8);
         const NC = 6;
         for (let k = 0; k <= N; k++) { const q = curve.getPoint(k / N), tg = curve.getTangent(k / N), nxv = -tg.z, nzv = tg.x, nl = Math.hypot(nxv, nzv) || 1, ww = sw * (0.45 + 0.55 * k / N) / 2;
-          for (let c = 0; c <= NC; c++) { const sgn = c / NC * 2 - 1, x = q.x + sgn * nxv / nl * ww, z = q.z + sgn * nzv / nl * ww, y = (surfY(x, z, lipY + 60) ?? lipY) + 0.16; SP.push(x, Math.max(y, lipY - 0.3), z); SU.push(c / NC, k / N * 3); } }
+          for (let c = 0; c <= NC; c++) { const sgn = c / NC * 2 - 1, x = q.x + sgn * nxv / nl * ww, z = q.z + sgn * nzv / nl * ww, y = (surfY(x, z, lipY + 60) ?? lipY) + 0.3; SP.push(x, Math.max(y, lipY - 0.3), z); SU.push(c / NC, k / N * 3); } }
         for (let k = 0; k < N; k++) for (let c = 0; c < NC; c++) { const a0 = k * (NC + 1) + c, b0 = a0 + NC + 1; SI.push(a0, a0 + 1, b0 + 1, a0, b0 + 1, b0); }
         const sg2 = new THREE.BufferGeometry(); sg2.setAttribute('position', new THREE.Float32BufferAttribute(SP, 3)); sg2.setAttribute('uv', new THREE.Float32BufferAttribute(SU, 2)); sg2.setIndex(SI);
         const sm = new THREE.Mesh(sg2, wfMat({ speed: 0.5, streaks: 7, fade: 5, opacity: Number(wf.stream_opacity ?? 0.9), colA: wf.stream_color || '#8fa6ba', colB })); sm.renderOrder = 19; sm.frustumCulled = false; scene.add(sm); }

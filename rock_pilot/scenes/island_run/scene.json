@@ -20,9 +20,10 @@
     -46
    ],
    "radius": 30
-  }
+  },
+  "shadow_softness": 6
  },
- "exposure": 1.15,
+ "exposure": 1.1,
  "rock_tint": "#ffffff",
  "sky": {
   "mode": "hdri",
@@ -30,7 +31,7 @@
   "rotation_deg": 21,
   "intensity": 1.0,
   "color": "#e0a070",
-  "density": 0.0012
+  "density": 0.0003
  },
  "sea": false,
  "terrain": null,
@@ -161,23 +162,22 @@
    "pos": [
     8.2,
     12.2,
-    -56.5
+    -54.8
    ],
    "yaw_deg": 0,
    "lod": "near",
    "tint": [
-    1.25,
-    1.4,
-    1.25
+    1.3,
+    1.6,
+    1.5
    ]
   },
   {
    "name": "tower",
    "file": "meshes/tower_stone.glb",
    "kind": "building",
-   "height_m": 11.4,
    "pos": [
-    -3.93,
+    -3.68,
     12.25,
     -53.8
    ],
@@ -185,8 +185,13 @@
    "lod": "near",
    "tint": [
     1.15,
-    1.3,
-    1.4
+    1.35,
+    1.65
+   ],
+   "size_m": [
+    4.8,
+    11.4,
+    4.6
    ]
   },
   {
@@ -194,23 +199,24 @@
    "file": "meshes/bridge.glb",
    "kind": "building",
    "pos": [
-    -7.0,
+    -6.48,
     11.1,
     -36.25
    ],
-   "yaw_deg": 110.7,
-   "pitch_deg": -18.2,
+   "yaw_deg": 107.5,
+   "pitch_deg": -15.6,
    "lod": "near",
    "tint": [
-    1.5,
+    1.3,
     1.4,
-    1.2
+    1.3
    ],
    "size_m": [
-    2.6,
+    3.8,
     2.0,
-    6.4
-   ]
+    7.4
+   ],
+   "roll_deg": 20
   },
   {
    "name": "front_island",
@@ -218,13 +224,13 @@
    "kind": "rock",
    "pos": [
     -10.9,
-    7.2,
+    6.72,
     -33.9
    ],
    "yaw_deg": 0,
    "scale": [
     3.8,
-    6.5,
+    7.35,
     2.9
    ],
    "lod": "near"
@@ -234,7 +240,7 @@
    "file": "meshes/back_island.glb",
    "kind": "rock",
    "pos": [
-    -31.0,
+    -30.5,
     -1.8,
     -85.0
    ],
@@ -656,60 +662,62 @@
  "sun_glow": {
   "azimuth_deg": 21.4,
   "elevation_deg": -11.95,
-  "size_deg": 54,
-  "strength": 0.45,
+  "size_deg": 40,
+  "strength": 0.3,
   "rays": 10,
-  "ray_width": 6.0,
-  "ray_strength": 0.7,
-  "core": 0.16,
-  "ray_blur": 8
+  "ray_width": 5.0,
+  "ray_strength": 2.2,
+  "ray_blur": 8,
+  "core": 0.2
  },
  "waterfalls": [
   {
    "top": [
-    7.6,
-    -38.3
+    7.3,
+    -40.0
    ],
    "dir_deg": 180,
-   "width": 4.2,
-   "notch_m": 1.0,
-   "drop": 15,
-   "fade": 0.5,
+   "width": 3.5,
+   "drop": 12,
+   "fade": 0.25,
    "out_m": 0.9,
-   "spread": 0.08,
-   "opacity": 0.8,
+   "spread": 0.0,
+   "opacity": 0.85,
+   "foam": "#e8dfd6",
    "stream": [
     [
-     3.2,
-     -45.6
+     3.0,
+     -45.8
     ],
     [
-     5.0,
-     -44.6
+     4.8,
+     -44.8
     ],
     [
-     6.6,
-     -42.6
+     6.4,
+     -43.0
     ],
     [
-     7.4,
-     -40.4
+     7.2,
+     -41.0
     ]
    ],
-   "stream_width": 4.0,
-   "mist": 16,
-   "mist_opacity": 0.4
+   "stream_width": 5.6,
+   "stream_color": "#8a93a0",
+   "mist": 10,
+   "mist_opacity": 0.25
   }
  ],
  "grass_tint": {
-  "color": "#76a010",
-  "strength": 1.12,
+  "color": "#86a008",
+  "strength": 1.05,
   "rock": "#ffffff",
-  "rock_desaturate": 0.8,
-  "rock_gain": 2.0
+  "rock_desaturate": 0.85,
+  "rock_gain": 1.35,
+  "env": 0.15
  },
  "lighting": {
-  "ambient": 1.15
+  "ambient": 0.7
  },
  "views": {
   "Orbit": {
@@ -756,40 +764,45 @@
   "azimuth_deg": 80,
   "elevation_deg": 6,
   "color": "#ffb066",
-  "intensity": 1.7
+  "intensity": 2.3
  },
  "mist": [
   {
    "pos": [
-    7.8,
-    -4.5,
-    -37.5
+    7.5,
+    0.5,
+    -37
    ],
    "size": [
-    7,
-    5,
-    4
+    6,
+    4,
+    3
    ],
-   "count": 16,
-   "puff_m": 8,
-   "color": "#f0d8c4",
-   "opacity": 0.3
+   "count": 14,
+   "puff_m": 7,
+   "color": "#e6d6cc",
+   "opacity": 0.22
   },
   {
    "pos": [
     1.5,
-    -6,
-    -48
+    -8,
+    -46
    ],
    "size": [
-    18,
+    16,
     6,
-    14
+    12
    ],
    "count": 26,
-   "puff_m": 12,
-   "color": "#d9a078",
-   "opacity": 0.2
+   "puff_m": 11,
+   "color": "#c9a090",
+   "opacity": 0.16
   }
- ]
+ ],
+ "grade": {
+  "match_photo": true,
+  "strength": 0.6,
+  "vignette": 0.35
+ }
 }
