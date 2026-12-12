@@ -4666,8 +4666,8 @@ async function addArcArrayPiece(p, fileToUse) {
     const wood = [], fabric = [], metal = [];
     // backrest: thin wood shell wrapped round a deep upholstered pad that covers nearly the whole face
     const backM = M(T(0, 0.38, -0.17), RX(backTilt));
-    wood.push(slab(0.53, 0.82, 0.014, 0.075, 0.2, 0.03, wTile).applyMatrix4(M(T(0, 0.143, -0.133), RX(backTilt))));
-    fabric.push(slab(0.47, 0.55, 0.036, 0.075, 0.18, 0.03, fTile).applyMatrix4(M(backM.clone(), T(0, 0.012, 0.024))));
+    wood.push(slab(0.535, 0.82, 0.014, 0.075, 0.1, 0.03, wTile).applyMatrix4(M(T(0, 0.143, -0.133), RX(backTilt))));
+    fabric.push(slab(0.47, 0.55, 0.036, 0.075, 0.09, 0.03, fTile).applyMatrix4(M(backM.clone(), T(0, 0.012, 0.024))));
     // seat pan: upholstered on both faces (the tipped-up underside reads as fabric, as in the photo)
     fabric.push(slab(0.455, 0.42, 0.085, -0.012, 0.06, 0.06, fTile).applyMatrix4(M(panBase.clone(), RX(panTilt))));
     for (const sx of (sm.loose ? [] : [-1, 1])) {
