@@ -1606,16 +1606,16 @@ if (ROOM) {
 
         const frameMat = new THREE.MeshStandardMaterial({ color: frameColor, roughness: 0.36, metalness: 0.42 });
         const glassMat = new THREE.MeshStandardMaterial({
-          color: '#eef6f9', transparent: true, opacity: 0.14, roughness: 0.05, metalness: 0.12,
-          envMapIntensity: 1.2, depthWrite: false, side: THREE.DoubleSide,
+          color: '#eef6f9', transparent: true, opacity: Number(ge.glass_opacity ?? 0.14), roughness: 0.05, metalness: 0.12,
+          envMapIntensity: Number(ge.glass_reflect ?? 1.2), depthWrite: false, side: THREE.DoubleSide,
         });
         const frostedGlassMat = new THREE.MeshStandardMaterial({
-          color: '#f2f6f8', transparent: true, opacity: 0.26, roughness: 0.16, metalness: 0.08,
+          color: ge.door_strip_color || '#f2f6f8', transparent: true, opacity: Number(ge.door_strip_opacity ?? 0.26), roughness: 0.16, metalness: 0.08,
           envMapIntensity: 1.0, depthWrite: false, side: THREE.DoubleSide,
         });
         const hasWoodPbr = !!(D.room_pbr && D.room_pbr['wood:' + woodTexName]);
         const doorWoodMat = new THREE.MeshStandardMaterial({
-          color: hasWoodPbr ? '#f4e8d8' : '#b9824e', roughness: 0.52, metalness: 0.04,
+          color: ge.door_color || (hasWoodPbr ? '#f4e8d8' : '#b9824e'), roughness: 0.52, metalness: 0.04,
         });
         glazedWoodMats.push({ mat: doorWoodMat, woodTex: woodTexName });
         const handleMat = new THREE.MeshStandardMaterial({ color: '#d4d7dc', roughness: 0.24, metalness: 0.85 });
@@ -4570,12 +4570,12 @@ async function addArcArrayPiece(p, fileToUse) {
         if (da * r < w * 0.5) { skip = true; break; }
       }
       // inner_a0_deg: rows other than the last start later round the arc (the camera-side block has only its back row)
-      if (aa.inner_a0_deg != null && i < rows - 1 && a < rad(Number(aa.inner_a0_deg))) skip = true;
+      if (aa.inner_a0_deg != null && i < Number(aa.inner_rows ?? rows - 1) && a < rad(Number(aa.inner_a0_deg))) skip = true;
       // clear: [{pos:[x,z], radius}] leaves out seats near a spot (where the photographer stood)
       const ca = Math.cos(a), sa = Math.sin(a), ws = warpS(a), px = cx + r * ca + (wp ? ws * wp.offset[0] : 0), pz = cz + r * sa + (wp ? ws * wp.offset[1] : 0);
       // keep_inside: {center:[x,z], radius}: rows are cut where they would run into the wall
       if (!skip && aa.keep_inside && Math.hypot(px - aa.keep_inside.center[0], pz - aa.keep_inside.center[1]) > Number(aa.keep_inside.radius)) skip = true;
-      if (!skip && Array.isArray(aa.clear)) for (const cl of aa.clear) if (Math.hypot(px - cl.pos[0], pz - cl.pos[1]) < Number(cl.radius || 1)) { skip = true; break; }
+      if (!skip && Array.isArray(aa.clear)) for (const cl of aa.clear) if ((cl.row == null || Number(cl.row) === i) && Math.hypot(px - cl.pos[0], pz - cl.pos[1]) < Number(cl.radius || 1)) { skip = true; break; }
       if (skip) continue;
       const fx = faceOut ? ca : -ca, fz = faceOut ? sa : -sa;
       instances.push({ x: px, y: yTop, z: pz, yaw: Math.atan2(fx, fz) + yawOff });
@@ -4663,15 +4663,15 @@ async function addArcArrayPiece(p, fileToUse) {
     const wood = [], fabric = [], metal = [];
     // backrest: thin wood shell wrapped round a deep upholstered pad that covers nearly the whole face
     const backM = M(T(0, 0.38, -0.17), RX(backTilt));
-    wood.push(slab(0.50, 0.58, 0.014, 0.075, 0.14, 0.03, wTile).applyMatrix4(backM));
-    fabric.push(slab(0.484, 0.535, 0.07, 0.075, 0.13, 0.03, fTile).applyMatrix4(M(backM.clone(), T(0, 0.012, 0.04))));
+    wood.push(slab(0.53, 0.82, 0.014, 0.075, 0.14, 0.03, wTile).applyMatrix4(M(T(0, 0.143, -0.133), RX(backTilt))));
+    fabric.push(slab(0.425, 0.535, 0.05, 0.075, 0.13, 0.03, fTile).applyMatrix4(M(backM.clone(), T(0, 0.012, 0.03))));
     // seat pan: upholstered on both faces (the tipped-up underside reads as fabric, as in the photo)
     fabric.push(slab(0.455, 0.42, 0.085, -0.012, 0.06, 0.06, fTile).applyMatrix4(M(panBase.clone(), RX(panTilt))));
     for (const sx of (sm.loose ? [] : [-1, 1])) {
       const x = sx * 0.262;
       // wooden side panel (paddle) between seats with the armrest on top
-      wood.push(slab(0.36, 0.40, 0.026, 0, 0.05, 0.16, wTile).applyMatrix4(M(T(x, 0.25, -0.02), RX(-6), RY(90))));
-      wood.push(box(0.052, 0.026, 0.34, x, 0.655, -0.02, -3));
+      wood.push(slab(0.30, 0.40, 0.026, 0, 0.05, 0.14, wTile).applyMatrix4(M(T(x, 0.25, 0.045), RX(-6), RY(90))));
+      wood.push(box(0.052, 0.026, 0.27, x, 0.655, 0.06, -3));
       metal.push(box(0.03, 0.30, 0.07, x, 0.15, -0.08, -3));
       metal.push(box(0.05, 0.012, 0.26, x, 0.006, -0.08));
       const piv = new THREE.CylinderGeometry(0.026, 0.026, 0.034, 14); piv.applyMatrix4(M(T(x, 0.36, 0.03), new THREE.Matrix4().makeRotationZ(Math.PI / 2))); metal.push(piv);
