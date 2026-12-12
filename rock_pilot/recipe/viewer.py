@@ -4655,7 +4655,7 @@ async function addArcArrayPiece(p, fileToUse) {
     const NS = 480, rowPts = []; let rowLen = 0;
     for (let q = 0; q <= NS; q++) { const aq = a0 + (a1 - a0) * q / NS, wq = warpS(aq), xq = cx + r * Math.cos(aq) + (wp ? wq * wp.offset[0] : 0), zq = cz + r * Math.sin(aq) + (wp ? wq * wp.offset[1] : 0);
       if (q) rowLen += Math.hypot(xq - rowPts[q - 1].x, zq - rowPts[q - 1].z); rowPts.push({ a: aq, x: xq, z: zq, l: rowLen }); }
-    const n = Math.max(1, Math.floor(rowLen / spacing) + 1); let seg = 1;
+    const rowK = Number((aa.row_scale || {})[i] ?? 1), n = Math.max(1, Math.floor(rowLen / (spacing * rowK)) + 1); let seg = 1; // row_scale: {row: k}: one row of larger seats (the row right in front of the camera)
     for (let k = 0; k < n; k++) {
       const tl = n === 1 ? rowLen * 0.5 : rowLen * (k / (n - 1));
       while (seg < NS && rowPts[seg].l < tl) seg++;
@@ -4680,7 +4680,7 @@ async function addArcArrayPiece(p, fileToUse) {
       // face_point: [x,z]: seats turn toward this spot (the lectern) instead of their row's centre; with a warp, only on the unwarped side
       if (Array.isArray(aa.face_point)) { const w = 1 - ws, tx = aa.face_point[0] - px, tz = aa.face_point[1] - pz, tl = Math.hypot(tx, tz) || 1;
         fx = fx * (1 - w) + (tx / tl) * w; fz = fz * (1 - w) + (tz / tl) * w; }
-      instances.push({ x: px, y: yTop, z: pz, yaw: Math.atan2(fx, fz) + yawOff });
+      instances.push({ x: px, y: yTop, z: pz, yaw: Math.atan2(fx, fz) + yawOff, row: i, s: rowK });
     }
   }
 
@@ -4760,21 +4760,23 @@ async function addArcArrayPiece(p, fileToUse) {
     const box = (w, h, d, x, y, z, rx = 0) => { const g = new THREE.BoxGeometry(w, h, d); g.applyMatrix4(M(T(x, y, z), RX(rx))); return g; };
     const wTile = Number(sm.wood?.tile_m ?? 0.5), fTile = Number(sm.fabric?.tile_m ?? 0.16);
     const RY = (deg) => new THREE.Matrix4().makeRotationY(rad(deg));
-    const backTilt = -9, panTilt = folded ? -12 : -84, panBase = folded ? T(0, 0.26, 0.05) : T(0, 0.43, 0.30);
+    const backTilt = -9, panTilt = folded ? -10 : -84, panBase = folded ? T(0, 0.27, 0.035) : T(0, 0.43, 0.30);
     const wood = [], fabric = [], metal = [];
-    // backrest: thin wood shell wrapped round a deep upholstered pad that covers nearly the whole face
-    const backM = M(T(0, 0.38, -0.17), RX(backTilt));
-    wood.push(slab(0.535, 0.82, 0.014, 0.075, 0.165, 0.03, wTile).applyMatrix4(M(T(0, 0.143, -0.133), RX(backTilt))));
-    fabric.push(slab(0.47, 0.55, 0.05, 0.075, 0.155, 0.03, fTile).applyMatrix4(M(backM.clone(), T(0, 0.012, 0.024))));
-    // seat pan: upholstered on both faces (the tipped-up underside reads as fabric, as in the photo)
-    fabric.push(slab(0.455, 0.42, 0.085, -0.012, 0.06, 0.06, fTile).applyMatrix4(M(panBase.clone(), RX(panTilt))));
+    const RZ = (deg) => new THREE.Matrix4().makeRotationZ(rad(deg));
+    // backrest: a thin bent-wood shell with an arched top; the upholstered pad sits inside it and leaves a narrow wooden rim showing
+    const backM = M(T(0, 0.36, -0.17), RX(backTilt));
+    wood.push(slab(0.50, 0.80, 0.014, 0.07, 0.21, 0.03, wTile).applyMatrix4(M(T(0, 0.155, -0.136), RX(backTilt))));
+    fabric.push(slab(0.455, 0.58, 0.055, 0.07, 0.195, 0.04, fTile).applyMatrix4(M(backM.clone(), T(0, 0.012, 0.026))));
+    // seat: a thick cushion upholstered all round, tipped up against the back when nobody sits
+    fabric.push(slab(0.45, 0.43, Number(sm.pan_thick ?? 0.11), -0.012, 0.075, 0.05, fTile).applyMatrix4(M(panBase.clone(), RX(panTilt))));
     for (const sx of (sm.loose ? [] : [-1, 1])) {
       const x = sx * 0.262;
-      // wooden side panel (paddle) between seats with the armrest on top
-      wood.push(slab(0.30, 0.41, 0.028, 0, 0.13, 0.15, wTile).applyMatrix4(M(T(x, 0.225, 0.05), RX(-6), RY(90))));
-      wood.push(box(0.052, 0.026, 0.27, x, 0.655, 0.06, -3));
-      metal.push(box(0.03, 0.30, 0.07, x, 0.15, -0.08, -3));
-      const piv = new THREE.CylinderGeometry(0.03, 0.03, 0.044, 18); piv.applyMatrix4(M(T(x, 0.37, 0.04), new THREE.Matrix4().makeRotationZ(Math.PI / 2))); metal.push(piv);
+      // standard between seats: an upright wooden panel with rounded top corners, the seat's pivot bolt near its top front, a flat armrest on top and a steel foot
+      wood.push(slab(Number(sm.side_w ?? 0.29), Number(sm.side_h ?? 0.44), 0.03, 0, 0.095, 0.035, wTile).applyMatrix4(M(T(x, 0.20, 0.03), RX(-5), RY(90))));
+      wood.push(slab(0.062, 0.31, 0.028, 0, 0.03, 0.012, wTile).applyMatrix4(M(T(x, 0.652, -0.11), RX(87))));
+      metal.push(box(0.045, 0.21, 0.075, x, 0.105, 0.01));
+      metal.push(box(0.085, 0.012, 0.20, x, 0.006, 0.02));
+      const piv = new THREE.CylinderGeometry(0.02, 0.02, 0.037, 18); piv.applyMatrix4(M(T(x, 0.52, 0.085), RZ(90))); metal.push(piv);
     }
     if (sm.loose) for (const sx of [-1, 1]) for (const sz of [-1, 1]) metal.push(box(0.022, 0.44, 0.022, sx * 0.21, 0.22, sz * 0.17 + 0.05));
     const texSet = async (cfg, nScale) => {
@@ -4806,12 +4808,21 @@ async function addArcArrayPiece(p, fileToUse) {
           diffuseColor.rgb *= 1.0 + fade * (th - 0.55) * ${Number(sm.fabric?.weave ?? 0.55).toFixed(3)} + (mel - 0.5) * ${Number(sm.fabric?.melange ?? 0.3).toFixed(3)}; }`);
     };
     const metMat = new THREE.MeshStandardMaterial({ color: sm.metal_color || '#1b1c20', roughness: 0.5, metalness: 0.55 });
-    const seatGroup = new THREE.Group(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), vs = new THREE.Vector3(sc, sc, sc);
+    const seatGroup = new THREE.Group(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), vs = new THREE.Vector3(sc, sc, sc), vsI = new THREE.Vector3();
     for (const [geos, mat] of [[wood, woodMat], [fabric, fabMat], [metal, metMat]]) {
       const im = new THREE.InstancedMesh(mergeGeos(geos), mat, instances.length); im.castShadow = true; im.receiveShadow = true;
-      instances.forEach((it, j) => { v.set(it.x, it.y, it.z); q.setFromAxisAngle(_up, it.yaw); m4.compose(v, q, vs); im.setMatrixAt(j, m4); });
+      instances.forEach((it, j) => { v.set(it.x, it.y, it.z); q.setFromAxisAngle(_up, it.yaw); m4.compose(v, q, vsI.copy(vs).multiplyScalar(it.s || 1)); im.setMatrixAt(j, m4); });
       im.instanceMatrix.needsUpdate = true; im.computeBoundingBox(); im.computeBoundingSphere(); seatGroup.add(im);
     }
+    // tablets: true: the seat at each end of a run (beside an aisle) carries a folded writing tablet hanging on its open side
+    if (sm.tablets) { const ends = [], gapMax0 = spacing * 1.6;
+      instances.forEach((it, j) => { for (const dj of [-1, 1]) { const o = instances[j + dj]; if (o && o.row === it.row && Math.hypot(o.x - it.x, o.z - it.z) < gapMax0 * (it.s || 1)) continue;
+          const nb = instances[j - dj]; if (!nb || nb.row !== it.row) continue; const lx = Math.cos(it.yaw), lz = -Math.sin(it.yaw), sgn = ((it.x - nb.x) * lx + (it.z - nb.z) * lz) > 0 ? 1 : -1; ends.push({ it, sgn }); } });
+      if (ends.length) { const tg = slab(0.27, 0.30, 0.018, 0, 0.045, 0.045, wTile).applyMatrix4(M(T(0.262 + 0.05, 0.31, 0.10), RX(-20), RY(90)));
+        const tm = new THREE.InstancedMesh(tg, woodMat, ends.length); const tgM = tg.clone().applyMatrix4(new THREE.Matrix4().makeScale(-1, 1, 1)); { const ix = tgM.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } tgM.index.needsUpdate = true; tgM.computeVertexNormals(); }
+        const tmf = new THREE.InstancedMesh(tgM, woodMat, ends.length); let a = 0, b = 0;
+        for (const e of ends) { v.set(e.it.x, e.it.y, e.it.z); q.setFromAxisAngle(_up, e.it.yaw); m4.compose(v, q, vsI.copy(vs).multiplyScalar(e.it.s || 1)); if (e.sgn > 0) tm.setMatrixAt(a++, m4); else tmf.setMatrixAt(b++, m4); }
+        tm.count = a; tmf.count = b; for (const t of [tm, tmf]) { t.castShadow = true; t.receiveShadow = false; t.instanceMatrix.needsUpdate = true; t.frustumCulled = false; seatGroup.add(t); } } }
     holder.add(seatGroup);
     instances.length = 0;
   }
@@ -7279,7 +7290,7 @@ if (Array.isArray(L.floor_shades)) {
     const dir = new THREE.Vector3(Math.sin(saz) * Math.cos(sel), Math.sin(sel), -Math.cos(saz) * Math.cos(sel)).normalize();
     const mk = (rays) => { const S = 1024, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d');
       const rg = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
-      if (!rays) { rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(0.045, 'rgba(255,252,235,1)'); rg.addColorStop(0.11, 'rgba(255,222,150,0.55)'); rg.addColorStop(0.3, 'rgba(255,170,80,0.16)'); rg.addColorStop(0.6, 'rgba(255,140,60,0.04)'); rg.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = rg; g.fillRect(0, 0, S, S); }
+      if (!rays) { for (let k = 0; k <= 24; k++) { const r = k / 24, a = Math.pow(1 - r, 2.0) / (1 + Math.pow(r / 0.13, 2.0)) , w = Math.exp(-r * 9); rg.addColorStop(r, `rgba(255,${Math.round(150 + 105 * w)},${Math.round(60 + 190 * w * w)},${Math.min(1, a * 1.25).toFixed(4)})`); } g.fillStyle = rg; g.fillRect(0, 0, S, S); }
       else { let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
         g.translate(S / 2, S / 2); g.filter = 'blur(' + Number(sg.ray_blur ?? 7) + 'px)';
         for (let k = 0; k < Number(sg.rays ?? 26); k++) { const an = rnd() * Math.PI * 2, len = S * (0.22 + 0.28 * rnd()), wd = (0.012 + 0.03 * rnd()) * Number(sg.ray_width ?? 1);
@@ -7312,7 +7323,7 @@ if (Array.isArray(L.floor_shades)) {
   // span: {from:[x,z], to:[x,z], lift, overlap, sink}: the piece (a bridge) is laid between two spots on other pieces: turned along the line, tilted to the height difference and stretched to reach both
   for (const p of (L.pieces || [])) { if (!p.span || !pieces[p.name]) continue; const h = pieces[p.name], sp = p.span, rc = new THREE.Raycaster(), dnv = new THREE.Vector3(0, -1, 0);
     scene.updateMatrixWorld(true); const others = placedPieces.filter((o) => o !== h);
-    const gy = (q) => { rc.set(new THREE.Vector3(q[0], 500, q[1]), dnv); const hit = rc.intersectObjects(others, true)[0]; return hit ? hit.point.y : h.position.y; };
+    const gyN = (q) => { rc.set(new THREE.Vector3(q[0], 500, q[1]), dnv); const hit = rc.intersectObjects(others, true)[0]; return hit ? hit.point.y : null; }, gy = (q) => gyN(q) ?? h.position.y;
     const A = new THREE.Vector3(sp.from[0], gy(sp.from) + Number(sp.from_lift ?? sp.lift ?? 0.05), sp.from[1]), B = new THREE.Vector3(sp.to[0], gy(sp.to) + Number(sp.to_lift ?? sp.lift ?? 0.05), sp.to[1]), dv = B.clone().sub(A), len = dv.length();
     h.position.set(0, 0, 0); h.rotation.set(0, 0, 0); h.updateMatrixWorld(true); let b0 = new THREE.Box3().setFromObject(h);
     const along = (b0.max.x - b0.min.x) > (b0.max.z - b0.min.z) ? 'x' : 'z', cur = b0.max[along] - b0.min[along];
@@ -7320,7 +7331,20 @@ if (Array.isArray(L.floor_shades)) {
     const c0 = new THREE.Vector3((b0.min.x + b0.max.x) / 2, b0.min.y + (b0.max.y - b0.min.y) * Number(sp.deck ?? 0.12), (b0.min.z + b0.max.z) / 2);
     const yaw = Math.atan2(dv.x, dv.z) + (along === 'x' ? -Math.PI / 2 : 0), pit = Math.atan2(dv.y, Math.hypot(dv.x, dv.z));
     h.rotation.order = 'YXZ'; h.rotation.set(along === 'z' ? -pit : 0, yaw, along === 'x' ? pit : 0); h.updateMatrixWorld(true);
-    const off = c0.clone().applyEuler(h.rotation); h.position.copy(A).add(B).multiplyScalar(0.5).sub(off); h.updateMatrixWorld(true); }
+    // sag_m: the deck hangs between its ends (a rope bridge); width_scale widens it
+    if (sp.width_scale) { h.rotation.set(0, 0, 0); h.scale[along === 'x' ? 'z' : 'x'] *= Number(sp.width_scale); h.updateMatrixWorld(true); b0 = new THREE.Box3().setFromObject(h); h.rotation.set(along === 'z' ? -pit : 0, yaw, along === 'x' ? pit : 0); }
+    if (sp.sag_m) { const keepR = h.rotation.clone(); h.rotation.set(0, 0, 0); h.updateMatrixWorld(true); const lo = b0.min[along], ln = b0.max[along] - lo, vv = new THREE.Vector3(), seenG = new Set();
+      h.traverse((o) => { if (!o.isMesh || seenG.has(o.geometry)) return; seenG.add(o.geometry); const pa = o.geometry.attributes.position, inv = o.matrixWorld.clone().invert();
+        for (let i = 0; i < pa.count; i++) { vv.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld); const t = Math.min(1, Math.max(0, (vv[along] - lo) / ln)); vv.y -= Number(sp.sag_m) * 4 * t * (1 - t); vv.applyMatrix4(inv); pa.setXYZ(i, vv.x, vv.y, vv.z); }
+        pa.needsUpdate = true; o.geometry.computeVertexNormals(); o.geometry.computeBoundingBox(); o.geometry.computeBoundingSphere(); });
+      h.rotation.copy(keepR); }
+    const off = c0.clone().applyEuler(h.rotation); h.position.copy(A).add(B).multiplyScalar(0.5).sub(off); h.updateMatrixWorld(true);
+    // posts: {height, radius, color}: a pair of posts planted in the ground at each end, with a rope to the bridge
+    if (sp.posts) { const pc = sp.posts === true ? {} : sp.posts, ph = Number(pc.height ?? 1.5), pr = Number(pc.radius ?? 0.11), across = b0.max[along === 'x' ? 'z' : 'x'] - b0.min[along === 'x' ? 'z' : 'x'], hl = Math.hypot(dv.x, dv.z) || 1, nx = -dv.z / hl, nz = dv.x / hl;
+      const pm = new THREE.MeshStandardMaterial({ color: pc.color || '#6b4a2e', roughness: 0.9 }), rm = new THREE.MeshStandardMaterial({ color: pc.rope_color || '#a8845a', roughness: 1 });
+      for (const [E, sg] of [[A, -1], [B, 1]]) for (const sd of [-1, 1]) { const px = E.x + nx * sd * (across / 2 - 0.1) + dv.x / hl * sg * 0.3, pz = E.z + nz * sd * (across / 2 - 0.1) + dv.z / hl * sg * 0.3, py = gyN([px, pz]); if (py == null || Math.abs(py - E.y) > 1.2) continue;
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(pr * 0.85, pr, ph + 0.5, 10), pm); post.position.set(px, py + ph / 2 - 0.25, pz);  post.castShadow = true; post.receiveShadow = true; scene.add(post);
+        for (const ry of [0.72, 0.8, 0.88]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(pr * 0.95, 0.022, 6, 14), rm); ring.rotation.x = Math.PI / 2; ring.position.set(px, py + ph * ry, pz); scene.add(ring); } } } }
   if (Array.isArray(L.waterfalls) && L.waterfalls.length) {
     scene.updateMatrixWorld(true);
     const rcW = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0);
@@ -7336,7 +7360,7 @@ if (Array.isArray(L.floor_shades)) {
           float s = n(vec2(u * uStreaks, vq * 1.4 - t)) * 0.55 + n(vec2(u * uStreaks * 2.7, vq * 5.0 - t * 1.6)) * 0.3 + n(vec2(u * uStreaks * 6.0, vq * 14.0 - t * 2.4)) * 0.15;
           float ew = 0.08 + 0.2 * n(vec2(v * 7.0 - t * 0.6, 1.7)), ew2 = 0.08 + 0.2 * n(vec2(v * 6.0 - t * 0.5, 9.2));
           float edge = smoothstep(0.0, ew, vUv.x) * smoothstep(1.0, 1.0 - ew2, vUv.x);
-          float strand = uFade >= 1.0 ? 1.0 : mix(1.0, smoothstep(0.3, 0.55, n(vec2(u * 4.5 + 2.0, v * 0.8 - t * 0.15))), 0.75);
+          float strand = uFade >= 1.0 ? 1.0 : mix(1.0, smoothstep(0.34, 0.56, n(vec2(u * 6.5 + 2.0, vq * 0.6 - t * 0.12))), 0.88 * smoothstep(0.02, 0.12, v));
           float topK = uFade >= 1.0 ? 0.0 : 1.0 - smoothstep(0.0, 0.3, v);
           float a = edge * strand * mix(mix(0.15, 1.0, smoothstep(0.3, 0.6, s)), 1.0, topK * 0.6) * (1.0 - 0.3 * smoothstep(0.15, 0.7, v)) * (uFade >= 1.0 ? 1.0 : 1.0 - smoothstep(uFade, 1.0, v)) * uOpacity;
           float body = sin(vUv.x * 3.14159); // the sheet is a rounded body of water: lit centre, shaded flanks
@@ -7467,11 +7491,35 @@ if (Array.isArray(L.floor_shades)) {
       for (const [k, op] of [[0, 0.95], [1, 0.6]]) { const fall = new THREE.Mesh(fg, wfMat({ speed: 0.9 + 0.3 * k, streaks: 16 + 9 * k, fade: Number(wf.fade ?? 0.72), opacity: op * Number(wf.opacity ?? 1), colA, colB }));
         fall.position.set(tx + dx * (0.12 * k - (wf._lipY != null ? 0.45 : 0)), (wf._lipY ?? lipY) + 0.03, tz + dz * (0.12 * k - (wf._lipY != null ? 0.45 : 0))); fall.rotation.y = Math.atan2(dx, dz); fall.renderOrder = 20 + k; fall.frustumCulled = false; scene.add(fall); }
       const nm = Math.round(Number(wf.mist ?? 26)); let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-      for (let k = 0; k < nm; k++) { const vv = 0.25 + 0.85 * rnd(), w = W * (1 + 0.45 * vv), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: wf.mist_color || '#fff1e2', transparent: true, opacity: (0.06 + 0.16 * rnd()) * (vv > 0.8 ? 1.5 : 1) * Number(wf.mist_opacity ?? 1), depthWrite: false, fog: false }));
+      for (let k = 0; k < nm; k++) { const vv = Number(wf.mist_from ?? 0.25) + (1.1 - Number(wf.mist_from ?? 0.25)) * rnd(), w = W * (1 + 0.45 * vv), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: wf.mist_color || '#fff1e2', transparent: true, opacity: (0.06 + 0.16 * rnd()) * (vv > 0.8 ? 1.5 : 1) * Number(wf.mist_opacity ?? 1), depthWrite: false, fog: false }));
         const off = (rnd() - 0.5) * w * 1.3, fw = out * Math.sqrt(Math.min(1, vv)) + (rnd() - 0.3) * W * 0.5;
         sp.position.set(tx + dx * fw + dz * off, lipY - drop * vv, tz + dz * fw - dx * off); sp.scale.setScalar(W * (0.9 + 2.4 * vv * rnd() + vv)); sp.renderOrder = 22; scene.add(sp); }
     }
   }
+  // grass_blades: {pieces:[names], count, height:[lo,hi], width, color_base, color_tip, min_up, sway}: tufts of real blades standing on the up-facing parts of those pieces
+  // (spread evenly by area, none in a carved stream bed); they catch the light and move in the wind
+  if (L.grass_blades) { const gb = L.grass_blades, names = gb.pieces || Object.keys(pieces), minUp = Number(gb.min_up ?? 0.82), total = Math.round(Number(gb.count ?? 8000));
+    scene.updateMatrixWorld(true); const tris = []; let areaSum = 0; const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), nn = new THREE.Vector3();
+    for (const nm of names) { const h = pieces[nm]; if (!h) continue; h.traverse((o) => { if (!o.isMesh) return; const g = o.geometry, pa = g.attributes.position, ix = g.index, ca = g.attributes.aCarve, cnt = ix ? ix.count : pa.count;
+      for (let i = 0; i < cnt; i += 3) { const a = ix ? ix.getX(i) : i, b = ix ? ix.getX(i + 1) : i + 1, c = ix ? ix.getX(i + 2) : i + 2; if (ca && (ca.getX(a) > 0.02 || ca.getX(b) > 0.02 || ca.getX(c) > 0.02)) continue;
+        va.fromBufferAttribute(pa, a).applyMatrix4(o.matrixWorld); vb.fromBufferAttribute(pa, b).applyMatrix4(o.matrixWorld); vc.fromBufferAttribute(pa, c).applyMatrix4(o.matrixWorld);
+        nn.crossVectors(e1.subVectors(vb, va), e2.subVectors(vc, va)); const ar = nn.length() / 2; if (ar < 1e-7 || Math.abs(nn.y) / (2 * ar) < minUp) continue;
+        if (gb.min_y != null && va.y < Number(gb.min_y)) continue; areaSum += ar; tris.push(va.x, va.y, va.z, vb.x, vb.y, vb.z, vc.x, vc.y, vc.z, areaSum); } }); }
+    if (tris.length) { let seed = 1234567; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      const P = [], C = [], SW = [], I = [], cB = new THREE.Color(gb.color_base || '#3c5410'), cT = new THREE.Color(gb.color_tip || '#b4cf46'), h0 = (gb.height || [0.16, 0.42])[0], h1 = (gb.height || [0.16, 0.42])[1], bw = Number(gb.width ?? 0.045), nT = tris.length / 10;
+      for (let k = 0; k < total; k++) { const r = rnd() * areaSum; let lo = 0, hi = nT - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (tris[m * 10 + 9] < r) lo = m + 1; else hi = m; }
+        const o = lo * 10; let u = rnd(), w = rnd(); if (u + w > 1) { u = 1 - u; w = 1 - w; } const x = tris[o] + (tris[o + 3] - tris[o]) * u + (tris[o + 6] - tris[o]) * w, y = tris[o + 1] + (tris[o + 4] - tris[o + 1]) * u + (tris[o + 7] - tris[o + 1]) * w, z = tris[o + 2] + (tris[o + 5] - tris[o + 2]) * u + (tris[o + 8] - tris[o + 2]) * w;
+        const tint = 0.75 + 0.5 * rnd();
+        for (let b = 0; b < 4; b++) { const an = rnd() * Math.PI * 2, hgt = h0 + (h1 - h0) * rnd() * rnd(), lean = 0.1 + 0.35 * rnd(), ox = (rnd() - 0.5) * 0.14, oz = (rnd() - 0.5) * 0.14, dx = Math.cos(an), dz = Math.sin(an), base = P.length / 3;
+          for (const [f, wd] of [[0, 1], [0.5, 0.7], [1, 0]]) { const lx = -dz * lean * hgt * f * f, lz = dx * lean * hgt * f * f, col = cB.clone().lerp(cT, Math.pow(f, 0.7)).multiplyScalar(tint);
+            for (const sd of (wd ? [-1, 1] : [0])) { P.push(x + ox + dx * sd * bw * wd / 2 + lx, y - 0.02 + hgt * f, z + oz + dz * sd * bw * wd / 2 + lz); C.push(col.r, col.g, col.b); SW.push(f); } }
+          I.push(base, base + 1, base + 3, base, base + 3, base + 2, base + 2, base + 3, base + 4); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('aSway', new THREE.Float32BufferAttribute(SW, 1)); g.setIndex(I);
+      const nrm = new Float32Array(P.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9, metalness: 0, envMapIntensity: 0.1 }), swA = Number(gb.sway ?? 0.05).toFixed(3);
+      mat.onBeforeCompile = (sh) => { sh.uniforms.uTime = U.uTime; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; attribute float aSway;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\n{ float ph = position.x * 0.7 + position.z * 0.5; transformed.x += aSway * aSway * ${swA} * (sin(uTime * 1.6 + ph) + 0.5 * sin(uTime * 3.1 + ph * 2.3)); transformed.z += aSway * aSway * ${swA} * 0.6 * sin(uTime * 1.3 + ph * 1.7); }`); };
+      const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; mesh.castShadow = false; mesh.frustumCulled = false; scene.add(mesh); } }
   if (GRADE_ON) measureGradeFromPhotoView();
   initLightTweaks();
   const want = new URLSearchParams(location.search).get('view');

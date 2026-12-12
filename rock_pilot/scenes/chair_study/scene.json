@@ -1,0 +1,412 @@
+{
+ "photo": "photo.png",
+ "camera": {
+  "position": [
+   -1.9,
+   1.25,
+   1.2
+  ],
+  "target": [
+   -3.7,
+   0.75,
+   2.9
+  ],
+  "fov": 38
+ },
+ "exposure": 0.9,
+ "sea": false,
+ "terrain": null,
+ "room": {
+  "x": [
+   -11.96,
+   11.96
+  ],
+  "z": [
+   -6.6,
+   11.96
+  ],
+  "back_arc": {
+   "center": [
+    0.0,
+    0.0
+   ],
+   "radius": 11.96,
+   "segments": 96
+  },
+  "height_m": 5.57,
+  "floor": "#10101c",
+  "floor_material": {
+   "texture": "carpet_beige",
+   "desaturate": 1.0,
+   "color": "#10101c",
+   "tile_m": 0.9,
+   "roughness": 0.95,
+   "normal_scale": 0.85,
+   "metalness": 0.0
+  },
+  "walls": "#6e6d69",
+  "wall_panels": {
+   "texture": "metal_brushed",
+   "color": "#555453",
+   "panel_width_m": 0.36,
+   "seam_width_m": 0.014,
+   "metalness": 0.5,
+   "roughness": 0.42,
+   "tile_m": 1.2,
+   "panel_variation": 0.04,
+   "normal_scale": 0.65,
+   "env_map_intensity": 0.5
+  },
+  "glazed_entrances": [],
+  "exit_signs": [
+   {
+    "angle_deg": 118.9,
+    "y": 5.47,
+    "width_m": 0.3,
+    "height_m": 0.15,
+    "depth_m": 0.04,
+    "style": "exit"
+   },
+   {
+    "angle_deg": 145.7,
+    "y": 5.43,
+    "width_m": 0.3,
+    "height_m": 0.15,
+    "depth_m": 0.04,
+    "style": "arrow_left"
+   },
+   {
+    "angle_deg": 172.0,
+    "y": 5.27,
+    "width_m": 0.3,
+    "height_m": 0.15,
+    "depth_m": 0.04,
+    "style": "exit"
+   }
+  ],
+  "ceiling": "#b5a398",
+  "ambient": 0.07,
+  "floor_rise_per_m": 0.0,
+  "lights": [
+   {
+    "pos": [
+     0.0,
+     5.2700000000000005,
+     3.96
+    ],
+    "color": "#fbfaf8",
+    "intensity": 0.975,
+    "range_m": 30
+   },
+   {
+    "pos": [
+     -6.51,
+     5.2700000000000005,
+     6.79
+    ],
+    "color": "#fbfaf8",
+    "intensity": 0.895,
+    "range_m": 30
+   },
+   {
+    "pos": [
+     6.51,
+     5.2700000000000005,
+     6.79
+    ],
+    "color": "#fbfaf8",
+    "intensity": 0.803,
+    "range_m": 30
+   },
+   {
+    "pos": [
+     0.0,
+     5.2700000000000005,
+     9.62
+    ],
+    "color": "#fbfaf8",
+    "intensity": 0.803,
+    "range_m": 30
+   },
+   {
+    "pos": [
+     -8.49,
+     5.2700000000000005,
+     2.83
+    ],
+    "color": "#fbfaf8",
+    "intensity": 0.711,
+    "range_m": 30
+   },
+   {
+    "pos": [
+     8.49,
+     5.2700000000000005,
+     2.83
+    ],
+    "color": "#fbfaf8",
+    "intensity": 0.711,
+    "range_m": 30
+   },
+   {
+    "pos": [
+     7.9,
+     3.3,
+     3.3
+    ],
+    "color": "#fff1dc",
+    "intensity": 0.3,
+    "range_m": 4.5
+   },
+   {
+    "pos": [
+     6.5,
+     2.3,
+     4.0
+    ],
+    "color": "#ffeedd",
+    "intensity": 2.0,
+    "range_m": 2.6
+   },
+   {
+    "pos": [
+     6.2,
+     3.0,
+     1.6
+    ],
+    "color": "#fff1dc",
+    "intensity": 0.9,
+    "range_m": 3.0
+   }
+  ],
+  "ceiling_glow": 0.45
+ },
+ "generate": [
+  {
+   "name": "seat",
+   "kind": "building",
+   "desc": "One single modern auditorium tip-up chair exactly like those in the photograph, shown UNOCCUPIED with its seat FOLDED UP: the seat pan is tipped up vertically against the backrest so that the light oak-wood underside of the seat pan faces forward and only a thin strip of royal-blue cushion edge shows; rounded royal-blue upholstered backrest above it, light natural oak-wood outer back shell, two slim wooden armrests on dark side supports, standing on a dark grey metal pedestal leg. Three-quarter front view. Leave out all neighbouring seats, the floor, and the background.",
+   "faces": 400000,
+   "tris": 40000
+  },
+  {
+   "name": "projector",
+   "kind": "building",
+   "desc": "The white rectangular ceiling-mounted video projector hanging on a vertical white metal ceiling pole in the upper-right of the photo. Leave out the ceiling, walls, and seats.",
+   "faces": 400000,
+   "tris": 40000
+  },
+  {
+   "name": "door",
+   "kind": "building",
+   "desc": "The light brown wooden auditorium exit door with horizontal glass strips and its surrounding frame on the upper-left back wall. Leave out the adjacent glass windows, grey wall panels, and seats.",
+   "faces": 400000,
+   "tris": 40000
+  }
+ ],
+ "pieces": [
+  {
+   "name": "seat",
+   "file": "meshes/seat.glb",
+   "kind": "building",
+   "height_m": 0.84,
+   "pos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "yaw_deg": 0,
+   "pbr_zones": {
+    "wood": {
+     "texture": "wood_caramel",
+     "color": "#8f6c45",
+     "tile_m": 0.3,
+     "roughness_range": [
+      0.46,
+      0.68
+     ],
+     "normal_scale": 0.12,
+     "metalness": 0.02,
+     "grain": 0.4
+    },
+    "fabric": {
+     "texture": "fabric_weave_grey",
+     "color": "#122a66",
+     "tile_m": 0.14,
+     "roughness_range": [
+      0.88,
+      0.98
+     ],
+     "normal_scale": 0.65,
+     "sheen": 0.12,
+     "metalness": 0.0
+    },
+    "metal": {
+     "y_max_frac": 0.3,
+     "color": "#2c2e34",
+     "roughness": 0.45,
+     "metalness": 0.5
+    }
+   },
+   "arc_array": {
+    "center": [
+     0,
+     -2.5
+    ],
+    "r0": 5.8,
+    "rows": 3,
+    "row_spacing": 0.66,
+    "row_rise": 0.213,
+    "a0": 104,
+    "a1": 146,
+    "spacing": 0.45,
+    "aisles": [
+     {
+      "angle": 124,
+      "width": 1.0
+     }
+    ],
+    "face": "center",
+    "step_color": "#0e0f11",
+    "step_material": {
+     "texture": "carpet_beige",
+     "desaturate": 1.0,
+     "color": "#0e0f11",
+     "tile_m": 0.9,
+     "roughness": 0.95,
+     "normal_scale": 0.85,
+     "metalness": 0.0
+    },
+    "outer_radius": 14.6,
+    "aisle_stairs": {
+     "carpet_color": "#23273a",
+     "nosing_color": "#8a8d92",
+     "material": {
+      "texture": "carpet_beige",
+      "desaturate": 1.0,
+      "tile_m": 0.45,
+      "normal_scale": 1.2
+     }
+    },
+    "seat_model": {
+     "type": "tip_up",
+     "folded": true,
+     "scale": 0.82,
+     "wood": {
+      "texture": "wood_caramel",
+      "color": "#ffe6c8",
+      "tile_m": 0.35,
+      "roughness": 0.82,
+      "normal_scale": 0.06,
+      "brightness": 1.75,
+      "grain": 0.15,
+      "desaturate": 0.1
+     },
+     "fabric": {
+      "texture": "fabric_weave_grey",
+      "color": "#2a50b4",
+      "tile_m": 0.09,
+      "normal_scale": 2.4,
+      "brightness": 1.6,
+      "sheen": 0.5,
+      "thread_m": 0.005,
+      "melange": 0.45,
+      "weave": 0.7
+     },
+     "metal_color": "#303236",
+     "tablets": true
+    },
+    "base_y": 0.276
+   }
+  }
+ ],
+ "assets": null,
+ "downlights": {
+  "y": 5.550000000000001,
+  "radius_m": 0.06,
+  "intensity": 5,
+  "rings": [
+   {
+    "r": 4.0,
+    "n": 8,
+    "a0_deg": 10,
+    "a1_deg": 170
+   },
+   {
+    "r": 7.0,
+    "n": 14,
+    "a0_deg": 6,
+    "a1_deg": 174
+   },
+   {
+    "r": 10.0,
+    "n": 20,
+    "a0_deg": 4,
+    "a1_deg": 176
+   },
+   {
+    "r": 11.4,
+    "n": 26,
+    "a0_deg": 3,
+    "a1_deg": 177
+   }
+  ],
+  "wall_wash": {
+   "radius": 11.96,
+   "n": 26,
+   "a0_deg": 108,
+   "a1_deg": 177,
+   "width_m": 1.1,
+   "height_m": 1.3,
+   "strength": 0.4,
+   "color": "#fff1dc"
+  }
+ },
+ "light_tweaks": {
+  "depth_of_field": 0.34,
+  "focus_distance_m": 13,
+  "contrast": 1.25
+ },
+ "boxes": [],
+ "views": {
+  "Walk": {
+   "position": [
+    -2.2,
+    1.0,
+    3.9
+   ],
+   "target": [
+    -3.5,
+    0.7,
+    2.6
+   ],
+   "fov": 40
+  },
+  "Orbit": {
+   "position": [
+    -5.2,
+    2.3,
+    6.2
+   ],
+   "target": [
+    -3.6,
+    0.8,
+    2.9
+   ],
+   "fov": 40
+  },
+  "Drone": {
+   "position": [
+    -4.6,
+    1.0,
+    1.0
+   ],
+   "target": [
+    -3.4,
+    0.75,
+    2.7
+   ],
+   "fov": 40
+  }
+ }
+}

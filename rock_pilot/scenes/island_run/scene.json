@@ -189,9 +189,9 @@
    "yaw_deg": 28,
    "lod": "near",
    "tint": [
-    1.45,
-    1.5,
-    2.4
+    1.75,
+    1.7,
+    2.8
    ],
    "size_m": [
     4.8,
@@ -231,7 +231,13 @@
     ],
     "deck": 0.5,
     "from_lift": 0.75,
-    "to_lift": 0.05
+    "to_lift": 0.05,
+    "sag_m": 0.45,
+    "width_scale": 1.25,
+    "posts": {
+     "height": 1.0,
+     "radius": 0.085
+    }
    }
   },
   {
@@ -635,11 +641,11 @@
   "azimuth_deg": 21.4,
   "elevation_deg": -11.95,
   "size_deg": 30,
-  "strength": 1.3,
-  "rays": 16,
-  "ray_width": 0.7,
-  "ray_strength": 1.2,
-  "ray_blur": 3,
+  "strength": 1.5,
+  "rays": 18,
+  "ray_width": 1.5,
+  "ray_strength": 0.6,
+  "ray_blur": 14,
   "core": 2.4,
   "color": "#fff2c4"
  },
@@ -650,36 +656,40 @@
     -40.0
    ],
    "dir_deg": 180,
-   "width": 4.2,
+   "width": 4.8,
    "drop": 30,
-   "fade": 0.12,
+   "fade": 0.5,
    "out_m": 1.7,
-   "spread": 0.0,
+   "spread": 0.22,
    "opacity": 1.0,
    "foam": "#e8dfd6",
    "stream": [
     [
-     3.0,
-     -45.8
+     1.6,
+     -46.6
     ],
     [
-     4.8,
-     -44.8
+     3.4,
+     -45.6
+    ],
+    [
+     5.0,
+     -44.4
     ],
     [
      6.4,
-     -43.0
+     -42.8
     ],
     [
      7.2,
      -41.0
     ]
    ],
-   "stream_width": 4.4,
+   "stream_width": 5.0,
    "stream_color": "#b4acac",
-   "mist": 12,
-   "mist_opacity": 0.2,
-   "color": "#b9b4b8",
+   "mist": 18,
+   "mist_opacity": 0.22,
+   "color": "#8d98a8",
    "stream_opacity": 1.0,
    "carve_m": 1.1,
    "bulge": 0.4,
@@ -691,18 +701,19 @@
     "bed": "#8f8060",
     "reflect": 0.65,
     "foam": 0.9
-   }
+   },
+   "mist_from": 0.62
   }
  ],
  "grass_tint": {
-  "color": "#86a800",
-  "strength": 1.7,
+  "color": "#9cc20c",
+  "strength": 2.1,
   "rock": "#ffffff",
   "rock_desaturate": 0.85,
   "rock_gain": 1.5,
   "env": 0.05,
   "bump": 0.5,
-  "flatten": 0.6,
+  "flatten": 0.9,
   "material": {
    "texture": "grass",
    "tile_m": 2.6,
@@ -804,5 +815,20 @@
   "match_photo": true,
   "strength": 0.25,
   "vignette": 0.25
+ },
+ "grass_blades": {
+  "pieces": [
+   "main_island",
+   "front_island"
+  ],
+  "count": 70000,
+  "height": [
+   0.1,
+   0.3
+  ],
+  "width": 0.024,
+  "color_base": "#688f1c",
+  "color_tip": "#e6f56c",
+  "min_y": 9.5
  }
 }

@@ -48,13 +48,13 @@
   "walls": "#6e6d69",
   "wall_panels": {
    "texture": "metal_brushed",
-   "color": "#4f4943",
+   "color": "#555453",
    "panel_width_m": 0.36,
    "seam_width_m": 0.014,
    "metalness": 0.5,
    "roughness": 0.42,
    "tile_m": 1.2,
-   "panel_variation": 0.07,
+   "panel_variation": 0.04,
    "normal_scale": 0.65,
    "env_map_intensity": 0.5
   },
@@ -76,7 +76,7 @@
     "foyer_image_brightness": 1.7,
     "glass_opacity": 0.1,
     "glass_reflect": 0.9,
-    "door_color": "#a58a78",
+    "door_color": "#f0d8b8",
     "door_strip_color": "#3a3d42",
     "door_strip_opacity": 0.7,
     "exterior_brightness": 0.6
@@ -98,7 +98,7 @@
     "foyer_image_brightness": 1.7,
     "glass_opacity": 0.1,
     "glass_reflect": 0.9,
-    "door_color": "#6a5444",
+    "door_color": "#f0d8b8",
     "door_strip_color": "#3a3d42",
     "door_strip_opacity": 0.7,
     "exterior_brightness": 0.6
@@ -300,28 +300,28 @@
      -2.5
     ],
     "r0": 5.8,
-    "rows": 10,
-    "row_spacing": 0.8,
-    "row_rise": 0.256,
+    "rows": 12,
+    "row_spacing": 0.66,
+    "row_rise": 0.213,
     "a0": 1.1,
     "a1": 176,
-    "spacing": 0.54,
+    "spacing": 0.45,
     "aisles": [
      {
       "angle": 62,
-      "width": 1.2
+      "width": 1.05
      },
      {
       "angle": 124,
-      "width": 1.15
+      "width": 1.0
      }
     ],
     "face": "center",
-    "step_color": "#26272c",
+    "step_color": "#0e0f11",
     "step_material": {
      "texture": "carpet_beige",
      "desaturate": 1.0,
-     "color": "#26272c",
+     "color": "#0e0f11",
      "tile_m": 0.9,
      "roughness": 0.95,
      "normal_scale": 0.85,
@@ -329,8 +329,8 @@
     },
     "outer_radius": 14.6,
     "aisle_stairs": {
-     "carpet_color": "#333a5c",
-     "nosing_color": "#c4c7cb",
+     "carpet_color": "#23273a",
+     "nosing_color": "#8a8d92",
      "material": {
       "texture": "carpet_beige",
       "desaturate": 1.0,
@@ -341,28 +341,30 @@
     "seat_model": {
      "type": "tip_up",
      "folded": true,
-     "scale": 1.0,
+     "scale": 0.82,
      "wood": {
       "texture": "wood_caramel",
-      "color": "#ffe4c4",
+      "color": "#ffe6c8",
       "tile_m": 0.35,
-      "roughness": 0.7,
+      "roughness": 0.82,
       "normal_scale": 0.06,
-      "brightness": 2.0,
-      "grain": 0.15
+      "brightness": 1.75,
+      "grain": 0.15,
+      "desaturate": 0.1
      },
      "fabric": {
       "texture": "fabric_weave_grey",
-      "color": "#3a62b8",
+      "color": "#2a50b4",
       "tile_m": 0.09,
       "normal_scale": 2.4,
-      "brightness": 2.6,
+      "brightness": 1.6,
       "sheen": 0.5,
       "thread_m": 0.005,
       "melange": 0.45,
       "weave": 0.7
      },
-     "metal_color": "#303236"
+     "metal_color": "#303236",
+     "tablets": true
     },
     "clear": [
      {
@@ -371,7 +373,7 @@
        2.54
       ],
       "radius": 1.3,
-      "row": 5
+      "row": 6
      },
      {
       "pos": [
@@ -398,7 +400,10 @@
      "a_none_deg": 88
     },
     "inner_a0_deg": 72,
-    "inner_rows": 4
+    "inner_rows": 5,
+    "row_scale": {
+     "5": 1.22
+    }
    }
   },
   {
@@ -489,11 +494,11 @@
      }
     ],
     "face": "center",
-    "step_color": "#2b2d33",
+    "step_color": "#0e0f11",
     "step_material": {
      "texture": "carpet_beige",
      "desaturate": 1.0,
-     "color": "#2b2d33",
+     "color": "#0e0f11",
      "tile_m": 0.9,
      "roughness": 0.95,
      "normal_scale": 0.85,
@@ -506,19 +511,20 @@
      "scale": 0.7,
      "wood": {
       "texture": "wood_caramel",
-      "color": "#ffe4c4",
+      "color": "#ffe6c8",
       "tile_m": 0.35,
-      "roughness": 0.7,
+      "roughness": 0.82,
       "normal_scale": 0.06,
-      "brightness": 2.0,
-      "grain": 0.15
+      "brightness": 1.75,
+      "grain": 0.15,
+      "desaturate": 0.1
      },
      "fabric": {
       "texture": "fabric_weave_grey",
-      "color": "#3a62b8",
+      "color": "#2a50b4",
       "tile_m": 0.09,
       "normal_scale": 2.4,
-      "brightness": 2.6,
+      "brightness": 1.6,
       "sheen": 0.5,
       "thread_m": 0.005,
       "melange": 0.45,
@@ -593,7 +599,7 @@
     0.06,
     9.2
    ],
-   "color": "#4a4a80",
+   "color": "#3a3c74",
    "roughness": 0.9,
    "material": {
     "texture": "carpet_beige",
@@ -615,7 +621,7 @@
     0.012,
     9.23
    ],
-   "color": "#2a2a3a",
+   "color": "#b9bcc2",
    "roughness": 0.35,
    "metalness": 0.2
   },
