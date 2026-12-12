@@ -161,3 +161,29 @@ The page always opens in the Photo view: camera position, target and fov exactly
 
 ## Light panel additions (hand-written, to be explained to the coder model)
 `light_tweaks` also accepts: `window_outer_glow` (0-2, additive halo plane in front of each `room.openings` entry), `lamp_shadow_strength` (0-1) and `lamp_shadow_dir_deg` (-180..180; planar projected silhouettes of pieces named `*lamp*` on the top of the table piece; those lamps stop casting real shadows), `wood_grain` (0-3, 1 = unchanged; scales fine detail of the colour map on wooden pieces: table, chair, bookcase, window, door), `film_grain` (0-1, animated noise in the grading pass).
+
+## Outdoor effects and placement additions (hand-written, to be explained to the coder model)
+**pieces[].pitch_deg / roll_deg.** A piece may tilt: rotation order is yaw, then pitch (about its own side axis), then roll (about its own long axis). Use for a bridge that climbs from one island to another and whose deck should face the camera.
+
+**Splitting a mesh that contains two objects.** When one generated mesh holds two separate things (a tree and a tower), split it by connected parts into two files and place each as its own piece; a combined mesh can only be turned as one block, which mirrors one of the two.
+
+**views (outdoor too).** `views: {"Orbit"|"Drone"|"Walk": {"position": [x,y,z], "target": [x,y,z], "fov": deg}}` places the preset cameras. Always set them for a scene whose subject is small compared to its surroundings, so each view shows the subject.
+
+**sun.shadow_focus / sun.shadow_softness.** `shadow_focus: {"center": [x,y,z], "radius": m}` spends the whole shadow map on that sphere (thin branches only cast shadows when the map is not spread over far scenery). `shadow_softness` is the blur radius (default 2.5).
+
+**rim_light.** `{"azimuth_deg", "elevation_deg", "color", "intensity"}`: a second warm light without shadows, for the glow a low sun wraps round the lit side of objects.
+
+**grass_tint.** `{"color", "strength", "rock", "rock_desaturate", "rock_gain", "env"}`: on rock pieces, green texels and upward faces take `color` (modulated by the texture's own light and dark); the rest is multiplied by `rock`, pulled toward grey-tan by `rock_desaturate` (0-1) and scaled by `rock_gain`. `env` is the reflection strength (keep low: grass has no sheen).
+
+**sun_glow.** `{"azimuth_deg", "elevation_deg", "size_deg", "strength", "core", "rays", "ray_width", "ray_strength", "ray_blur", "color"}`: the visible sun as a bright core, a soft bloom and soft rays, infinitely far, independent of the light direction in `sun` (a painted sunset shows the sun on the horizon while the light comes from higher). Bloom and rays fade out when the sun itself is hidden from the camera.
+
+**waterfalls.** `[{"top": [x,z], "dir_deg", "width", "drop", "fade", "out_m", "spread", "opacity", "color", "foam", "notch_m", "stream": [[x,z],...], "stream_width", "stream_color", "stream_opacity", "mist", "mist_opacity"}]`: a falling sheet of streaked water from a lip, a stream ribbon that follows the ground to the lip, and spray. The lip is found by walking from `top` along `dir_deg` to where the ground ends (`edge: false` keeps `top`); `notch_m` cuts a notch into the host piece so the lip can sit inside its outline. `fade` (0-1) is where along the drop the water starts dissolving.
+
+**mist.** `[{"pos": [x,y,z], "size": [sx,sy,sz], "count", "puff_m", "color", "opacity"}]`: soft haze puffs in a box (under a cliff, at the foot of a fall).
+
+**grade.** `{"match_photo": true, "strength": 0-1, "vignette": 0-1}`: the frame's colour distribution is pulled toward the photo's, with an optional darkening of the corners.
+
+**Sky from a generated picture.** A wide sunset picture can be turned into the 360 panorama: constant angular scale around the horizon (about 20 degrees up, 18 down), the picture tiled round the horizon with the sun kept in one tile, and beyond that range the cloud ceiling and the cloud floor laid out as planes above and below the viewer, so looking up or down shows clouds without stretching. Put the horizon at the elevation where the photo shows it (for a camera pitched down it is below 0).
+
+## Arc array additions (hand-written, to be explained to the coder model)
+`arc_array` also accepts: `warp: {"offset": [dx,dz], "a_full_deg", "a_none_deg"}` (the row centre slides by `offset`: fully up to `a_full_deg`, not at all from `a_none_deg`; for seating whose near and far ends are not on one circle), `keep_inside: {"center": [x,z], "radius"}` (rows stop at a round wall), `clear: [{"pos": [x,z], "radius", "row"}]` (leave out copies near a point, optionally only in one row), `inner_a0_deg` with `inner_rows` (the first rows start later round the arc), `base_y` (height of the first row; it gets its own platform when above the floor) and `face_point: [x,z]` (copies turn toward a point).

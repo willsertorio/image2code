@@ -662,13 +662,13 @@
  "sun_glow": {
   "azimuth_deg": 21.4,
   "elevation_deg": -11.95,
-  "size_deg": 40,
-  "strength": 0.3,
-  "rays": 10,
-  "ray_width": 5.0,
-  "ray_strength": 2.2,
-  "ray_blur": 8,
-  "core": 0.2
+  "size_deg": 44,
+  "strength": 0.95,
+  "rays": 14,
+  "ray_width": 2.2,
+  "ray_strength": 1.0,
+  "ray_blur": 7,
+  "core": 0.8
  },
  "waterfalls": [
   {
@@ -705,12 +705,14 @@
    "stream_width": 5.6,
    "stream_color": "#8a93a0",
    "mist": 10,
-   "mist_opacity": 0.25
+   "mist_opacity": 0.15,
+   "color": "#b9b4b8",
+   "stream_opacity": 0.75
   }
  ],
  "grass_tint": {
-  "color": "#86a008",
-  "strength": 1.05,
+  "color": "#a2b00a",
+  "strength": 1.55,
   "rock": "#ffffff",
   "rock_desaturate": 0.85,
   "rock_gain": 1.35,
@@ -770,7 +772,7 @@
   {
    "pos": [
     7.5,
-    0.5,
+    -1.0,
     -37
    ],
    "size": [
@@ -781,7 +783,7 @@
    "count": 14,
    "puff_m": 7,
    "color": "#e6d6cc",
-   "opacity": 0.22
+   "opacity": 0.09
   },
   {
    "pos": [
