@@ -367,10 +367,14 @@
       "thread_m": 0.005,
       "melange": 0.18,
       "weave": 0.7,
-      "mesh_color": "#182c66"
+      "mesh_color": "#1f305f"
      },
      "metal_color": "#303236",
-     "tablets": true
+     "tablets": true,
+     "tablet_file": "meshes/chair_tablet.glb",
+     "tablet_from": 0.94,
+     "tablet_tilt_deg": 14,
+     "tablet_pitch_deg": -16
     },
     "clear": [
      {
@@ -422,12 +426,13 @@
     3.38
    ],
    "y": 3.5500000000000003,
-   "yaw_deg": 120,
+   "yaw_deg": 175,
    "ceiling_pole": {
     "radius_m": 0.014,
     "color": "#e8e8e8",
     "flange_radius_m": 0.05
-   }
+   },
+   "lod": "near"
   },
   {
    "name": "loose_chairs",

@@ -4897,7 +4897,11 @@ async function addArcArrayPiece(p, fileToUse) {
         for (const g of g2) { const gp = g.attributes.position, gn = g.attributes.normal, gu = g.attributes.uv;
           for (let i = 0; i < gp.count; i += 3) { const xm = Math.min(...[0, 1, 2].map((d) => sideT * (gp.getX(i + d) - xc2) * kT)); if (xm < lim) continue;
             for (let q2 = i; q2 < i + 3; q2++) { TP[0].push((gp.getX(q2) - xc2) * kT, (gp.getY(q2) - b2.min.y) * kT, (gp.getZ(q2) - cz2) * kT + zOff + Number(sm.tablet_z ?? 0)); TP[1].push(gn.getX(q2), gn.getY(q2), gn.getZ(q2)); TP[2].push(gu ? gu.getX(q2) : 0, gu ? gu.getY(q2) : 0); } } }
-        if (TP[0].length) { const mt = mkSeatMat(tex2);
+        // tablet_tilt_deg / tablet_pitch_deg: the stowed tablet hangs from its top edge, swung out from the panel and tipped forward
+        if (TP[0].length) { let yT = -1e9, zs = 0; for (let i = 0; i < TP[0].length; i += 3) { yT = Math.max(yT, TP[0][i + 1]); zs += TP[0][i + 2]; }
+          const piv = new THREE.Vector3(sideT * lim, yT, zs / (TP[0].length / 3)), rm = new THREE.Matrix4().makeRotationX(rad(Number(sm.tablet_pitch_deg ?? 0))).multiply(new THREE.Matrix4().makeRotationZ(sideT * rad(Number(sm.tablet_tilt_deg ?? 0)))), tv = new THREE.Vector3();
+          for (let i = 0; i < TP[0].length; i += 3) { tv.set(TP[0][i], TP[0][i + 1], TP[0][i + 2]).sub(piv).applyMatrix4(rm).add(piv); TP[0][i] = tv.x; TP[0][i + 1] = tv.y; TP[0][i + 2] = tv.z; tv.set(TP[1][i], TP[1][i + 1], TP[1][i + 2]).applyMatrix4(rm); TP[1][i] = tv.x; TP[1][i + 1] = tv.y; TP[1][i + 2] = tv.z; } }
+        if (TP[0].length) { const mt = mkSeatMat(tex2); mt.side = THREE.DoubleSide;
           for (const sg of [1, -1]) { const list = runEnds.filter((e) => e.sgn === sg).map((e) => e.it); if (!list.length) continue; const flip = sg !== sideT;
             const Pp = TP[0].slice(), Nn = TP[1].slice(), Uu = TP[2].slice();
             if (flip) { for (let i = 0; i < Pp.length; i += 3) { Pp[i] = -Pp[i]; Nn[i] = -Nn[i]; }
