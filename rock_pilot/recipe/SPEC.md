@@ -227,3 +227,9 @@ The page always opens in the Photo view: camera position, target and fov exactly
 - `sun_glow.ray_angle_blur_deg`: smears each ray round the sun (angular blur) for soft, natural glare; combine with a larger `ray_blur`.
 - `grass_tint.fluff` (0..1) and `grass_tint.fluff_bump`: two extra noise layers that break the grass into soft clumps, in colour and in the bump. Texture sets `moss`, `moss_fluffy`, `grass_lush` were added for this.
 - `waterfalls[].water.streaks`: white flow lines in the river that grow toward the lip, the same look as the fall. `waterfalls[].particles: {count, size, opacity, color, speed, river_s, fall_s}`: flecks of white water that ride the river, go over the lip and down the fall as one stream.
+
+## Fall that matches its river
+`waterfalls[].match_river: true | fraction` makes the falling sheet as wide as the river's last cross-section (times the fraction, for a lip that cuts the
+river at an angle), centres it on the river (`fall_shift_m` nudges it sideways) and draws the top of the fall with the river's own colour and flow streaks at
+the same size in metres, turning into the white broken sheet only as it drops. End the `stream` points in line with `dir_deg` so the river meets the lip square.
+A generated bridge whose posts stand apart from the deck throws the span off its line (the piece is centred on its bounding box): move the loose post to the deck corner in the mesh first.

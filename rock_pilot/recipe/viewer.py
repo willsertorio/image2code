@@ -7479,9 +7479,9 @@ if (Array.isArray(L.floor_shades)) {
     const rcW = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0);
     const surfY = (x, z, yFrom) => { rcW.set(new THREE.Vector3(x, yFrom, z), dn); const h = rcW.intersectObjects(placedPieces, true); return h.length ? h[0].point.y : null; };
     const wfMat = (o) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      uniforms: { uTime: U.uTime, uSpeed: { value: o.speed }, uStreaks: { value: o.streaks }, uFade: { value: o.fade }, uOpacity: { value: o.opacity }, uColA: { value: new THREE.Color(o.colA) }, uColB: { value: new THREE.Color(o.colB) } },
+      uniforms: { uTime: U.uTime, uSpeed: { value: o.speed }, uStreaks: { value: o.streaks }, uFade: { value: o.fade }, uOpacity: { value: o.opacity }, uColA: { value: new THREE.Color(o.colA) }, uColB: { value: new THREE.Color(o.colB) }, uRiv: { value: o.riv || 0 }, uWm: { value: o.wm || 4 }, uDropM: { value: o.dropM || 30 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform float uTime, uSpeed, uStreaks, uFade, uOpacity; uniform vec3 uColA, uColB; varying vec2 vUv;
+      fragmentShader: `uniform float uTime, uSpeed, uStreaks, uFade, uOpacity, uRiv, uWm, uDropM; uniform vec3 uColA, uColB; varying vec2 vUv;
         float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
         void main(){ float t = uTime * uSpeed, u = vUv.x, v = vUv.y; u += 0.05 * (n(vec2(v * 5.0 - t * 0.4, 3.0)) - 0.5) * min(1.0, v * 6.0);
@@ -7494,6 +7494,13 @@ if (Array.isArray(L.floor_shades)) {
           float a = edge * strand * mix(mix(0.15, 1.0, smoothstep(0.3, 0.6, s)), 1.0, topK * 0.6) * (1.0 - 0.3 * smoothstep(0.15, 0.7, v)) * (uFade >= 1.0 ? 1.0 : 1.0 - smoothstep(uFade, 1.0, v)) * uOpacity;
           float body = sin(vUv.x * 3.14159); // the sheet is a rounded body of water: lit centre, shaded flanks
           vec3 c = mix(uColA * (0.7 + 0.3 * body), uColB, clamp(s * s + topK * 0.3, 0.0, 1.0));
+          if (uRiv > 0.0) { // match_river: the top of the fall is drawn like the river that feeds it (same water colour, the same crisp flow streaks at the same
+            // size in metres), and turns into the white broken sheet only as it drops: river and cascade read as one stream
+            float xm = (vUv.x - 0.5) * uWm, m = v * uDropM, tr = uTime * 1.6;
+            float st = n(vec2(xm * 7.0, m * 0.5 - tr * 1.5)) * 0.6 + n(vec2(xm * 17.0, m * 1.3 - tr * 2.4)) * 0.4, crisp = smoothstep(0.42, 0.72, st);
+            float k = (1.0 - smoothstep(0.02, 0.42, v)) * uRiv;
+            c = mix(c, mix(mix(uColA * 0.85, uColB, 0.3), uColB, crisp * (0.75 + 0.25 * smoothstep(0.0, 0.3, v))), k);
+            a = mix(a, smoothstep(0.0, 0.03, vUv.x) * smoothstep(1.0, 0.97, vUv.x) * uOpacity, k); }
           gl_FragColor = vec4(c, a);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -7612,13 +7619,15 @@ if (Array.isArray(L.floor_shades)) {
         for (let k = 0; k < N; k++) for (let c = 0; c < NC; c++) { const a0 = k * (NC + 1) + c, b0 = a0 + NC + 1; SI.push(a0, a0 + 1, b0 + 1, a0, b0 + 1, b0); }
         const sg2 = new THREE.BufferGeometry(); sg2.setAttribute('position', new THREE.Float32BufferAttribute(SP, 3)); sg2.setAttribute('uv', new THREE.Float32BufferAttribute(SU, 2)); sg2.setIndex(SI);
         const sm = new THREE.Mesh(sg2, wfMat({ speed: 0.5, streaks: 7, fade: 5, opacity: Number(wf.stream_opacity ?? 0.9), colA: wf.stream_color || '#8fa6ba', colB: wf.foam || '#fff6ea' })); sm.renderOrder = 19; sm.frustumCulled = false; scene.add(sm); }
+      // match_river: the fall is exactly as wide as the river where it reaches the lip, and centred on it
+      let Wf = W; if (wf.match_river && wf._path && wf._path.length) { const e = wf._path[wf._path.length - 1], lat = (e.x - tx) * dz - (e.z - tz) * dx; Wf = 2 * e.hw * (typeof wf.match_river === 'number' ? wf.match_river : 1); tx += dz * (lat + Number(wf.fall_shift_m ?? 0)); tz += -dx * (lat + Number(wf.fall_shift_m ?? 0)); }
       const nx = 14, ny = 40, P = [], UV = [], I = [];
-      for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const u = i / nx - 0.5, vv = j / ny, w = W * (1 + Number(wf.spread ?? 0.45) * vv);
+      for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const u = i / nx - 0.5, vv = j / ny, w = Wf * (1 + Number(wf.spread ?? 0.45) * vv);
         P.push(u * w, -drop * vv, out * Math.sqrt(vv) + 0.25 * W * Math.cos(u * Math.PI) * Math.min(1, vv * 4) * Number(wf.bulge ?? 0.3)); UV.push(i / nx, vv); }
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a0 = j * (nx + 1) + i, b0 = a0 + 1, c0 = a0 + nx + 2, d0 = a0 + nx + 1; I.push(a0, d0, c0, a0, c0, b0); }
       const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); fg.setIndex(I);
       const colA = wf.color || '#9fb4c8', colB = wf.foam || '#fff6ea';
-      for (const [k, op] of [[0, 0.95], [1, 0.6]]) { const fall = new THREE.Mesh(fg, wfMat({ speed: 0.9 + 0.3 * k, streaks: 16 + 9 * k, fade: Number(wf.fade ?? 0.72), opacity: op * Number(wf.opacity ?? 1), colA, colB }));
+      for (const [k, op] of [[0, 0.95], [1, 0.6]]) { const fall = new THREE.Mesh(fg, wfMat({ speed: 0.9 + 0.3 * k, streaks: 16 + 9 * k, fade: Number(wf.fade ?? 0.72), opacity: op * Number(wf.opacity ?? 1), colA, colB, riv: wf.match_river ? 1 : 0, wm: Wf, dropM: drop }));
         fall.position.set(tx + dx * (0.12 * k - (wf._lipY != null ? 0.45 : 0)), (wf._lipY ?? lipY) + 0.03, tz + dz * (0.12 * k - (wf._lipY != null ? 0.45 : 0))); fall.rotation.y = Math.atan2(dx, dz); fall.renderOrder = 20 + k; fall.frustumCulled = false; scene.add(fall); }
       const nm = Math.round(Number(wf.mist ?? 26)); let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
       for (let k = 0; k < nm; k++) { const vv = Number(wf.mist_from ?? 0.25) + (1.1 - Number(wf.mist_from ?? 0.25)) * rnd(), w = W * (1 + 0.45 * vv), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: wf.mist_color || '#fff1e2', transparent: true, opacity: (0.06 + 0.16 * rnd()) * (vv > 0.8 ? 1.5 : 1) * Number(wf.mist_opacity ?? 1), depthWrite: false, fog: false }));

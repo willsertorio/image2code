@@ -201,7 +201,7 @@
   },
   {
    "name": "bridge",
-   "file": "meshes/bridge.glb",
+   "file": "meshes/bridge_fixed.glb",
    "kind": "building",
    "pos": [
     -6.48,
@@ -216,7 +216,7 @@
     1.8
    ],
    "size_m": [
-    3.8,
+    2.37,
     1.3,
     7.4
    ],
@@ -241,7 +241,7 @@
    "file": "meshes/front_island.glb",
    "kind": "rock",
    "pos": [
-    -10.9,
+    -11.15,
     6.72,
     -33.9
    ],
@@ -261,14 +261,14 @@
   },
   {
    "name": "back_island",
-   "file": "meshes/back_island.glb",
+   "file": "meshes/front_island.glb",
    "kind": "rock",
    "pos": [
     -30.5,
     -1.8,
     -85.0
    ],
-   "yaw_deg": 0,
+   "yaw_deg": 150,
    "scale": [
     6.0,
     9.5,
@@ -276,9 +276,9 @@
    ],
    "lod": "near",
    "tint": [
-    2.6,
-    2.4,
-    2.3
+    1.4,
+    1.5,
+    1.5
    ],
    "receive_shadow": false
   }
@@ -305,11 +305,11 @@
     -40.0
    ],
    "dir_deg": 180,
-   "width": 4.8,
+   "width": 4.4,
    "drop": 30,
    "fade": 0.5,
    "out_m": 1.7,
-   "spread": 0.22,
+   "spread": 0.12,
    "opacity": 1.0,
    "foam": "#e8dfd6",
    "stream": [
@@ -326,12 +326,12 @@
      -44.4
     ],
     [
-     6.4,
-     -42.8
+     6.3,
+     -43.0
     ],
     [
-     7.2,
-     -41.0
+     6.95,
+     -41.6
     ]
    ],
    "stream_width": 5.0,
@@ -354,10 +354,12 @@
    },
    "mist_from": 0.62,
    "particles": {
-    "count": 1500,
-    "size": 0.26,
-    "opacity": 0.4
-   }
+    "count": 2600,
+    "size": 0.13,
+    "opacity": 0.45
+   },
+   "match_river": 0.88,
+   "fall_shift_m": -0.2
   }
  ],
  "grass_tint": {
@@ -829,6 +831,98 @@
    ],
    "size_m": 0.77,
    "yaw_deg": 211,
+   "sink_m": 0.04,
+   "height_scale": 0.7,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/stone_a.glb",
+   "pos": [
+    -3.55,
+    -50.75
+   ],
+   "size_m": 1.5,
+   "yaw_deg": 40,
+   "sink_m": 0.05,
+   "height_scale": 0.55,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/boulder_b.glb",
+   "pos": [
+    -5.3,
+    -50.9
+   ],
+   "size_m": 0.8,
+   "yaw_deg": 200,
+   "sink_m": 0.15,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/boulder_a.glb",
+   "pos": [
+    -5.75,
+    -50.3
+   ],
+   "size_m": 0.5,
+   "yaw_deg": 70,
+   "sink_m": 0.1,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/boulder_a.glb",
+   "pos": [
+    -2.0,
+    -51.3
+   ],
+   "size_m": 0.7,
+   "yaw_deg": 310,
+   "sink_m": 0.12,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/boulder_b.glb",
+   "pos": [
+    -1.55,
+    -50.7
+   ],
+   "size_m": 0.42,
+   "yaw_deg": 15,
+   "sink_m": 0.08,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/stone_b.glb",
+   "pos": [
+    -2.9,
+    -49.9
+   ],
+   "size_m": 0.6,
+   "yaw_deg": 120,
    "sink_m": 0.04,
    "height_scale": 0.7,
    "tint": [
