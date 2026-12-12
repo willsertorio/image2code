@@ -1,0 +1,47 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Chair lab</title>
+<style>html,body{margin:0;height:100%;background:#2b2c2f;overflow:hidden;font:13px system-ui,sans-serif}#bar{position:fixed;left:12px;top:12px;display:flex;gap:6px;z-index:2}button{background:#1c1d20;color:#e8e8e8;border:1px solid #55585e;border-radius:6px;padding:6px 10px;cursor:pointer}button:hover{background:#34363b}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body><div id="bar"></div>
+<script>/*__CHAIR_JS__*/</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#3a3b3f');
+const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.55;
+const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.05, 100), controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
+const key = new THREE.DirectionalLight('#fff4e4', 2.4); key.position.set(2.5, 5, 3.5); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 0.5, far: 14 }); key.shadow.bias = -0.0004; key.shadow.radius = 5; scene.add(key);
+const fill = new THREE.DirectionalLight('#cfe0ff', 0.7); fill.position.set(-4, 3, -2); scene.add(fill);
+// beech veneer: fine straight grain with soft bands and tiny flecks
+const beech = (() => { const S = 1024, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'); let sd = 9; const rn = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+  g.fillStyle = 'rgb(206,148,88)'; g.fillRect(0, 0, S, S);
+  for (let k = 0; k < 26; k++) { const x = rn() * S, w = 30 + rn() * 140; const lg = g.createLinearGradient(x, 0, x + w, 0); const dark = rn() < 0.5; lg.addColorStop(0, 'rgba(0,0,0,0)'); lg.addColorStop(0.5, dark ? 'rgba(150,96,50,0.07)' : 'rgba(240,205,150,0.08)'); lg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = lg; g.fillRect(x, 0, w, S); g.fillRect(x - S, 0, w, S); }
+  for (let k = 0; k < 1500; k++) { const x0 = rn() * S, a = 0.03 + 0.08 * rn(), ph = rn() * 6.28, am = 1 + rn() * 5, fr = 0.004 + rn() * 0.006; g.strokeStyle = rn() < 0.7 ? `rgba(140,88,44,${a})` : `rgba(246,214,164,${a})`; g.lineWidth = 0.6 + rn() * 1.2; g.beginPath();
+    for (let y = 0; y <= S; y += 16) { const x = x0 + am * Math.sin(y * fr + ph); if (y === 0) g.moveTo(x, y); else g.lineTo(x, y); } g.stroke(); }
+  for (let k = 0; k < 2600; k++) { g.fillStyle = `rgba(120,74,36,${0.10 + 0.2 * rn()})`; g.fillRect(rn() * S, rn() * S, 1, 3 + rn() * 7); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; })();
+const fabN = await new THREE.TextureLoader().loadAsync('__FAB_NORMAL__'); fabN.wrapS = fabN.wrapT = THREE.RepeatWrapping; fabN.anisotropy = 8;
+const woodMat = new THREE.MeshPhysicalMaterial({ map: beech, roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.4 });
+const fabMat = new THREE.MeshPhysicalMaterial({ color: '#17348a', roughness: 0.95, normalMap: fabN, normalScale: new THREE.Vector2(1.6, 1.6), sheen: 0.6, sheenColor: new THREE.Color('#4a66c8'), sheenRoughness: 0.45 });
+const metMat = new THREE.MeshStandardMaterial({ color: '#2a2c30', roughness: 0.45, metalness: 0.65 });
+const parts = buildChairParts(THREE, {}), mats = { wood: woodMat, fabric: fabMat, metal: metMat };
+const mk = (set) => { const grp = new THREE.Group(); for (const k of ['wood', 'fabric', 'metal']) if (set[k].length) { const m = new THREE.Mesh(chairMerge(THREE, set[k]), mats[k]); m.castShadow = m.receiveShadow = true; grp.add(m); } return grp; };
+const row = (n, z, y) => { const g = new THREE.Group(), x0 = -(n - 1) / 2 * parts.pitch;
+  for (let i = 0; i < n; i++) { const s = mk(parts.seat); s.position.x = x0 + i * parts.pitch; g.add(s); }
+  for (let i = 0; i <= n; i++) { const s = mk(parts.standard); s.position.x = x0 + (i - 0.5) * parts.pitch; g.add(s); }
+  for (const sg of [-1, 1]) { const t = new THREE.Mesh(parts.tablet.clone(), woodMat); if (sg < 0) { t.geometry.applyMatrix4(new THREE.Matrix4().makeScale(-1, 1, 1)); const ix = t.geometry.index.array; for (let i = 0; i < ix.length; i += 3) { const q = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = q; } t.geometry.computeVertexNormals(); }
+    t.position.x = sg * (n / 2) * parts.pitch; t.castShadow = true; t.receiveShadow = true; g.add(t); }
+  g.position.set(0, y, z); scene.add(g); return g; };
+row(4, 0, 0); row(4, -0.95, 0.2);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshStandardMaterial({ color: '#3d3e42', roughness: 0.95 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const step = new THREE.Mesh(new THREE.BoxGeometry(30, 0.2, 6), new THREE.MeshStandardMaterial({ color: '#35363a', roughness: 0.95 })); step.position.set(0, 0.1, -3.5); step.receiveShadow = true; scene.add(step);
+const views = { 'Front': [[1.6, 1.35, 2.9], [0, 0.6, -0.2]], 'Side': [[3.1, 1.1, 0.5], [0.9, 0.55, -0.2]], 'Back': [[-1.5, 1.6, -3.2], [0, 0.65, -0.4]], 'Photo angle': [[3.4, 1.9, 1.3], [0.3, 0.55, -0.4]], 'Close': [[1.75, 0.85, 0.95], [1.1, 0.5, 0.0]] };
+const setView = (n) => { const v = views[n]; camera.position.set(...v[0]); controls.target.set(...v[1]); controls.update(); };
+for (const n of Object.keys(views)) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => setView(n); document.getElementById('bar').appendChild(b); }
+setView('Front');
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+window.__lab = { setView, views, camera, controls, ready: false };
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); window.__lab.ready = true; });
+</script></body></html>
