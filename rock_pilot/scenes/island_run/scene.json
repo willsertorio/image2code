@@ -226,14 +226,14 @@
      -40.3
     ],
     "to": [
-     -10.9,
-     -34.5
+     -11.3,
+     -34.0
     ],
     "deck": 0.5,
     "from_lift": 0.75,
-    "to_lift": 0.05,
+    "to_lift": -0.05,
     "sag_m": 0.45,
-    "width_scale": 1.25,
+    "width_scale": 1.0,
     "posts": {
      "height": 1.0,
      "radius": 0.085
@@ -251,9 +251,9 @@
    ],
    "yaw_deg": 0,
    "scale": [
-    3.8,
+    4.8,
     7.35,
-    2.9
+    3.8
    ],
    "lod": "near",
    "tint": [
@@ -285,354 +285,6 @@
     2.3
    ],
    "receive_shadow": false
-  },
-  {
-   "name": "mid_r2",
-   "file": "meshes/floating_crag.glb",
-   "kind": "rock",
-   "pos": [
-    145,
-    -14,
-    -45
-   ],
-   "yaw_deg": 110,
-   "scale": [
-    18,
-    22,
-    17
-   ],
-   "lod": "near"
-  },
-  {
-   "name": "mid_r3",
-   "file": "meshes/back_island.glb",
-   "kind": "rock",
-   "pos": [
-    125,
-    -18,
-    25
-   ],
-   "yaw_deg": 205,
-   "scale": [
-    14,
-    18,
-    13
-   ],
-   "lod": "near"
-  },
-  {
-   "name": "mid_r4",
-   "file": "meshes/floating_mesa.glb",
-   "kind": "rock",
-   "pos": [
-    105,
-    8,
-    75
-   ],
-   "yaw_deg": 270,
-   "scale": [
-    26,
-    17,
-    24
-   ],
-   "lod": "near"
-  },
-  {
-   "name": "mid_b1",
-   "file": "meshes/floating_crag.glb",
-   "kind": "rock",
-   "pos": [
-    25,
-    -22,
-    115
-   ],
-   "yaw_deg": 50,
-   "scale": [
-    19,
-    22,
-    18
-   ],
-   "lod": "near"
-  },
-  {
-   "name": "mid_b2",
-   "file": "meshes/floating_mesa.glb",
-   "kind": "rock",
-   "pos": [
-    -45,
-    4,
-    105
-   ],
-   "yaw_deg": 140,
-   "scale": [
-    30,
-    19,
-    27
-   ],
-   "lod": "near"
-  },
-  {
-   "name": "mid_b3",
-   "file": "meshes/front_island.glb",
-   "kind": "rock",
-   "pos": [
-    -110,
-    12,
-    65
-   ],
-   "yaw_deg": 310,
-   "scale": [
-    15,
-    16,
-    15
-   ],
-   "lod": "near"
-  },
-  {
-   "name": "mid_l1",
-   "file": "meshes/floating_mesa.glb",
-   "kind": "rock",
-   "pos": [
-    -135,
-    -6,
-    -15
-   ],
-   "yaw_deg": 190,
-   "scale": [
-    28,
-    18,
-    25
-   ],
-   "lod": "near"
-  },
-  {
-   "name": "mid_l2",
-   "file": "meshes/floating_crag.glb",
-   "kind": "rock",
-   "pos": [
-    -150,
-    16,
-    -75
-   ],
-   "yaw_deg": 25,
-   "scale": [
-    19,
-    23,
-    18
-   ],
-   "lod": "near"
-  },
-  {
-   "name": "mid_l3",
-   "file": "meshes/floating_mesa.glb",
-   "kind": "rock",
-   "pos": [
-    -135,
-    2,
-    -135
-   ],
-   "yaw_deg": 165,
-   "scale": [
-    25,
-    17,
-    23
-   ],
-   "lod": "near"
-  },
-  {
-   "name": "shrine_1",
-   "file": "meshes/floating_shrine.glb",
-   "kind": "building",
-   "height_m": 7.5,
-   "pos": [
-    -45,
-    14,
-    105
-   ],
-   "yaw_deg": 165,
-   "on_piece": "mid_b2",
-   "lod": "near"
-  },
-  {
-   "name": "shrine_2",
-   "file": "meshes/floating_shrine.glb",
-   "kind": "building",
-   "height_m": 6.5,
-   "pos": [
-    -135,
-    5,
-    -15
-   ],
-   "yaw_deg": 80,
-   "on_piece": "mid_l1",
-   "lod": "near"
-  },
-  {
-   "name": "shrine_3",
-   "file": "meshes/floating_shrine.glb",
-   "kind": "building",
-   "height_m": 7.0,
-   "pos": [
-    105,
-    18,
-    75
-   ],
-   "yaw_deg": 250,
-   "on_piece": "mid_r4",
-   "lod": "near"
-  },
-  {
-   "name": "far_2",
-   "file": "meshes/floating_crag.glb",
-   "kind": "rock",
-   "pos": [
-    250,
-    22,
-    -60
-   ],
-   "yaw_deg": 120,
-   "scale": [
-    38,
-    44,
-    36
-   ],
-   "lod": "far"
-  },
-  {
-   "name": "far_3",
-   "file": "meshes/floating_mesa.glb",
-   "kind": "rock",
-   "pos": [
-    215,
-    6,
-    75
-   ],
-   "yaw_deg": 210,
-   "scale": [
-    60,
-    38,
-    52
-   ],
-   "lod": "far"
-  },
-  {
-   "name": "far_4",
-   "file": "meshes/floating_crag.glb",
-   "kind": "rock",
-   "pos": [
-    125,
-    18,
-    175
-   ],
-   "yaw_deg": 300,
-   "scale": [
-    40,
-    46,
-    38
-   ],
-   "lod": "far"
-  },
-  {
-   "name": "far_5",
-   "file": "meshes/floating_mesa.glb",
-   "kind": "rock",
-   "pos": [
-    10,
-    8,
-    210
-   ],
-   "yaw_deg": 15,
-   "scale": [
-    70,
-    40,
-    60
-   ],
-   "lod": "far"
-  },
-  {
-   "name": "far_6",
-   "file": "meshes/floating_crag.glb",
-   "kind": "rock",
-   "pos": [
-    -120,
-    20,
-    175
-   ],
-   "yaw_deg": 95,
-   "scale": [
-    42,
-    48,
-    40
-   ],
-   "lod": "far"
-  },
-  {
-   "name": "far_7",
-   "file": "meshes/floating_mesa.glb",
-   "kind": "rock",
-   "pos": [
-    -210,
-    8,
-    80
-   ],
-   "yaw_deg": 175,
-   "scale": [
-    58,
-    36,
-    50
-   ],
-   "lod": "far"
-  },
-  {
-   "name": "far_8",
-   "file": "meshes/floating_crag.glb",
-   "kind": "rock",
-   "pos": [
-    -245,
-    20,
-    -55
-   ],
-   "yaw_deg": 260,
-   "scale": [
-    38,
-    44,
-    36
-   ],
-   "lod": "far"
-  },
-  {
-   "name": "far_9",
-   "file": "meshes/floating_mesa.glb",
-   "kind": "rock",
-   "pos": [
-    -230,
-    12,
-    -185
-   ],
-   "yaw_deg": 335,
-   "scale": [
-    54,
-    34,
-    48
-   ],
-   "lod": "far"
-  },
-  {
-   "name": "far_11",
-   "file": "meshes/floating_crag.glb",
-   "kind": "rock",
-   "pos": [
-    -210,
-    -4,
-    -235
-   ],
-   "yaw_deg": 225,
-   "scale": [
-    42,
-    46,
-    38
-   ],
-   "lod": "far"
   }
  ],
  "scatter": [],
@@ -645,9 +297,10 @@
   "rays": 18,
   "ray_width": 1.5,
   "ray_strength": 0.6,
-  "ray_blur": 14,
+  "ray_blur": 18,
   "core": 2.4,
-  "color": "#fff2c4"
+  "color": "#fff2c4",
+  "ray_angle_blur_deg": 7
  },
  "waterfalls": [
   {
@@ -689,7 +342,7 @@
    "stream_color": "#b4acac",
    "mist": 18,
    "mist_opacity": 0.22,
-   "color": "#8d98a8",
+   "color": "#9bbcc2",
    "stream_opacity": 1.0,
    "carve_m": 1.1,
    "bulge": 0.4,
@@ -700,9 +353,15 @@
     "deep": "#1d4a55",
     "bed": "#8f8060",
     "reflect": 0.65,
-    "foam": 0.9
+    "foam": 0.9,
+    "streaks": 1.0
    },
-   "mist_from": 0.62
+   "mist_from": 0.62,
+   "particles": {
+    "count": 1800,
+    "size": 0.34,
+    "opacity": 0.55
+   }
   }
  ],
  "grass_tint": {
@@ -715,17 +374,19 @@
   "bump": 0.5,
   "flatten": 0.9,
   "material": {
-   "texture": "grass",
-   "tile_m": 2.6,
-   "mix": 0.85,
-   "normal_scale": 1.1
+   "texture": "moss",
+   "tile_m": 1.8,
+   "mix": 0.9,
+   "normal_scale": 1.6
   },
   "rock_material": {
    "texture": "rock",
    "tile_m": 6.0,
    "mix": 0.7,
    "normal_scale": 1.2
-  }
+  },
+  "fluff": 0.55,
+  "fluff_bump": 1.0
  },
  "lighting": {
   "ambient": 0.7
@@ -830,5 +491,355 @@
   "color_base": "#688f1c",
   "color_tip": "#e6f56c",
   "min_y": 9.5
- }
+ },
+ "bloom": {
+  "strength": 0.35,
+  "radius": 0.07,
+  "threshold": 1.0
+ },
+ "props": [
+  {
+   "file": "meshes/boulder_a.glb",
+   "pos": [
+    0.9,
+    -47.1
+   ],
+   "size_m": 1.5,
+   "yaw_deg": 120,
+   "sink_m": 0.3,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/boulder_b.glb",
+   "pos": [
+    1.9,
+    -47.7
+   ],
+   "size_m": 1.1,
+   "yaw_deg": 155,
+   "sink_m": 0.2,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/boulder_b.glb",
+   "pos": [
+    0.4,
+    -46.1
+   ],
+   "size_m": 1.0,
+   "yaw_deg": 52,
+   "sink_m": 0.2,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/boulder_a.glb",
+   "pos": [
+    1.4,
+    -46.4
+   ],
+   "size_m": 0.8,
+   "yaw_deg": 202,
+   "sink_m": 0.25,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/boulder_b.glb",
+   "pos": [
+    3.0,
+    -47.0
+   ],
+   "size_m": 0.9,
+   "yaw_deg": 245,
+   "sink_m": 0.15,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/boulder_a.glb",
+   "pos": [
+    2.5,
+    -44.7
+   ],
+   "size_m": 0.8,
+   "yaw_deg": 79,
+   "sink_m": 0.15,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/boulder_a.glb",
+   "pos": [
+    4.7,
+    -45.7
+   ],
+   "size_m": 0.6,
+   "yaw_deg": 46,
+   "sink_m": 0.1,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/boulder_a.glb",
+   "pos": [
+    4.3,
+    -43.7
+   ],
+   "size_m": 0.6,
+   "yaw_deg": 34,
+   "sink_m": 0.2,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/boulder_b.glb",
+   "pos": [
+    5.9,
+    -42.4
+   ],
+   "size_m": 0.7,
+   "yaw_deg": 10,
+   "sink_m": 0.2,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/stone_a.glb",
+   "pos": [
+    -4.24,
+    -50.92
+   ],
+   "size_m": 0.93,
+   "yaw_deg": 30,
+   "sink_m": 0.04,
+   "height_scale": 0.7,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/stone_b.glb",
+   "pos": [
+    -4.33,
+    -50.16
+   ],
+   "size_m": 0.79,
+   "yaw_deg": 88,
+   "sink_m": 0.04,
+   "height_scale": 0.7,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/stone_a.glb",
+   "pos": [
+    -4.17,
+    -49.39
+   ],
+   "size_m": 0.97,
+   "yaw_deg": 13,
+   "sink_m": 0.04,
+   "height_scale": 0.7,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/stone_b.glb",
+   "pos": [
+    -4.26,
+    -48.47
+   ],
+   "size_m": 0.93,
+   "yaw_deg": 99,
+   "sink_m": 0.04,
+   "height_scale": 0.7,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/stone_a.glb",
+   "pos": [
+    -4.62,
+    -47.76
+   ],
+   "size_m": 0.95,
+   "yaw_deg": 190,
+   "sink_m": 0.04,
+   "height_scale": 0.7,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/stone_b.glb",
+   "pos": [
+    -4.8,
+    -46.9
+   ],
+   "size_m": 0.89,
+   "yaw_deg": 259,
+   "sink_m": 0.04,
+   "height_scale": 0.7,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/stone_a.glb",
+   "pos": [
+    -4.92,
+    -46.18
+   ],
+   "size_m": 0.79,
+   "yaw_deg": 280,
+   "sink_m": 0.04,
+   "height_scale": 0.7,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/stone_b.glb",
+   "pos": [
+    -4.91,
+    -45.44
+   ],
+   "size_m": 0.8,
+   "yaw_deg": 159,
+   "sink_m": 0.04,
+   "height_scale": 0.7,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/stone_a.glb",
+   "pos": [
+    -5.14,
+    -44.55
+   ],
+   "size_m": 0.83,
+   "yaw_deg": 306,
+   "sink_m": 0.04,
+   "height_scale": 0.7,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/stone_b.glb",
+   "pos": [
+    -5.61,
+    -43.79
+   ],
+   "size_m": 0.78,
+   "yaw_deg": 132,
+   "sink_m": 0.04,
+   "height_scale": 0.7,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/stone_a.glb",
+   "pos": [
+    -5.71,
+    -43.11
+   ],
+   "size_m": 0.73,
+   "yaw_deg": 320,
+   "sink_m": 0.04,
+   "height_scale": 0.7,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/stone_b.glb",
+   "pos": [
+    -5.97,
+    -42.25
+   ],
+   "size_m": 0.89,
+   "yaw_deg": 358,
+   "sink_m": 0.04,
+   "height_scale": 0.7,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  },
+  {
+   "file": "meshes/stone_a.glb",
+   "pos": [
+    -6.56,
+    -41.4
+   ],
+   "size_m": 0.77,
+   "yaw_deg": 211,
+   "sink_m": 0.04,
+   "height_scale": 0.7,
+   "tint": [
+    1.5,
+    1.45,
+    1.5
+   ]
+  }
+ ]
 }

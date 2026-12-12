@@ -219,3 +219,11 @@ The page always opens in the Photo view: camera position, target and fov exactly
 - Aisle stair treads are built on the tiers' real edges inside the lane (they follow a warp), so step and tier never intersect. Metal nosing runs along the front and both side edges of every tread (`aisle_stairs.side_nosing: false` turns the sides off, `nosing_width_m` sets the width).
 - `glazed_entrances[].door_bands: n` makes the door leaf n frosted glass bands alternating with n wood bands inside a wooden frame (glass at the top, wood at the bottom); `door_plates: false` removes kick and push plates.
 - To make an aisle face a door, give the aisle the door's bearing from the seating centre: `atan2(doorZ - centerZ, doorX - centerX)`.
+
+## Props, bloom, soft glare, fluffy grass, one-stream water
+
+- `props: [{file, pos:[x,z], size_m, yaw_deg, sink_m, height_scale, tilt_deg, tint:[r,g,b], y}]`: small generated meshes (boulders, stepping stones) dropped onto the ground under them, after any stream bed is carved. Make the meshes like any piece (clean reference picture in the scene's style, then image-to-3D).
+- `bloom: {strength, radius, threshold}`: soft glow from the bright parts of the picture, done in the grade pass (`radius` is a fraction of the picture height).
+- `sun_glow.ray_angle_blur_deg`: smears each ray round the sun (angular blur) for soft, natural glare; combine with a larger `ray_blur`.
+- `grass_tint.fluff` (0..1) and `grass_tint.fluff_bump`: two extra noise layers that break the grass into soft clumps, in colour and in the bump. Texture sets `moss`, `moss_fluffy`, `grass_lush` were added for this.
+- `waterfalls[].water.streaks`: white flow lines in the river that grow toward the lip, the same look as the fall. `waterfalls[].particles: {count, size, opacity, color, speed, river_s, fall_s}`: flecks of white water that ride the river, go over the lip and down the fall as one stream.

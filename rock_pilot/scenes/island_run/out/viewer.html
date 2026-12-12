@@ -1094,10 +1094,20 @@ if (ROOM) {
           const leafD = 0.048;
           const stileW = Math.min(0.14, leafW * 0.16);
           const innerW = Math.max(0.2, leafW - 2 * stileW);
-          addBox(grp, stileW, leafH, leafD, -0.5 * leafW + 0.5 * stileW, yBot + 0.5 * leafH, 0, doorWoodMat, true);
-          addBox(grp, stileW, leafH, leafD, 0.5 * leafW - 0.5 * stileW, yBot + 0.5 * leafH, 0, doorWoodMat, true);
+          if (!(Number(ge.door_bands ?? 0) > 0)) { addBox(grp, stileW, leafH, leafD, -0.5 * leafW + 0.5 * stileW, yBot + 0.5 * leafH, 0, doorWoodMat, true);
+          addBox(grp, stileW, leafH, leafD, 0.5 * leafW - 0.5 * stileW, yBot + 0.5 * leafH, 0, doorWoodMat, true); }
 
-          const nStrips = 3;
+          const nBands = Math.max(0, Math.floor(Number(ge.door_bands ?? 0)));
+          if (nBands) { const sW = Math.min(0.075, leafW * 0.09), iW = leafW - 2 * sW, topR = leafH * 0.035, bh = (leafH - topR) / (2 * nBands);
+            addBox(grp, sW, leafH, leafD * 1.02, -0.5 * leafW + 0.5 * sW, yBot + 0.5 * leafH, 0, doorWoodMat, true); addBox(grp, sW, leafH, leafD * 1.02, 0.5 * leafW - 0.5 * sW, yBot + 0.5 * leafH, 0, doorWoodMat, true);
+            addBox(grp, iW, topR, leafD, 0, yBot + leafH - 0.5 * topR, 0, doorWoodMat, true);
+            for (let b2 = 0; b2 < nBands; b2++) { const yW = yBot + (2 * b2) * bh, yG = yW + bh;
+              addBox(grp, iW, bh, leafD, 0, yW + 0.5 * bh, 0, doorWoodMat, true);
+              const gS = new THREE.Mesh(new THREE.BoxGeometry(iW, bh, 0.012), frostedGlassMat); gS.position.set(0, yG + 0.5 * bh, 0); gS.renderOrder = 2; grp.add(gS); }
+            // wooden frame around the leaf
+            const fw = 0.055; addBox(grp, fw, doorH + fw, mD * 1.05, -0.5 * actualDoorW - 0.5 * fw + 0.012, yBot + 0.5 * (doorH + fw), 0, doorWoodMat, true); addBox(grp, fw, doorH + fw, mD * 1.05, 0.5 * actualDoorW + 0.5 * fw - 0.012, yBot + 0.5 * (doorH + fw), 0, doorWoodMat, true);
+            addBox(grp, actualDoorW + 2 * fw - 0.024, fw, mD * 1.05, 0, yBot + doorH + 0.5 * fw - 0.005, 0, doorWoodMat, true); }
+          const nStrips = nBands ? 0 : 3;
           const botRailH = leafH * 0.24;
           const topRailH = leafH * 0.14;
           const midSpan = leafH - botRailH - topRailH;
@@ -1105,7 +1115,7 @@ if (ROOM) {
           const midRailH = (midSpan * 0.70) / (nStrips - 1);
 
           let curY = yBot;
-          addBox(grp, innerW, botRailH, leafD, 0, curY + 0.5 * botRailH, 0, doorWoodMat, true);
+          if (!nBands) addBox(grp, innerW, botRailH, leafD, 0, curY + 0.5 * botRailH, 0, doorWoodMat, true);
           curY += botRailH;
           for (let s = 0; s < nStrips; s++) {
             const gStrip = new THREE.Mesh(new THREE.PlaneGeometry(innerW, stripH), frostedGlassMat);
@@ -1121,7 +1131,7 @@ if (ROOM) {
               curY += midRailH;
             }
           }
-          addBox(grp, innerW, topRailH, leafD, 0, yBot + leafH - 0.5 * topRailH, 0, doorWoodMat, true);
+          if (!nBands) addBox(grp, innerW, topRailH, leafD, 0, yBot + leafH - 0.5 * topRailH, 0, doorWoodMat, true);
 
           // Brushed-metal door handle (both sides)
           const hX = -0.5 * leafW + 0.5 * stileW;
@@ -1134,7 +1144,7 @@ if (ROOM) {
           }
 
           // kick plate, push plate and overhead closer
-          for (const side of [-1, 1]) { const zf = side * (0.5 * leafD + 0.003);
+          if (ge.door_plates !== false) for (const side of [-1, 1]) { const zf = side * (0.5 * leafD + 0.003);
             addBox(grp, leafW * 0.94, 0.2, 0.004, 0, yBot + 0.13, zf, handleMat);
             addBox(grp, 0.09, 0.3, 0.004, 0.5 * leafW - 0.5 * stileW, hY + 0.2, zf, handleMat); }
           addBox(grp, 0.26, 0.055, 0.05, -0.5 * leafW + 0.22, yBot + leafH - 0.05, 0.5 * leafD + 0.028, handleMat);
@@ -4009,15 +4019,34 @@ async function addArcArrayPiece(p, fileToUse) {
       for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * w / cTile, uv.getY(k) * Math.max(dpt, h) / cTile);
       const m = new THREE.Mesh(g, mat);
       m.position.set(cx + rc * Math.cos(ang) + (wp ? warpS(ang) * wp.offset[0] : 0), y, cz + rc * Math.sin(ang) + (wp ? warpS(ang) * wp.offset[1] : 0)); m.rotation.y = Math.PI / 2 - ang; m.castShadow = true; m.receiveShadow = true; holder.add(m); };
+    // every step is built on the tiers' real edges inside the lane (a warp skews them), so step and tier never cut through each other;
+    // metal nosing runs along the front edge and both side edges of each tread
+    const laneStrip = (mat, ang, w, rA, rB, u0, u1, yTop, h) => {
+      const ca = Math.cos(ang), sa = Math.sin(ang), wa = warpS(ang), ox = cx + (wp ? wa * wp.offset[0] : 0), oz = cz + (wp ? wa * wp.offset[1] : 0);
+      const pt = (r, u) => { let a = ang + u / r, x = 0, z = 0; for (let it = 0; it < 5; it++) { const ws = warpS(a); x = cx + r * Math.cos(a) + (wp ? ws * wp.offset[0] : 0); z = cz + r * Math.sin(a) + (wp ? ws * wp.offset[1] : 0); const perp = -(x - ox) * sa + (z - oz) * ca; a += (u - perp) / r; } return [x, z]; };
+      const P = [], U = [], nU = 8;
+      const quad = (A, B, C, Dd, hint, uvs) => { const e1 = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], e2 = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+        const nx = e1[1] * e2[2] - e1[2] * e2[1], ny = e1[2] * e2[0] - e1[0] * e2[2], nz = e1[0] * e2[1] - e1[1] * e2[0], ok = nx * hint[0] + ny * hint[1] + nz * hint[2] >= 0;
+        const order = ok ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2], V = [A, B, C, Dd]; for (const k of order) { P.push(...V[k]); U.push(...uvs[k]); } };
+      for (let k = 0; k < nU; k++) { const ua = u0 + (u1 - u0) * k / nU, ub = u0 + (u1 - u0) * (k + 1) / nU, a1 = pt(rA, ua), b1 = pt(rA, ub), a2 = pt(rB, ua), b2 = pt(rB, ub);
+        quad([a1[0], yTop, a1[1]], [b1[0], yTop, b1[1]], [b2[0], yTop, b2[1]], [a2[0], yTop, a2[1]], [0, 1, 0], [[ua / cTile, rA / cTile], [ub / cTile, rA / cTile], [ub / cTile, rB / cTile], [ua / cTile, rB / cTile]]);
+        if (h > 0) quad([a1[0], yTop, a1[1]], [b1[0], yTop, b1[1]], [b1[0], yTop - h, b1[1]], [a1[0], yTop - h, a1[1]], [-ca, 0, -sa], [[ua / cTile, 0], [ub / cTile, 0], [ub / cTile, h / cTile], [ua / cTile, h / cTile]]); }
+      if (h > 0) for (const [u, sg] of [[u0, -1], [u1, 1]]) { const a1 = pt(rA, u), a2 = pt(rB, u);
+        quad([a1[0], yTop, a1[1]], [a2[0], yTop, a2[1]], [a2[0], yTop - h, a2[1]], [a1[0], yTop - h, a1[1]], [-sa * sg, 0, ca * sg], [[rA / cTile, 0], [rB / cTile, 0], [rB / cTile, h / cTile], [rA / cTile, h / cTile]]); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; holder.add(m);
+    };
+    const tread = (ang, w, rA, rB, yTop, h) => { const nw = Number(st.nosing_width_m ?? 0.03), nt = 0.012;
+      laneStrip(carpetMat, ang, w, rA, rB, -w / 2, w / 2, yTop, h);
+      laneStrip(noseMat, ang, w, rA - 0.003, rA + nw, -w / 2 - 0.003, w / 2 + 0.003, yTop + 0.004, nt);
+      if (st.side_nosing !== false) for (const sg of [-1, 1]) laneStrip(noseMat, ang, w, rA + nw, rB, sg > 0 ? w / 2 - nw : -w / 2 - 0.003, sg > 0 ? w / 2 + 0.003 : -w / 2 + nw, yTop + 0.004, nt); };
     for (const ai of aisles) {
       const ang = rad(Number(ai.angle) || 0), w = Number(ai.width) || 1;
       for (let i = (Number(aa.base_y) > 0 ? 0 : 1); i < rows; i++) {
         const r = r0 + i * rowSpacing, rIn = r - rowSpacing * 0.5, rOut = r + rowSpacing * 0.5 + (i === rows - 1 ? Number(st.top_landing_m ?? 0.6) : 0), yT = baseGroundY + i * rowRise, yPrev = i === 0 ? baseGroundY - Number(aa.base_y) : yT - rowRise;
-        addStairBox(carpetMat, w, 0.01, rOut - rIn, (rIn + rOut) / 2, yT + 0.005, ang);
-        addStairBox(noseMat, w, 0.012, 0.03, rIn + 0.015, yT + 0.008, ang);
         const td = Math.min(0.36, rowSpacing * 0.42), h2 = (yT - yPrev) / 2;
-        addStairBox(carpetMat, w, h2, td, rIn - td / 2, yPrev + h2 / 2, ang);
-        addStairBox(noseMat, w, 0.012, 0.03, rIn - td + 0.015, yPrev + h2 + 0.004, ang);
+        tread(ang, w, rIn, rOut, yT + 0.008, h2 + 0.008);
+        tread(ang, w, rIn - td, rIn, yPrev + h2, h2);
       }
     }
   }
@@ -4025,7 +4054,7 @@ async function addArcArrayPiece(p, fileToUse) {
   // seat_model: {type:'tip_up', folded, scale, wood:{texture,color,tile_m}, fabric:{texture,color,tile_m}, metal_color}
   // A parametric tip-up auditorium seat built from clean panels (wood shell, upholstered pads, steel standards, armrests), instanced over the rows.
   if (instances.length && aa.seat_model) {
-    const sm = aa.seat_model, sc = Number(sm.scale ?? 1), folded = sm.folded !== false;
+    const sm = aa.seat_model, meshSeat = sm.type === 'mesh', sc = meshSeat ? spacing / 0.524 : Number(sm.scale ?? 1), folded = sm.folded !== false;
     const mergeGeos = (list) => {
       const P = [], N = [], U = [], I = []; let off = 0;
       for (const g of list) {
@@ -4068,21 +4097,23 @@ async function addArcArrayPiece(p, fileToUse) {
     const box = (w, h, d, x, y, z, rx = 0) => { const g = new THREE.BoxGeometry(w, h, d); g.applyMatrix4(M(T(x, y, z), RX(rx))); return g; };
     const wTile = Number(sm.wood?.tile_m ?? 0.5), fTile = Number(sm.fabric?.tile_m ?? 0.16);
     const RY = (deg) => new THREE.Matrix4().makeRotationY(rad(deg));
-    const backTilt = -9, panTilt = folded ? -12 : -84, panBase = folded ? T(0, 0.26, 0.05) : T(0, 0.43, 0.30);
+    const backTilt = -9, panTilt = folded ? -10 : -84, panBase = folded ? T(0, 0.27, 0.035) : T(0, 0.43, 0.30);
     const wood = [], fabric = [], metal = [];
-    // backrest: thin wood shell wrapped round a deep upholstered pad that covers nearly the whole face
-    const backM = M(T(0, 0.38, -0.17), RX(backTilt));
-    wood.push(slab(0.535, 0.82, 0.014, 0.075, 0.165, 0.03, wTile).applyMatrix4(M(T(0, 0.143, -0.133), RX(backTilt))));
-    fabric.push(slab(0.47, 0.55, 0.05, 0.075, 0.155, 0.03, fTile).applyMatrix4(M(backM.clone(), T(0, 0.012, 0.024))));
-    // seat pan: upholstered on both faces (the tipped-up underside reads as fabric, as in the photo)
-    fabric.push(slab(0.455, 0.42, Number(sm.pan_thick ?? 0.085), -0.012, 0.06, 0.06, fTile).applyMatrix4(M(panBase.clone(), RX(panTilt))));
+    const RZ = (deg) => new THREE.Matrix4().makeRotationZ(rad(deg));
+    // backrest: a thin bent-wood shell with an arched top; the upholstered pad sits inside it and leaves a narrow wooden rim showing
+    const backM = M(T(0, 0.36, -0.17), RX(backTilt));
+    wood.push(slab(0.50, 0.80, 0.014, 0.07, 0.21, 0.03, wTile).applyMatrix4(M(T(0, 0.155, -0.136), RX(backTilt))));
+    fabric.push(slab(0.455, 0.58, 0.055, 0.07, 0.195, 0.04, fTile).applyMatrix4(M(backM.clone(), T(0, 0.012, 0.026))));
+    // seat: a thick cushion upholstered all round, tipped up against the back when nobody sits
+    fabric.push(slab(0.45, 0.43, Number(sm.pan_thick ?? 0.11), -0.012, 0.075, 0.05, fTile).applyMatrix4(M(panBase.clone(), RX(panTilt))));
     for (const sx of (sm.loose ? [] : [-1, 1])) {
       const x = sx * 0.262;
-      // wooden side panel (paddle) between seats with the armrest on top
-      wood.push(slab(Number(sm.side_w ?? 0.30), Number(sm.side_h ?? 0.41), 0.028, 0, Math.min(0.13, Number(sm.side_w ?? 0.30) * 0.45), Math.min(0.15, Number(sm.side_w ?? 0.30) * 0.5), wTile).applyMatrix4(M(T(x, 0.225, 0.05), RX(-6), RY(90))));
-      wood.push(box(0.052, 0.026, 0.27, x, 0.655, 0.06, -3));
-      metal.push(box(0.03, 0.30, 0.07, x, 0.15, -0.08, -3));
-      const piv = new THREE.CylinderGeometry(0.03, 0.03, 0.044, 18); piv.applyMatrix4(M(T(x, 0.37, 0.04), new THREE.Matrix4().makeRotationZ(Math.PI / 2))); metal.push(piv);
+      // standard between seats: an upright wooden panel with rounded top corners, the seat's pivot bolt near its top front, a flat armrest on top and a steel foot
+      wood.push(slab(Number(sm.side_w ?? 0.29), Number(sm.side_h ?? 0.44), 0.03, 0, 0.095, 0.035, wTile).applyMatrix4(M(T(x, 0.20, 0.03), RX(-5), RY(90))));
+      wood.push(slab(0.062, 0.31, 0.028, 0, 0.03, 0.012, wTile).applyMatrix4(M(T(x, 0.652, -0.11), RX(87))));
+      metal.push(box(0.045, 0.21, 0.075, x, 0.105, 0.01));
+      metal.push(box(0.085, 0.012, 0.20, x, 0.006, 0.02));
+      const piv = new THREE.CylinderGeometry(0.02, 0.02, 0.037, 18); piv.applyMatrix4(M(T(x, 0.52, 0.085), RZ(90))); metal.push(piv);
     }
     if (sm.loose) for (const sx of [-1, 1]) for (const sz of [-1, 1]) metal.push(box(0.022, 0.44, 0.022, sx * 0.21, 0.22, sz * 0.17 + 0.05));
     const texSet = async (cfg, nScale) => {
@@ -4115,19 +4146,98 @@ async function addArcArrayPiece(p, fileToUse) {
     };
     const metMat = new THREE.MeshStandardMaterial({ color: sm.metal_color || '#1b1c20', roughness: 0.5, metalness: 0.55 });
     const seatGroup = new THREE.Group(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), vs = new THREE.Vector3(sc, sc, sc), vsI = new THREE.Vector3();
-    for (const [geos, mat] of [[wood, woodMat], [fabric, fabMat], [metal, metMat]]) {
+    // run ends: a seat with no neighbour on one side (beside an aisle or at the end of a row); sgn = which local side is open
+    const runEnds = []; { const gapMax0 = spacing * 1.6;
+      instances.forEach((it, j) => { for (const dj of [-1, 1]) { const o = instances[j + dj]; if (o && o.row === it.row && Math.hypot(o.x - it.x, o.z - it.z) < gapMax0 * (it.s || 1)) continue;
+          const nb = instances[j - dj]; if (!nb || nb.row !== it.row) continue; const lx = Math.cos(it.yaw), lz = -Math.sin(it.yaw), sgn = ((it.x - nb.x) * lx + (it.z - nb.z) * lz) > 0 ? 1 : -1; runEnds.push({ it, sgn }); } }); }
+    // type:'mesh': the seat is a generated mesh (the piece's file). It is cut into body / left panel / right panel so neighbours share one side panel:
+    // every seat carries its body and left panel, only the seat at the open end of a run adds the right one. The baked texture stays as the colour of the wood and
+    // steel and as a mask: wherever it is blue the shader draws the woven cloth instead (fabric colour, threads, melange, sheen), so baked scratches never show.
+    if (meshSeat) {
+      const src = await loadGLB(sm.file || p.file); src.updateMatrixWorld(true);
+      const yawM = new THREE.Matrix4().makeRotationY(rad(Number(sm.yaw_deg || 0))); let tex = null; const gs = [];
+      src.traverse((o) => { if (!o.isMesh) return; const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); if (!g.attributes.normal) g.computeVertexNormals(); g.applyMatrix4(yawM.clone().multiply(o.matrixWorld)); gs.push(g); if (o.material && o.material.map) tex = o.material.map; });
+      const bb = new THREE.Box3(); for (const g of gs) { g.computeBoundingBox(); bb.union(g.boundingBox); }
+      const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, halfW = (bb.max.x - bb.min.x) / 2;
+      const cut = Number(sm.panel_cut ?? 0.775) * halfW, k = spacing / (2 * Number(sm.panel_center ?? 0.915) * halfW), zOff = Number(sm.z_offset ?? 0);
+      const parts = { body: [[], [], []], L: [[], [], []], R: [[], [], []] }; let armTop = bb.min.y;
+      for (const g of gs) { const gp = g.attributes.position; for (let i = 0; i < gp.count; i++) if (Math.abs(gp.getX(i) - cx) > 0.95 * halfW) armTop = Math.max(armTop, gp.getY(i)); } armTop += 0.01 * (bb.max.y - bb.min.y);
+      for (const g of gs) { const gp = g.attributes.position, gn = g.attributes.normal, gu = g.attributes.uv;
+        for (let i = 0; i < gp.count; i += 3) { const xc = (gp.getX(i) + gp.getX(i + 1) + gp.getX(i + 2)) / 3 - cx, low = Math.max(gp.getY(i), gp.getY(i + 1), gp.getY(i + 2)) <= armTop, t = parts[low && xc > cut ? 'R' : low && xc < -cut ? 'L' : 'body'];
+          for (let q2 = i; q2 < i + 3; q2++) { t[0].push((gp.getX(q2) - cx) * k, (gp.getY(q2) - bb.min.y) * k, (gp.getZ(q2) - cz) * k + zOff); t[1].push(gn.getX(q2), gn.getY(q2), gn.getZ(q2)); t[2].push(gu ? gu.getX(q2) : 0, gu ? gu.getY(q2) : 0); } } }
+      const fc = new THREE.Color(sm.fabric?.mesh_color || '#2a50b4'), wc = new THREE.Color(sm.wood?.mesh_tint || '#ffffff'); // mesh_color: cloth colour; mesh_tint: multiplies the baked wood colour
+      const v3 = (c) => `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
+      const mkSeatMat = (tex) => { const mm = new THREE.MeshPhysicalMaterial({ map: tex, color: '#ffffff', roughness: 1, metalness: 0, sheen: Number(sm.fabric?.sheen ?? 0.5), sheenRoughness: 0.55, sheenColor: new THREE.Color(sm.fabric?.sheen_color || '#8fa6e8') });
+      mm.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFabP;\nvarying float vBackK;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFabP = position; vBackK = 1.0 - smoothstep(-0.5, -0.15, normal.z);');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFabP;\nvarying float vBackK;\nfloat seatFab = 0.0, seatMet = 0.0;\nfloat fabH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat fabN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(fabH(i), fabH(i + vec2(1.0, 0.0)), f.x), mix(fabH(i + vec2(0.0, 1.0)), fabH(i + vec2(1.0, 1.0)), f.x), f.y); }')
+          .replace('#include <map_fragment>', `#include <map_fragment>
+          { vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
+            seatFab = smoothstep(0.015, 0.06, c.b - max(c.r, c.g));
+            seatMet = (1.0 - seatFab) * (1.0 - smoothstep(0.03, 0.09, mx - mn)) * smoothstep(0.10, 0.22, mx);
+            vec2 q = vec2(vFabP.x + vFabP.z * 0.71, vFabP.y - vFabP.z * 0.71) / ${Number(sm.fabric?.thread_m ?? 0.0032).toFixed(5)};
+            float chk = mod(floor(q.x) + floor(q.y), 2.0);
+            float th = mix(0.5 + 0.5 * sin(q.x * 6.2832), 0.5 + 0.5 * sin(q.y * 6.2832), chk);
+            float fade = clamp(1.0 - max(fwidth(q.x), fwidth(q.y)) * 1.1, 0.0, 1.0);
+            float mel = fabN(q * 0.11) * 0.6 + fabN(q * 0.031) * 0.4;
+            vec3 fab = ${v3(fc)} * (1.0 + fade * (th - 0.55) * ${Number(sm.fabric?.weave ?? 0.55).toFixed(3)} + (mel - 0.5) * ${Number(sm.fabric?.melange ?? 0.3).toFixed(3)});
+            // the rear of the back shell is plain wood: cloth that the bake smeared over its edge is painted out
+            vec3 wd = mix(c, vec3(0.66, 0.40, 0.18), seatFab * vBackK); seatFab *= 1.0 - vBackK;
+            diffuseColor.rgb = mix(wd * mix(${v3(wc)}, vec3(1.0), seatMet), fab, seatFab); }`)
+          .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n roughnessFactor = mix(mix(${Number(sm.wood?.roughness ?? 0.6).toFixed(3)}, 0.45, seatMet), 0.97, seatFab);`)
+          .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = seatMet * 0.55;')
+          .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_SHEEN\n material.sheenColor *= seatFab;\n#endif');
+      }; return mm; };
+      const mm = mkSeatMat(tex);
+      // tablet_file: a second generated mesh of the same chair carrying a folded writing tablet on one side. Only what lies outside the side panel
+      // (the tablet and its arm) is taken from it and hung on the open side of every run-end seat, mirrored for the other side.
+      if (sm.tablet_file) {
+        const src2 = await loadGLB(sm.tablet_file); src2.updateMatrixWorld(true); let tex2 = null; const g2 = [];
+        src2.traverse((o) => { if (!o.isMesh) return; const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); if (!g.attributes.normal) g.computeVertexNormals(); g.applyMatrix4(yawM.clone().multiply(o.matrixWorld)); g2.push(g); if (o.material && o.material.map) tex2 = o.material.map; });
+        const b2 = new THREE.Box3(); for (const g of g2) { g.computeBoundingBox(); b2.union(g.boundingBox); }
+        const H2 = b2.max.y - b2.min.y, kT = k * (bb.max.y - bb.min.y) / H2; let sx = 0, n = 0;
+        for (const g of g2) { const gp = g.attributes.position; for (let i = 0; i < gp.count; i++) if (gp.getY(i) - b2.min.y > 0.72 * H2) { sx += gp.getX(i); n++; } }
+        const xc2 = sx / Math.max(1, n), sideT = (xc2 - b2.min.x) > (b2.max.x - xc2) ? -1 : 1, lim = halfW * k * Number(sm.tablet_from ?? 1.0), cz2 = (b2.min.z + b2.max.z) / 2;
+        const TP = [[], [], []];
+        for (const g of g2) { const gp = g.attributes.position, gn = g.attributes.normal, gu = g.attributes.uv;
+          for (let i = 0; i < gp.count; i += 3) { const xm = Math.min(...[0, 1, 2].map((d) => sideT * (gp.getX(i + d) - xc2) * kT)); if (xm < lim) continue;
+            for (let q2 = i; q2 < i + 3; q2++) { TP[0].push((gp.getX(q2) - xc2) * kT, (gp.getY(q2) - b2.min.y) * kT, (gp.getZ(q2) - cz2) * kT + zOff + Number(sm.tablet_z ?? 0)); TP[1].push(gn.getX(q2), gn.getY(q2), gn.getZ(q2)); TP[2].push(gu ? gu.getX(q2) : 0, gu ? gu.getY(q2) : 0); } } }
+        // tablet_tilt_deg / tablet_pitch_deg: the stowed tablet hangs from its top edge, swung out from the panel and tipped forward
+        if (TP[0].length) { let yT = -1e9, zs = 0; for (let i = 0; i < TP[0].length; i += 3) { yT = Math.max(yT, TP[0][i + 1]); zs += TP[0][i + 2]; }
+          const piv = new THREE.Vector3(sideT * lim, yT, zs / (TP[0].length / 3)), rm = new THREE.Matrix4().makeRotationX(rad(Number(sm.tablet_pitch_deg ?? 0))).multiply(new THREE.Matrix4().makeRotationZ(sideT * rad(Number(sm.tablet_tilt_deg ?? 0)))), tv = new THREE.Vector3();
+          for (let i = 0; i < TP[0].length; i += 3) { tv.set(TP[0][i], TP[0][i + 1], TP[0][i + 2]).sub(piv).applyMatrix4(rm).add(piv); TP[0][i] = tv.x; TP[0][i + 1] = tv.y; TP[0][i + 2] = tv.z; tv.set(TP[1][i], TP[1][i + 1], TP[1][i + 2]).applyMatrix4(rm); TP[1][i] = tv.x; TP[1][i + 1] = tv.y; TP[1][i + 2] = tv.z; } }
+        if (TP[0].length) { const mt = mkSeatMat(tex2); mt.side = THREE.DoubleSide;
+          for (const sg of [1, -1]) { const list = runEnds.filter((e) => e.sgn === sg).map((e) => e.it); if (!list.length) continue; const flip = sg !== sideT;
+            const Pp = TP[0].slice(), Nn = TP[1].slice(), Uu = TP[2].slice();
+            if (flip) { for (let i = 0; i < Pp.length; i += 3) { Pp[i] = -Pp[i]; Nn[i] = -Nn[i]; }
+              for (let i = 0; i < Pp.length; i += 9) for (const [A, n3] of [[Pp, 3], [Nn, 3]]) for (let d = 0; d < n3; d++) { const t = A[i + 3 + d]; A[i + 3 + d] = A[i + 6 + d]; A[i + 6 + d] = t; }
+              for (let i = 0; i < Uu.length; i += 6) for (let d = 0; d < 2; d++) { const t = Uu[i + 2 + d]; Uu[i + 2 + d] = Uu[i + 4 + d]; Uu[i + 4 + d] = t; } }
+            const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(Pp, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(Uu, 2));
+            const im = new THREE.InstancedMesh(g, mt, list.length); im.castShadow = true; im.receiveShadow = true;
+            list.forEach((it, j) => { v.set(it.x, it.y, it.z); q.setFromAxisAngle(_up, it.yaw); const s1 = it.s || 1; m4.compose(v, q, vsI.set(s1, s1, s1)); im.setMatrixAt(j, m4); });
+            im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; seatGroup.add(im); } }
+      }
+      const endsR = runEnds.filter((e) => e.sgn > 0).map((e) => e.it);
+      for (const [key, list] of [['body', instances], ['L', instances], ['R', endsR]]) { const t = parts[key]; if (!t[0].length || !list.length) continue;
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(t[0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(t[1], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(t[2], 2));
+        const im = new THREE.InstancedMesh(g, mm, list.length); im.castShadow = true; im.receiveShadow = true;
+        list.forEach((it, j) => { v.set(it.x, it.y, it.z); q.setFromAxisAngle(_up, it.yaw); const s1 = it.s || 1; m4.compose(v, q, vsI.set(s1, s1, s1)); im.setMatrixAt(j, m4); });
+        im.instanceMatrix.needsUpdate = true; im.computeBoundingBox(); im.computeBoundingSphere(); seatGroup.add(im); }
+    }
+    for (const [geos, mat] of (meshSeat ? [] : [[wood, woodMat], [fabric, fabMat], [metal, metMat]])) {
       const im = new THREE.InstancedMesh(mergeGeos(geos), mat, instances.length); im.castShadow = true; im.receiveShadow = true;
       instances.forEach((it, j) => { v.set(it.x, it.y, it.z); q.setFromAxisAngle(_up, it.yaw); m4.compose(v, q, vsI.copy(vs).multiplyScalar(it.s || 1)); im.setMatrixAt(j, m4); });
       im.instanceMatrix.needsUpdate = true; im.computeBoundingBox(); im.computeBoundingSphere(); seatGroup.add(im);
     }
     // tablets: true: the seat at each end of a run (beside an aisle) carries a folded writing tablet hanging on its open side
-    if (sm.tablets) { const ends = [], gapMax0 = spacing * 1.6;
+    if (sm.tablets && !(meshSeat && sm.tablet_file)) { const ends = [], gapMax0 = spacing * 1.6;
       instances.forEach((it, j) => { for (const dj of [-1, 1]) { const o = instances[j + dj]; if (o && o.row === it.row && Math.hypot(o.x - it.x, o.z - it.z) < gapMax0 * (it.s || 1)) continue;
           const nb = instances[j - dj]; if (!nb || nb.row !== it.row) continue; const lx = Math.cos(it.yaw), lz = -Math.sin(it.yaw), sgn = ((it.x - nb.x) * lx + (it.z - nb.z) * lz) > 0 ? 1 : -1; ends.push({ it, sgn }); } });
-      if (ends.length) { const tg = slab(0.25, 0.34, 0.018, 0, 0.05, 0.05, wTile).applyMatrix4(M(T(0.305, 0.27, 0.10), new THREE.Matrix4().makeRotationZ(rad(-9)), RX(-30), RY(90)));
-        const tm = new THREE.InstancedMesh(tg, woodMat, ends.length), tmf = new THREE.InstancedMesh(tg.clone().applyMatrix4(new THREE.Matrix4().makeScale(-1, 1, 1)), woodMat, ends.length); tmf.material = woodMat.clone(); tmf.material.side = THREE.DoubleSide; let a = 0, b = 0;
+      if (ends.length) { const tg = slab(0.27, 0.30, 0.018, 0, 0.045, 0.045, wTile).applyMatrix4(M(T(0.262 + 0.05, 0.31, 0.10), RX(-20), RY(90)));
+        const tm = new THREE.InstancedMesh(tg, woodMat, ends.length); const tgM = tg.clone().applyMatrix4(new THREE.Matrix4().makeScale(-1, 1, 1)); { const ix = tgM.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } tgM.index.needsUpdate = true; tgM.computeVertexNormals(); }
+        const tmf = new THREE.InstancedMesh(tgM, woodMat, ends.length); let a = 0, b = 0;
         for (const e of ends) { v.set(e.it.x, e.it.y, e.it.z); q.setFromAxisAngle(_up, e.it.yaw); m4.compose(v, q, vsI.copy(vs).multiplyScalar(e.it.s || 1)); if (e.sgn > 0) tm.setMatrixAt(a++, m4); else tmf.setMatrixAt(b++, m4); }
-        tm.count = a; tmf.count = b; for (const t of [tm, tmf]) { t.castShadow = true; t.receiveShadow = true; t.instanceMatrix.needsUpdate = true; t.frustumCulled = false; seatGroup.add(t); } } }
+        tm.count = a; tmf.count = b; for (const t of [tm, tmf]) { t.castShadow = true; t.receiveShadow = false; t.instanceMatrix.needsUpdate = true; t.frustumCulled = false; seatGroup.add(t); } } }
     holder.add(seatGroup);
     instances.length = 0;
   }
