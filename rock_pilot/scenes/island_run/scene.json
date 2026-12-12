@@ -309,7 +309,7 @@
    "drop": 30,
    "fade": 0.5,
    "out_m": 2.4,
-   "spread": 0.12,
+   "spread": 0.15,
    "opacity": 1.0,
    "foam": "#e8dfd6",
    "stream": [
@@ -354,13 +354,9 @@
     "calm": 0.85
    },
    "mist_from": 0.62,
-   "particles": {
-    "count": 2600,
-    "size": 0.13,
-    "opacity": 0.45
-   },
    "match_river": 0.88,
-   "fall_shift_m": -0.2
+   "fall_shift_m": -0.2,
+   "one_ribbon": true
   }
  ],
  "grass_tint": {

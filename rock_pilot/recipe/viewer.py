@@ -7565,20 +7565,25 @@ if (Array.isArray(L.floor_shades)) {
                 sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCarve;').replace('#include <color_fragment>', `#include <color_fragment>\n{ if (vCarve > 1.3) discard; float bk = smoothstep(0.06, 0.5, vCarve); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${bed.r.toFixed(4)}, ${bed.g.toFixed(4)}, ${bed.b.toFixed(4)}) * (0.75 + 0.5 * fract(sin(dot(floor(vViewPosition.xy * 9.0), vec2(12.9898, 78.233))) * 43758.5453)), bk); }`); };
               m.needsUpdate = true; } }); }
         // the water surface
-        const NC = 12, SP = [], SU = [], ST = [], SI = [], kEnd = (() => { let bk = N, bd = 1e9; for (let k = 0; k <= N; k++) { const dd = Math.hypot(CS[k].x - tx, CS[k].z - tz); if (dd < bd) { bd = dd; bk = k; } } return bk; })();
+        const NC = 12, SP = [], SU = [], ST = [], SF = [], SI = [], kEnd = (() => { let bk = N, bd = 1e9; for (let k = 0; k <= N; k++) { const dd = Math.hypot(CS[k].x - tx, CS[k].z - tz); if (dd < bd) { bd = dd; bk = k; } } return bk; })();
         for (let k = 0; k <= kEnd; k++) { const c = CS[k], nl = Math.hypot(c.tx, c.tz) || 1, nxv = -c.tz / nl, nzv = c.tx / nl;
-          for (let cc = 0; cc <= NC; cc++) { const sgn = cc / NC * 2 - 1; SP.push(c.x + sgn * nxv * c.hw, wy[k], c.z + sgn * nzv * c.hw); SU.push(cc / NC, k / N * curve.getLength()); ST.push(c.tx / nl, 0, c.tz / nl); } }
-        for (let k = 0; k < kEnd; k++) for (let cc = 0; cc < NC; cc++) { const a0 = k * (NC + 1) + cc, b0 = a0 + NC + 1; SI.push(a0, a0 + 1, b0 + 1, a0, b0 + 1, b0); }
-        const sg2 = new THREE.BufferGeometry(); sg2.setAttribute('position', new THREE.Float32BufferAttribute(SP, 3)); sg2.setAttribute('uv', new THREE.Float32BufferAttribute(SU, 2)); sg2.setAttribute('aTan', new THREE.Float32BufferAttribute(ST, 3)); sg2.setIndex(SI);
+          for (let cc = 0; cc <= NC; cc++) { const sgn = cc / NC * 2 - 1; SP.push(c.x + sgn * nxv * c.hw, wy[k], c.z + sgn * nzv * c.hw); SU.push(cc / NC, k / N * curve.getLength()); ST.push(c.tx / nl, 0, c.tz / nl); SF.push(0); } }
+        // one_ribbon: the SAME surface carries on past the lip: it leaves level, bends over and falls, so river and cascade are one piece of water with one shader
+        let rows = kEnd + 1; if (wf.one_ribbon) { const c = CS[kEnd], nl = Math.hypot(c.tx, c.tz) || 1, fx = c.tx / nl, fz = c.tz / nl, M = 110, outR = Number(wf.out_m ?? 2.5), sprR = Number(wf.spread ?? 0.45); let arc = kEnd / N * curve.getLength(), pf = 0, pyy = 0;
+          for (let j = 1; j <= M; j++) { const vv = Math.pow(j / M, 2.2), fw = outR * Math.sqrt(vv), yy = -drop * vv, hwj = c.hw * (1 + sprR * vv); arc += Math.hypot(fw - pf, yy - pyy); pf = fw; pyy = yy;
+            for (let cc = 0; cc <= NC; cc++) { const sgn = cc / NC * 2 - 1, bul = 0.25 * c.hw * Math.cos(sgn * Math.PI / 2) * Math.min(1, vv * 4) * Number(wf.bulge ?? 0.3); SP.push(c.x + fx * (fw + bul) - sgn * fz * hwj, wy[kEnd] + yy, c.z + fz * (fw + bul) + sgn * fx * hwj); SU.push(cc / NC, arc); ST.push(fx, 0, fz); SF.push(Math.max(vv, 1e-4)); } }
+          rows += M; wf._ribbon = true; }
+        for (let k = 0; k < rows - 1; k++) for (let cc = 0; cc < NC; cc++) { const a0 = k * (NC + 1) + cc, b0 = a0 + NC + 1; SI.push(a0, a0 + 1, b0 + 1, a0, b0 + 1, b0); }
+        const sg2 = new THREE.BufferGeometry(); sg2.setAttribute('position', new THREE.Float32BufferAttribute(SP, 3)); sg2.setAttribute('uv', new THREE.Float32BufferAttribute(SU, 2)); sg2.setAttribute('aTan', new THREE.Float32BufferAttribute(ST, 3)); sg2.setAttribute('aFall', new THREE.Float32BufferAttribute(SF, 1)); sg2.setIndex(SI);
         const wc = wf.water || {}, total = kEnd / N * curve.getLength();
         const rm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide,
           uniforms: { uTime: U.uTime, uSun: { value: SUN.clone() }, uSunCol: { value: new THREE.Color(wc.sun_color || SUN_CFG.color || '#ffd9a8') }, uSkyLo: { value: new THREE.Color(wc.sky_low || '#f0b888') }, uSkyHi: { value: new THREE.Color(wc.sky_high || '#7f86c4') },
-            uDeep: { value: new THREE.Color(wc.deep || '#1f4a52') }, uBed: { value: new THREE.Color(wc.bed || '#8a7a5c') }, uFoam: { value: new THREE.Color(wf.foam || '#fff6ea') }, uD: { value: D0 }, uFree: { value: free }, uLen: { value: total }, uSpeed: { value: Number(wc.speed ?? 1.6) }, uClar: { value: Number(wc.clarity ?? 1) }, uOp: { value: Number(wf.stream_opacity ?? 1) }, uWid: { value: sw }, uRefl: { value: Number(wc.reflect ?? 0.7) }, uFoamK: { value: Number(wc.foam ?? 1) }, uStreak: { value: Number(wc.streaks ?? 0) }, uCalm: { value: Number(wc.calm ?? 0) } },
-          vertexShader: `uniform float uTime, uSpeed; attribute vec3 aTan; varying vec2 vUv; varying vec3 vW, vT;
-            void main(){ vUv = uv; vT = aTan; vec3 p = position; float e = 1.0 - abs(uv.x * 2.0 - 1.0);
+            uDeep: { value: new THREE.Color(wc.deep || '#1f4a52') }, uBed: { value: new THREE.Color(wc.bed || '#8a7a5c') }, uFoam: { value: new THREE.Color(wf.foam || '#fff6ea') }, uD: { value: D0 }, uFree: { value: free }, uLen: { value: total }, uSpeed: { value: Number(wc.speed ?? 1.6) }, uClar: { value: Number(wc.clarity ?? 1) }, uOp: { value: Number(wf.stream_opacity ?? 1) }, uWid: { value: sw }, uRefl: { value: Number(wc.reflect ?? 0.7) }, uFoamK: { value: Number(wc.foam ?? 1) }, uStreak: { value: Number(wc.streaks ?? 0) }, uCalm: { value: Number(wc.calm ?? 0) }, uRib: { value: wf.one_ribbon ? 1 : 0 }, uFadeF: { value: Number(wf.fade ?? 0.72) } },
+          vertexShader: `uniform float uTime, uSpeed; attribute vec3 aTan; attribute float aFall; varying float vF; varying vec2 vUv; varying vec3 vW, vT;
+            void main(){ vUv = uv; vT = aTan; vF = aFall; vec3 p = position; float e = 1.0 - abs(uv.x * 2.0 - 1.0);
               p.y += e * (0.035 * sin(uv.y * 2.1 - uTime * uSpeed * 1.7 + uv.x * 4.0) + 0.02 * sin(uv.y * 5.3 - uTime * uSpeed * 2.9 - uv.x * 7.0));
               vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-          fragmentShader: `uniform float uTime, uD, uFree, uLen, uSpeed, uClar, uOp, uWid, uRefl, uFoamK, uStreak, uCalm; uniform vec3 uSun, uSunCol, uSkyLo, uSkyHi, uDeep, uBed, uFoam; varying vec2 vUv; varying vec3 vW, vT;
+          fragmentShader: `uniform float uTime, uD, uFree, uLen, uSpeed, uClar, uOp, uWid, uRefl, uFoamK, uStreak, uCalm, uRib, uFadeF; uniform vec3 uSun, uSunCol, uSkyLo, uSkyHi, uDeep, uBed, uFoam; varying float vF; varying vec2 vUv; varying vec3 vW, vT;
             float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
             float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
             float prof(float t){ float e = clamp((t - 0.42) / 0.58, 0.0, 1.0); return 1.0 - e * e * (3.0 - 2.0 * e); }
@@ -7604,7 +7609,13 @@ if (Array.isArray(L.floor_shades)) {
               float toLipW = smoothstep(uLen * 0.15, uLen, vUv.y), stq = n(vec2(q.x * 7.0, q.y * 0.7 - uTime * uSpeed * vel * 1.5)) * 0.6 + n(vec2(q.x * 17.0, q.y * 1.9 - uTime * uSpeed * vel * 2.4)) * 0.4;
               float foam = clamp(shore * (0.3 + 0.8 * fn) + smoothstep(0.66, 0.84, fn) * (0.05 + 0.95 * toLip) * (1.0 - uCalm) + toLip * toLip * 0.45 * (1.0 - 0.6 * uCalm) + smoothstep(0.5 - 0.08 * uCalm, 0.78, stq) * mix(0.12 + 0.75 * toLipW, 0.5 + 0.45 * toLipW, uCalm) * max(uStreak, uCalm), 0.0, 1.0) * uFoamK;
               vec3 col = mix(body, sky, fres) + spec; col = mix(col, uFoam, foam);
-              float al = smoothstep(-0.02, 0.05, depth) * mix(0.9, 1.0, max(fres, foam)) * smoothstep(0.0, 0.8, vUv.y) * (1.0 - smoothstep(uLen - 0.9, uLen - 0.1, vUv.y)) * uOp;
+              float al = smoothstep(-0.02, 0.05, depth) * mix(0.9, 1.0, max(fres, foam)) * smoothstep(0.0, 0.8, vUv.y) * mix(1.0 - smoothstep(uLen - 0.9, uLen - 0.1, vUv.y), 1.0, uRib) * uOp;
+              if (vF > 0.0) { // past the lip: the same water speeds up, whitens along its own flow lines, breaks into strands and thins out
+                float fk = smoothstep(0.0, 0.1, vF), ln = n(vec2(q.x * 3.2 + 2.0, vUv.y * 0.1 - uTime * 0.3));
+                float white = clamp(fk * (0.35 + 0.65 * smoothstep(0.3, 0.7, stq)) + 0.35 * smoothstep(0.15, 0.8, vF), 0.0, 1.0);
+                col = mix(col, uFoam, white * 0.92); col += uFoam * 0.18 * smoothstep(0.0, 0.004, vF) * (1.0 - smoothstep(0.004, 0.04, vF));
+                float strand = mix(1.0, smoothstep(0.28, 0.55, ln), 0.85 * smoothstep(0.06, 0.4, vF));
+                al = smoothstep(-0.02, 0.05 + 0.25 * fk, depth) * mix(1.0, 0.25 + 0.75 * smoothstep(0.25, 0.6, stq), smoothstep(0.1, 0.6, vF)) * strand * (1.0 - smoothstep(uFadeF, 1.0, vF)) * uOp; }
               gl_FragColor = vec4(col, al);
               #include <tonemapping_fragment>
               #include <colorspace_fragment>
@@ -7628,7 +7639,7 @@ if (Array.isArray(L.floor_shades)) {
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a0 = j * (nx + 1) + i, b0 = a0 + 1, c0 = a0 + nx + 2, d0 = a0 + nx + 1; I.push(a0, d0, c0, a0, c0, b0); }
       const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); fg.setIndex(I);
       const colA = wf.color || '#9fb4c8', colB = wf.foam || '#fff6ea';
-      for (const [k, op] of [[0, 0.95], [1, 0.6]]) { const fall = new THREE.Mesh(fg, wfMat({ speed: 0.9 + 0.3 * k, streaks: 16 + 9 * k, fade: Number(wf.fade ?? 0.72), opacity: op * Number(wf.opacity ?? 1), colA, colB, riv: wf.match_river ? 1 : 0, wm: Wf, dropM: drop }));
+      for (const [k, op] of (wf._ribbon ? [] : [[0, 0.95], [1, 0.6]])) { const fall = new THREE.Mesh(fg, wfMat({ speed: 0.9 + 0.3 * k, streaks: 16 + 9 * k, fade: Number(wf.fade ?? 0.72), opacity: op * Number(wf.opacity ?? 1), colA, colB, riv: wf.match_river ? 1 : 0, wm: Wf, dropM: drop }));
         fall.position.set(tx + dx * (0.12 * k - (wf._lipY != null ? 0.45 : 0)), (wf._lipY ?? lipY) + 0.03, tz + dz * (0.12 * k - (wf._lipY != null ? 0.45 : 0))); fall.rotation.y = Math.atan2(dx, dz); fall.renderOrder = 20 + k; fall.frustumCulled = false; scene.add(fall); }
       const nm = Math.round(Number(wf.mist ?? 26)); let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
       for (let k = 0; k < nm; k++) { const vv = Number(wf.mist_from ?? 0.25) + (1.1 - Number(wf.mist_from ?? 0.25)) * rnd(), w = W * (1 + 0.45 * vv), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: wf.mist_color || '#fff1e2', transparent: true, opacity: (0.06 + 0.16 * rnd()) * (vv > 0.8 ? 1.5 : 1) * Number(wf.mist_opacity ?? 1), depthWrite: false, fog: false }));
