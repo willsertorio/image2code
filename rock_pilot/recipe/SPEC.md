@@ -187,3 +187,21 @@ The page always opens in the Photo view: camera position, target and fov exactly
 
 ## Arc array additions (hand-written, to be explained to the coder model)
 `arc_array` also accepts: `warp: {"offset": [dx,dz], "a_full_deg", "a_none_deg"}` (the row centre slides by `offset`: fully up to `a_full_deg`, not at all from `a_none_deg`; for seating whose near and far ends are not on one circle), `keep_inside: {"center": [x,z], "radius"}` (rows stop at a round wall), `clear: [{"pos": [x,z], "radius", "row"}]` (leave out copies near a point, optionally only in one row), `inner_a0_deg` with `inner_rows` (the first rows start later round the arc), `base_y` (height of the first row; it gets its own platform when above the floor) and `face_point: [x,z]` (copies turn toward a point).
+
+## Seating, stage and lobby additions
+
+- **Seat spacing**: `arc_array` seats are spaced by distance along the row as it really lies (after `warp`), so a warped row never squeezes seats together.
+- **Aisles** are straight lanes in the room: a seat is left out when any part of it would stand in the lane (`aisle_clear_m`, default 0.2, is the extra clearance beside the lane). Give a loose-chair row its own `aisles` where a stair reaches it.
+- **Aisle stairs** start at the floor when the rows have a `base_y`, so the lowest step is never a tall riser.
+- **Camera over seats**: inside a block of seats the orbit camera rides above the seat backs instead of entering them; aisles stay walkable.
+- `seat_model.fabric`: `sheen`, `sheen_color`, `thread_m` (thread pitch), `weave`, `melange` — woven cloth drawn in the shader on top of the PBR set.
+- `boxes[].material {texture, desaturate, tile_m, normal_scale}`: a PBR set on a box or disc (carpet on a stage).
+- Glazed entrances: `foyer_detail` (default on) fills the lobby behind the glass (tiled floor, downlights, brick pier, counter, doors, bench, a street beyond the far windows); `exterior_brightness` dims the far windows. Doors carry a kick plate, push plate and closer.
+
+## Water, sky motion, ground materials and bridges
+
+- `waterfalls[].carve_m`: the stream runs in a channel cut that deep into the host piece (its vertices are lowered along `stream`, through the rim at the lip). The water lies level in the channel (`freeboard`, share of the depth left dry). Its shader has depth-dependent colour (bed seen through, red absorbed first), ripples carried downstream faster mid-channel, sky reflection by viewing angle, sun glints, and foam at the banks and the lip. `water {speed, deep, bed, sky_low, sky_high, sun_color, reflect, foam, clarity}`, `bed_color` for the channel floor.
+- The fall leaves from the channel's water level; its streaks stretch as the water speeds up; `bulge` rounds the sheet.
+- `sky.cloud_motion {speed, amount, wisps, wisp_color, still_deg}`: the painted clouds of an `hdri` sky drift and thin wisps cross in front; the patch round the sun stays still.
+- `grass_tint.material {texture, tile_m, mix, normal_scale}`: a PBR grass set over every up-facing part of rock pieces (`cover_from`/`cover_to` set the slope range); `grass_tint.rock_material {...}`: a PBR rock set projected from three sides onto the rest.
+- `pieces[].span {from:[x,z], to:[x,z], lift, overlap, deck}`: the piece (a bridge) is laid between two spots on other pieces — turned along the line, tilted to the height difference, stretched to reach both.

@@ -524,6 +524,9 @@ def main():
         for bx in layout.get("boxes", []) or []:
             if isinstance(bx, dict):
                 _req_surf_pbr(bx.get("material"))
+        gt_cfg = layout.get("grass_tint") if isinstance(layout.get("grass_tint"), dict) else {}
+        _req_surf_pbr(gt_cfg.get("material"))
+        _req_surf_pbr(gt_cfg.get("rock_material"))
 
         if surf_requests:
             tex_root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "textures")
@@ -3349,20 +3352,42 @@ function styleRock(mat) {
   if (!HAS_SEA) { mat.roughness = Math.max(mat.roughness, 0.8);
     // grass_tint: {color, strength, rock}: the green parts of a rock piece's own texture take this tint (lush lit grass); `rock` tints the rest
     if (L.grass_tint) { mat.roughness = 1; mat.envMapIntensity = Number(L.grass_tint.env ?? 0.2); const gt = L.grass_tint, gc = new THREE.Color(gt.color || '#9fd23c'), rc = new THREE.Color(gt.rock || '#ffffff'), gs = Number(gt.strength ?? 1).toFixed(3);
-      mat.customProgramCacheKey = () => 'grass-tint-v1';
+      mat.customProgramCacheKey = () => 'grass-tint-v2';
+      const RU = styleRock.RU || (styleRock.RU = (() => { const px = (r, g, b) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; };
+        const u = { uGrassMap: { value: px(255, 255, 255) }, uGrassNrm: { value: px(128, 128, 255) }, uGrassMean: { value: new THREE.Vector3(1, 1, 1) }, uRockMap: { value: px(255, 255, 255) }, uRockNrm: { value: px(128, 128, 255) }, uRockMean: { value: new THREE.Vector3(1, 1, 1) }, uPbrOn: { value: new THREE.Vector2(0, 0) } };
+        const mean = (m) => { const c = new THREE.Color(); if (m.meanLin) c.setRGB(m.meanLin[0], m.meanLin[1], m.meanLin[2]); else c.setRGB(0.2, 0.2, 0.2); return new THREE.Vector3(Math.max(c.r, 0.02), Math.max(c.g, 0.02), Math.max(c.b, 0.02)); };
+        if (gt.material && gt.material.texture) loadSurfacePbrMaps(gt.material).then((m) => { if (!m || !m.map) return; u.uGrassMap.value = m.map; if (m.normalMap) u.uGrassNrm.value = m.normalMap; u.uGrassMean.value = mean(m); u.uPbrOn.value.x = 1; });
+        if (gt.rock_material && gt.rock_material.texture) loadSurfacePbrMaps(gt.rock_material).then((m) => { if (!m || !m.map) return; u.uRockMap.value = m.map; if (m.normalMap) u.uRockNrm.value = m.normalMap; u.uRockMean.value = mean(m); u.uPbrOn.value.y = 1; });
+        return u; })());
+      const gTile = Number(gt.material?.tile_m ?? 2.4).toFixed(3), gMix = Number(gt.material?.mix ?? 0.85).toFixed(3), gNs = Number(gt.material?.normal_scale ?? 1.0).toFixed(3), rTile = Number(gt.rock_material?.tile_m ?? 5).toFixed(3), rMix = Number(gt.rock_material?.mix ?? 0.6).toFixed(3), rNs = Number(gt.rock_material?.normal_scale ?? 1.0).toFixed(3);
+      const pbrDecl = '\nuniform sampler2D uGrassMap, uGrassNrm, uRockMap, uRockNrm; uniform vec3 uGrassMean, uRockMean; uniform vec2 uPbrOn; float gGM = 0.0; vec3 gWN = vec3(0.0, 1.0, 0.0);';
       if (mat.normalScale) mat.normalScale.multiplyScalar(Number(gt.bump ?? 1));
-      mat.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW;').replace('#include <project_vertex>', '#include <project_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW;\nfloat gH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat gN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gH(i), gH(i + vec2(1, 0)), f.x), mix(gH(i + vec2(0, 1)), gH(i + vec2(1, 1)), f.x), f.y); }').replace('#include <map_fragment>', `#include <map_fragment>
+      mat.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, RU); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW;').replace('#include <project_vertex>', '#include <project_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW;\nfloat gH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat gN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gH(i), gH(i + vec2(1, 0)), f.x), mix(gH(i + vec2(0, 1)), gH(i + vec2(1, 1)), f.x), f.y); }' + pbrDecl).replace('#include <map_fragment>', `#include <map_fragment>
         #ifdef USE_MAP
         { vec3 tx = sampledDiffuseColor.rgb; float gm = smoothstep(0.0, 0.035, tx.g - max(tx.r * 0.9, tx.b * 1.15));
           float upK = dot(normalize(vNormal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
           gm = max(gm, smoothstep(0.45, 0.8, upK) * smoothstep(-0.10, -0.03, tx.g - tx.r));
+          gm = max(gm, uPbrOn.x * smoothstep(${Number(gt.cover_from ?? 0.62).toFixed(3)}, ${Number(gt.cover_to ?? 0.86).toFixed(3)}, upK));
+          gWN = normalize((vec4(normalize(vNormal), 0.0) * viewMatrix).xyz); gGM = gm;
           float lum = dot(tx, vec3(0.3, 0.6, 0.1));
           float blades = 0.5 * gN(vGW.xz * vec2(2.6, 7.0)) + 0.35 * gN(vGW.xz * 1.1) + 0.35 * gN(vGW.zx * vec2(9.0, 4.0));
           vec3 grass = vec3(${gc.r.toFixed(4)}, ${gc.g.toFixed(4)}, ${gc.b.toFixed(4)}) * mix(0.3 + 1.7 * lum, 0.75, ${Number(gt.flatten ?? 0).toFixed(3)}) * (0.62 + 0.62 * blades) * ${gs};
           vec3 rk = diffuseColor.rgb * vec3(${rc.r.toFixed(4)}, ${rc.g.toFixed(4)}, ${rc.b.toFixed(4)}); rk = mix(rk, vec3(dot(rk, vec3(0.3, 0.6, 0.1))) * vec3(1.12, 1.0, 0.84), ${Number(gt.rock_desaturate ?? 0).toFixed(3)}) * ${Number(gt.rock_gain ?? 1).toFixed(3)};
+          if (uPbrOn.x > 0.5) { vec2 guv = vGW.xz / ${gTile}; vec3 g1 = texture2D(uGrassMap, guv).rgb / uGrassMean, g2 = texture2D(uGrassMap, guv * 0.23 + 0.37).rgb / uGrassMean;
+            grass = vec3(${gc.r.toFixed(4)}, ${gc.g.toFixed(4)}, ${gc.b.toFixed(4)}) * mix(0.3 + 1.7 * lum, 0.75, ${Number(gt.flatten ?? 0).toFixed(3)}) * ${gs} * mix(vec3(1.0), g1 * mix(vec3(1.0), g2, 0.5), ${gMix}) * (0.86 + 0.28 * gN(vGW.xz * 0.35)); }
+          if (uPbrOn.y > 0.5) { vec3 bw = pow(abs(gWN), vec3(4.0)); bw /= (bw.x + bw.y + bw.z); vec3 q = vGW / ${rTile};
+            vec3 rt = (texture2D(uRockMap, q.zy).rgb * bw.x + texture2D(uRockMap, q.xz).rgb * bw.y + texture2D(uRockMap, q.xy).rgb * bw.z) / uRockMean;
+            vec3 rt2 = (texture2D(uRockMap, q.zy * 0.21).rgb * bw.x + texture2D(uRockMap, q.xz * 0.21).rgb * bw.y + texture2D(uRockMap, q.xy * 0.21).rgb * bw.z) / uRockMean;
+            rk *= mix(vec3(1.0), rt * mix(vec3(1.0), rt2, 0.5), ${rMix}); }
           diffuseColor.rgb = mix(rk, grass, gm); }
-        #endif`); }; }
+        #endif`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { vec3 dn = vec3(0.0);
+          if (uPbrOn.x > 0.5) { vec3 t = texture2D(uGrassNrm, vGW.xz / ${gTile}).xyz * 2.0 - 1.0; dn += gGM * ${gNs} * vec3(t.x, 0.0, t.y); }
+          if (uPbrOn.y > 0.5) { vec3 bw = pow(abs(gWN), vec3(4.0)); bw /= (bw.x + bw.y + bw.z); vec3 q = vGW / ${rTile};
+            vec3 tX = texture2D(uRockNrm, q.zy).xyz * 2.0 - 1.0, tY = texture2D(uRockNrm, q.xz).xyz * 2.0 - 1.0, tZ = texture2D(uRockNrm, q.xy).xyz * 2.0 - 1.0;
+            dn += (1.0 - gGM) * ${rNs} * (vec3(0.0, tX.y, tX.x) * bw.x + vec3(tY.x, 0.0, tY.y) * bw.y + vec3(tZ.x, tZ.y, 0.0) * bw.z); }
+          if (dot(dn, dn) > 0.0) { vec3 wn2 = normalize((vec4(normal, 0.0) * viewMatrix).xyz + dn); normal = normalize((viewMatrix * vec4(wn2, 0.0)).xyz); } }`); }; }
     mat.needsUpdate = true; return; }
   const wetLo = (SEA_Y + 0.15).toFixed(3), wetHi = (SEA_Y + 0.9).toFixed(3);
   mat.onBeforeCompile = (sh) => {
@@ -6839,6 +6864,35 @@ function tick() {
     const skyIntensity = SKY.intensity ?? 1.0, rotY = rad((SKY.rotation_deg || 0) - 90);
     scene.background = tex; scene.backgroundIntensity = skyIntensity;
     if (scene.backgroundRotation) scene.backgroundRotation.y = rotY;
+    // sky.cloud_motion: {speed, amount, wisps, wisp_color, still_deg}: the painted clouds drift (two blended flow phases, so they never jump) and thin wisps cross in front; the sun's patch stays still
+    if (SKY.cloud_motion) { const cm = SKY.cloud_motion === true ? {} : SKY.cloud_motion, sgc = L.sun_glow || {}, sa = rad(Number(sgc.azimuth_deg ?? SUN_CFG.azimuth_deg ?? 0)), se = rad(Number(sgc.elevation_deg ?? SUN_CFG.elevation_deg ?? 5));
+      tex.wrapS = THREE.RepeatWrapping; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true; // no mip levels: the wrap-around column would otherwise show as a seam
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 40), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
+        uniforms: { uTime: U.uTime, uSky: { value: tex }, uRot: { value: -rotY }, uInt: { value: skyIntensity }, uSpeed: { value: Number(cm.speed ?? 1) }, uAmt: { value: Number(cm.amount ?? 0.03) }, uWisp: { value: Number(cm.wisps ?? 0.5) }, uWispCol: { value: new THREE.Color(cm.wisp_color || '#ffd9b8') },
+          uSunD: { value: new THREE.Vector3(Math.sin(sa) * Math.cos(se), Math.sin(se), -Math.cos(sa) * Math.cos(se)) }, uStill: { value: Math.cos(rad(Number(cm.still_deg ?? 10))) } },
+        vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); gl_Position = p.xyww; }',
+        fragmentShader: `uniform sampler2D uSky; uniform float uTime, uRot, uInt, uSpeed, uAmt, uWisp, uStill; uniform vec3 uWispCol, uSunD; varying vec3 vD;
+          float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+          float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+          float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * n(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }
+          void main(){ vec3 w = normalize(vD); float c = cos(uRot), s = sin(uRot); vec3 d = vec3(c * w.x + s * w.z, w.y, -s * w.x + c * w.z);
+            vec2 uv = vec2(atan(d.z, d.x) * 0.15915494 + 0.5, asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5);
+            float still = smoothstep(uStill - 0.09, mix(uStill, 1.0, 0.5), dot(w, normalize(uSunD)));
+            float amp = uAmt * (1.0 - still) * smoothstep(0.98, 0.8, abs(d.y)) * (0.55 + 0.9 * n(d.xz * 5.0 + d.y * 7.0 + 11.0)); // noise from the direction itself, so it has no jump where the picture wraps round
+            float T = 46.0 / max(uSpeed, 0.01), p1 = fract(uTime / T), p2 = fract(uTime / T + 0.5);
+            vec2 fl = vec2(1.0, 0.18 * (n(d.xz * 7.0 - d.y * 5.0 + 3.0) - 0.5));
+            vec3 a = texture2D(uSky, uv - fl * amp * (p1 - 0.5)).rgb, b = texture2D(uSky, uv - fl * amp * (p2 - 0.5)).rgb;
+            vec3 col = mix(a, b, abs(2.0 * p1 - 1.0));
+            float ang = atan(w.z, w.x), t = uTime * 0.006 * uSpeed;
+            float band = smoothstep(-0.55, -0.12, w.y) * smoothstep(0.42, 0.05, w.y);
+            float wz = fbm(vec2(ang * 3.2 + t * 6.0, w.y * 9.0 + t)) * 0.65 + fbm(vec2(ang * 7.5 + t * 11.0, w.y * 21.0)) * 0.35;
+            float wa = smoothstep(0.5, 0.78, wz) * band * uWisp * (1.0 - still);
+            float lit = 0.75 + 0.6 * pow(max(dot(w, normalize(uSunD)), 0.0), 3.0);
+            col = mix(col, mix(col * 1.15 + 0.06, uWispCol * lit, 0.55), wa);
+            gl_FragColor = vec4(col * uInt, 1.0);
+            #include <colorspace_fragment>
+          }` }));
+      dome.renderOrder = -1000; dome.frustumCulled = false; dome.scale.setScalar(10); scene.add(dome); frameHooks.push(() => dome.position.copy(camera.position)); scene.background = null; }
     const pm = new THREE.PMREMGenerator(renderer);
     scene.environment = pm.fromEquirectangular(tex).texture; pm.dispose();
     scene.environmentIntensity = 0.7 * skyIntensity * LIGHT_AMB;
@@ -7255,6 +7309,18 @@ if (Array.isArray(L.floor_shades)) {
       sp.position.set(m.pos[0] + (rnd() - 0.5) * sz[0], m.pos[1] + (rnd() - 0.5) * sz[1], m.pos[2] + (rnd() - 0.5) * sz[2]); sp.scale.setScalar(Number(m.puff_m ?? 8) * (0.6 + 0.8 * rnd())); sp.renderOrder = 23; scene.add(sp); } } }
   // waterfalls: [{top:[x,z], dir_deg, width, drop, out_m, y, stream:[[x,z],...], stream_width, mist, color}]: a stream running over the ground to a lip
   // and a falling sheet of water with mist; heights are read from the surface under each point unless `y` is given.
+  // span: {from:[x,z], to:[x,z], lift, overlap, sink}: the piece (a bridge) is laid between two spots on other pieces: turned along the line, tilted to the height difference and stretched to reach both
+  for (const p of (L.pieces || [])) { if (!p.span || !pieces[p.name]) continue; const h = pieces[p.name], sp = p.span, rc = new THREE.Raycaster(), dnv = new THREE.Vector3(0, -1, 0);
+    scene.updateMatrixWorld(true); const others = placedPieces.filter((o) => o !== h);
+    const gy = (q) => { rc.set(new THREE.Vector3(q[0], 500, q[1]), dnv); const hit = rc.intersectObjects(others, true)[0]; return hit ? hit.point.y : h.position.y; };
+    const A = new THREE.Vector3(sp.from[0], gy(sp.from) + Number(sp.lift ?? 0.05), sp.from[1]), B = new THREE.Vector3(sp.to[0], gy(sp.to) + Number(sp.lift ?? 0.05), sp.to[1]), dv = B.clone().sub(A), len = dv.length();
+    h.position.set(0, 0, 0); h.rotation.set(0, 0, 0); h.updateMatrixWorld(true); let b0 = new THREE.Box3().setFromObject(h);
+    const along = (b0.max.x - b0.min.x) > (b0.max.z - b0.min.z) ? 'x' : 'z', cur = b0.max[along] - b0.min[along];
+    h.scale[along] *= (len + Number(sp.overlap ?? 0.6)) / Math.max(cur, 1e-3); h.updateMatrixWorld(true); b0 = new THREE.Box3().setFromObject(h);
+    const c0 = new THREE.Vector3((b0.min.x + b0.max.x) / 2, b0.min.y + (b0.max.y - b0.min.y) * Number(sp.deck ?? 0.12), (b0.min.z + b0.max.z) / 2);
+    const yaw = Math.atan2(dv.x, dv.z) + (along === 'x' ? -Math.PI / 2 : 0), pit = Math.atan2(dv.y, Math.hypot(dv.x, dv.z));
+    h.rotation.order = 'YXZ'; h.rotation.set(along === 'z' ? -pit : 0, yaw, along === 'x' ? pit : 0); h.updateMatrixWorld(true);
+    const off = c0.clone().applyEuler(h.rotation); h.position.copy(A).add(B).multiplyScalar(0.5).sub(off); h.updateMatrixWorld(true); }
   if (Array.isArray(L.waterfalls) && L.waterfalls.length) {
     scene.updateMatrixWorld(true);
     const rcW = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0);
@@ -7266,13 +7332,15 @@ if (Array.isArray(L.floor_shades)) {
         float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
         void main(){ float t = uTime * uSpeed, u = vUv.x, v = vUv.y; u += 0.05 * (n(vec2(v * 5.0 - t * 0.4, 3.0)) - 0.5) * min(1.0, v * 6.0);
-          float s = n(vec2(u * uStreaks, v * 1.4 - t)) * 0.55 + n(vec2(u * uStreaks * 2.7, v * 5.0 - t * 1.6)) * 0.3 + n(vec2(u * uStreaks * 6.0, v * 14.0 - t * 2.4)) * 0.15;
+          float vq = uFade >= 1.0 ? v : sqrt(v + 0.02) * 1.9; // falling water speeds up: streaks stretch with the drop
+          float s = n(vec2(u * uStreaks, vq * 1.4 - t)) * 0.55 + n(vec2(u * uStreaks * 2.7, vq * 5.0 - t * 1.6)) * 0.3 + n(vec2(u * uStreaks * 6.0, vq * 14.0 - t * 2.4)) * 0.15;
           float ew = 0.08 + 0.2 * n(vec2(v * 7.0 - t * 0.6, 1.7)), ew2 = 0.08 + 0.2 * n(vec2(v * 6.0 - t * 0.5, 9.2));
           float edge = smoothstep(0.0, ew, vUv.x) * smoothstep(1.0, 1.0 - ew2, vUv.x);
           float strand = uFade >= 1.0 ? 1.0 : mix(1.0, smoothstep(0.3, 0.55, n(vec2(u * 4.5 + 2.0, v * 0.8 - t * 0.15))), 0.75);
           float topK = uFade >= 1.0 ? 0.0 : 1.0 - smoothstep(0.0, 0.3, v);
           float a = edge * strand * mix(mix(0.15, 1.0, smoothstep(0.3, 0.6, s)), 1.0, topK * 0.6) * (1.0 - 0.3 * smoothstep(0.15, 0.7, v)) * (uFade >= 1.0 ? 1.0 : 1.0 - smoothstep(uFade, 1.0, v)) * uOpacity;
-          vec3 c = mix(uColA, uColB, s * s);
+          float body = sin(vUv.x * 3.14159); // the sheet is a rounded body of water: lit centre, shaded flanks
+          vec3 c = mix(uColA * (0.62 + 0.38 * body), uColB, clamp(s * s * (0.75 + 0.5 * body) + topK * 0.25, 0.0, 1.0));
           gl_FragColor = vec4(c, a);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -7304,22 +7372,99 @@ if (Array.isArray(L.floor_shades)) {
         const bx = tx - dx * 0.6, bz = tz - dz * 0.6; rcW.set(new THREE.Vector3(bx, lipY - 300, bz), new THREE.Vector3(0, 1, 0)); const uh = rcW.intersectObjects(placedPieces, true)[0];
         const bh = Math.max(0.5, Math.min(Number(wf.wall_m ?? 30), (uh ? lipY - uh.point.y : 6) - 0.4)), wall = new THREE.Mesh(new THREE.BoxGeometry(W + 0.2, bh, 0.5), new THREE.MeshStandardMaterial({ color: wf.wall_color || '#4a3a2c', roughness: 0.95 }));
         wall.position.set(tx - dx * 0.3, lipY - 0.12 - bh / 2, tz - dz * 0.3); wall.rotation.y = Math.atan2(dx, dz); scene.add(wall); }
-      const nx = 14, ny = 40, P = [], UV = [], I = [];
-      for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const u = i / nx - 0.5, vv = j / ny, w = W * (1 + Number(wf.spread ?? 0.45) * vv);
-        P.push(u * w, -drop * vv, out * Math.sqrt(vv) + 0.25 * W * Math.cos(u * Math.PI) * Math.min(1, vv * 4) * 0.3); UV.push(i / nx, vv); }
-      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a0 = j * (nx + 1) + i, b0 = a0 + 1, c0 = a0 + nx + 2, d0 = a0 + nx + 1; I.push(a0, d0, c0, a0, c0, b0); }
-      const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); fg.setIndex(I);
-      const colA = wf.color || '#9fb4c8', colB = wf.foam || '#fff6ea';
-      for (const [k, op] of [[0, 0.95], [1, 0.6]]) { const fall = new THREE.Mesh(fg, wfMat({ speed: 0.9 + 0.3 * k, streaks: 16 + 9 * k, fade: Number(wf.fade ?? 0.72), opacity: op * Number(wf.opacity ?? 1), colA, colB }));
-        fall.position.set(tx + dx * 0.12 * k, lipY, tz + dz * 0.12 * k); fall.rotation.y = Math.atan2(dx, dz); fall.renderOrder = 20 + k; fall.frustumCulled = false; scene.add(fall); }
-      if (Array.isArray(wf.stream) && wf.stream.length > 1) { const pts = wf.stream.map((q) => new THREE.Vector3(Number(q[0]), 0, Number(q[1]))).concat([new THREE.Vector3(tx, 0, tz)]);
+      if (Array.isArray(wf.stream) && wf.stream.length > 1 && wf.carve_m) {
+        // carve_m: the stream runs in a channel cut into the ground (the host piece's own vertices are lowered), and the water lies in it:
+        // level from bank to bank, deeper and faster mid-stream, see-through at the shallows, mirror-like at grazing angles, foam at the banks and the lip
+        const D0 = Number(wf.carve_m), sw = Number(wf.stream_width ?? W * 0.8), ext = Number(wf.carve_past_lip_m ?? 2.5);
+        const pts = wf.stream.map((q) => new THREE.Vector3(Number(q[0]), 0, Number(q[1]))).concat([new THREE.Vector3(tx, 0, tz), new THREE.Vector3(tx + dx * ext, 0, tz + dz * ext)]);
+        const curve = new THREE.CatmullRomCurve3(pts), N = 96, CS = [];
+        for (let k = 0; k <= N; k++) { const q = curve.getPoint(k / N), tg = curve.getTangent(k / N); CS.push({ x: q.x, z: q.z, tx: tg.x, tz: tg.z, hw: sw * (0.5 + 0.5 * Math.min(1, k / (N * 0.45))) / 2 }); }
+        const prof = (t) => { const e = Math.min(1, Math.max(0, (t - 0.42) / 0.58)); return 1 - e * e * (3 - 2 * e); };
+        const carveAt = (x, z) => { let best = 9; for (let k = 0; k < N; k++) { const a = CS[k], b = CS[k + 1], ex = b.x - a.x, ez = b.z - a.z, f = Math.min(1, Math.max(0, ((x - a.x) * ex + (z - a.z) * ez) / (ex * ex + ez * ez + 1e-9)));
+            const t = Math.hypot(x - a.x - ex * f, z - a.z - ez * f) / (a.hw + (b.hw - a.hw) * f); if (t < best) best = t; } return best >= 1 ? 0 : D0 * prof(best); };
+        // bank heights before the cut (the water level follows the lower bank, and only ever runs downhill)
+        const bank = CS.map((c) => { const nl = Math.hypot(c.tx, c.tz) || 1, nxv = -c.tz / nl, nzv = c.tx / nl; let m = Infinity; for (const sg of [-1, 0, 1]) { const y = surfY(c.x + sg * nxv * c.hw, c.z + sg * nzv * c.hw, 500); if (y != null && y > lipY - 3) m = Math.min(m, y); } return m; });
+        for (let k = 0; k <= N; k++) if (!isFinite(bank[k])) bank[k] = k ? bank[k - 1] : lipY; for (let k = 1; k <= N; k++) bank[k] = Math.min(bank[k], bank[k - 1]);
+        const free = Number(wf.freeboard ?? 0.42) * D0, wy = bank.map((b) => b - free);
+        rcW.set(new THREE.Vector3(CS[N >> 1].x, 500, CS[N >> 1].z), dn); const hh = rcW.intersectObjects(placedPieces, true)[0]; let host = hh ? hh.object : null; while (host && host.parent && !placedPieces.includes(host)) host = host.parent;
+        if (host) { let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const c of CS) { x0 = Math.min(x0, c.x - c.hw); x1 = Math.max(x1, c.x + c.hw); z0 = Math.min(z0, c.z - c.hw); z1 = Math.max(z1, c.z + c.hw); }
+          const yRef = Math.max(...bank), v = new THREE.Vector3(), nv = new THREE.Vector3(), seen = new Set(), seenG = new Set();
+          host.traverse((o) => { if (!o.isMesh || seenG.has(o.geometry)) return; if (o.geometry.attributes.position.count > 0 && o.geometry === o.geometry) seenG.add(o.geometry);
+            const g = o.geometry, pa = g.attributes.position, na = g.attributes.normal, mw = o.matrixWorld, inv = mw.clone().invert(), nm3 = new THREE.Matrix3().getNormalMatrix(mw), m3t = new THREE.Matrix3().setFromMatrix4(mw).transpose();
+            const ca = new Float32Array(pa.count); let touched = 0;
+            for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(mw); if (v.x < x0 || v.x > x1 || v.z < z0 || v.z > z1 || v.y < yRef - Number(wf.carve_reach_m ?? 1.8)) continue;
+              const c = carveAt(v.x, v.z); if (c <= 0) continue; const e = 0.08, cx = (carveAt(v.x + e, v.z) - carveAt(v.x - e, v.z)) / (2 * e), cz = (carveAt(v.x, v.z + e) - carveAt(v.x, v.z - e)) / (2 * e);
+              ca[i] = c / D0; touched++; v.y -= c; v.applyMatrix4(inv); pa.setXYZ(i, v.x, v.y, v.z);
+              if (na) { nv.fromBufferAttribute(na, i).applyMatrix3(nm3).normalize(); if (nv.y > 0.2) { nv.set(nv.x / nv.y + cx, 1, nv.z / nv.y + cz).normalize().applyMatrix3(m3t).normalize(); na.setXYZ(i, nv.x, nv.y, nv.z); } } }
+            if (!touched) return; pa.needsUpdate = true; if (na) na.needsUpdate = true; g.setAttribute('aCarve', new THREE.BufferAttribute(ca, 1)); g.computeBoundingBox(); g.computeBoundingSphere(); if (g.boundsTree && g.computeBoundsTree) g.computeBoundsTree();
+            for (const m of (Array.isArray(o.material) ? o.material : [o.material])) { if (!m || seen.has(m)) continue; seen.add(m); const prev = m.onBeforeCompile, pk = m.customProgramCacheKey ? m.customProgramCacheKey() : '', bed = new THREE.Color(wf.bed_color || '#4a4034');
+              m.customProgramCacheKey = () => pk + '|carve'; m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r);
+                sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCarve; varying float vCarve;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCarve = aCarve;');
+                sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCarve;').replace('#include <color_fragment>', `#include <color_fragment>\n{ float bk = smoothstep(0.06, 0.5, vCarve); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${bed.r.toFixed(4)}, ${bed.g.toFixed(4)}, ${bed.b.toFixed(4)}) * (0.75 + 0.5 * fract(sin(dot(floor(vViewPosition.xy * 9.0), vec2(12.9898, 78.233))) * 43758.5453)), bk); }`); };
+              m.needsUpdate = true; } }); }
+        // the water surface
+        const NC = 12, SP = [], SU = [], ST = [], SI = [], kEnd = (() => { let bk = N, bd = 1e9; for (let k = 0; k <= N; k++) { const dd = Math.hypot(CS[k].x - tx, CS[k].z - tz); if (dd < bd) { bd = dd; bk = k; } } return bk; })();
+        for (let k = 0; k <= kEnd; k++) { const c = CS[k], nl = Math.hypot(c.tx, c.tz) || 1, nxv = -c.tz / nl, nzv = c.tx / nl;
+          for (let cc = 0; cc <= NC; cc++) { const sgn = cc / NC * 2 - 1; SP.push(c.x + sgn * nxv * c.hw, wy[k], c.z + sgn * nzv * c.hw); SU.push(cc / NC, k / N * curve.getLength()); ST.push(c.tx / nl, 0, c.tz / nl); } }
+        for (let k = 0; k < kEnd; k++) for (let cc = 0; cc < NC; cc++) { const a0 = k * (NC + 1) + cc, b0 = a0 + NC + 1; SI.push(a0, a0 + 1, b0 + 1, a0, b0 + 1, b0); }
+        const sg2 = new THREE.BufferGeometry(); sg2.setAttribute('position', new THREE.Float32BufferAttribute(SP, 3)); sg2.setAttribute('uv', new THREE.Float32BufferAttribute(SU, 2)); sg2.setAttribute('aTan', new THREE.Float32BufferAttribute(ST, 3)); sg2.setIndex(SI);
+        const wc = wf.water || {}, total = kEnd / N * curve.getLength();
+        const rm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide,
+          uniforms: { uTime: U.uTime, uSun: { value: SUN.clone() }, uSunCol: { value: new THREE.Color(wc.sun_color || SUN_CFG.color || '#ffd9a8') }, uSkyLo: { value: new THREE.Color(wc.sky_low || '#f0b888') }, uSkyHi: { value: new THREE.Color(wc.sky_high || '#7f86c4') },
+            uDeep: { value: new THREE.Color(wc.deep || '#1f4a52') }, uBed: { value: new THREE.Color(wc.bed || '#8a7a5c') }, uFoam: { value: new THREE.Color(wf.foam || '#fff6ea') }, uD: { value: D0 }, uFree: { value: free }, uLen: { value: total }, uSpeed: { value: Number(wc.speed ?? 1.6) }, uClar: { value: Number(wc.clarity ?? 1) }, uOp: { value: Number(wf.stream_opacity ?? 1) }, uWid: { value: sw }, uRefl: { value: Number(wc.reflect ?? 0.7) }, uFoamK: { value: Number(wc.foam ?? 1) } },
+          vertexShader: `uniform float uTime, uSpeed; attribute vec3 aTan; varying vec2 vUv; varying vec3 vW, vT;
+            void main(){ vUv = uv; vT = aTan; vec3 p = position; float e = 1.0 - abs(uv.x * 2.0 - 1.0);
+              p.y += e * (0.035 * sin(uv.y * 2.1 - uTime * uSpeed * 1.7 + uv.x * 4.0) + 0.02 * sin(uv.y * 5.3 - uTime * uSpeed * 2.9 - uv.x * 7.0));
+              vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+          fragmentShader: `uniform float uTime, uD, uFree, uLen, uSpeed, uClar, uOp, uWid, uRefl, uFoamK; uniform vec3 uSun, uSunCol, uSkyLo, uSkyHi, uDeep, uBed, uFoam; varying vec2 vUv; varying vec3 vW, vT;
+            float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+            float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+            float prof(float t){ float e = clamp((t - 0.42) / 0.58, 0.0, 1.0); return 1.0 - e * e * (3.0 - 2.0 * e); }
+            // the moving surface: ripples carried downstream, faster in the deep middle than along the banks (as a real channel flows)
+            float surf1(vec2 q, float adv){ return 0.5 * n(vec2(q.x * 1.6, (q.y - adv) * 0.9)) + 0.3 * n(vec2(q.x * 3.7 + 5.0, (q.y - adv * 1.5) * 2.3)) + 0.2 * n(vec2(q.x * 8.0, (q.y - adv * 2.1) * 5.5)) + 0.1 * sin((q.y - adv * 2.4) * 3.0 + q.x * 2.0); }
+            // the whole pattern rides downstream at the mean speed; the extra speed mid-channel is added in two overlapping phases so the pattern never smears
+            float surf(vec2 q, float vel){ float t = uTime * uSpeed, T = 5.0, p1 = fract(t / T), p2 = fract(t / T + 0.5), sh = vel - 0.6;
+              return mix(surf1(q, t * 0.6 + sh * (p1 - 0.5) * T), surf1(q + vec2(3.1, 1.7), t * 0.6 + sh * (p2 - 0.5) * T), abs(2.0 * p1 - 1.0)); }
+            void main(){ float xr = abs(vUv.x * 2.0 - 1.0), depth = uD * prof(xr) - uFree; if (depth < -0.02) discard;
+              float vel = 0.35 + 0.65 * (1.0 - xr * xr), toLip = smoothstep(uLen - 3.0, uLen, vUv.y); vel *= 1.0 + 1.2 * toLip;
+              vec3 across = normalize(cross(vec3(0.0, 1.0, 0.0), vT)); vec2 q = vec2((vUv.x - 0.5) * uWid, vUv.y); float e = 0.06;
+              float h0 = surf(q, vel), hx = (surf(q + vec2(e, 0.0), vel) - h0) / e, hy = (surf(q + vec2(0.0, e), vel) - h0) / e;
+              vec3 N = normalize(vec3(0.0, 1.0, 0.0) - 0.22 * (hx * across + hy * vT)), V = normalize(cameraPosition - vW);
+              float fres = (0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0)) * uRefl;
+              vec3 R = reflect(-V, N); vec3 sky = mix(uSkyLo, uSkyHi, pow(clamp(R.y, 0.0, 1.0), 0.6));
+              float sd = max(dot(R, normalize(uSun)), 0.0); vec3 spec = uSunCol * (pow(sd, 260.0) * 4.0 + pow(sd, 18.0) * 0.18);
+              // looking in: the bed seen through moving water, shifted by the ripples and dimmed with depth (red goes first, as in real water)
+              vec2 bq = q + N.xz * depth * 0.9; float peb = 0.6 * n(bq * 5.0) + 0.4 * n(bq * 13.0);
+              float caus = pow(0.5 + 0.5 * sin((n(bq * 2.2 + uTime * 0.25) + n(bq * 2.2 - uTime * 0.2 + 4.0)) * 6.2832), 3.0);
+              vec3 bed = uBed * (0.55 + 0.6 * peb) * (1.0 + 0.5 * caus * uClar); vec3 tr = exp(-max(depth, 0.0) * vec3(2.6, 1.1, 0.9) / max(uClar, 0.05));
+              vec3 body = mix(uDeep, bed, tr);
+              float shore = 1.0 - smoothstep(0.0, 0.1, depth), fn = n(vec2(q.x * 7.0, q.y * 3.0 - uTime * uSpeed * vel * 1.3)) * 0.6 + n(vec2(q.x * 15.0, q.y * 8.0 - uTime * uSpeed * vel * 2.0)) * 0.4;
+              float foam = clamp(shore * (0.3 + 0.8 * fn) + smoothstep(0.66, 0.84, fn) * (0.05 + 0.95 * toLip) + toLip * toLip * 0.45, 0.0, 1.0) * uFoamK;
+              vec3 col = mix(body, sky, fres) + spec; col = mix(col, uFoam, foam);
+              float al = smoothstep(-0.02, 0.05, depth) * mix(0.9, 1.0, max(fres, foam)) * smoothstep(0.0, 0.8, vUv.y) * (1.0 - smoothstep(uLen - 0.9, uLen - 0.1, vUv.y)) * uOp;
+              gl_FragColor = vec4(col, al);
+              #include <tonemapping_fragment>
+              #include <colorspace_fragment>
+            }` });
+        const riv = new THREE.Mesh(sg2, rm); riv.renderOrder = 19; riv.frustumCulled = false; scene.add(riv);
+        // the fall leaves from the water level in the channel
+        wf._lipY = wy[kEnd];
+      } else if (Array.isArray(wf.stream) && wf.stream.length > 1) { const pts = wf.stream.map((q) => new THREE.Vector3(Number(q[0]), 0, Number(q[1]))).concat([new THREE.Vector3(tx, 0, tz)]);
         const curve = new THREE.CatmullRomCurve3(pts), N = 48, SP = [], SU = [], SI = [], sw = Number(wf.stream_width ?? W * 0.8);
         const NC = 6;
         for (let k = 0; k <= N; k++) { const q = curve.getPoint(k / N), tg = curve.getTangent(k / N), nxv = -tg.z, nzv = tg.x, nl = Math.hypot(nxv, nzv) || 1, ww = sw * (0.45 + 0.55 * k / N) / 2;
           for (let c = 0; c <= NC; c++) { const sgn = c / NC * 2 - 1, x = q.x + sgn * nxv / nl * ww, z = q.z + sgn * nzv / nl * ww, y = (surfY(x, z, lipY + 60) ?? lipY) + 0.3; SP.push(x, Math.max(y, lipY - 0.3), z); SU.push(c / NC, k / N * 3); } }
         for (let k = 0; k < N; k++) for (let c = 0; c < NC; c++) { const a0 = k * (NC + 1) + c, b0 = a0 + NC + 1; SI.push(a0, a0 + 1, b0 + 1, a0, b0 + 1, b0); }
         const sg2 = new THREE.BufferGeometry(); sg2.setAttribute('position', new THREE.Float32BufferAttribute(SP, 3)); sg2.setAttribute('uv', new THREE.Float32BufferAttribute(SU, 2)); sg2.setIndex(SI);
-        const sm = new THREE.Mesh(sg2, wfMat({ speed: 0.5, streaks: 7, fade: 5, opacity: Number(wf.stream_opacity ?? 0.9), colA: wf.stream_color || '#8fa6ba', colB })); sm.renderOrder = 19; sm.frustumCulled = false; scene.add(sm); }
+        const sm = new THREE.Mesh(sg2, wfMat({ speed: 0.5, streaks: 7, fade: 5, opacity: Number(wf.stream_opacity ?? 0.9), colA: wf.stream_color || '#8fa6ba', colB: wf.foam || '#fff6ea' })); sm.renderOrder = 19; sm.frustumCulled = false; scene.add(sm); }
+      const nx = 14, ny = 40, P = [], UV = [], I = [];
+      for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const u = i / nx - 0.5, vv = j / ny, w = W * (1 + Number(wf.spread ?? 0.45) * vv);
+        P.push(u * w, -drop * vv, out * Math.sqrt(vv) + 0.25 * W * Math.cos(u * Math.PI) * Math.min(1, vv * 4) * Number(wf.bulge ?? 0.3)); UV.push(i / nx, vv); }
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a0 = j * (nx + 1) + i, b0 = a0 + 1, c0 = a0 + nx + 2, d0 = a0 + nx + 1; I.push(a0, d0, c0, a0, c0, b0); }
+      const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); fg.setIndex(I);
+      const colA = wf.color || '#9fb4c8', colB = wf.foam || '#fff6ea';
+      for (const [k, op] of [[0, 0.95], [1, 0.6], [2, 0.3]]) { const fall = new THREE.Mesh(fg, wfMat({ speed: 0.9 + 0.3 * k, streaks: 16 + 9 * k, fade: Number(wf.fade ?? 0.72), opacity: op * Number(wf.opacity ?? 1), colA, colB }));
+        fall.position.set(tx + dx * (0.12 * k - (wf._lipY != null ? 0.9 : 0)), (wf._lipY ?? lipY) + 0.03, tz + dz * (0.12 * k - (wf._lipY != null ? 0.9 : 0))); fall.rotation.y = Math.atan2(dx, dz); fall.renderOrder = 20 + k; fall.frustumCulled = false; scene.add(fall); }
       const nm = Math.round(Number(wf.mist ?? 26)); let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
       for (let k = 0; k < nm; k++) { const vv = 0.25 + 0.85 * rnd(), w = W * (1 + 0.45 * vv), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: wf.mist_color || '#fff1e2', transparent: true, opacity: (0.06 + 0.16 * rnd()) * (vv > 0.8 ? 1.5 : 1) * Number(wf.mist_opacity ?? 1), depthWrite: false, fog: false }));
         const off = (rnd() - 0.5) * w * 1.3, fw = out * Math.sqrt(Math.min(1, vv)) + (rnd() - 0.3) * W * 0.5;
