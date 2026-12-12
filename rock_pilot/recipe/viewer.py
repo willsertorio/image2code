@@ -7500,7 +7500,8 @@ if (Array.isArray(L.floor_shades)) {
             float st = n(vec2(xm * 7.0, m * 0.5 - tr * 1.5)) * 0.6 + n(vec2(xm * 17.0, m * 1.3 - tr * 2.4)) * 0.4, crisp = smoothstep(0.42, 0.72, st);
             float k = (1.0 - smoothstep(0.02, 0.42, v)) * uRiv;
             c = mix(c, mix(mix(uColA * 0.85, uColB, 0.3), uColB, crisp * (0.75 + 0.25 * smoothstep(0.0, 0.3, v))), k);
-            a = mix(a, smoothstep(0.0, 0.03, vUv.x) * smoothstep(1.0, 0.97, vUv.x) * uOpacity, k); }
+            a = mix(a, smoothstep(0.0, 0.03, vUv.x) * smoothstep(1.0, 0.97, vUv.x) * uOpacity, k);
+            c += uColB * 0.22 * smoothstep(0.0, 0.006, v) * (1.0 - smoothstep(0.006, 0.05, v)) * uRiv; } // sheen where the water rolls over the lip
           gl_FragColor = vec4(c, a);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -7572,12 +7573,12 @@ if (Array.isArray(L.floor_shades)) {
         const wc = wf.water || {}, total = kEnd / N * curve.getLength();
         const rm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide,
           uniforms: { uTime: U.uTime, uSun: { value: SUN.clone() }, uSunCol: { value: new THREE.Color(wc.sun_color || SUN_CFG.color || '#ffd9a8') }, uSkyLo: { value: new THREE.Color(wc.sky_low || '#f0b888') }, uSkyHi: { value: new THREE.Color(wc.sky_high || '#7f86c4') },
-            uDeep: { value: new THREE.Color(wc.deep || '#1f4a52') }, uBed: { value: new THREE.Color(wc.bed || '#8a7a5c') }, uFoam: { value: new THREE.Color(wf.foam || '#fff6ea') }, uD: { value: D0 }, uFree: { value: free }, uLen: { value: total }, uSpeed: { value: Number(wc.speed ?? 1.6) }, uClar: { value: Number(wc.clarity ?? 1) }, uOp: { value: Number(wf.stream_opacity ?? 1) }, uWid: { value: sw }, uRefl: { value: Number(wc.reflect ?? 0.7) }, uFoamK: { value: Number(wc.foam ?? 1) }, uStreak: { value: Number(wc.streaks ?? 0) } },
+            uDeep: { value: new THREE.Color(wc.deep || '#1f4a52') }, uBed: { value: new THREE.Color(wc.bed || '#8a7a5c') }, uFoam: { value: new THREE.Color(wf.foam || '#fff6ea') }, uD: { value: D0 }, uFree: { value: free }, uLen: { value: total }, uSpeed: { value: Number(wc.speed ?? 1.6) }, uClar: { value: Number(wc.clarity ?? 1) }, uOp: { value: Number(wf.stream_opacity ?? 1) }, uWid: { value: sw }, uRefl: { value: Number(wc.reflect ?? 0.7) }, uFoamK: { value: Number(wc.foam ?? 1) }, uStreak: { value: Number(wc.streaks ?? 0) }, uCalm: { value: Number(wc.calm ?? 0) } },
           vertexShader: `uniform float uTime, uSpeed; attribute vec3 aTan; varying vec2 vUv; varying vec3 vW, vT;
             void main(){ vUv = uv; vT = aTan; vec3 p = position; float e = 1.0 - abs(uv.x * 2.0 - 1.0);
               p.y += e * (0.035 * sin(uv.y * 2.1 - uTime * uSpeed * 1.7 + uv.x * 4.0) + 0.02 * sin(uv.y * 5.3 - uTime * uSpeed * 2.9 - uv.x * 7.0));
               vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-          fragmentShader: `uniform float uTime, uD, uFree, uLen, uSpeed, uClar, uOp, uWid, uRefl, uFoamK, uStreak; uniform vec3 uSun, uSunCol, uSkyLo, uSkyHi, uDeep, uBed, uFoam; varying vec2 vUv; varying vec3 vW, vT;
+          fragmentShader: `uniform float uTime, uD, uFree, uLen, uSpeed, uClar, uOp, uWid, uRefl, uFoamK, uStreak, uCalm; uniform vec3 uSun, uSunCol, uSkyLo, uSkyHi, uDeep, uBed, uFoam; varying vec2 vUv; varying vec3 vW, vT;
             float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
             float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
             float prof(float t){ float e = clamp((t - 0.42) / 0.58, 0.0, 1.0); return 1.0 - e * e * (3.0 - 2.0 * e); }
@@ -7590,7 +7591,7 @@ if (Array.isArray(L.floor_shades)) {
               float vel = 0.35 + 0.65 * (1.0 - xr * xr), toLip = smoothstep(uLen - 3.0, uLen, vUv.y); vel *= 1.0 + 1.2 * toLip;
               vec3 across = normalize(cross(vec3(0.0, 1.0, 0.0), vT)); vec2 q = vec2((vUv.x - 0.5) * uWid, vUv.y); float e = 0.06;
               float h0 = surf(q, vel), hx = (surf(q + vec2(e, 0.0), vel) - h0) / e, hy = (surf(q + vec2(0.0, e), vel) - h0) / e;
-              vec3 N = normalize(vec3(0.0, 1.0, 0.0) - 0.22 * (hx * across + hy * vT)), V = normalize(cameraPosition - vW);
+              vec3 N = normalize(vec3(0.0, 1.0, 0.0) - 0.22 * (1.0 - 0.8 * uCalm) * (hx * across + hy * vT)) /* calm: fewer ripples, long flow lines instead */, V = normalize(cameraPosition - vW);
               float fres = (0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0)) * uRefl;
               vec3 R = reflect(-V, N); vec3 sky = mix(uSkyLo, uSkyHi, pow(clamp(R.y, 0.0, 1.0), 0.6));
               float sd = max(dot(R, normalize(uSun)), 0.0); vec3 spec = uSunCol * (pow(sd, 260.0) * 4.0 + pow(sd, 18.0) * 0.18);
@@ -7601,7 +7602,7 @@ if (Array.isArray(L.floor_shades)) {
               vec3 body = mix(uDeep, bed, tr);
               float shore = 1.0 - smoothstep(0.0, 0.1, depth), fn = n(vec2(q.x * 7.0, q.y * 3.0 - uTime * uSpeed * vel * 1.3)) * 0.6 + n(vec2(q.x * 15.0, q.y * 8.0 - uTime * uSpeed * vel * 2.0)) * 0.4;
               float toLipW = smoothstep(uLen * 0.15, uLen, vUv.y), stq = n(vec2(q.x * 7.0, q.y * 0.7 - uTime * uSpeed * vel * 1.5)) * 0.6 + n(vec2(q.x * 17.0, q.y * 1.9 - uTime * uSpeed * vel * 2.4)) * 0.4;
-              float foam = clamp(shore * (0.3 + 0.8 * fn) + smoothstep(0.66, 0.84, fn) * (0.05 + 0.95 * toLip) + toLip * toLip * 0.45 + smoothstep(0.5, 0.78, stq) * (0.12 + 0.75 * toLipW) * uStreak, 0.0, 1.0) * uFoamK;
+              float foam = clamp(shore * (0.3 + 0.8 * fn) + smoothstep(0.66, 0.84, fn) * (0.05 + 0.95 * toLip) * (1.0 - uCalm) + toLip * toLip * 0.45 * (1.0 - 0.6 * uCalm) + smoothstep(0.5 - 0.08 * uCalm, 0.78, stq) * mix(0.12 + 0.75 * toLipW, 0.5 + 0.45 * toLipW, uCalm) * max(uStreak, uCalm), 0.0, 1.0) * uFoamK;
               vec3 col = mix(body, sky, fres) + spec; col = mix(col, uFoam, foam);
               float al = smoothstep(-0.02, 0.05, depth) * mix(0.9, 1.0, max(fres, foam)) * smoothstep(0.0, 0.8, vUv.y) * (1.0 - smoothstep(uLen - 0.9, uLen - 0.1, vUv.y)) * uOp;
               gl_FragColor = vec4(col, al);
@@ -7621,8 +7622,8 @@ if (Array.isArray(L.floor_shades)) {
         const sm = new THREE.Mesh(sg2, wfMat({ speed: 0.5, streaks: 7, fade: 5, opacity: Number(wf.stream_opacity ?? 0.9), colA: wf.stream_color || '#8fa6ba', colB: wf.foam || '#fff6ea' })); sm.renderOrder = 19; sm.frustumCulled = false; scene.add(sm); }
       // match_river: the fall is exactly as wide as the river where it reaches the lip, and centred on it
       let Wf = W; if (wf.match_river && wf._path && wf._path.length) { const e = wf._path[wf._path.length - 1], lat = (e.x - tx) * dz - (e.z - tz) * dx; Wf = 2 * e.hw * (typeof wf.match_river === 'number' ? wf.match_river : 1); tx += dz * (lat + Number(wf.fall_shift_m ?? 0)); tz += -dx * (lat + Number(wf.fall_shift_m ?? 0)); }
-      const nx = 14, ny = 40, P = [], UV = [], I = [];
-      for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const u = i / nx - 0.5, vv = j / ny, w = Wf * (1 + Number(wf.spread ?? 0.45) * vv);
+      const nx = 14, ny = wf.match_river ? 90 : 40, P = [], UV = [], I = [];
+      for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const u = i / nx - 0.5, vv = wf.match_river ? Math.pow(j / ny, 2.2) : j / ny, w = Wf * (1 + Number(wf.spread ?? 0.45) * vv);
         P.push(u * w, -drop * vv, out * Math.sqrt(vv) + 0.25 * W * Math.cos(u * Math.PI) * Math.min(1, vv * 4) * Number(wf.bulge ?? 0.3)); UV.push(i / nx, vv); }
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a0 = j * (nx + 1) + i, b0 = a0 + 1, c0 = a0 + nx + 2, d0 = a0 + nx + 1; I.push(a0, d0, c0, a0, c0, b0); }
       const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); fg.setIndex(I);

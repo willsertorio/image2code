@@ -308,7 +308,7 @@
    "width": 4.4,
    "drop": 30,
    "fade": 0.5,
-   "out_m": 1.7,
+   "out_m": 2.4,
    "spread": 0.12,
    "opacity": 1.0,
    "foam": "#e8dfd6",
@@ -350,7 +350,8 @@
     "bed": "#8f8060",
     "reflect": 0.65,
     "foam": 0.9,
-    "streaks": 0.4
+    "streaks": 0.4,
+    "calm": 0.85
    },
    "mist_from": 0.62,
    "particles": {
@@ -842,73 +843,13 @@
   {
    "file": "meshes/stone_a.glb",
    "pos": [
-    -3.55,
-    -50.75
+    -3.5,
+    -50.5
    ],
-   "size_m": 1.5,
+   "size_m": 1.9,
    "yaw_deg": 40,
    "sink_m": 0.05,
-   "height_scale": 0.55,
-   "tint": [
-    1.5,
-    1.45,
-    1.5
-   ]
-  },
-  {
-   "file": "meshes/boulder_b.glb",
-   "pos": [
-    -5.3,
-    -50.9
-   ],
-   "size_m": 0.8,
-   "yaw_deg": 200,
-   "sink_m": 0.15,
-   "tint": [
-    1.5,
-    1.45,
-    1.5
-   ]
-  },
-  {
-   "file": "meshes/boulder_a.glb",
-   "pos": [
-    -5.75,
-    -50.3
-   ],
-   "size_m": 0.5,
-   "yaw_deg": 70,
-   "sink_m": 0.1,
-   "tint": [
-    1.5,
-    1.45,
-    1.5
-   ]
-  },
-  {
-   "file": "meshes/boulder_a.glb",
-   "pos": [
-    -2.0,
-    -51.3
-   ],
-   "size_m": 0.7,
-   "yaw_deg": 310,
-   "sink_m": 0.12,
-   "tint": [
-    1.5,
-    1.45,
-    1.5
-   ]
-  },
-  {
-   "file": "meshes/boulder_b.glb",
-   "pos": [
-    -1.55,
-    -50.7
-   ],
-   "size_m": 0.42,
-   "yaw_deg": 15,
-   "sink_m": 0.08,
+   "height_scale": 0.6,
    "tint": [
     1.5,
     1.45,
@@ -918,13 +859,13 @@
   {
    "file": "meshes/stone_b.glb",
    "pos": [
-    -2.9,
-    -49.9
+    -3.45,
+    -51.05
    ],
-   "size_m": 0.6,
-   "yaw_deg": 120,
-   "sink_m": 0.04,
-   "height_scale": 0.7,
+   "size_m": 1.35,
+   "yaw_deg": 160,
+   "sink_m": -0.13,
+   "height_scale": 0.6,
    "tint": [
     1.5,
     1.45,

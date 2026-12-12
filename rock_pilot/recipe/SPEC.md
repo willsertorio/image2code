@@ -233,3 +233,4 @@ The page always opens in the Photo view: camera position, target and fov exactly
 river at an angle), centres it on the river (`fall_shift_m` nudges it sideways) and draws the top of the fall with the river's own colour and flow streaks at
 the same size in metres, turning into the white broken sheet only as it drops. End the `stream` points in line with `dir_deg` so the river meets the lip square.
 A generated bridge whose posts stand apart from the deck throws the span off its line (the piece is centred on its bounding box): move the loose post to the deck corner in the mesh first.
+With `match_river` the sheet has many more rows near the top, so it leaves the lip level and bends over smoothly (raise `out_m` for a rounder roll-over). `water.calm` 0..1 swaps the river's swirly ripples and foam patches for long flow lines, the same pattern the fall uses.
