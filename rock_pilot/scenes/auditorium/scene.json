@@ -33,7 +33,7 @@
    "radius": 11.6,
    "segments": 96
   },
-  "height_m": 4.79,
+  "height_m": 4.55,
   "floor": "#33353b",
   "floor_material": {
    "texture": "carpet_beige",
@@ -63,7 +63,7 @@
     "a1_deg": 129.0,
     "door_angle_deg": 117.5,
     "y_bottom": 1.89,
-    "y_top": 4.64,
+    "y_top": 4.5,
     "door_width_m": 0.9,
     "door_height_m": 2.1,
     "left_bays": 2,
@@ -80,7 +80,7 @@
     "a1_deg": 171.2,
     "door_angle_deg": 168.0,
     "y_bottom": 1.89,
-    "y_top": 4.64,
+    "y_top": 4.5,
     "door_width_m": 0.9,
     "door_height_m": 2.1,
     "left_bays": 0,
@@ -126,7 +126,7 @@
    {
     "pos": [
      0.0,
-     4.39,
+     4.15,
      3.96
     ],
     "color": "#fbfaf8",
@@ -136,7 +136,7 @@
    {
     "pos": [
      -6.51,
-     4.39,
+     4.15,
      6.79
     ],
     "color": "#fbfaf8",
@@ -146,7 +146,7 @@
    {
     "pos": [
      6.51,
-     4.39,
+     4.15,
      6.79
     ],
     "color": "#fbfaf8",
@@ -156,7 +156,7 @@
    {
     "pos": [
      0.0,
-     4.39,
+     4.15,
      9.62
     ],
     "color": "#fbfaf8",
@@ -166,7 +166,7 @@
    {
     "pos": [
      -8.49,
-     4.39,
+     4.15,
      2.83
     ],
     "color": "#fbfaf8",
@@ -176,7 +176,7 @@
    {
     "pos": [
      8.49,
-     4.39,
+     4.15,
      2.83
     ],
     "color": "#fbfaf8",
@@ -189,7 +189,7 @@
   {
    "name": "seat",
    "kind": "building",
-   "desc": "One single modern auditorium chair from the middle rows near the center aisle: royal-blue upholstered seat cushion and rounded backrest, light natural oak-wood outer back panel and wooden side armrests, on a dark grey metal pedestal base. Leave out all neighbouring seats, the floor, and the background.",
+   "desc": "One single modern auditorium tip-up chair exactly like those in the photograph, shown UNOCCUPIED with its seat FOLDED UP: the seat pan is tipped up vertically against the backrest so that the light oak-wood underside of the seat pan faces forward and only a thin strip of royal-blue cushion edge shows; rounded royal-blue upholstered backrest above it, light natural oak-wood outer back shell, two slim wooden armrests on dark side supports, standing on a dark grey metal pedestal leg. Three-quarter front view. Leave out all neighbouring seats, the floor, and the background.",
    "faces": 400000,
    "tris": 40000
   },
@@ -223,7 +223,7 @@
    "pbr_zones": {
     "wood": {
      "texture": "wood_caramel",
-     "color": "#b27a3a",
+     "color": "#b9864f",
      "tile_m": 0.3,
      "roughness_range": [
       0.46,
@@ -263,7 +263,7 @@
     "row_rise": 0.21,
     "a0": 5,
     "a1": 175,
-    "spacing": 0.58,
+    "spacing": 0.55,
     "aisles": [
      {
       "angle": 62,
@@ -285,7 +285,11 @@
      "normal_scale": 0.85,
      "metalness": 0.0
     },
-    "outer_radius": 11.6
+    "outer_radius": 11.6,
+    "aisle_stairs": {
+     "carpet_color": "#3b4156",
+     "nosing_color": "#cfd2d6"
+    }
    }
   },
   {
@@ -294,11 +298,11 @@
    "kind": "building",
    "height_m": 0.62,
    "pos": [
-    -6.9,
-    3.84,
-    4.3
+    0.1,
+    3.45,
+    4.9
    ],
-   "y": 3.84,
+   "y": 3.45,
    "yaw_deg": 120,
    "ceiling_pole": {
     "radius_m": 0.014,
@@ -310,7 +314,7 @@
  "scatter": [],
  "assets": null,
  "downlights": {
-  "y": 4.7700000000000005,
+  "y": 4.53,
   "radius_m": 0.06,
   "intensity": 5,
   "rings": [
@@ -337,5 +341,37 @@
  "light_tweaks": {
   "depth_of_field": 0.8,
   "focus_distance_m": 11.0
- }
+ },
+ "boxes": [
+  {
+   "name": "stage",
+   "pos": [
+    0,
+    0.14,
+    0.2
+   ],
+   "size": [
+    4.2,
+    0.28,
+    2.6
+   ],
+   "color": "#17181c",
+   "roughness": 0.6
+  },
+  {
+   "name": "stage_step",
+   "pos": [
+    0,
+    0.07,
+    1.75
+   ],
+   "size": [
+    2.0,
+    0.14,
+    0.5
+   ],
+   "color": "#1c1d22",
+   "roughness": 0.6
+  }
+ ]
 }

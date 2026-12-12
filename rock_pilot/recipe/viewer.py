@@ -4550,6 +4550,30 @@ async function addArcArrayPiece(p, fileToUse) {
     }
   }
 
+  // aisle_stairs: {carpet_color, nosing_color}: carpeted aisle with one extra step between rows and metal nosing strips on every step edge
+  if (aa.aisle_stairs && rowRise > 0 && aisles.length) {
+    const st = aa.aisle_stairs, cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    const c2 = cv.getContext('2d'), idt = c2.createImageData(128, 128); let sd = 77;
+    for (let k = 0; k < 128 * 128; k++) { sd = (sd * 1664525 + 1013904223) >>> 0; const v = 150 + (sd >>> 24) * 0.41; idt.data[k * 4] = idt.data[k * 4 + 1] = idt.data[k * 4 + 2] = v; idt.data[k * 4 + 3] = 255; }
+    c2.putImageData(idt, 0, 0);
+    const ctex = new THREE.CanvasTexture(cv); ctex.wrapS = ctex.wrapT = THREE.RepeatWrapping; ctex.repeat.set(6, 4); ctex.colorSpace = THREE.SRGBColorSpace;
+    const carpetMat = new THREE.MeshStandardMaterial({ color: st.carpet_color || '#3b4156', map: ctex, roughness: 0.97, metalness: 0 });
+    const noseMat = new THREE.MeshStandardMaterial({ color: st.nosing_color || '#c9ccd0', roughness: 0.32, metalness: 0.9 });
+    const addStairBox = (mat, w, h, dpt, rc, y, ang) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, dpt), mat);
+      m.position.set(cx + rc * Math.cos(ang), y, cz + rc * Math.sin(ang)); m.rotation.y = Math.PI / 2 - ang; m.castShadow = true; m.receiveShadow = true; holder.add(m); };
+    for (const ai of aisles) {
+      const ang = rad(Number(ai.angle) || 0), w = Number(ai.width) || 1;
+      for (let i = 1; i < rows; i++) {
+        const r = r0 + i * rowSpacing, rIn = r - rowSpacing * 0.5, rOut = r + rowSpacing * 0.5 + (i === rows - 1 ? Number(st.top_landing_m ?? 0.6) : 0), yT = baseGroundY + i * rowRise, yPrev = yT - rowRise;
+        addStairBox(carpetMat, w, 0.01, rOut - rIn, (rIn + rOut) / 2, yT + 0.005, ang);
+        addStairBox(noseMat, w, 0.016, 0.045, rIn + 0.0225, yT + 0.01, ang);
+        const td = Math.min(0.36, rowSpacing * 0.42), h2 = rowRise / 2;
+        addStairBox(carpetMat, w, h2, td, rIn - td / 2, yPrev + h2 / 2, ang);
+        addStairBox(noseMat, w, 0.016, 0.045, rIn - td + 0.0225, yPrev + h2 + 0.006, ang);
+      }
+    }
+  }
+
   if (instances.length) {
     const kind = p.kind || 'rock';
     const src = await loadGLB(fileToUse || p.file);
